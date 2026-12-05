@@ -1,204 +1,87 @@
-# Graph Plugin（图元素管理）
+# Graph：元素与依赖
 
-**包名**：`rendx-graph-plugin` · [包参考](/packages/graph-plugin)
+图插件不负责画东西。它记录“存在哪些元素、每个元素在哪里、谁依赖谁”，并把渲染函数留给你。
 
-当你构建图编辑器、流程图、关系图时，需要统一管理节点和边的生命周期。Graph Plugin 提供了完整的 CRUD + 依赖追踪 + 序列化能力。
+## 类型注册：数据与渲染函数
 
-## 核心概念
+```ts
+import {createNode, createEdge} from 'rendx-graph-plugin';
 
-### Node vs Edge
+graph.register(
+  'card',
+  createNode<{id: string; x: number; y: number; width: number; height: number; title: string}>((ctx, data) => {
+    const bg = Node.create('round', {fill: '#1f2430'});
+    bg.shape.from(0, 0, ctx.width, ctx.height);
+    ctx.group.add(bg);
+  }),
+);
 
-- **Node** — 有位置 `(x, y)` 的实体。框架自动 `group.translate(x, y)`
-- **Edge** — 连接两个 Node（`source → target`）。框架自动从 source/target 派生依赖
-
-### 自动分层
-
-插件在场景中创建两个 Group：
-
-```
-Scene
-├── __graph_edges__  (Group, 底层)
-└── __graph_nodes__  (Group, 顶层)
-```
-
-边始终在节点下方渲染，保证节点覆盖边。
-
-### 依赖追踪
-
-Edge 的 `deps` 从 `source`/`target` 自动派生。当被依赖的 Node 更新时，关联 Edge 的 render 函数会自动重新执行：
-
-```
-Node A 更新 → notifyUpdate('A') → Edge(source=A) 重绘
+graph.register(
+  'edge',
+  createEdge((ctx, data) => {
+    const from = ctx.source?.data;
+    const to = ctx.target?.data;
+    if (!from || !to) return;
+    // 自己算路径，自己建 Node
+  }),
+);
 ```
 
-### 位移优化
+`createNode` 与 `createEdge` 都接受两种写法：直接给渲染函数，或者给 `{render, traits}` 对象。渲染函数拿到三样东西：`ctx.group`（元素自己的分组）、数据、`graph` 查询接口。节点的 `ctx` 还有 `width` / `height`，取自数据的同名字段，缺省为 0；边没有这两个字段，但多了 `ctx.source` / `ctx.target` 两个元素实例。
 
-Node 仅 `x`/`y` 变化时只做 `group.translate()`，不重建子树（跳过 render 函数）。这让拖拽操作性能极好。
+`ctx.onCleanup(fn)` 用来登记清理函数。元素更新时，插件先调用上一次登记的清理函数，再清空分组、重新执行渲染函数；`dispose()` 时也会调用一次。忘记登记不会立刻出错，但自定义事件监听或外部引用会一直留着。
 
-## 类型注册与渲染函数
+## 添加、更新与移除
 
-Graph Plugin 采用 **类型注册 + 工厂创建** 模式，将渲染逻辑与数据分离。`createNode` 支持两种调用方式：
+```ts
+graph.add('card', {id: 'a', x: 80, y: 120, width: 180, height: 84, title: '开始'});
+graph.get('a')?.update({x: 200, y: 160});
+graph.remove('a');
+```
 
-```typescript
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
-import {Node} from 'rendx-engine';
+`add()` 会为元素建一个 `Group`，节点把 `x` / `y` 写成 `group.translate`，再挂到 `__graph_nodes__` 或 `__graph_edges__` 分组；这两个分组本身挂在 `default` 层，边组先添加，所以边永远在节点下方。`layer` 可以由第三个参数覆盖，但分组只有这两个，改变量只影响序列化后的记录。
 
-// 1. 简写 — 仅传入 render 函数
-const myNode = createNode<{id: string; x: number; y: number; label: string}>((ctx, data, graph) => {
-  const rect = Node.create('rect', {fill: '#4a90d9', cornerRadius: 4});
-  rect.shape.from(0, 0, 120, 40);
-  ctx.group.add(rect);
+三种情况会抛错：类型没有注册、`id` 已存在、数据里没有 `id`。`id` 之后不可修改，`update({id})` 会把 `id` 字段丢掉。
 
-  const text = Node.create('text', {fill: '#fff', fontSize: 14});
-  text.shape.from(60, 20, data.label, 'center', 'middle');
-  ctx.group.add(text);
+更新走两条路径。`update(patch)` 里如果只改了 `x` / `y`，元素只做 `group.translate`，不重建子树；只要有一个非坐标字段变化，就重建整个分组。`update({})` 是特例：补丁为空也算“非坐标变化”，因此会重建——插件正是用它来强制重绘依赖方。
 
-  ctx.onCleanup(() => ctx.group.removeAll());
-});
+`batch(fn)` 把一串增删合并成一次 `graph:added` / `graph:removed` 通知，适合初始化或粘贴。批量期间 state 只同步一次。
 
-// 2. 完整 — 传入选项对象，可声明特征（Element Traits）
-const myPortNode = createNode<{id: string; x: number; y: number; label: string}>({
-  render: (ctx, data, graph) => {
-    const rect = Node.create('rect', {fill: '#fff', stroke: '#ddd'});
-    rect.shape.from(0, 0, 120, 60);
-    ctx.group.add(rect);
+## 依赖追踪
 
-    // 端口 — 通过 data.role 标记
-    const port = Node.create('circle', {fill: '#1890ff'});
-    port.shape.from(120, 30, 6);
-    port.data = {role: 'port', side: 'right'};
-    ctx.group.add(port);
+边的 `deps` 默认是 `[source, target]`。`add()` 把这对依赖登记到反向表里：节点 `a` 更新时，所有以 `a` 为依赖的边会被 `update({})` 重建。边的分组不做 `translate`，位置由渲染函数自己算；`positionDerived: true` 这个特征也在说明同一件事。
 
-    ctx.onCleanup(() => ctx.group.removeAll());
+这条机制只保证“节点变了，边会重画”，不保证“重画用的数据是对的”。边渲染时读的是 `ctx.source.data`，所以节点的业务坐标必须写在数据里，而不是只改 `translate`。
+
+## 元素特征
+
+```ts
+const portNode = createNode({
+  render: (ctx, data) => {
+    // ...
   },
   traits: {
-    connectable: group => group.children.filter(c => c.data?.role === 'port'),
+    connectable: group => group.children.filter(child => child.data?.role === 'port'),
   },
-});
-
-// Edge 类型
-const myEdge = createEdge<{id: string; source: string; target: string}>((ctx, data, graph) => {
-  const src = ctx.source?.data;
-  const tgt = ctx.target?.data;
-  if (!src || !tgt) return;
-
-  const line = Node.create('line', {stroke: '#999', strokeWidth: 1.5});
-  line.shape.from(src.x + 60, src.y + 20, tgt.x + 60, tgt.y + 20);
-  ctx.group.add(line);
-
-  ctx.onCleanup(() => ctx.group.removeAll());
 });
 ```
 
-渲染函数的参数：
+角色默认值会与声明的特征合并：节点是可拖、可选、可连、可删除、位置不自派生；边是不可拖、可选、不可连、可删除、位置由两端派生。`connectable` 可以是布尔值，也可以是一个函数——连线插件拿到函数后，用它列出真正的端口节点。
 
-| 参数    | 类型                          | 说明                                              |
-| ------- | ----------------------------- | ------------------------------------------------- |
-| `ctx`   | `NodeContext` / `EdgeContext` | 包含 `group`（挂载点）、`onCleanup`（清理回调）等 |
-| `data`  | `T`                           | 元素数据（含 `id`、`x`、`y`）                     |
-| `graph` | `GraphQuery`                  | 图查询接口，可访问其他元素                        |
+`registerTraitProvider` 是插件侧的扩展点：图插件安装时注册一个，沿父链找到元素分组，再把名换成 `id`、合并默认值和声明。选择和拖拽因此不需要认识图插件，只需要问 `queryTraits`。
 
-Edge 的 `ctx` 额外包含 `source` 和 `target`（Element 实例引用）。
+## 查询与序列化
 
-## CRUD 操作
+查询接口有 `get`、`has`、`count`、`getIds`、`getAll`、`getNodes`、`getEdges`、`getEdgesOf(nodeId)`。它们都是同步的，直接读内部 `Map`。
 
-```typescript
-const graph = graphPlugin();
-app.use(graph);
+`serialize()` 输出 `{elements: [{typeName, data, layer, deps}]}`，`data` 是浅拷贝。`deserialize()` 的顺序是：清理现有元素与依赖表，删掉反序列化出的两个静态分组，重建分组，先节点后边地重新 `add()`。类型没注册的元素会被跳过，并在控制台留下一条 `Cannot restore element` 警告。
 
-// 注册类型
-graph.register('myNode', myNode);
-graph.register('myEdge', myEdge);
+渲染函数不在快照里，这是恢复必须依赖注册表的原因。反过来，如果两个版本之间改了渲染函数，旧快照仍能恢复——它只带数据。
 
-// 创建
-const n1 = graph.add('myNode', {id: 'n1', x: 100, y: 100, label: 'A'});
-const n2 = graph.add('myNode', {id: 'n2', x: 300, y: 200, label: 'B'});
-graph.add('myEdge', {id: 'e1', source: 'n1', target: 'n2'});
+## 边界
 
-// 更新（位移优化：仅 x/y 变化时不重建子树）
-n1.update({x: 150});
+没有内置端口模型、边路由、自动布局、自动 id，也没有多选与剪贴板。`id` 的生成、端口的识别、边的路径都由你决定；图编辑器里的端口是 `data = {role: 'port', side}` 的圆点，边是 `bumpX` 生成的贝塞尔路径。
 
-// 查询
-graph.get('n1'); // Element | undefined
-graph.getEdgesOf('n1'); // 关联的 Edge 列表
-graph.getNodes(); // 所有 Node
-graph.count; // 元素总数
+同名类型再次 `register()` 会覆盖定义，已经创建的元素不会重建，需要自己 `update({})`。边数据里的 `source` / `target` 在创建后修改不会生效：依赖关系是静态绑定的，要换端点只能删掉重加。
 
-// 删除
-graph.remove('e1');
-
-// 批量操作（合并事件通知）
-graph.batch(() => {
-  graph.add('myNode', {id: 'n3', x: 500, y: 100, label: 'C'});
-  graph.add('myEdge', {id: 'e2', source: 'n1', target: 'n3'});
-});
-```
-
-## 序列化与恢复
-
-```typescript
-// 序列化
-const data = graph.serialize();
-// → { elements: [{ type: 'myNode', data: { id: 'n1', ... } }, ...] }
-
-// 恢复（需先 register 类型）
-graph.deserialize(data);
-```
-
-::: tip
-类型定义（render 函数）无法序列化。恢复时必须确保 `register()` 先于 `deserialize()` 执行。
-:::
-
-## Element Traits（元素特征）
-
-每个元素在创建时自动合并 **角色默认值** 和 **定义时声明的 traits**。其他插件通过 `app.interaction.queryTraits(target)` 统一查询元素能力，无需 className 标记。
-
-| Trait             | Node 默认 | Edge 默认 | 说明                    |
-| ----------------- | --------- | --------- | ----------------------- |
-| `draggable`       | `true`    | `false`   | 是否可拖拽              |
-| `selectable`      | `true`    | `true`    | 是否可选中              |
-| `connectable`     | `true`    | `false`   | 是否可连线 / 端口解析器 |
-| `deletable`       | `true`    | `true`    | 是否可删除              |
-| `positionDerived` | `false`   | `true`    | 位置是否由其他元素派生  |
-
-`connectable` 支持三种值：
-
-| 值             | 行为                               |
-| -------------- | ---------------------------------- |
-| `false`        | 不可连线                           |
-| `true`（默认） | element group 本身作为连接目标     |
-| `PortResolver` | 函数返回端口 Graphics 列表（推荐） |
-
-```typescript
-// 声明 PortResolver 让 connect-plugin 识别端口
-const MyNode = createNode({
-  render: (ctx, data) => {
-    /* ... */
-  },
-  traits: {
-    connectable: group => group.children.filter(c => c.data?.role === 'port'),
-    draggable: true,
-  },
-});
-
-// 禁用连接
-const ReadOnlyNode = createNode({
-  render: (ctx, data) => {
-    /* ... */
-  },
-  traits: {connectable: false},
-});
-```
-
-graph-plugin 安装时自动向 `app.interaction` 注册 TraitProvider，其他插件查询时无需直接访问 graph-plugin。
-
-## 事件与状态
-
-| 事件名          | 触发时机   |
-| --------------- | ---------- |
-| `graph:added`   | 元素添加后 |
-| `graph:removed` | 元素移除后 |
-
-| State Key        | 类型       | 说明            |
-| ---------------- | ---------- | --------------- |
-| `graph:elements` | `string[]` | 当前所有元素 ID |
+下一步可以看[选择插件](./selection)如何按元素而不是按叶子节点选中，或者直接读[图编辑器](/graph-editor)里这些类型定义是怎么写的。

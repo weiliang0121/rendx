@@ -119,4 +119,7 @@ Playground 是一个独立的交互式编辑器应用，用于在线体验 Rendx
 pnpm --filter rendx-playground dev
 ```
 
-启动后访问 `http://localhost:5174`。
+启动后访问 `http://localhost:5174`，Graph Editor 在 `http://localhost:5174/editor.html`。
+演示源码是 `apps/playground/src/demos/*.js`（以 `?raw` 方式引入编辑器），列表在 `apps/playground/src/demos.ts`。新增演示：建一个 `.js` 文件，再在 `demos.ts` 里 import 并挂到对应分组。
+
+完整的仓库命令（构建、测试、基准、文档站）见[本地开发](./guide/development)。

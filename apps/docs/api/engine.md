@@ -19,12 +19,27 @@ const app = new App({
 
 继承 `RendererConfig`，额外配置：
 
-| 属性         | 类型       | 说明                        |
-| ------------ | ---------- | --------------------------- |
-| `width`      | `number`   | 画布宽度（默认 800）        |
-| `height`     | `number`   | 画布高度（默认 600）        |
-| `layers`     | `string[]` | 额外渲染层名称              |
-| `autoResize` | `boolean`  | 监听容器尺寸变化自动 resize |
+| 属性         | 类型                                     | 说明                                            |
+| ------------ | ---------------------------------------- | ----------------------------------------------- |
+| `width`      | `number`                                 | 画布宽度（默认 800）                            |
+| `height`     | `number`                                 | 画布高度（默认 600）                            |
+| `renderer`   | `'canvas' \| 'svg' \| IGraphicsRenderer` | 渲染后端（默认 `'canvas'`），也可传入自定义实现 |
+| `viewport`   | `[number, number, number, number]`       | 逻辑视口 `[x, y, w, h]`，默认铺满画布           |
+| `layers`     | `string[]`                               | 额外渲染层名称                                  |
+| `autoResize` | `boolean`                                | 监听容器尺寸变化自动 resize                     |
+
+### 切换渲染后端
+
+```typescript
+// Canvas2D（默认）
+const app = new App({width: 800, height: 600});
+
+// SVG：每一层是一个 <svg>，绘制结果是真实 DOM 元素
+const svgApp = new App({width: 800, height: 600, renderer: 'svg'});
+
+// 自定义后端：实现 IGraphicsRenderer 后直接传入
+const customApp = new App({width: 800, height: 600, renderer: myRenderer});
+```
 
 ## 生命周期
 

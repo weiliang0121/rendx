@@ -1,253 +1,84 @@
-# 插件指南
+# 插件的作用边界
 
-Rendx 的插件系统将**应用层逻辑**从渲染引擎中剥离出来。插件不创造新的概念层 — 内部直接使用 `Node.create`、`Group.add`、`app.toJSON` 等引擎原生 API — 只约束代码组织方式。
+Rendx 的插件系统只解决一件事：把“应用层的动作”从引擎里分出来，同时保证这些动作仍然写在同一张场景图上。
 
-## 插件接口
+插件不引入新的绘制概念。图插件的元素是 `Group` 里放几个 `Node`，选择插件的选框是 `selection` 层上的矩形，连线插件的预览线是一个隐藏的 `path` 节点。它们调用的是 `Node.create`、`group.add`、`translate`、`app.requestRender()` 这些引擎原生 API，没有一层“插件专用”的抽象。
 
-```typescript
+## 一个插件由什么组成
+
+```ts
 interface Plugin {
   name: string;
+  state?: {key: string; description: string; initial: unknown}[];
+  layers?: {name: string; zIndex?: number}[];
   install(app: App): void;
   resize?(width: number, height: number): void;
+  serialize?(): Record<string, unknown>;
+  deserialize?(data: Record<string, unknown>): void;
   dispose?(): void;
 }
 ```
 
-| 生命周期       | 触发时机          | 说明                       |
-| -------------- | ----------------- | -------------------------- |
-| `install(app)` | `app.use(plugin)` | 接收 App 引用，完成初始化  |
-| `resize(w, h)` | 画布尺寸变化时    | 可选，插件自行处理尺寸变更 |
-| `dispose()`    | 插件销毁时        | 可选，清理 DOM、事件、引用 |
+`app.use()` 做四件事：同名插件跳过并 `console.warn`；把 `state` 声明写进中央 state 表（同名 key 已被别的插件声明就直接抛错）；按 `zIndex` 排序后逐个 `acquireLayer`（有则复用，无则创建，值冲突往上挪）；最后调用 `install(app)`。
 
-::: warning 先 mount 再 use
-大多数插件需要访问容器 DOM。确保 `app.mount(container)` 在 `app.use(plugin)` 之前调用。
-:::
+`dispose()` 时反过来，按注册顺序调用每个插件的 `dispose`，再清理总线、state 和层。插件里挂到 `window` 或容器上的监听器要自己在这里摘掉——引擎不会替你做。
 
-## 插件分类
+`state` 与 `layers` 是声明，不是请求。写入未声明的 key 会抛错，这一点比“静默忽略”更难写错，也更难在运行时热插拔：插件名和 key 名都是隐式契约。
 
-Rendx 内置 8 个插件，按职责分为三类：
+## 装之前先 mount
 
-| 类型         | 插件                                                                       | 定位                                            |
-| ------------ | -------------------------------------------------------------------------- | ----------------------------------------------- |
-| **数据管理** | [Graph Plugin](./graph)                                                    | 管理 Node/Edge 元素的创建、更新、销毁和依赖追踪 |
-| **交互增强** | [Selection](./selection)、[Drag](./drag)、[Connect](./connect)             | 选中/悬停/框选、拖拽移动/约束、连线交互         |
-| **视觉辅助** | [Grid](./grid)、[Minimap](./minimap)、[Zoom](./zoom)、[History](./history) | 网格背景、缩略导航、画布缩放平移、撤销重做      |
+网格、缩略图、缩放三个插件要访问 `app.container`。`app.mount(container)` 之前调用 `use()`，网格与小地图会抛错，缩放则拿不到容器、不会绑事件。选择、拖拽、连线、图、历史只依赖场景与事件层，顺序上更宽松，但仍建议统一先 mount。
 
----
+插件顺序只在两种情况下有影响：`grid` 要在其他层之前（它插入容器第一个子元素），`selection` 要在 `connect` 之前（后者复用它已创建的 `selection` 层——直接 `getLayer('selection')`，拿不到就崩）。
 
-## 交互协调：InteractionManager
+## 协作的三种方式
 
-交互类插件（selection、drag、connect）共享同一套 pointer 事件流，存在操作冲突。通过 `app.interaction` 提供的 **InteractionManager** 进行结构化协调。
+第一种是通道锁。拖拽、连线、框选都注册在 `pointer-exclusive` 上，优先级分别是 10、15、5。谁先拿到锁，另外两个在 `pointerdown` 里就直接返回；连线可以在端口上抢占拖拽，反过来不行。
 
-### 通道锁（Channel Lock）
+第二种是元素特征。图插件安装时注册一个 `TraitProvider`，其他插件用 `interaction.queryTraits(target)` 问“这个元素能不能拖、能不能选、能不能连”。`selectable: false` 会让选择插件直接放弃，`draggable: false` 会让拖拽插件放弃，不需要任何硬编码的类名判断。
 
-`pointer-exclusive` 通道确保同一时刻只有一个交互操作生效：
+第三种是事件总线。插件把发生的事发成纯信号或轻量负载，业务侧用 `app.bus.on()` 订阅。内置事件如下：
 
-```typescript
-// 连接开始 → 获取通道锁
-app.interaction.acquire('pointer-exclusive', 'connect');
-// 此时 selection/drag 检测到通道被锁，跳过事件处理
+| 事件                                                                     | 发出者   | 负载要点                               |
+| ------------------------------------------------------------------------ | -------- | -------------------------------------- |
+| `graph:added` / `graph:removed`                                          | 图插件   | 元素实例 / 元素 id                     |
+| `selection:change`                                                       | 选择插件 | `added`、`removed`、当前选中列表       |
+| `selection:hover-change`                                                 | 选择插件 | `current`、`previous`                  |
+| `drag:start` / `drag:move` / `drag:end`                                  | 拖拽插件 | 目标列表、增量、首尾位置快照           |
+| `drag:cancel`                                                            | 拖拽插件 | 目标列表（按 Escape 取消时）           |
+| `connect:start` / `connect:move` / `connect:complete` / `connect:cancel` | 连线插件 | 起点、当前光标、吸附目标、完成时的两端 |
+| `connect:edge-created`                                                   | 连线插件 | 只在纯引擎模式（自己画 line）时发出    |
+| `zoom:change`                                                            | 缩放插件 | 当前缩放与平移                         |
 
-// 连接结束 → 释放通道锁
-app.interaction.release('pointer-exclusive', 'connect');
-```
+没有统一的“事务”事件。一次拖拽改动的是数据，是否写历史由你在 `drag:start` 里决定；一次连线生成的是元素，是否合并进批量操作由你在 `connect:complete` 里决定。
 
-插件在 `install()` 时注册自己参与的通道和优先级：
+## 八个插件各自回答什么
 
-```typescript
-app.interaction.register('drag', {channels: ['pointer-exclusive'], priority: 10});
-app.interaction.register('connect', {channels: ['pointer-exclusive'], priority: 15});
-app.interaction.register('selection', {channels: ['pointer-exclusive'], priority: 5});
-```
+| 插件                     | 包                       | 声明的层                            | state keys                                 | 它先回答的问题                 |
+| ------------------------ | ------------------------ | ----------------------------------- | ------------------------------------------ | ------------------------------ |
+| [Graph](./graph)         | `rendx-graph-plugin`     | 无（在 `default` 层里建两个 Group） | `graph:elements`                           | 有哪些元素、位置在哪、谁依赖谁 |
+| [Selection](./selection) | `rendx-selection-plugin` | `selection`（z=10，独立变换）       | `selection:selected`、`selection:hovering` | 现在选中了谁、框选到谁         |
+| [Drag](./drag)           | `rendx-drag-plugin`      | 无                                  | `drag:dragging`、`drag:targets`            | 正在拖谁、总共移动了多少       |
+| [Connect](./connect)     | `rendx-connect-plugin`   | `selection`（复用）                 | `connect:connecting`、`connect:source`     | 从哪个端口开始、吸到了哪个端口 |
+| [Grid](./grid)           | `rendx-grid-plugin`      | 自建 canvas（z=-1）                 | 无                                         | 背景点阵画在哪                 |
+| [History](./history)     | `rendx-history-plugin`   | 无                                  | 无                                         | 什么时候存快照、能退回哪一步   |
+| [Minimap](./minimap)     | `rendx-minimap-plugin`   | 自建 wrapper（z=99998）             | 无                                         | 全图范围与当前视口位置         |
+| [Zoom](./zoom)           | `rendx-zoom-plugin`      | 无（改 `scene` 的变换）             | 无                                         | 画布缩放多少、平移多少         |
 
-事件回调入口通过守卫检查当前通道状态：
+其中三个插件的实现方式要特别说明，它们不在场景图里：
 
-```typescript
-scene.on('pointerdown', e => {
-  // 其他插件正在独占 pointer → 跳过
-  if (app.interaction.isLockedByOther('pointer-exclusive', 'selection')) return;
-  // ... 正常处理
-});
-```
+网格是一张独立的 canvas，插到容器第一个子元素，`z-index` 为 -1，`pointer-events: none`。它按 `spacing` 在容器坐标里循环画点，因此不跟随缩放和平移；画布移动时，网格保持不动。需要网格跟随视口，得自己重画（`grid.update()`）或改用场景节点。
 
-### 优先级抢占
+缩略图是一个绝对定位的 wrapper，里面一张 canvas，`z-index` 99998（只在事件层之下）。它遍历各层的渲染队列，把节点的世界包围盒缩放到 150×110 的框里，再叠一个视口指示框。它不订阅任何事件，场景变了要手动 `draw()`；只有 `resize()` 会自动重画。
 
-优先级高的插件可以抢占低优先级插件的锁：
+缩放插件直接改 `scene.translate/scale`，不碰层的 `viewMatrix`。改完必须把每个层的 `worldMatrixNeedUpdate` 置为 true 并标脏（`#markLayersDirty()`），因为 `Scene` 改变换只标自己的 `needUpdate`。`independentTransform` 的层（`selection`）会被跳过——选框按屏幕坐标绘制，不跟着缩放变粗。
 
-| 插件      | 通道              | 优先级 |
-| --------- | ----------------- | ------ |
-| connect   | pointer-exclusive | 15     |
-| drag      | pointer-exclusive | 10     |
-| selection | pointer-exclusive | 5      |
+## 边界
 
-当 connect（优先级 15）调用 `acquire` 时，即使 drag（优先级 10）正持有锁，connect 也能抢占成功。被抢占方收到 `interaction:preempted` 事件。
+插件之间没有版本协商，也没有依赖注入。`connect` 判断图插件是否存在用的是 `app.getPlugin('graph')` 加 `typeof graph.get === 'function'`；插件改名或换实现，这段软感知会静默失效。`drag` 和 `selection` 也是同样的做法。
 
-### Element Traits（元素特征）
+插件不承诺通用的撤销。`history` 只会在你调用 `push()` 时保存快照，它不知道哪些操作应该进历史。编辑器选择在 `drag:start` 与 `connect:start` 时推一次，是因为这两个事件都发生在改动之前。
 
-graph-plugin 安装时自动注册 TraitProvider。其他插件通过统一接口查询元素能力，无需硬编码 filter：
+插件也不承诺无障碍与键盘操作。缩放插件处理滚轮、空格拖拽与中键，连线插件处理 Escape 取消，其余快捷键由你的应用决定。
 
-```typescript
-const traits = app.interaction.queryTraits(target);
-if (traits.draggable) {
-  /* 可拖拽 */
-}
-if (traits.connectable) {
-  /* 可连线 */
-}
-```
-
-内置 Traits：
-
-| Trait             | Node 默认 | Edge 默认 | 说明                    |
-| ----------------- | --------- | --------- | ----------------------- |
-| `draggable`       | `true`    | `false`   | 是否可拖拽              |
-| `selectable`      | `true`    | `true`    | 是否可选中              |
-| `connectable`     | `true`    | `false`   | 是否可连线 / 端口解析器 |
-| `deletable`       | `true`    | `true`    | 是否可删除              |
-| `positionDerived` | `false`   | `true`    | 位置是否由其他元素派生  |
-
-用户在 `createNode()` 时可覆盖默认值：
-
-```typescript
-const ReadOnlyNode = createNode({
-  render: (ctx, data) => {
-    /* ... */
-  },
-  traits: {draggable: false, connectable: false},
-});
-```
-
-### 插件间协调关系图
-
-```
-connect-plugin ──acquire('pointer-exclusive')──→ selection-plugin（通道锁屏蔽 click/hover/marquee）
-drag-plugin    ──acquire('pointer-exclusive')──→ selection-plugin（通道锁屏蔽 click/hover/marquee）
-drag-plugin    ──acquire('pointer-exclusive')──→ connect-plugin  （通道锁屏蔽连线触发）
-drag-plugin    ──读取 selection:selected      ──→ selection-plugin （多选联动拖拽）
-drag-plugin    ──调用 refreshOverlay()        ──→ selection-plugin （拖拽后刷新选框）
-graph-plugin   ──registerTraitProvider()      ──→ drag/selection/connect（元素 trait 查询）
-```
-
-### 设计约束
-
-1. **通道锁优先**：插件间互斥优先通过 `InteractionManager` 通道锁协调
-2. **无硬依赖**：所有跨插件读取均包裹在 try/catch 中，缺失时静默降级
-3. **入口守卫**：互斥检查统一放在事件回调的第一行，不散布在逻辑中间
-4. **Trait 声明式**：元素能力通过 `traits` 字段声明，不在 filter 函数中硬编码
-
-> 完整的 InteractionManager API 请参阅 [InteractionManager API 参考](/api/interaction)。
-
----
-
-## 插件组合
-
-在图编辑器场景中，多个插件通常一起使用：
-
-```typescript
-import {App, Node} from 'rendx-engine';
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
-import {gridPlugin} from 'rendx-grid-plugin';
-import {historyPlugin} from 'rendx-history-plugin';
-import {minimapPlugin} from 'rendx-minimap-plugin';
-import {zoomPlugin} from 'rendx-zoom-plugin';
-
-const app = new App({width: 1200, height: 800});
-app.mount(container);
-
-// 基础设施
-app.use(gridPlugin({spacing: 20}));
-
-// 图数据管理
-const graph = graphPlugin();
-app.use(graph);
-
-// 交互 — 共享 hitDelegate
-const hitDelegate = target => {
-  let node = target;
-  while (node && node.type !== 4) {
-    if (node.data?.role === 'port') return null;
-    if (node.name && graph.has(node.name)) return node;
-    node = node.parent;
-  }
-  return null;
-};
-
-app.use(selectionPlugin({enableHover: true, enableMarquee: true, hitDelegate}));
-app.use(dragPlugin({hitDelegate, enableGroupDrag: true}));
-app.use(connectPlugin({edgeType: 'line-edge'}));
-
-// 辅助功能
-app.use(historyPlugin({maxSteps: 50}));
-app.use(minimapPlugin({position: 'bottom-right'}));
-app.use(zoomPlugin({minZoom: 0.1, maxZoom: 5}));
-
-// 注册类型 + 添加元素
-graph.register('rect-node', myNode);
-graph.register('line-edge', myEdge);
-
-graph.batch(() => {
-  graph.add('rect-node', {id: 'n1', x: 100, y: 100, label: 'Start'});
-  graph.add('rect-node', {id: 'n2', x: 400, y: 250, label: 'End'});
-  graph.add('line-edge', {id: 'e1', source: 'n1', target: 'n2'});
-});
-
-app.render();
-```
-
-### 插件安装顺序
-
-插件之间没有硬依赖，但建议按以下顺序安装：
-
-1. **Grid Plugin** — 视觉底层，最先安装
-2. **Graph Plugin** — 数据管理，早于交互插件（安装时注册 TraitProvider）
-3. **Selection Plugin** — 依赖场景中已有节点进行交互
-4. **Drag Plugin** — 运行时探测 graph/selection 插件，安装在它们之后
-5. **Connect Plugin** — 运行时探测 graph/drag 插件，安装在它们之后
-6. **History Plugin** — 记录操作后的场景状态
-7. **Minimap Plugin** — 依赖场景中的节点进行缩略渲染
-8. **Zoom Plugin** — 控制视口变换，安装在最后
-
-::: info 软感知不是硬依赖
-Drag Plugin 和 Connect Plugin 通过 `app.getPlugin()` / `app.getState()` 运行时探测其他插件。即使单独安装也能正常工作（纯 engine 模式）。但建议安装在 graph/selection 之后，确保探测时它们已就绪。
-:::
-
----
-
-## 自定义插件
-
-实现 `Plugin` 接口即可创建自定义插件：
-
-```typescript
-import type {Plugin} from 'rendx-engine';
-
-function myPlugin(): Plugin {
-  let app;
-  return {
-    name: 'my-plugin',
-    install(appRef) {
-      app = appRef;
-      // 初始化逻辑：创建 Layer、添加事件监听等
-    },
-    resize(width, height) {
-      // 处理画布尺寸变化
-    },
-    dispose() {
-      // 清理资源
-      app = null;
-    },
-  };
-}
-```
-
-插件可以通过 `app` 引用访问引擎的所有能力：
-
-- **场景图** — `app.scene`、`app.getLayer()`
-- **渲染** — `app.render()`、`app.requestRender()`
-- **事件** — `app.on()`、`app.off()` 监听引擎事件
-- **状态** — `app.setState()`、`app.getState()` 存取插件状态
-- **DOM** — `app.container` 访问容器
-- **光标** — `app.setCursor()`、`app.resetCursor()` 管理光标样式
-- **交互协调** — `app.interaction` 注册通道锁、查询元素特征
+想逐页看每个插件的接口与默认值，从 [Graph](./graph) 开始；想先看它们同时在场时怎么接线，读[图编辑器](/graph-editor)。

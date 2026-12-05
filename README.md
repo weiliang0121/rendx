@@ -22,8 +22,8 @@
 - ⚡ **高性能** — 多 Canvas 分层渲染、视口裁剪、Z 排序缓存
 - 🎬 **动画系统** — 几何变换 / 属性 / 裁剪 / 弧线 / 扇形 5 种动画，33 种缓动函数
 - 🖱️ **事件系统** — 完整 W3C 三阶段事件流（capture → target → bubble）
-- 📦 **Monorepo** — 17 个包分层架构，按需引用，Tree-shakable
-- 🔌 **插件化** — Graph / Selection / Grid / History / Minimap 五大内置插件
+- 📦 **Monorepo** — 20 个包分层架构，按需引用，Tree-shakable
+- 🔌 **插件化** — Graph / Selection / Drag / Connect / Grid / History / Minimap / Zoom 八大内置插件
 - 🖱️ **选框交互** — 点击选中、Shift 多选、框选、悬停高亮、命中委托、自定义 overlay
 - 📊 **图数据管理** — Node/Edge 生命周期、类型注册、依赖追踪、序列化/反序列化
 - 💾 **序列化** — toJSON / fromJSON 场景持久化
@@ -78,10 +78,13 @@ Layer 4
 
 插件
 ├── rendx-graph-plugin      图元素生命周期管理
+├── rendx-selection-plugin  选框交互
+├── rendx-drag-plugin       节点拖拽
+├── rendx-connect-plugin    端口连线
 ├── rendx-grid-plugin       网格背景
 ├── rendx-history-plugin    撤销/重做
 ├── rendx-minimap-plugin    小地图导航
-└── rendx-selection-plugin  选框交互
+└── rendx-zoom-plugin       缩放/平移视口
 ```
 
 ## 文档
@@ -91,21 +94,25 @@ Layer 4
 
 ## 开发
 
+需要 Node.js ≥ 22.18 与 pnpm ≥ 10（`packageManager` 已锁定 pnpm 10.34）。
+
 ```bash
 pnpm install          # 安装依赖
 pnpm build            # 构建所有包
 pnpm test             # 运行测试
+pnpm bench            # 运行基准（需要先 pnpm build）
 pnpm lint             # 代码检查
 pnpm format           # 格式化
 ```
 
 ## 技术栈
 
-- **语言**: TypeScript 5.9+ (strict 模式)
-- **构建**: tsup (ESM + CJS + DTS)
-- **编排**: Turborepo
-- **包管理**: pnpm 9.x workspace
-- **代码质量**: ESLint 9 + Prettier 3
+- **语言**: TypeScript 6.0 (strict 模式)
+- **构建**: tsup 9 (ESM + CJS + DTS)
+- **编排**: Turborepo 2
+- **包管理**: pnpm 10 workspace
+- **测试/基准**: Vitest 5
+- **代码质量**: ESLint 10 + Prettier 3
 - **版本管理**: Changesets
 - **提交规范**: commitlint + husky + Conventional Commits
 

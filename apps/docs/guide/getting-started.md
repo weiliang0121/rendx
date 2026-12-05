@@ -1,146 +1,202 @@
-# 快速开始
+---
+next:
+  text: 核心概念：一次操作的路径
+  link: /guide/concepts
+---
 
-## 安装
+# 教程：从一次拖拽开始
+
+这一页要做一块能选中、拖动、连线、撤销的画布。它不追求功能完整，只要求你能指出每一步由谁完成：谁收到了指针、谁改动了坐标、谁决定重画、谁保存了可以撤销的状态。
+
+代码按顺序追加在同一个文件里即可。需要完整实现时，可以对照 [图编辑器](/graph-editor) 的源码。
+
+## 准备
+
+`rendx-engine` 面向浏览器环境，命中检测优先使用 `Path2D`，不支持时退回包围盒。它同时提供 ESM 与 CJS 产物。
 
 ```bash
 pnpm add rendx-engine
 ```
 
-`rendx-engine` 是 Rendx 的顶层包，它会自动引入所有必要的底层依赖（`rendx-canvas`、`rendx-shape`、`rendx-path` 等）。
+如果要从仓库源码构建，Node 需要 22.18 以上、pnpm 10 以上，具体命令见[本地开发](./development)。
 
-## 基本用法
+## 第一帧
 
-```typescript
+```ts
 import {App, Node} from 'rendx-engine';
 
-// 1. 创建引擎实例
-const app = new App({width: 800, height: 600});
+const app = new App({width: 960, height: 600});
+app.mount(document.getElementById('stage')!);
 
-// 2. 挂载到 DOM
-app.mount(document.getElementById('container')!);
+const card = Node.create('round', {fill: '#1f2430', stroke: '#3a4152', strokeWidth: 1});
+card.shape.from(80, 120, 180, 84);
+card.shape.options(10);
+app.scene.add(card);
 
-// 3. 创建图形节点
-const circle = Node.create('circle', {fill: '#ff0000', stroke: '#333'});
-circle.shape.from(400, 300, 50); // cx, cy, r
+const title = Node.create('text', {fill: '#e6e6e6', fontSize: 14, textAnchor: 'middle', dominantBaseline: 'middle'});
+title.shape.from('第一张卡片', 170, 162);
+app.scene.add(title);
 
-const rect = Node.create('rect', {fill: '#0066ff', opacity: 0.8});
-rect.shape.from(100, 100, 200, 150); // x, y, width, height
-
-// 4. 添加到场景
-app.scene.add(circle);
-app.scene.add(rect);
-
-// 5. 渲染
 app.render();
 ```
 
-## 使用动画
+`app.mount()` 会在容器里建一个 `position: relative` 的包装层，再按 `layerIndex` 依次插入各层的画布；`app.scene.add()` 把节点放进 `default` 层。`render()` 是同步渲染一帧，只画脏了的层——连续调用第二次通常什么也不做，因为上一层绘制结束时已经清掉了脏标记。
 
-```typescript
-import {App, Node} from 'rendx-engine';
+形状参数在 `shape.from()` 里，视觉属性在 `Node.create()` 的第二个参数里。文本对齐不是 `from()` 的参数：它读属性里的 `textAnchor`（`start` / `middle` / `end`）与 `dominantBaseline`。属性为 `none` 或缺失时不会绘制，文本必须显式给 `fill`。
 
-const app = new App({width: 800, height: 600});
-app.mount(document.getElementById('container')!);
+## 让动画自己推进
 
-const circle = Node.create('circle', {fill: '#ff6600'});
-circle.shape.from(100, 300, 40);
-
-// 配置平移动画
-circle.useTransform().translate(600, 0).duration(2000).easing('cubicInOut').repeat(true);
-
-app.scene.add(circle);
-
-// 启动动画循环
+```ts
+card.useTransform().translate(300, 0).duration(1200).easing('cubicInOut').repeat(true);
 app.requestRender();
 ```
 
-## 事件交互
+`requestRender()` 请求下一帧，并且是幂等的：一帧只执行一次。渲染循环在 `scene.tick()` 之后判断还有没有脏层，没有就停掉，等下一次请求再唤醒。所以静态内容不需要常驻的 `requestAnimationFrame`。
 
-```typescript
-const rect = Node.create('rect', {fill: '#00cc88'});
-rect.shape.from(200, 200, 100, 80);
+## 装上图插件
 
-rect.on('pointerenter', () => {
-  rect.attrs.set('fill', '#ff0000');
-  app.render();
-});
+图插件管的不是绘制，而是元素的类型、位置和依赖关系。
 
-rect.on('pointerleave', () => {
-  rect.attrs.set('fill', '#00cc88');
-  app.render();
-});
-
-rect.on('click', e => {
-  console.log('clicked at', e.worldX, e.worldY);
-});
-
-app.scene.add(rect);
-```
-
-## 多层渲染
-
-```typescript
-const app = new App({
-  width: 800,
-  height: 600,
-  layers: ['background', 'foreground'],
-});
-app.mount(document.getElementById('container')!);
-
-const bgLayer = app.getLayer('background');
-const fgLayer = app.getLayer('foreground');
-
-// 背景层放网格等静态内容
-const bgRect = Node.create('rect', {fill: '#f0f0f0'});
-bgRect.shape.from(0, 0, 800, 600);
-bgLayer!.add(bgRect);
-
-// 前景层放交互内容
-const circle = Node.create('circle', {fill: '#ff0000'});
-circle.shape.from(400, 300, 50);
-fgLayer!.add(circle);
-
-app.render();
-```
-
-## 使用插件
-
-```typescript
-import {App, Node} from 'rendx-engine';
+```ts
 import {graphPlugin, createNode} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
 
-const app = new App({width: 800, height: 600});
-app.mount(document.getElementById('container')!);
-
-// 安装插件（无硬依赖，按需组合）
 const graph = graphPlugin();
 app.use(graph);
-app.use(selectionPlugin({enableHover: true, enableMarquee: true}));
-app.use(dragPlugin());
 
-// 注册节点类型
-const myNode = createNode((ctx, data) => {
-  const rect = Node.create('rect', {fill: data.color ?? '#4a90d9'});
-  rect.shape.from(0, 0, ctx.width, ctx.height);
-  ctx.group.add(rect);
-});
-graph.register('card', myNode);
+graph.register(
+  'card',
+  createNode<{id: string; x: number; y: number; width: number; height: number; title: string}>((ctx, data) => {
+    const bg = Node.create('round', {fill: '#1f2430', stroke: '#3a4152', strokeWidth: 1});
+    bg.shape.from(0, 0, ctx.width, ctx.height);
+    bg.shape.options(10);
+    ctx.group.add(bg);
 
-// 添加节点
-graph.add('card', {id: 'n1', x: 100, y: 100, width: 120, height: 50, color: '#e3fafc'});
-graph.add('card', {id: 'n2', x: 350, y: 200, width: 120, height: 50, color: '#fff3bf'});
+    const label = Node.create('text', {fill: '#e6e6e6', fontSize: 14, textAnchor: 'middle', dominantBaseline: 'middle'});
+    label.shape.from(data.title, ctx.width / 2, ctx.height / 2);
+    ctx.group.add(label);
+  }),
+);
 
-app.render();
-// → 节点可点击选中、框选、拖拽移动
-// → 默认 traits: draggable=true, selectable=true
+graph.add('card', {id: 'a', x: 80, y: 120, width: 180, height: 84, title: '开始'});
+graph.add('card', {id: 'b', x: 420, y: 120, width: 180, height: 84, title: '结束'});
 ```
 
-## 下一步
+图插件会自己建分组，先把第一帧里直接加进 `default` 层的两个节点清掉，免得上图出现两份：`app.getLayer('default')!.clear();`。
 
-- [核心概念与架构](./concepts) — 理解场景图、脏标记、渲染管线、设计思想和包层级
-- [插件指南](./plugins/) — Graph、Selection、Drag、Zoom 等插件用法
-- [API 参考](/api/engine) — 完整 API 文档
-- [Playground](/playground) — 在线体验
-- [Graph Editor](/graph-editor) — 完整图编辑器 Demo 与代码解析
+`graph.add()` 会为元素建一个 `Group`，把 `x` / `y` 写成它的 `translate`，再挂进隐藏的 `__graph_nodes__` 分组；边的分组是 `__graph_edges__`，永远在节点下方。渲染函数拿到的是 `ctx.group` 与元素数据，不需要关心自己挂在哪一层。
+
+`add()` 有三种会直接抛错的情况：类型没有注册、`id` 重复、元素数据缺少 `id`。边会自动把 `source` / `target` 记成依赖；节点更新时，依赖它的边会被要求重建。
+
+## 选中与拖拽
+
+```ts
+import {selectionPlugin} from 'rendx-selection-plugin';
+import {dragPlugin} from 'rendx-drag-plugin';
+import type {Graphics} from 'rendx-engine';
+
+const toElement = (target: Graphics) => {
+  let current: Graphics | null = target;
+  while (current && current.type !== 4) {
+    if (current.name && graph.has(current.name)) return current;
+    current = current.parent;
+  }
+  return null;
+};
+
+app.use(
+  selectionPlugin({
+    enableHover: true,
+    enableMarquee: true,
+    hitDelegate: toElement,
+  }),
+);
+app.use(dragPlugin({hitDelegate: toElement}));
+```
+
+这里必须给 `hitDelegate`。指针命中的是元素分组里的某个叶子节点（背景矩形或文字），而拖拽和选中都应该以整个元素为单位。两个插件都会先查 `interaction.queryTraits(target)`，图插件安装时注册了特征提供者：节点默认可拖、可选、可连，边默认不可拖、位置由两端派生。
+
+选择插件会申请一张 `selection` 层（`zIndex` 10），选框和悬停框都画在那里；拖拽插件不建层，只在移动时改位置。两者共用 `pointer-exclusive` 通道，拖拽开始时拿到锁，框选就不会同时启动。
+
+## 连线
+
+端口只是元素里的一个圆点，用 `data` 标注它是端口、在哪一侧；再用 `traits.connectable` 把它解析出来。
+
+```ts
+import {createEdge} from 'rendx-graph-plugin';
+import {connectPlugin} from 'rendx-connect-plugin';
+
+type CardData = {id: string; x: number; y: number; width: number; height: number; title: string};
+
+const cardWithPorts = createNode<CardData>({
+  render: (ctx, data) => {
+    // ...背景与标题同上
+    for (const side of ['left', 'right'] as const) {
+      const port = Node.create('circle', {fill: '#0f1117', stroke: '#6b7280', strokeWidth: 1.5});
+      port.shape.from(side === 'left' ? 0 : ctx.width, ctx.height / 2, 5);
+      port.data = {role: 'port', side};
+      ctx.group.add(port);
+    }
+  },
+  traits: {
+    connectable: group => group.children.filter(child => child.data?.role === 'port'),
+  },
+});
+
+graph.register('card', cardWithPorts);
+```
+
+`register()` 是覆盖式的：同名类型再注册会替换定义，已经创建的元素不会自动重绘，需要 `graph.get('a')?.update({})` 触发一次重建。
+
+边的渲染函数自己计算路径，`ctx.source` / `ctx.target` 是两端的元素实例。
+
+```ts
+graph.register(
+  'edge',
+  createEdge((ctx, data) => {
+    const from = ctx.source?.data as CardData | undefined;
+    const to = ctx.target?.data as CardData | undefined;
+    if (!from || !to) return;
+
+    const side = (data as {sourcePort?: {side?: string}}).sourcePort?.side ?? 'right';
+    const sx = from.x + (side === 'left' ? 0 : from.width!);
+    const sy = from.y + from.height! / 2;
+    const tx = to.x;
+    const ty = to.y + to.height! / 2;
+
+    const path = Node.create('path', {stroke: '#6b7280', strokeWidth: 2, fill: 'none'});
+    path.shape.from(`M ${sx} ${sy} C ${sx + 60} ${sy}, ${tx - 60} ${ty}, ${tx} ${ty}`);
+    ctx.group.add(path);
+  }),
+);
+
+app.use(connectPlugin({edgeType: 'edge'}));
+```
+
+连接完成时，若装了图插件且给了 `edgeType`，连线插件会调用 `graph.add(edgeType, data)`。默认 `data` 是 `{id: 'edge-xxxx', source, target}`，并把端口上的 `data` 原样带成 `sourcePort` / `targetPort`；要加自己的字段就用 `edgeFactory`。没装图插件或不给 `edgeType` 时，它改为直接创建一条 `line` 节点，并用 `syncConnections()` 跟随端点。
+
+重复的边会被跳过：`source` 与 `target` 相同的一对元素已经存在时，不再创建。
+
+## 撤销
+
+```ts
+import {historyPlugin} from 'rendx-history-plugin';
+
+const history = historyPlugin({maxSteps: 80});
+app.use(history);
+
+app.bus.on('drag:start', () => history.push());
+app.bus.on('connect:start', () => history.push());
+```
+
+`push()` 保存的是调用这一刻的场景，所以要在改动之前调用；图编辑器正是在 `drag:start` 和 `connect:start` 里各推一次。`undo()` 会把当前场景压进重做栈，再用快照恢复；`redo()` 反过来。两个方法都有返回值，`canUndo` / `canRedo` 可以直接用工具栏状态。
+
+恢复不是回退时间，而是按快照重建场景：所有层被清空重建，图插件删掉反序列化出的静态分组，再用注册表把元素重新 `add` 回来。因此 `register()` 必须早于任何一次 `restoreFromJSON()`，否则这些元素会被跳过并在控制台留下警告。
+
+## 到这里为止
+
+你现在有一块画布，节点能选中、能拖动、能从端口连线、能撤销。接下来取决于你要做的东西：
+
+- 想看这些结构在一次操作里的顺序，读[核心概念](./concepts)。
+- 想查签名与默认值，进 [API 参考](/api/engine)。
+- 想看八个插件同时在场时怎么接线，读[图编辑器](/graph-editor)。
+- 想先跑基准，看 10k 节点整帧与快照恢复的实测数字，读[性能基准](/benchmarks)。
