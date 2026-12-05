@@ -5,13 +5,27 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # 同一分支的新提交会取消上一次仍在跑的 PR 检查；main 上的运行保留，作为发布前的证据
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint-and-test:
+  verify:
+    name: Verify (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [18, 20]
+        # 工具链下限：tsup 9 / vitest 5 / changesets 3 都要求 Node 22.12+（Node 20 已 EOL）
+        # 22 = 仍受维护的旧 LTS，24 / 26 = 当前 LTS
+        node-version: [22, 24, 26]
 
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +40,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build packages
-        run: pnpm --filter './packages/**' build
+      - name: Build packages and apps
+        run: pnpm build
 
       - name: Lint
         run: pnpm lint
+
+      - name: Typecheck playground
+        run: pnpm --filter rendx-playground typecheck
 
       - name: Test
         run: pnpm test
