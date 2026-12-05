@@ -1,6 +1,6 @@
 import * as monaco from 'monaco-editor';
-import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
+import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
+import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
 import {demos} from './demos';
 
 // ── Monaco worker setup ──
@@ -13,12 +13,12 @@ self.MonacoEnvironment = {
   },
 };
 
-monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
+monaco.typescript.javascriptDefaults.setCompilerOptions({
   allowNonTsExtensions: true,
   checkJs: false,
-  target: monaco.languages.typescript.ScriptTarget.ESNext,
-  module: monaco.languages.typescript.ModuleKind.ESNext,
-  moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+  target: monaco.typescript.ScriptTarget.ESNext,
+  module: monaco.typescript.ModuleKind.ESNext,
+  moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
 });
 
 // ── DOM refs ──

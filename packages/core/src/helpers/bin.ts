@@ -70,7 +70,7 @@ export class Bin {
       return bin;
     });
 
-    let v = 0;
+    let v: number;
     if (isFinite(step)) {
       if (step > 0) {
         for (let i = 0; i < V.length; i += 1) {
@@ -78,7 +78,7 @@ export class Bin {
           if (x0 <= v && v <= x1) bins[Math.min(T.length, Math.floor((v - x0) / step))].push(data[i]);
         }
       } else if (step < 0) {
-        let j = 0;
+        let j: number;
         for (let i = 0; i < V.length; i += 1) {
           v = V[i];
           if (x0 <= v && v <= x1) {
