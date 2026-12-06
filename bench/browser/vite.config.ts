@@ -1,6 +1,7 @@
 import path from 'node:path';
 
-import {workspaceAliases} from '../../scripts/vite-aliases';
+// 扩展名不能省：native 配置加载器走 Node ESM，裸路径会 ERR_MODULE_NOT_FOUND
+import {workspaceAliases} from '../../scripts/vite-aliases.ts';
 
 /**
  * 浏览器性能页的独立构建。

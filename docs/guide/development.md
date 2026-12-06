@@ -52,6 +52,12 @@ packages/          21 个包，分层见「核心概念与架构」
 bench/             性能基准：*.bench.ts + NullRenderer
 ```
 
+## 构建配置
+
+`playground`、`bench/browser`、`.local/lab` 各有一份 `vite.config.ts`，alias 表共用 `scripts/vite-aliases.ts`：它一律指向 `packages/<name>/src/main.ts`，所以改完源码刷新页面就生效，不必先 `pnpm build`。
+
+共用文件必须带扩展名（`../scripts/vite-aliases.ts`）。Vite 正在把配置加载器从 `bundle` 换成 `native`（`--configLoader native`，计划在未来的大版本成为默认）：native 走 Node ESM，不做扩展名补全，裸路径会直接 `ERR_MODULE_NOT_FOUND`；`bundle` 加载器替你补，所以只有它会报那句「不支持 native」的提醒。同理配置里用 `import.meta.dirname` 而不是 `__dirname`，后者在 native 下不存在。三份配置都按 `--configLoader native` 验证过能构建。
+
 ## 文档站
 
 ```bash

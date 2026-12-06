@@ -2,7 +2,8 @@ import path from 'node:path';
 
 import {defineConfig} from 'vite';
 
-import {workspaceAliases} from '../scripts/vite-aliases';
+// 扩展名不能省：native 配置加载器走 Node ESM，裸路径会 ERR_MODULE_NOT_FOUND（只有 bundle 加载器替你补）
+import {workspaceAliases} from '../scripts/vite-aliases.ts';
 
 // Vite 正在把配置加载器切到 native，`__dirname` 在那套加载器里不可用，统一用 import.meta.dirname
 const root = import.meta.dirname;
