@@ -1,13 +1,14 @@
 // 数据集长度变化：同一份数据、同一组过渡参数，三块面板只差 reflow / exitOnReflow
-//   A 冻结：域一变几何当场重排，离场的柱子留在旧位置淡出
-//   B 跟随：几何从旧标度插到新标度，离场的仍在旧位置淡出
-//   C 摘除：几何照样当场重排，但离场的柱子直接摘掉，不留幽灵柱
+//   A 冻结：显式关掉重排补间，域一变柱子与轴一起瞬移
+//   B 跟随（默认）：柱子从旧槽位滑到新槽位，轴与网格用同一套混合标度跟着走
+//   C 摘除：重排照样补间，但离场的柱子直接摘掉，不留幽灵柱
 // 长度一变，band 的带宽和 y 的上界都会变——这正是「重排」与「值变化」叠在一起的地方
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
 
-const PANEL = {width: 190, height: 300};
-const PLOT = {x: 16, y: 42, width: 158, height: 206};
+const PANEL = {width: 200, height: 300};
+// 左边留 34 给 y 轴（刻度线 + 间距 + 三位数标签），下边留 30 给轴与说明
+const PLOT = {x: 34, y: 26, width: 152, height: 212};
 
 const FEW = [42, 68, 35, 88];
 const MANY = [42, 68, 35, 88, 54, 72, 61, 120];
@@ -15,9 +16,9 @@ const MANY = [42, 68, 35, 88, 54, 72, 61, 120];
 const rowsOf = values => values.map((v, i) => ({id: String.fromCharCode(65 + i), v}));
 
 const MODES = [
-  {title: 'A 冻结', caption: '重排瞬移 · 淡出', reflow: 'freeze', exitOnReflow: 'fade'},
-  {title: 'B 跟随', caption: '重排补间 · 淡出', reflow: 'follow', exitOnReflow: 'fade'},
-  {title: 'C 摘除', caption: '重排瞬移 · 摘除', reflow: 'freeze', exitOnReflow: 'remove'},
+  {title: 'A 冻结', caption: '显式 freeze · 轴一起瞬移', reflow: 'freeze'},
+  {title: 'B 跟随', caption: '默认 follow · 轴一起滑', reflow: undefined},
+  {title: 'C 摘除', caption: '默认 follow · 旧柱直接摘', reflow: undefined, exitOnReflow: 'remove'},
 ];
 
 // 三块面板各是一个 App：节点、层、帧循环都独立，互不干扰
@@ -37,14 +38,8 @@ const views = MODES.map(mode => {
     return node;
   };
 
-  text(mode.title, PANEL.width / 2, 16, 12, '#1f2937');
-  text(mode.caption, PANEL.width / 2, PANEL.height - 14, 10, '#8a94a6');
-
-  const frame = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
-  frame.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
-  app.scene.add(frame);
-
-  const count = text(`n = ${FEW.length}`, PLOT.x + PLOT.width / 2, PLOT.y - 14, 10, '#98a2b3');
+  text(mode.title, PANEL.width / 2, 13, 12, '#1f2937');
+  text(mode.caption, PANEL.width / 2, PANEL.height - 10, 10, '#8a94a6');
 
   const chart = chartPlugin({
     data: rowsOf(FEW),
@@ -55,17 +50,24 @@ const views = MODES.map(mode => {
       y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [PLOT.height, 0]})},
     },
     coord: cartesian(PLOT),
+    // 轴与网格读的是同一套标度：柱子滑动时它们必须一起走，否则刻度与柱高对不上
+    guides: [
+      {type: 'grid', axis: 'y', tick: {interval: 20}},
+      {type: 'axis', axis: 'y', size: 26, tick: {interval: 20}},
+    ],
     transition: {
       enter: {duration: 300, easing: 'outCubic'},
       exit: {duration: 300, easing: 'inCubic'},
       update: {duration: 600, easing: 'inOutCubic'},
       reflow: mode.reflow,
-      exitOnReflow: mode.exitOnReflow,
+      exitOnReflow: mode.exitOnReflow ?? 'fade',
     },
   });
   app.use(chart);
   app.render();
 
+  // 计数放右上角：放中间会和标题撞在一起
+  const count = text(`n = ${FEW.length}`, PANEL.width - 24, 13, 10, '#98a2b3');
   return {app, chart, count};
 });
 
@@ -85,7 +87,7 @@ views[0].app.onFrame(time => {
   const values = SCENES[next];
   next += 1;
   for (const view of views) {
-    view.count.shape.from(`n = ${values.length}`, PLOT.x + PLOT.width / 2, PLOT.y - 14);
+    view.count.shape.from(`n = ${values.length}`, PANEL.width - 24, 13);
     view.count.setDirty(true);
     view.chart.setData(rowsOf(values)).render();
   }

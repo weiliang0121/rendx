@@ -82,6 +82,13 @@ export interface GuideContext {
  * 加 plot 原点、换算成屏幕这件事归 coord 管，guide 不重复一遍。
  */
 export interface GuideTick {
+  /**
+   * 这条刻度在**完整刻度表**里的下标（过滤之前）。
+   *
+   * 节点 id 用它，不用过滤后数组的下标：否则一条刻度越出轴长被丢掉时，
+   * 后面所有 id 会整体前移，按 id 复用节点就会张冠李戴。
+   */
+  readonly index: number;
   readonly value: unknown;
   readonly position: number;
   readonly label: string;

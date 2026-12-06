@@ -57,7 +57,7 @@ function nodeOf(chart: ReturnType<typeof makeChart>['chart'], key: string): Node
 const rectOf = (node: Node): RectShape => node.shape as RectShape;
 
 describe('chart-plugin / 重排（标度变了）', () => {
-  it('默认 freeze：域一变几何当场跳，没有待推进的帧', () => {
+  it('freeze：域一变几何当场跳，没有待推进的帧', () => {
     const {app, chart} = makeChart(rows(['a', 'b']), {transition: {update: {duration: 100}, reflow: 'freeze'}});
     const node = nodeOf(chart, 'a');
     expect(rectOf(node).width).toBeCloseTo(50, 6);

@@ -103,6 +103,23 @@ export interface MarkSpec<T = Record<string, unknown>> {
 }
 
 /**
+ * 一次重排过渡：把每个节点的映射从 `from` 标度插到 `to` 标度。
+ *
+ * marks 与 guides 共用同一份记录、同一个进度——否则柱子在滑、轴已经落到新位置，
+ * 那几帧里刻度与柱高对不上，一张正在动的图会让人读错数。记录挂在子层上而不是每个节点上：
+ * 同一子层的所有节点必然在同一帧开始、同一帧结束。
+ */
+interface LayoutTransition {
+  readonly from: Record<string, Scale>;
+  readonly to: Record<string, Scale>;
+  /** 起始帧时间戳；`-1` 表示这一轮还没跑过帧，此时进度按 0 算（画旧布局） */
+  start: number;
+  readonly duration: number;
+  /** 已经套过缓动，与 mark 用的是同一个 */
+  readonly ease: (t: number) => number;
+}
+
+/**
  * 一个 mark 子层的运行态。
  *
  * `rows` 与 `series` 两侧互斥，由 `kind` 记录当前用的是哪一侧；切类型时先按旧侧自己的
@@ -126,6 +143,8 @@ interface MarkChild<T> {
   readonly values: Map<Key, Record<string, unknown>>;
   /** 上一次 render 用的标度：重排插值从这里出发 */
   lastScales: Record<string, Scale> | null;
+  /** 这一轮的重排过渡；`null` 表示几何不用插（标度没变，或没开时长，或写了 `freeze`） */
+  layout: LayoutTransition | null;
   /** 上一次 render 的标度指纹；空串表示还没画过 */
   lastSignature: string;
   /** 这一帧的标度与上一次不同（域 / 带宽 / 区间变了） */
@@ -185,11 +204,14 @@ export interface ChartTransitionOptions {
   /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
   readonly stagger?: number;
   /**
-   * 标度变了（域 / 带宽 / 区间）导致几何要重排时怎么办，默认 `'freeze'`：直接跳到新布局。
+   * 标度变了（域 / 带宽 / 区间）导致几何要重排时怎么办，默认 `'follow'`。
    *
    * `'follow'` 把每个节点的**映射**从旧标度插到新标度，时长取 `update.duration`：
    * 柱子在移动、变宽变窄的同时继续画着自己的值。插的仍是标度不是几何，mark 每帧重算，
-   * 所以柱宽、基线、堆叠、缺值判定一起走；`update.duration` 为 0 时它什么也不做。
+   * 所以柱宽、基线、堆叠、缺值判定一起走。**轴、网格、图例一并跟**：它们是「标度 + plot」
+   * 的纯函数，用同一份混合标度重算，所以中途那几帧里刻度与柱高是对得上的。
+   *
+   * `'freeze'` 是显式关掉这件事：直接跳到新布局。`update.duration` 为 0 时两者等价。
    */
   readonly reflow?: 'freeze' | 'follow';
   /**
@@ -246,6 +268,22 @@ interface UpdateTween<T> {
   start: number;
   readonly duration: number;
   readonly ease: (t: number) => number;
+}
+
+/** 一个 guide 节点的进出过渡：只动 opacity，节点仍留在原来的层上 */
+interface GuideFade {
+  readonly node: Node;
+  readonly restore: {had: boolean; value: unknown};
+  /** 首帧用帧时间戳确定；-1 表示还没开始 */
+  start: number;
+  readonly duration: number;
+  readonly from: number;
+  readonly to: number;
+  /** 当前写到节点上的值：`#applyGuide` 会整份换掉属性，之后要把它补回去 */
+  value: number;
+  readonly ease: (t: number) => number;
+  /** 淡完就摘下来销毁（退场） */
+  readonly dispose: boolean;
 }
 
 export interface ChartPluginOptions<T = Record<string, unknown>> {
@@ -326,10 +364,18 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #marksLayer: Layer | null = null;
   #guideLayers: Partial<Record<GuideLayerName, Layer | null>> = {};
   /** guide 节点按 id 复用：中途插一条 guide 不会让后面全部重建 */
-  #guideNodes = new Map<string, {node: Node; layer: Layer; kind: GuideGeometry['kind']}>();
+  #guideNodes = new Map<string, {node: Node; layer: Layer; kind: GuideGeometry['kind']; leaving: boolean}>();
+  /** guide 节点的进出过渡：与 marks 分开记，`#fades` 那套需要子层与 key 参与 */
+  #guideFades = new Map<Node, GuideFade>();
   /** 上一次 render 里 guide 写明了、图上却不存在的子层 id；只报告，不改画法 */
   #guideChildMisses = new Set<string>();
   #guides: readonly GuideSpec[] = [];
+  /** 最近一帧的时钟；`-1` 表示这一轮还没跑过帧（起步帧按旧布局画） */
+  #now = -1;
+  /** 图级标度的重排：guide 里不写 `child` 的轴与网格跟着它走 */
+  #graphLayout: LayoutTransition | null = null;
+  /** 上一次 render 的图级标度，用来判断这一轮要不要重排 */
+  #lastGraphScales: Record<string, Scale> | null = null;
   #registry = new Map<string, AnyMarkDefinition<T>>();
   /**
    * 组合里的子层。每个子层有自己的 join、节点表与池。
@@ -590,6 +636,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this.#fades.size;
   }
 
+  /** 重排过渡是否还在跑：与淡入淡出分开计，`follow` 期间为 true */
+  get reflowing(): boolean {
+    return this.#graphLayout !== null || this.#children.some(child => child.layout !== null);
+  }
+
   /** 当前存活的节点：key → 节点（含池里待命的），用于命中后的反查 */
   get nodes(): ReadonlyMap<Key, Node> {
     return this.nodesOf();
@@ -708,15 +759,23 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 窗口与行顺序属于整张图，不属于子层：所有 mark 看同一段数据
     const visible = this.#visibleKeys(this.#resolve().scales);
 
+    // 图级标度也记一份重排：guide 里不写 `child` 的轴与网格要跟着它走
+    this.#graphLayout = this.#layoutFor(this.#lastGraphScales, this.#resolve().scales);
+
     // 顺序即 z 序：按声明顺序画，晚进的节点也插回自己那一段（见 #insertPoint）
     this.#children.forEach((child, order) => {
       const def = this.#registry.get(child.type);
       if (!def) return;
       const resolved = this.#resolveOf(child);
+      // 重排记录按子层算一次：marks 与读这个子层的 guides 共用它，进度自然一致
+      child.layout = this.#layoutFor(child.lastScales, resolved.scales);
       const ctx: MarkContext = {coord, scales: resolved.scales, encoding: this.#encodingOf(child), baselines: resolved.baselines};
       if (def.series) this.#renderSeries(layer, child, order, def as SeriesMarkDefinition<T>, ctx, visible);
       else this.#renderRows(layer, child, order, def as MarkDefinition<T>, ctx, visible);
     });
+
+    // 这一轮的标度到这里才算落账：下一轮拿它当重排的起点
+    this.#lastGraphScales = this.#resolve().scales;
 
     // guides 依赖标度与 plot：marks 算完再来一遍，刻度位置和柱子必然是同一套映射
     this.#renderGuides();
@@ -761,6 +820,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 同一个子层只解析一次：双轴图的左轴与网格往往指向同一个子层，没必要各算一份。
    * 子层不存在时返回 `undefined`（而不是图级标度）——`guideScales` 拿到后会产出空表，
    * 那条轴就不画，同时被记进 `guideChildMisses`。
+   * 子层正在重排时给出它的混合标度：右轴与它那条线用的是同一个映射。
    */
   #guideScalesFor() {
     const cache = new Map<string, Readonly<Record<string, Scale>>>();
@@ -772,10 +832,23 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         this.#guideChildMisses.add(child);
         return undefined;
       }
-      const scales = this.#resolveOf(found).scales;
+      const layout = found.layout;
+      const scales = layout ? lerpScales(layout.from, layout.to, this.#layoutProgress(layout)) : this.#resolveOf(found).scales;
       cache.set(child, scales);
       return scales;
     };
+  }
+
+  /**
+   * guide 读的图级标度。
+   *
+   * 重排进行中返回「旧 → 新」的混合标度：不写 `child` 的轴、网格于是和柱子用同一套映射，
+   * 那几帧里刻度位置与柱高始终对得上。
+   */
+  #guideGraphScales(): Readonly<Record<string, Scale>> {
+    const layout = this.#graphLayout;
+    if (!layout) return this.#resolve().scales;
+    return lerpScales(layout.from, layout.to, this.#layoutProgress(layout));
   }
 
   /** 按当前标度重算 guides；节点按 id 复用，消失的才销毁 */
@@ -784,7 +857,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (!coord) return;
 
     this.#guideChildMisses.clear();
-    const wanted = this.#guides.length === 0 ? [] : buildGuides(this.#guides, {coord, plot: coord.plot, scales: this.#resolve().scales, scalesFor: this.#guideScalesFor(), dpr: defaultDpr()});
+    const wanted = this.#guides.length === 0 ? [] : buildGuides(this.#guides, {coord, plot: coord.plot, scales: this.#guideGraphScales(), scalesFor: this.#guideScalesFor(), dpr: defaultDpr()});
     const seen = new Set<string>();
 
     for (const spec of wanted) {
@@ -794,7 +867,17 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
       const existing = this.#guideNodes.get(spec.id);
       if (existing && existing.layer === layer && existing.kind === spec.geometry.kind) {
+        // 淡出还没画完、同一个 id 又要回来了：复用原节点，从当前不透明度接着淡入
+        const reviving = existing.leaving;
+        const opacity = reviving ? this.#opacityOf(existing.node) : 1;
+        existing.leaving = false;
+        if (reviving) {
+          // 取消退场：没配 enter 时节点直接回到全不透明，不会卡在半透明上
+          this.#cancelGuideFade(existing.node);
+          existing.node.setPointerEvents(true);
+        }
         this.#applyGuide(existing.node, spec);
+        if (reviving && (this.#transition?.enter?.duration ?? 0) > 0) this.#startGuideFade(existing.node, 'enter', opacity);
         continue;
       }
       if (existing) this.#dropGuide(spec.id);
@@ -802,11 +885,22 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const node = Node.create(spec.geometry.kind, spec.attrs);
       node.setName(spec.id);
       layer.add(node);
-      this.#guideNodes.set(spec.id, {node, layer, kind: spec.geometry.kind});
+      this.#guideNodes.set(spec.id, {node, layer, kind: spec.geometry.kind, leaving: false});
       this.#applyGuide(node, spec);
+      this.#startGuideFade(node, 'enter');
     }
 
-    for (const id of [...this.#guideNodes.keys()]) if (!seen.has(id)) this.#dropGuide(id);
+    // 不再需要的节点：配了 exit 就先淡出，淡完再摘；没配就是当场摘
+    const exitDuration = this.#transition?.exit?.duration ?? 0;
+    for (const [id, entry] of [...this.#guideNodes]) {
+      if (seen.has(id) || entry.leaving) continue;
+      if (exitDuration <= 0) {
+        this.#dropGuide(id);
+        continue;
+      }
+      entry.leaving = true;
+      this.#startGuideFade(entry.node, 'exit');
+    }
   }
 
   /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
@@ -833,6 +927,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         node.rotate((rotate * Math.PI) / 180);
       }
     }
+    // `attrs.from` 是整份替换，淡入淡出中的 guide 要把当前不透明度补回去
+    const fade = this.#guideFades.get(node);
+    if (fade) node.attrs.set('opacity', fade.value);
     // `RectShape.from` 不标脏，几何变了必须自己刷一次
     node.setDirty(true);
   }
@@ -840,9 +937,81 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #dropGuide(id: string) {
     const entry = this.#guideNodes.get(id);
     if (!entry) return;
+    this.#guideFades.delete(entry.node);
     if (entry.node.parent === entry.layer) entry.layer.remove(entry.node);
     entry.node.dispose();
     this.#guideNodes.delete(id);
+  }
+
+  /**
+   * 起一条 guide 节点的进入 / 退出过渡。
+   *
+   * 辅助元素不是数据，但它出现的时机和柱子进场就是同一件事：新区间多出来的刻度线、
+   * 图例里多出来的条目，要跟对应的柱子一起淡进来，而不是硬闪一下。
+   * 只动 opacity，时长与缓动直接复用 `transition.enter` / `transition.exit`。
+   */
+  #startGuideFade(node: Node, phase: 'enter' | 'exit', fromOverride?: number) {
+    const step = phase === 'enter' ? this.#transition?.enter : this.#transition?.exit;
+    const duration = step?.duration ?? 0;
+    const prev = this.#guideFades.get(node);
+    const restore = prev?.restore ?? this.#snapshotOpacity(node);
+    if (prev) this.#guideFades.delete(node);
+
+    if (duration <= 0) {
+      this.#restoreOpacity(node, restore);
+      return;
+    }
+
+    const from = fromOverride ?? (phase === 'enter' ? (step?.from ?? 0) : this.#opacityOf(node));
+    const to = phase === 'enter' ? 1 : (step?.to ?? 0);
+    this.#guideFades.set(node, {
+      node,
+      restore,
+      start: -1,
+      duration,
+      from,
+      to,
+      value: from,
+      ease: easeMap[step?.easing ?? 'linear'] ?? easeMap.linear,
+      dispose: phase === 'exit',
+    });
+    this.#writeOpacity(node, from);
+    // 淡出中的辅助元素不该再被点中
+    if (phase === 'exit') node.setPointerEvents(false);
+  }
+
+  /** 取消节点上挂着的 guide 过渡（不销毁节点） */
+  #cancelGuideFade(node: Node) {
+    const fade = this.#guideFades.get(node);
+    if (!fade) return;
+    this.#guideFades.delete(node);
+    if (fade.dispose) this.#restoreOpacity(node, fade.restore);
+  }
+
+  /** 逐帧推进 guide 的进入 / 退出；返回是否还有在跑的 */
+  #stepGuideFades(time: number): boolean {
+    if (this.#guideFades.size === 0) return false;
+
+    const done: GuideFade[] = [];
+    for (const fade of this.#guideFades.values()) {
+      if (fade.start < 0) fade.start = time;
+      const raw = fade.duration > 0 ? (time - fade.start) / fade.duration : 1;
+      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+      fade.value = fade.from + (fade.to - fade.from) * fade.ease(t);
+      this.#writeOpacity(fade.node, fade.value);
+      if (t >= 1) done.push(fade);
+    }
+
+    for (const fade of done) {
+      if (this.#guideFades.get(fade.node) !== fade) continue;
+      this.#guideFades.delete(fade.node);
+      this.#restoreOpacity(fade.node, fade.restore);
+      if (!fade.dispose) continue;
+      // 淡完才摘：这几帧里它仍然挂在层上，只是透明
+      for (const [id, entry] of [...this.#guideNodes]) if (entry.node === fade.node) this.#dropGuide(id);
+    }
+
+    return this.#guideFades.size > 0;
   }
 
   /**
@@ -1144,10 +1313,59 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 返回 `true` 表示还有过渡在跑，rAF 链继续——即使这一帧一个属性都没变。
    */
   #step = (time: number): boolean => {
+    this.#now = time;
     const fading = this.#stepFades(time);
     const updating = this.#stepUpdates(time);
-    return fading || updating;
+    const reflowing = this.#stepLayout(time);
+    const guideFading = this.#stepGuideFades(time);
+    return fading || updating || reflowing || guideFading;
   };
+
+  /**
+   * 推进重排：marks 已经在 `#stepUpdates` 里按混合标度重画过了，这里补上 guides。
+   *
+   * 每帧重算一次 guide 不是图省事：轴、网格、图例都是「标度 + plot」的纯函数，
+   * 不跟着重算的话，柱子在滑、刻度已经落在新位置，中途那几帧的刻度与柱高就对不上。
+   * 节点按 id 复用，所以重算的代价只是刻度那几个节点的一次属性写入。
+   */
+  #stepLayout(time: number): boolean {
+    const graph = this.#graphLayout;
+    let any = graph !== null;
+    let active = false;
+    if (graph) {
+      if (graph.start < 0) graph.start = time;
+      if (this.#layoutProgress(graph) < 1) active = true;
+    }
+    for (const child of this.#children) {
+      const layout = child.layout;
+      if (!layout) continue;
+      any = true;
+      if (layout.start < 0) layout.start = time;
+      if (this.#layoutProgress(layout) < 1) active = true;
+    }
+    if (!any) return false;
+
+    // 收尾那一帧也算一次：t = 1 的混合标度就是新标度，与「新数据直接渲染」逐值相等
+    this.#renderGuides();
+    if (!active) {
+      this.#graphLayout = null;
+      for (const child of this.#children) child.layout = null;
+    }
+    return active;
+  }
+
+  /**
+   * 重排进度（已经过缓动）。
+   *
+   * 还没跑过帧（`start < 0`）时一律返回 0：起步帧必须是上一帧的画面，
+   * 否则第一帧先跳到新布局再插回旧位置，看起来像闪了一下。
+   */
+  #layoutProgress(layout: LayoutTransition): number {
+    if (layout.start < 0 || this.#now < 0) return 0;
+    const raw = layout.duration > 0 ? (this.#now - layout.start) / layout.duration : 1;
+    const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+    return layout.ease(t);
+  }
 
   /** 推进淡入淡出；返回是否还有在跑的 */
   #stepFades(time: number): boolean {
@@ -1218,6 +1436,22 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /**
+   * 这一轮要不要把映射插起来。
+   *
+   * 判据是标度指纹（域 / 区间 / 带宽），不是数据长度：值顶开域同样算重排，
+   * 而只改颜色、只换标签不该触发任何东西。
+   * `reflow` 缺省就是 `'follow'`——长度一变柱子跟着滑动是默认行为，想瞬移才写 `'freeze'`。
+   */
+  #layoutFor(prev: Record<string, Scale> | null, next: Record<string, Scale>): LayoutTransition | null {
+    const step = this.#transition?.update;
+    const duration = step?.duration ?? 0;
+    if (duration <= 0 || !prev) return null;
+    if ((this.#transition?.reflow ?? 'follow') !== 'follow') return null;
+    if (scaleSignature(prev) === scaleSignature(next)) return null;
+    return {from: prev, to: next, start: -1, duration, ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear};
+  }
+
+  /**
    * 记下这一帧的标度指纹，并判断「几何要不要重排」。
    *
    * 只置标志，不落账：指纹要等整轮画完才写成「上一次」，
@@ -1248,8 +1482,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     const step = this.#transition?.update;
     const duration = step?.duration ?? 0;
-    // 标度变了但值没变，几何照样会跳：`follow` 用同一段时长把映射从旧标度插到新标度
-    const layout = duration > 0 && this.#transition?.reflow === 'follow' && child.layoutChanged && child.lastScales ? {from: child.lastScales, to: ctx.scales} : null;
+    // 标度变了但值没变，几何照样会跳：`follow` 用同一段时长把映射从旧标度插到新标度。
+    // 这条记录在 `render()` 里按子层算过一次，guide 读的是同一份，所以这里只取结果
+    const layout = duration > 0 ? child.layout : null;
     if (duration <= 0) return {values: target, ctx};
 
     const fields: string[] = [];
@@ -1416,6 +1651,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       exiting: new Map(),
       values: new Map(),
       lastScales: null,
+      layout: null,
       lastSignature: '',
       layoutChanged: false,
       nodeDef: null,
@@ -1440,6 +1676,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#children = [];
     this.#fades.clear();
     this.#updateTweens.clear();
+    this.#guideFades.clear();
+    this.#graphLayout = null;
+    this.#lastGraphScales = null;
+    this.#now = -1;
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();

@@ -82,6 +82,9 @@ function clampTicks(values: readonly unknown[], max: number): unknown[] {
   return out;
 }
 
+/** 判「在不在轴长内」的容差：域端点常常落在 0 / extent 上，浮点会让它差一点 */
+const EDGE_EPSILON = 1e-6;
+
 function tickValues(scale: Scale, extent: number, options: TickOptions): readonly unknown[] {
   if (options.values) return options.values;
   // 类别标度：一个 key 一个刻度，数量就是类别数，没有任何推断空间
@@ -95,7 +98,12 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
  * 由标度生成刻度：值、plot 内位置、文本。
  *
  * 位置一律来自 `scale.map`，所以刻度和柱子永远对得上——不存在“轴另算一套”的可能。
- * `map` 给出非有限值的刻度会被丢掉：它画不出来，也点不中。
+ * 两类刻度会被丢掉：`map` 给出非有限值的（画不出来也点不中），
+ * 以及落在轴长之外的（它在轴带外面悬着，轴线上根本没有这一段）。
+ *
+ * 第二条在重排过渡里同时是「刻度什么时候出现」的判据：新域多出来的刻度是从轴外
+ * 滑进来的，跨进轴长的那一帧才第一次产出节点，于是它和柱子走同一套 enter 淡入。
+ * 下标用的是过滤**之前**的位置，所以越界不会让别的刻度改名。
  */
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
   const format = options.format ?? defaultTickLabel;
@@ -107,7 +115,8 @@ export function guideTicks(scale: Scale, extent: number, options: TickOptions = 
     const value = values[i];
     const position = scale.map(value);
     if (!Number.isFinite(position)) continue;
-    out.push({value, position, label: format(value, i)});
+    if (position < -EDGE_EPSILON || position > extent + EDGE_EPSILON) continue;
+    out.push({index: i, value, position, label: format(value, i)});
   }
   return out;
 }

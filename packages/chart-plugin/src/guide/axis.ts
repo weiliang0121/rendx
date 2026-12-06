@@ -143,11 +143,11 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     const baseline = options.label?.baseline ?? (flipped ? 'auto' : 'hanging');
     const rotate = options.label?.rotate ?? 0;
 
-    ticks.forEach((tick: GuideTick, i: number) => {
+    ticks.forEach((tick: GuideTick) => {
       const [tx] = at(tick.position, edge);
       if (tickLength > 0 && !options.tickLine?.hidden) {
         out.push({
-          id: `${prefix}:tick:${i}`,
+          id: `${prefix}:tick:${tick.index}`,
           layer: 'guides',
           attrs: {stroke: tickColor, lineWidth: 1},
           geometry: {kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength},
@@ -155,7 +155,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       }
       if (!options.label?.hidden) {
         out.push({
-          id: `${prefix}:label:${i}`,
+          id: `${prefix}:label:${tick.index}`,
           layer: 'labels',
           attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
           geometry: {kind: 'text', text: tick.label, x: tx, y: axisY + dir * (tickLength + labelOffset), rotate},
@@ -195,11 +195,11 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
   const baseline = options.label?.baseline ?? 'middle';
   const rotate = options.label?.rotate ?? 0;
 
-  ticks.forEach((tick: GuideTick, i: number) => {
+  ticks.forEach((tick: GuideTick) => {
     const [, ty] = at(edge, tick.position);
     if (tickLength > 0 && !options.tickLine?.hidden) {
       out.push({
-        id: `${prefix}:tick:${i}`,
+        id: `${prefix}:tick:${tick.index}`,
         layer: 'guides',
         attrs: {stroke: tickColor, lineWidth: 1},
         geometry: {kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty},
@@ -207,7 +207,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     }
     if (!options.label?.hidden) {
       out.push({
-        id: `${prefix}:label:${i}`,
+        id: `${prefix}:label:${tick.index}`,
         layer: 'labels',
         attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
         geometry: {kind: 'text', text: tick.label, x: axisX + dir * (tickLength + labelOffset), y: ty, rotate},

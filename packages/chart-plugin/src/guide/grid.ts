@@ -42,12 +42,12 @@ export function buildGrid(options: GridGuideOptions, ctx: GuideContext, prefix: 
   const [x0, y0] = coord.map(0, 0);
   const [x1, y1] = coord.map(plot.width, plot.height);
 
-  return ticks.map((tick, i) => {
+  return ticks.map(tick => {
     if (axis === 'y') {
       const [, ty] = coord.map(0, tick.position);
-      return {id: `${prefix}:line:${i}`, layer: 'grid', attrs, geometry: {kind: 'line', x1: x0, y1: ty, x2: x1, y2: ty}};
+      return {id: `${prefix}:line:${tick.index}`, layer: 'grid', attrs, geometry: {kind: 'line', x1: x0, y1: ty, x2: x1, y2: ty}};
     }
     const [tx] = coord.map(tick.position, 0);
-    return {id: `${prefix}:line:${i}`, layer: 'grid', attrs, geometry: {kind: 'line', x1: tx, y1: y0, x2: tx, y2: y1}};
+    return {id: `${prefix}:line:${tick.index}`, layer: 'grid', attrs, geometry: {kind: 'line', x1: tx, y1: y0, x2: tx, y2: y1}};
   });
 }
