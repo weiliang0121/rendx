@@ -2,9 +2,10 @@ import {beforeEach, describe, expect, it} from 'vitest';
 
 import {App} from 'rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, identityScale, linearScale, logScale, pointScale, scaleResolution, timeScale} from '../src/main';
+import {bandScale, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, identityScale, linearScale, logScale, pointScale, scaleResolution, timeScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
+import type {Layer} from 'rendx-engine';
 import type {ChartPluginOptions, Scale} from '../src/main';
 
 beforeEach(() => {
@@ -27,6 +28,7 @@ describe('scaleResolution / 类别标度', () => {
     expect(res.slots).toBe(601);
     expect(res.expressible).toBe(true);
     expect(res.visible).toBe(true);
+    expect(res.level).toBe('ok');
     expect(res.reasons).toEqual([]);
   });
 
@@ -38,6 +40,7 @@ describe('scaleResolution / 类别标度', () => {
     expect(res.slots).toBe(601);
     expect(res.expressible).toBe(false);
     expect(res.visible).toBe(false);
+    expect(res.level).toBe('warn');
     expect(res.reasons).toEqual(['类别数 2000 超过像素槽位 601', '类别间距 0.3 设备像素，不足 1', '带宽 0.3 设备像素，柱体会淡到看不出']);
   });
 
@@ -62,6 +65,7 @@ describe('scaleResolution / 类别标度', () => {
     const res = scaleResolution(bandScale({domain: keys(12), range: [0, 600]}), {dpr: 1, minPx: 60});
 
     expect(res.expressible).toBe(false);
+    expect(res.level).toBe('warn');
     expect(res.reasons).toContain('类别间距 50 设备像素，不足 60');
   });
 
@@ -170,19 +174,22 @@ describe('scaleResolution / 连续标度', () => {
     const res = scaleResolution(linearScale({domain: [0, 100], range: [50, 50]}), {dpr: 1});
 
     expect(res.expressible).toBe(false);
+    expect(res.level).toBe('warn');
     expect(res.reasons).toContain('值域宽度为 0，整条轴退化成一个点');
   });
 });
 
 describe('scaleResolution / identity 与自建标度', () => {
-  it('identity：值即像素，槽位数无意义', () => {
+  it('identity：值即像素，槽位数无意义，没有异议', () => {
     const res = scaleResolution(identityScale(), {dpr: 1});
 
     expect(res.kind).toBe('identity');
     expect(res.domainPerPx).toBe(1);
     expect(Number.isNaN(res.slots)).toBe(true);
     expect(res.expressible).toBe(true);
-    expect(res.reasons).toEqual(['值即像素：域与像素同单位，1 CSS px 恒等于 1 个域单位']);
+    // “值即像素”是语义说明，不是问题，所以不进 reasons，也不该把级别抬成 warn
+    expect(res.level).toBe('ok');
+    expect(res.reasons).toEqual([]);
   });
 
   it('没填 kind 的标度按结构推断，不抛错', () => {
@@ -227,8 +234,10 @@ describe('chart.resolution', () => {
     const tight = chartOf(200).resolution({dpr: 1});
 
     expect(wide.x.expressible).toBe(true);
+    expect(wide.x.level).toBe('ok');
     expect(wide.y.kind).toBe('continuous');
     expect(tight.x.expressible).toBe(false);
+    expect(tight.x.level).toBe('warn');
     expect(tight.x.reasons.length).toBeGreaterThan(0);
   });
 
@@ -239,5 +248,64 @@ describe('chart.resolution', () => {
     chart.resolution({dpr: 1});
 
     expect([...chart.scales.x.domain]).toEqual(before);
+  });
+});
+
+describe('可表达性只是警告：强行绘制仍然成立', () => {
+  interface Row {
+    m: string;
+    v: number;
+  }
+
+  /** 100px 的 plot：类别过密时判定为 warn，但画不画由调用方决定 */
+  function forcedChart(count: number) {
+    const data: Row[] = Array.from({length: count}, (_, i) => ({m: `m${i}`, v: (i % 10) + 1}));
+    const app = new App({width: 200, height: 200});
+    const chart = chartPlugin<Row>({
+      data,
+      key: row => row.m,
+      channels: {
+        x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
+        y: {field: 'v', baseline: 0, scale: () => linearScale({domain: [0, 10], range: [100, 0]})},
+      },
+      coord: cartesian({x: 0, y: 0, width: 100, height: 100}),
+    });
+    app.use(chart);
+    return {app, chart};
+  }
+
+  it('100px 里 400 个类别：判定 warn，但节点一个不少、也都可见', () => {
+    const {app, chart} = forcedChart(400);
+    const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
+    const res = chart.resolution({dpr: 1}).x;
+
+    expect(res.level).toBe('warn');
+    expect(res.expressible).toBe(false);
+    expect(res.visible).toBe(false);
+    // 框架不因为 warn 少画：400 根柱全部建出并保持可见
+    expect(layer.getQueue().length).toBe(400);
+    expect(layer.getQueue().every(node => node.visible)).toBe(true);
+  });
+
+  it('亚像素间距下每个 key 仍能精确寻址', () => {
+    const {chart} = forcedChart(400);
+
+    for (const i of [0, 7, 123, 399]) {
+      const key = `m${i}`;
+      expect(chart.scales.x.invert(chart.scales.x.map(key))).toBe(key);
+    }
+  });
+
+  it('判定不抛错、不改标度、不弄脏图层', () => {
+    const {app, chart} = forcedChart(400);
+    const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
+    const domain = [...chart.scales.x.domain];
+    const dirty = layer.dirty;
+
+    const res = chart.resolution({dpr: 1});
+
+    expect(res.x.level).toBe('warn');
+    expect([...chart.scales.x.domain]).toEqual(domain);
+    expect(layer.dirty).toBe(dirty);
   });
 });

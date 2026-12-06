@@ -292,7 +292,8 @@ const probe7 = scaleResolution(bandScale({domain: Array.from({length: 12}, (_, i
 const hit7 = chart7.scales.x.invert(chart7.scales.x.map(123));
 
 stats.push('');
-stats.push(`2000 类 / ${plot7.width}px：step ${res7.stepDevicePx.toFixed(2)} 设备像素，expressible=${res7.expressible}，visible=${res7.visible} → ${res7.reasons.join('；')}`);
+stats.push(`2000 类 / ${plot7.width}px：level=${res7.level}，step ${res7.stepDevicePx.toFixed(2)} 设备像素，expressible=${res7.expressible}，visible=${res7.visible} → ${res7.reasons.join('；')}`);
+stats.push(`  只是警告：仍然画了 ${marksLayer(app7).getQueue().length} 根柱，不做截断也不做聚合`);
 stats.push(`  同样宽度 12 类：step ${probe7.stepDevicePx.toFixed(1)} 设备像素，expressible=${probe7.expressible}（dpr=${window.devicePixelRatio}）`);
 stats.push(`  亚像素仍然可寻址：map(123) → ${chart7.scales.x.map(123).toFixed(3)} → invert → ${String(hit7)}`);
 

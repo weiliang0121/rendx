@@ -19,9 +19,20 @@ export interface ResolutionOptions {
  * 两个布尔值分别对应两件事——`expressible` 是**寻址**（每个输入能否落在独立像素上，
  * 决定命中和刻度是否成立），`visible` 是**成像**（图形本身有没有一个设备像素的墨，
  * 决定柱子会不会淡成一片背景）。这两件事可以分开失败。
+ *
+ * 判定是**建议**而不是门禁：`level` 为 `warn` 时调用方照样可以画，框架从不拒绝渲染、
+ * 也从不改写标度。算术上映射仍然成立——类别标度是仿射映射、`invert` 是除法，
+ * 失效的只是“一个类别独占一个设备像素”这个视觉承诺。
  */
 export interface ScaleResolution {
   readonly kind: ScaleKind;
+  /**
+   * 汇总级别，省得调用方自己组合两个布尔。
+   *
+   * `ok` 表示寻址与成像都成立；`warn` 表示至少一项不成立，但**绘制仍然合法**。
+   * 框架不会因为 `warn` 少画一个节点——要不要降级是调用方的策略。
+   */
+  readonly level: 'ok' | 'warn';
   /** 相邻可寻址位置的间距（CSS px）；类别标度是 step，连续标度没有这个概念，为 `NaN` */
   readonly stepPx: number;
   /** `stepPx` 折算成设备像素 */
@@ -48,9 +59,10 @@ export interface ScaleResolution {
  * 重建出来的标度也照样能判定。代价是 log 这类密度不均匀的标度只报中点附近的值——这已经够用，
  * 因为判定本身只关心量级。
  *
- * 类别标度的口径是 `step` 与 `bandwidth`：`step` 决定**寻址**（`invert` 是 `floor(offset / step)`，
+ * 类别标度的口径是 `step` 与 `bandwidth`：`step` 决定**寻址**（`invert` 是除法加最近类别归属，
  * 与几何无关，所以 0.06 设备像素的间距依然能精确命中），`bandwidth` 决定**成像**。
- * 这条区分是“画不出来但点得中”能成立的原因，也是这里不把两者合成一个布尔值的原因。
+ * 这条区分是“画不出来但点得中”能成立的原因，也是这里不把两者合成一个布尔值、
+ * 而是只给一个 `warn` 级别的原因：**报不等于拦**。
  */
 export function scaleResolution(scale: Scale, options: ResolutionOptions = {}): ScaleResolution {
   const dpr = positive(options.dpr, 1);
@@ -72,18 +84,22 @@ export function scaleResolution(scale: Scale, options: ResolutionOptions = {}): 
   const reasons: string[] = [];
   if (span === 0) reasons.push('值域宽度为 0，整条轴退化成一个点');
   else if (!Number.isFinite(domainPerPx)) reasons.push('反解不可用：域进了变换之后没有实数解');
-  if (kind === 'identity') reasons.push('值即像素：域与像素同单位，1 CSS px 恒等于 1 个域单位');
+
+  // 连续映射对每个域值都有唯一像，所以只有值域退化或域不可解时才算不成立
+  const visible = true;
+  const expressible = span > 0 && Number.isFinite(domainPerPx);
 
   return {
     kind,
+    level: expressible && visible ? 'ok' : 'warn',
     stepPx: NaN,
     stepDevicePx: NaN,
     bandwidthPx: NaN,
     // identity 的 range 只是满足接口，槽位数没有意义
     slots: kind === 'identity' ? NaN : slots,
     domainPerPx,
-    visible: true,
-    expressible: span > 0 && Number.isFinite(domainPerPx),
+    visible,
+    expressible,
     reasons,
   };
 }
@@ -103,16 +119,19 @@ function categorical(scale: Scale, kind: 'band' | 'point', dpr: number, minPx: n
   const visible = !withBar || bandwidthPx * dpr >= minPx - 1e-9;
   if (!visible) reasons.push(`带宽 ${num(bandwidthPx * dpr)} 设备像素，柱体会淡到看不出`);
 
+  // 空域没有要画的东西；单点不需要间距；其余看能不能一个类别一个设备像素
+  const expressible = n === 0 || !Number.isFinite(stepDevicePx) || stepDevicePx >= minPx - 1e-9;
+
   return {
     kind,
+    level: expressible && visible ? 'ok' : 'warn',
     stepPx,
     stepDevicePx,
     bandwidthPx,
     slots,
     domainPerPx: NaN,
     visible,
-    // 空域没有要画的东西；单点不需要间距；其余看能不能一个类别一个设备像素
-    expressible: n === 0 || !Number.isFinite(stepDevicePx) || stepDevicePx >= minPx - 1e-9,
+    expressible,
     reasons,
   };
 }

@@ -256,7 +256,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /**
    * 当前每个位置标度在真实像素上的可表达性。
    *
-   * 只报告、不改写：窗口化与聚合是调用方的策略，框架只回答“这个映射在这段像素里还能不能分辨”。
+   * 只报告、不改写，也不拦绘制：`level` 为 `warn` 时调用方照样可以画，
+   * 窗口化与聚合同样交给调用方决定。框架只回答“这个映射在这段像素里还能不能分辨”。
    * 判定口径（`step` 决定寻址、`bandwidth` 决定成像）见 `scaleResolution`。
    */
   resolution(options: ResolutionOptions = {}): Readonly<Record<string, ScaleResolution>> {
