@@ -35,6 +35,58 @@ export interface ChartWindowOptions {
   readonly pad?: number;
 }
 
+/**
+ * 组合里的一个 mark 子层。
+ *
+ * 图级持有 `coord`、窗口、三个图层与 x 轴；子层只持有「用哪个 mark 类型、读哪些通道」。
+ * 子层写的 `encoding` / `channels` / `scales` 覆盖图级同名项，这是做双轴的唯一入口：
+ * 柱看左轴、线看右轴，就是让两个子层各自声明 `y` 的标度。
+ */
+export interface MarkSpec<T = Record<string, unknown>> {
+  /** 子层标识，缺省用类型名；重名会自动加序号。节点名与公开 API 都用它定位 */
+  readonly id?: string;
+  /** mark 类型，需已注册（内置 bar / point / line / area） */
+  readonly type: string;
+  /** 只覆盖字段：通道名 → 字段名 */
+  readonly encoding?: Record<string, string>;
+  /** 覆盖通道：字段 / 类型 / 基线 / 标度 */
+  readonly channels?: Record<string, ChannelSpec<T>>;
+  /** 覆盖标度；传实例即「这个子层自己的轴」 */
+  readonly scales?: Record<string, Scale | ScaleFactory>;
+  /** 覆盖系列通道名 */
+  readonly series?: string;
+}
+
+/**
+ * 一个 mark 子层的运行态。
+ *
+ * `rows` 与 `series` 两侧互斥，由 `kind` 记录当前用的是哪一侧；切类型时先按旧侧自己的
+ * 定义销毁，否则新定义会拿旧节点去做 `destroy`。
+ */
+interface MarkChild<T> {
+  readonly id: string;
+  type: string;
+  readonly spec: MarkSpec<T>;
+  kind: 'rows' | 'series' | null;
+  readonly rows: {join: Join<Key>; nodes: Map<Key, Node>};
+  readonly series: {join: Join<Key>; nodes: Map<Key, Node>};
+  /** 建这批节点时用的是哪个定义；销毁必须用同一个 */
+  nodeDef: MarkDefinition<T> | null;
+  seriesDef: SeriesMarkDefinition<T> | null;
+  /** 子层覆盖后的通道表；`null` 表示没写覆盖，直接复用图级那份 */
+  merged: {version: number; channels: Record<string, ChannelSpec<T>>} | null;
+  resolved: {
+    dataVersion: number;
+    configVersion: number;
+    scales: Record<string, Scale>;
+    domains: Record<string, ChannelDomain>;
+    baselines: Record<string, number>;
+  } | null;
+}
+
+const NO_JOIN: JoinResult<Key> = {keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: []};
+const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
+
 export interface ChartPluginOptions<T = Record<string, unknown>> {
   /** 初始数据 */
   data?: readonly T[];
@@ -50,8 +102,15 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   coord?: Coord;
   /** 额外注册的 mark 类型 */
   marks?: AnyMarkDefinition<T>[];
-  /** 用哪个 mark 类型画，默认 'bar' */
+  /** 用哪个 mark 类型画，默认 'bar'；有 `children` 时作为第一个子层的缺省类型 */
   markType?: string;
+  /**
+   * 把多个 mark 叠在同一张图上（柱 + 线、柱 + 点 …），按声明顺序绘制，后声明的压在上面。
+   *
+   * 不传时等价于 `[{type: markType}]` —— 单子层与多子层是同一套实现，没有两条代码路径。
+   * 所有子层共用一份数据、一个 `key`、一个坐标系、一个窗口；分叉的只有通道与节点表。
+   */
+  children?: MarkSpec<T>[];
   /** 系列通道名，默认 `'series'`；数据里没有这个通道时整张图算一个系列 */
   series?: string;
   /** 窗口：按 x 通道的 domain 推出要建节点的数据区间；不传就是全量 */
@@ -83,16 +142,15 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   #marksLayer: Layer | null = null;
   #registry = new Map<string, AnyMarkDefinition<T>>();
-  /** 逐行 mark 的节点：key → 节点（含池里待命的） */
-  #nodes = new Map<Key, Node>();
-  #join: Join<Key>;
-  /** 系列 mark 的节点：系列 key → 节点。两侧互斥，切 mark 类型时清掉另一侧 */
-  #seriesNodes = new Map<Key, Node>();
-  #seriesJoin: Join<Key>;
+  /**
+   * 组合里的子层。每个子层有自己的 join、节点表与池。
+   *
+   * 这是多 mark 能共存的前提：共用一份 `Map<Key, Node>` 时，后画的子层会认为前一个子层
+   * 的节点是自己要复用的，于是拿错了对象的形状；共用一份 join 则会让两侧互相挤掉 key。
+   */
+  #children: MarkChild<T>[] = [];
   #seriesChannel = 'series';
-  /** 建这批节点时用的是哪个定义；销毁必须用同一个，否则切类型后会用新定义销毁旧节点 */
-  #nodeDef: AnyMarkDefinition<T> | null = null;
-  #seriesDef: SeriesMarkDefinition<T> | null = null;
+  #maxParked: number | undefined;
 
   #data: readonly T[] = [];
   #keyFn: (datum: T, index: number) => Key = (_datum, index) => index;
@@ -126,9 +184,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (options.markType) this.#markType = options.markType;
     if (options.window !== undefined) this.#window = options.window;
     if (options.series) this.#seriesChannel = options.series;
-    this.#join = new Join<Key>({maxParked: options.performance?.maxParked});
-    this.#seriesJoin = new Join<Key>({maxParked: options.performance?.maxParked});
+    this.#maxParked = options.performance?.maxParked;
     this.#mergeChannels();
+    // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
+    const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
+    for (const spec of specs) this.#mount(spec);
     // 内置四种 mark 都注册上：`markType: 'line'` 不该要求调用方再传一次定义
     for (const def of builtinMarks) this.register(def as AnyMarkDefinition<T>);
     for (const def of options.marks ?? []) this.register(def);
@@ -199,6 +259,30 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   setMarkType(type: string) {
     this.#markType = type;
+    // 已有子层时改第一个：单 mark 的旧写法不该因为引入组合而断掉
+    if (this.#children[0]) this.#children[0].type = type;
+    return this;
+  }
+
+  /**
+   * 加一个 mark 子层，返回它的 id。
+   *
+   * 需要再调一次 `render()` 才会画出来。后加的子层在层上靠后，也就是压在上面。
+   */
+  addMark(spec: MarkSpec<T>): string {
+    return this.#mount(spec).id;
+  }
+
+  /**
+   * 摧掉一个子层：它自己的节点按它自己的定义销毁，其余子层完全不动。
+   *
+   * 这正是“子层不能共用节点表”的直接后果：共用一份就只能整张图一起清。
+   */
+  removeMark(id: string): this {
+    const index = this.#children.findIndex(child => child.id === id);
+    if (index < 0) return this;
+    this.#unmount(this.#children[index]);
+    this.#children.splice(index, 1);
     return this;
   }
 
@@ -215,20 +299,39 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this;
   }
 
+  /** 组合里的子层 id，按声明顺序；第一个是默认子层 */
+  get children(): readonly string[] {
+    return this.#children.map(child => child.id);
+  }
+
   /** 当前存活的节点：key → 节点（含池里待命的），用于命中后的反查 */
   get nodes(): ReadonlyMap<Key, Node> {
-    return this.#nodes;
+    return this.nodesOf();
+  }
+
+  /** 某个子层的节点表；不传 id 时取第一个。多 mark 图里必须带上 id，否则拿到的是柱而不是线 */
+  nodesOf(id?: string): ReadonlyMap<Key, Node> {
+    return this.#child(id)?.rows.nodes ?? NO_NODES;
   }
 
   /** 本次要画的 key，绘制顺序；系列 mark 下是系列 key */
   get keys(): readonly Key[] {
-    const def = this.#registry.get(this.#markType);
-    return def?.series ? this.#seriesJoin.keys : this.#join.keys;
+    return this.keysOf();
+  }
+
+  keysOf(id?: string): readonly Key[] {
+    const child = this.#child(id);
+    if (!child) return [];
+    return child.kind === 'series' ? child.series.join.keys : child.rows.join.keys;
   }
 
   /** 系列 mark 的节点：系列 key → 节点 */
   get seriesNodes(): ReadonlyMap<Key, Node> {
-    return this.#seriesNodes;
+    return this.seriesNodesOf();
+  }
+
+  seriesNodesOf(id?: string): ReadonlyMap<Key, Node> {
+    return this.#child(id)?.series.nodes ?? NO_NODES;
   }
 
   /** 本次的窗口区间；没开窗口时为 `null` */
@@ -238,7 +341,32 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 最近一次 join 的完整结果，用于观察 pool / enter / exit */
   get lastJoin(): JoinResult<Key> {
-    return this.#join.last;
+    return this.lastJoinOf();
+  }
+
+  lastJoinOf(id?: string): JoinResult<Key> {
+    const child = this.#child(id);
+    if (!child) return NO_JOIN;
+    return child.kind === 'series' ? child.series.join.last : child.rows.join.last;
+  }
+
+  /** 某个子层生效的标度；没写覆盖时就是图级那份。双轴图靠它分别取两条轴 */
+  scalesOf(id?: string): Readonly<Record<string, Scale>> {
+    this.#syncRows();
+    const child = this.#child(id);
+    return child ? this.#resolveOf(child).scales : this.#resolve().scales;
+  }
+
+  /** 某个子层的域；双轴图看这个判两条轴各自的上下界 */
+  domainsOf(id?: string): Readonly<Record<string, ChannelDomain>> {
+    this.#syncRows();
+    const child = this.#child(id);
+    return child ? this.#resolveOf(child).domains : this.#resolve().domains;
+  }
+
+  /** 取子层；不传 id 时取第一个 */
+  #child(id?: string): MarkChild<T> | undefined {
+    return id === undefined ? this.#children[0] : this.#children.find(child => child.id === id);
   }
 
   /** 由数据聚合出来的域（只含传了工厂的通道） */
@@ -282,69 +410,78 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    */
   render() {
     const layer = this.#marksLayer;
-    const def = this.#registry.get(this.#markType);
     const coord = this.#coord;
-    if (!layer || !def || !coord) return this;
+    if (!layer || !coord) return this;
 
     this.#syncRows();
-    const {scales, baselines} = this.#resolve();
-    const ctx: MarkContext = {coord, scales, encoding: this.#encoding, baselines};
+    // 窗口与行顺序属于整张图，不属于子层：所有 mark 看同一段数据
+    const visible = this.#visibleKeys(this.#resolve().scales);
 
-    const visible = this.#visibleKeys(scales);
-    if (def.series) this.#renderSeries(layer, def, ctx, visible);
-    else this.#renderRows(layer, def, ctx, visible);
+    for (const child of this.#children) {
+      const def = this.#registry.get(child.type);
+      if (!def) continue;
+      const resolved = this.#resolveOf(child);
+      const ctx: MarkContext = {coord, scales: resolved.scales, encoding: this.#encodingOf(child), baselines: resolved.baselines};
+      if (def.series) this.#renderSeries(layer, child, def as SeriesMarkDefinition<T>, ctx, visible);
+      else this.#renderRows(layer, child, def as MarkDefinition<T>, ctx, visible);
+    }
 
     return this;
   }
 
   /** 逐行 mark：一行一个节点 */
-  #renderRows(layer: Layer, def: MarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
-    this.#clearSeries();
-    // 换了 mark 类型，旧节点属于别的定义，必须用它自己的 destroy 清掉
-    if (this.#nodeDef !== def) this.#clearRows();
-    this.#nodeDef = def;
+  #renderRows(layer: Layer, child: MarkChild<T>, def: MarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
+    // 同一个子层从系列切回逐行：先按它自己的旧定义把系列节点清掉
+    if (child.kind === 'series') this.#clearSeriesOf(child);
+    // 换了 mark 定义，旧节点属于别的定义，必须用它自己的 destroy 清掉
+    if (child.nodeDef !== def) this.#clearRowsOf(child);
+    child.nodeDef = def;
+    child.kind = 'rows';
 
-    const join = this.#join.compare(visible, key => this.#rows.has(key));
+    const merged = this.#mergeFor(child);
+    const join = child.rows.join.compare(visible, key => this.#rows.has(key));
 
-    this.#reap(this.#nodes, join.remove, def);
-    this.#park(join.park, this.#nodes);
+    this.#reap(child.rows.nodes, join.remove, def);
+    this.#park(join.park, child.rows.nodes);
 
     for (const key of join.keys) {
       const datum = this.#rows.get(key) as T;
       const index = this.#indexOf.get(key) ?? 0;
-      let node = this.#nodes.get(key);
+      let node = child.rows.nodes.get(key);
       if (!node) {
         node = def.create();
-        node.setName(`mark-${String(key)}`);
+        // 名字带上子层 id：同层里两个 mark 的 key 会重复，不带前缀就相互覆盖
+        node.setName(`mark-${child.id}-${String(key)}`);
         if (def.traits?.pickable === false) node.setPointerEvents(false);
-        this.#nodes.set(key, node);
+        child.rows.nodes.set(key, node);
       }
       // 池里回来的节点没有父节点，重新挂上去；已经在层上的不要再 add（会重复入 children）
       if (!node.parent) layer.add(node);
-      const row: MarkRow<T> = {key, datum, index, values: this.#valuesOf(datum, index)};
+      const row: MarkRow<T> = {key, datum, index, values: this.#valuesOf(datum, index, merged)};
       def.update(node, row, ctx);
     }
   }
 
   /** 系列 mark：一个系列一个节点，一次拿到整组行 */
-  #renderSeries(layer: Layer, def: SeriesMarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
-    this.#clearRows();
-    if (this.#seriesDef !== def) this.#clearSeries();
-    this.#seriesDef = def;
+  #renderSeries(layer: Layer, child: MarkChild<T>, def: SeriesMarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
+    this.#clearRowsOf(child);
+    if (child.seriesDef !== def) this.#clearSeriesOf(child);
+    child.seriesDef = def;
+    child.kind = 'series';
 
-    const groups = this.#groupRows(visible);
-    const join = this.#seriesJoin.compare([...groups.keys()], key => groups.has(key));
+    const groups = this.#groupRows(child, visible);
+    const join = child.series.join.compare([...groups.keys()], key => groups.has(key));
 
-    this.#reap(this.#seriesNodes, join.remove, def);
-    this.#park(join.park, this.#seriesNodes);
+    this.#reap(child.series.nodes, join.remove, def);
+    this.#park(join.park, child.series.nodes);
 
     for (const key of join.keys) {
-      let node = this.#seriesNodes.get(key);
+      let node = child.series.nodes.get(key);
       if (!node) {
         node = def.create();
-        node.setName(`series-${String(key)}`);
+        node.setName(`series-${child.id}-${String(key)}`);
         if (def.traits?.pickable === false) node.setPointerEvents(false);
-        this.#seriesNodes.set(key, node);
+        child.series.nodes.set(key, node);
       }
       if (!node.parent) layer.add(node);
       def.update(node, groups.get(key) as MarkRow<T>[], ctx);
@@ -357,9 +494,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 顺序不能交给调用方：折线按数据顺序画会来回折，而“数据恰好已经排好”不能当作假设。
    * 类别轴不排序——类别的顺序就是轴上的顺序，它来自 domain，不是数值大小。
    */
-  #groupRows(visible: readonly Key[]): Map<Key, MarkRow<T>[]> {
+  #groupRows(child: MarkChild<T>, visible: readonly Key[]): Map<Key, MarkRow<T>[]> {
     const groups = new Map<Key, MarkRow<T>[]>();
-    const spec = this.#merged[this.#seriesChannel];
+    const merged = this.#mergeFor(child);
+    const spec = merged[child.spec.series ?? this.#seriesChannel];
 
     for (const key of this.#inXOrder(visible)) {
       const datum = this.#rows.get(key);
@@ -371,7 +509,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         bucket = [];
         groups.set(seriesKey, bucket);
       }
-      bucket.push({key, datum, index, values: this.#valuesOf(datum, index)});
+      bucket.push({key, datum, index, values: this.#valuesOf(datum, index, merged)});
     }
 
     return groups;
@@ -452,35 +590,65 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     for (const child of keep) layer.add(child);
   }
 
-  /** 清掉逐行 mark 的节点（含池），下次全部走 enter */
-  #clearRows() {
-    const def = this.#nodeDef;
-    const nodes = [...this.#nodes.values()];
+  /** 清掉某个子层逐行 mark 的节点（含池），下次全部走 enter */
+  #clearRowsOf(child: MarkChild<T>) {
+    const def = child.nodeDef;
+    const nodes = [...child.rows.nodes.values()];
     for (const node of nodes) def?.destroy?.(node);
-    this.#nodes.clear();
+    child.rows.nodes.clear();
     this.#detach(nodes);
-    this.#join.reset();
-    this.#nodeDef = null;
+    child.rows.join.reset();
+    child.nodeDef = null;
   }
 
-  /** 清掉系列 mark 的节点（含池） */
-  #clearSeries() {
-    if (this.#seriesNodes.size === 0) {
-      this.#seriesJoin.reset();
+  /** 清掉某个子层系列 mark 的节点（含池） */
+  #clearSeriesOf(child: MarkChild<T>) {
+    if (child.series.nodes.size === 0) {
+      child.series.join.reset();
+      child.seriesDef = null;
+      if (child.kind === 'series') child.kind = null;
       return;
     }
-    const def = this.#seriesDef;
-    const nodes = [...this.#seriesNodes.values()];
+    const def = child.seriesDef;
+    const nodes = [...child.series.nodes.values()];
     for (const node of nodes) def?.destroy?.(node);
-    this.#seriesNodes.clear();
+    child.series.nodes.clear();
     this.#detach(nodes);
-    this.#seriesJoin.reset();
-    this.#seriesDef = null;
+    child.series.join.reset();
+    child.seriesDef = null;
+    if (child.kind === 'series') child.kind = null;
+  }
+
+  /** 建一个子层的运行态；重名自动加序号，id 同时是节点名前缀 */
+  #mount(spec: MarkSpec<T>): MarkChild<T> {
+    const base = spec.id ?? spec.type;
+    let id = base;
+    for (let n = 2; this.#children.some(child => child.id === id); n += 1) id = `${base}#${n}`;
+    const child: MarkChild<T> = {
+      id,
+      type: spec.type,
+      spec,
+      kind: null,
+      rows: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
+      series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
+      nodeDef: null,
+      seriesDef: null,
+      merged: null,
+      resolved: null,
+    };
+    this.#children.push(child);
+    return child;
+  }
+
+  /** 摧掉一个子层的全部节点；不动其他子层 */
+  #unmount(child: MarkChild<T>) {
+    this.#clearRowsOf(child);
+    this.#clearSeriesOf(child);
   }
 
   dispose() {
-    this.#clearRows();
-    this.#clearSeries();
+    for (const child of this.#children) this.#unmount(child);
+    this.#children = [];
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();
@@ -503,6 +671,32 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       merged[name] = {...(merged[name] ?? {field: name}), scale};
     }
     this.#merged = merged;
+  }
+
+  /**
+   * 子层生效的通道表：在已合并好的图级通道上叠 `encoding` < `channels` < `scales`。
+   *
+   * 没写任何覆盖时直接返回图级那份（同一个对象），这样单 mark 的路径不多一次拷贝，
+   * 也不多一次域聚合。
+   */
+  #mergeFor(child: MarkChild<T>): Record<string, ChannelSpec<T>> {
+    const spec = child.spec;
+    if (!spec.encoding && !spec.channels && !spec.scales) return this.#merged;
+    const cache = child.merged;
+    if (cache && cache.version === this.#configVersion) return cache.channels;
+
+    const merged: Record<string, ChannelSpec<T>> = {...this.#merged};
+    for (const [name, field] of Object.entries(spec.encoding ?? {})) merged[name] = {...(merged[name] ?? {}), field};
+    for (const [name, channel] of Object.entries(spec.channels ?? {})) merged[name] = {...(merged[name] ?? {field: name}), ...channel};
+    for (const [name, scale] of Object.entries(spec.scales ?? {})) merged[name] = {...(merged[name] ?? {field: name}), scale};
+    child.merged = {version: this.#configVersion, channels: merged};
+    return merged;
+  }
+
+  /** 子层的 encoding 表：mark 读 `ctx.encoding` 时看到的是自己那一份 */
+  #encodingOf(child: MarkChild<T>): Readonly<Record<string, string>> {
+    const spec = child.spec;
+    return spec.encoding ? {...this.#encoding, ...spec.encoding} : this.#encoding;
   }
 
   /** 数据 → 有序 key、下标、行。重复 key 保留首次出现（与 join 的策略一致）。 */
@@ -531,16 +725,42 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #resolve() {
     const cache = this.#resolved;
     if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache;
+    const next = this.#resolveWith(this.#merged, '');
+    this.#resolved = next;
+    return next;
+  }
 
-    const scales: Record<string, Scale> = {};
-    const domains: Record<string, ChannelDomain> = {};
-    const baselines: Record<string, number> = {};
-    for (const [name, spec] of Object.entries(this.#merged)) {
-      if (spec.baseline !== undefined) baselines[name] = spec.baseline;
-      const def = spec.scale;
+  /**
+   * 子层生效的标度：没写覆盖就直接用图级那份，不多聚合一次域。
+   *
+   * 只重算子层真正声明过的通道（`encoding` / `channels` / `scales` 里出现过的），
+   * 其余通道直接复用图级那个**实例**。这不是省内存的小优化：x 轴若每个子层各建一份，
+   * 两个实例的 domain 相等但对象不同，将来画轴 / 命中反查会拿错那一份。
+   */
+  #resolveOf(child: MarkChild<T>) {
+    const merged = this.#mergeFor(child);
+    if (merged === this.#merged) return this.#resolve();
+    const cache = child.resolved;
+    if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache;
+
+    const base = this.#resolve();
+    const scales: Record<string, Scale> = {...base.scales};
+    const domains: Record<string, ChannelDomain> = {...base.domains};
+    const baselines: Record<string, number> = {...base.baselines};
+
+    const spec = child.spec;
+    const owned = new Set([...Object.keys(spec.encoding ?? {}), ...Object.keys(spec.channels ?? {}), ...Object.keys(spec.scales ?? {})]);
+    for (const name of owned) {
+      delete scales[name];
+      delete domains[name];
+      delete baselines[name];
+      const channel = merged[name];
+      if (!channel) continue;
+      if (channel.baseline !== undefined) baselines[name] = channel.baseline;
+      const def = channel.scale;
       if (!def) continue;
       if (typeof def === 'function') {
-        const domain = this.#domainOf(name, spec);
+        const domain = this.#domainOf(child.id, name, channel);
         if (!domain) continue;
         domains[name] = domain;
         scales[name] = def(domain);
@@ -550,20 +770,43 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
 
     const next = {dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines};
-    this.#resolved = next;
+    child.resolved = next;
     return next;
   }
 
+  /** 一组通道 → 标度。`scope` 只用来把域缓存分开：两个子层可以给同名通道绑不同字段 */
+  #resolveWith(merged: Record<string, ChannelSpec<T>>, scope: string) {
+    const scales: Record<string, Scale> = {};
+    const domains: Record<string, ChannelDomain> = {};
+    const baselines: Record<string, number> = {};
+    for (const [name, spec] of Object.entries(merged)) {
+      if (spec.baseline !== undefined) baselines[name] = spec.baseline;
+      const def = spec.scale;
+      if (!def) continue;
+      if (typeof def === 'function') {
+        const domain = this.#domainOf(scope, name, spec);
+        if (!domain) continue;
+        domains[name] = domain;
+        scales[name] = def(domain);
+      } else {
+        scales[name] = def;
+      }
+    }
+
+    return {dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines};
+  }
+
   /** 按通道缓存域：域只跟数据与字段有关，与标度怎么建无关 */
-  #domainOf(name: string, spec: ChannelSpec<T>): ChannelDomain | undefined {
-    const cached = this.#domains.get(name);
+  #domainOf(scope: string, name: string, spec: ChannelSpec<T>): ChannelDomain | undefined {
+    const key = `${scope}\u0000${name}`;
+    const cached = this.#domains.get(key);
     if (cached && cached.dataVersion === this.#dataVersion && cached.field === spec.field) return cached.domain;
     const domain = channelDomain(spec, this.#data);
     if (!domain) {
-      this.#domains.delete(name);
+      this.#domains.delete(key);
       return undefined;
     }
-    this.#domains.set(name, {dataVersion: this.#dataVersion, field: spec.field, domain});
+    this.#domains.set(key, {dataVersion: this.#dataVersion, field: spec.field, domain});
     return domain;
   }
 
@@ -616,10 +859,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /** 第二遍的后半：只给窗口内的行解析通道值，全量解析是纯浪费 */
-  #valuesOf(datum: T, index: number): Record<string, unknown> {
+  #valuesOf(datum: T, index: number, merged: Record<string, ChannelSpec<T>>): Record<string, unknown> {
     const values: Record<string, unknown> = {};
-    for (const name of Object.keys(this.#merged)) {
-      values[name] = channelValue(this.#merged[name], datum, index);
+    for (const name of Object.keys(merged)) {
+      values[name] = channelValue(merged[name], datum, index);
     }
     return values;
   }

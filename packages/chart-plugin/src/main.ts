@@ -10,7 +10,7 @@ export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
 
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
-export type {ChartPluginOptions, ChartWindowOptions} from './plugin';
+export type {ChartPluginOptions, ChartWindowOptions, MarkSpec} from './plugin';
 export type {ChannelDomain, ChannelSpec, ScaleFactory} from './types';
 export type {
   BandScaleOptions,

@@ -9,9 +9,13 @@ import type {PlotRect} from 'rendx-chart-plugin';
 const grid = document.getElementById('grid') as HTMLElement;
 const statsEl = document.getElementById('stats') as HTMLPreElement;
 const stats: string[] = [];
+let panelIndex = 0;
 
 function panel(caption: string, width: number, height: number): App {
+  panelIndex += 1;
   const figure = document.createElement('figure');
+  // 给面板挂 id：可以直接用 `chart.html#p8` 这种锚点跳到单个面板看
+  figure.id = `p${panelIndex}`;
   const figcaption = document.createElement('figcaption');
   figcaption.textContent = caption;
   const box = document.createElement('div');
@@ -297,9 +301,61 @@ stats.push(`  只是警告：仍然画了 ${marksLayer(app7).getQueue().length} 
 stats.push(`  同样宽度 12 类：step ${probe7.stepDevicePx.toFixed(1)} 设备像素，expressible=${probe7.expressible}（dpr=${window.devicePixelRatio}）`);
 stats.push(`  亚像素仍然可寻址：map(123) → ${chart7.scales.x.map(123).toFixed(3)} → invert → ${String(hit7)}`);
 
+// ── 8. mark 组合：柱看左轴，线看右轴 ──
+
+interface ComboRow {
+  m: string;
+  v: number;
+  rate: number;
+}
+
+const comboRows: ComboRow[] = MONTHS.map((m, i) => ({m, v: VALUES[i], rate: 12 + (i % 4) * 9 + i * 1.5}));
+
+const W8 = 640;
+const H8 = 300;
+const plot8: PlotRect = {x: 44, y: 20, width: W8 - 108, height: H8 - 64};
+const app8 = panel('compose · bar 读 v 看左轴，line 读 rate 看右轴 · 两个子层各自的节点表与 join', W8, H8);
+backdrop(app8, plot8);
+const chart8 = chartPlugin<ComboRow>({
+  data: comboRows,
+  key: row => row.m,
+  channels: {
+    x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, plot8.width], paddingInner: 0.25})},
+    y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [plot8.height, 0]})},
+  },
+  coord: cartesian(plot8),
+  children: [
+    {type: 'bar', id: 'bar'},
+    {
+      type: 'line',
+      id: 'rate',
+      channels: {y: {field: 'rate', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [plot8.height, 0]})}},
+    },
+  ],
+});
+app8.use(chart8);
+app8.render();
+
+// 左轴抽 4 个刻度：两个轴的域不同，所以标签也各算各的
+const axisLeft = chart8.scalesOf('bar').y;
+const axisRight = chart8.scalesOf('rate').y;
+for (const value of [0, 25, 50, 75, 100]) {
+  text(app8, String(value), plot8.x - 12, plot8.y + axisLeft.map(value), 10, '#98a2b3');
+}
+for (const value of [0, 10, 20, 30]) {
+  const y = plot8.y + axisRight.map(value);
+  if (y < 0 || y > plot8.y + plot8.height) continue;
+  text(app8, String(value), plot8.x + plot8.width + 22, y, 10, '#7b9ee8');
+}
+
+const layer8 = marksLayer(app8);
+stats.push('');
+stats.push(`compose：子层 ${chart8.children.join(' + ')}，marks 层共 ${layer8.getQueue().length} 个节点（柱 ${chart8.nodesOf('bar').size} + 线 ${chart8.seriesNodesOf('rate').size}）`);
+stats.push(`  左轴域 ${JSON.stringify(domainRange(chart8.domainsOf('bar').y))}，右轴域 ${JSON.stringify(domainRange(chart8.domainsOf('rate').y))}，x 轴是同一个实例：${chart8.scalesOf('bar').x === chart8.scalesOf('rate').x}`);
+
 // ── 汇总 ──
 
-stats.unshift(`画布：canvas 2D · 7 个 App · devicePixelRatio=${window.devicePixelRatio}`);
+stats.unshift(`画布：canvas 2D · 8 个 App · devicePixelRatio=${window.devicePixelRatio}`);
 stats.unshift(`环境：${navigator.userAgent.replace(/^Mozilla\/5\.0\s*/, '').slice(0, 88)}`);
 statsEl.textContent = stats.join('\n');
 

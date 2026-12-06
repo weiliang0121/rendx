@@ -199,6 +199,40 @@ d3 的 data join 是三态（enter / update / exit）。图表有了窗口之后
 
 `overscan` / `pad` 会把窗口外的行也建出来，它们画在 plot 之外但仍在画布里，所以只有等 plot 裁剪就位之后才有意义，默认 0。
 
+## mark 组合：一张图叠多个 mark
+
+柱 + 线、柱 + 点这类叠加不是第二套代码路径：`children` 不传时就是“只有一个子层”，
+`markType: 'bar'` 等价于 `children: [{type: 'bar'}]`。
+
+```ts
+chartPlugin({
+  data, key, coord,
+  channels: {x: {...}, y: {field: 'v', baseline: 0, scale: ...}},   // 图级默认
+  children: [
+    {type: 'bar', id: 'bar'},
+    {type: 'line', id: 'rate', channels: {y: {field: 'rate', scale: ...}}},  // 覆盖 y → 右轴
+  ],
+});
+```
+
+**哪些共享、哪些按子层分。** 数据、`key`、`coord`、窗口、行顺序、三个图层属于整张图；
+通道表、标度、join、节点表与池按子层分。分界不是风格问题：共用一个 `Map<Key, Node>` 时，
+后画的子层会认为前一个的节点是自己要复用的，于是拿错对象形状；共用一个 join 则两侧互相挤掉 key。
+
+**子层覆盖的作用域是“自己声明过的通道”**。`encoding` / `channels` / `scales` 里出现过的通道
+按子层重算域与标度，其余通道直接复用图级那个**实例**（不是“值相同的新对象”）。x 轴若
+每个子层各建一份，将来画轴、命中反查就会拿错那一份。
+
+**节点名带子层前缀**（`mark-bar-1月` / `series-rate-__all__`）：同层里两个子层的 key 会重复，
+不带前缀就相互覆盖。公开 API 也不带 id 时取第一个子层（`nodes` / `keys` / `lastJoin`），
+多 mark 图里要用 `nodesOf(id)` / `scalesOf(id)` / `lastJoinOf(id)`。
+
+**绘制顺序 = 声明顺序**，后声明的压在上面（同层 children 顺序即 z 序）。
+
+**一个旧的坑被这条改动钉死**：单 mark 时代 `renderRows()` 开头会 `clearSeries()`、
+`renderSeries()` 开头会 `clearRows()`，叠两个 mark 时后画的会把前一个的节点清空。现在清理
+只发生在“同一个子层内从一种形态切到另一种”，并有回归用例守着。
+
 ## 三层
 
 插件声明三个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
@@ -276,15 +310,16 @@ invert(370.35) → 'k1234'                   仍然精确
 
 ## 现在的状态
 
-P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏。测试 188 条（P3 结束时 164）。
+P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏，以及 mark 组合（`children`）。测试 199 条（P3 结束时 164）。
 
-| 已实现                                                                                             | 未实现                             |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | 轴、图例、tooltip、brush           |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | enter / exit 过渡动画              |
-| `cartesian` / `polar` + `polarRadiusRange`                                                         | 矩形网格布局（facet）              |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | plot 裁剪                          |
-| `bar` / `point` / `line` / `area` 四种 mark                                                        | 同屏混用多种 mark、symbol 尺寸编码 |
+| 已实现                                                                                             | 未实现                     |
+| -------------------------------------------------------------------------------------------------- | -------------------------- |
+| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | 轴、图例、tooltip、brush   |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）               | enter / exit 过渡动画      |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 矩形网格布局（facet）      |
+| `cartesian` / `polar` + `polarRadiusRange`                                                         | plot 裁剪                  |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | symbol 尺寸编码            |
+| `bar` / `point` / `line` / `area` 四种 mark                                                        | tooltip / brush 的逻辑命中 |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 
