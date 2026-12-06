@@ -8,6 +8,7 @@ import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
+import customCode from './charts/custom.js?raw';
 import errorbarCode from './charts/errorbar.js?raw';
 import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
@@ -423,6 +424,25 @@ export const chartExamples: readonly Example[] = [
       '框留在画布上直到 clearBrush()：选完之后要不要保留选区、要不要联动别的图，都是调用方的事。',
     ],
     code: brushCode,
+  },
+  {
+    id: 'custom',
+    title: '自定义 mark 与 guide',
+    subtitle: 'Custom Mark & Guide',
+    group: '扩展',
+    summary: '两个扩展点各写一个最小的真东西：柱顶的数值标签（mark），和一条不会被裁剪的目标线（guide）。',
+    notes: [
+      'mark 的契约只有三件事：create 建节点、update 写属性与几何、destroy 收尾。数据从哪来、什么时候重算仍归 chart——所以它自动吃到了 join、节点池、裁剪与过渡。',
+      '两条通道各过一次标度（project），再把标度空间的点交给坐标（toScreen）：mark 不自己读字段、也不自己缩放，换字段名不用改 mark。',
+      '几何变了要 node.setDirty(true)，缺值要 node.setVisible(false)。少写一个不会报错：前者画面不动，后者会让缺值停在旧位置上冒充读数。',
+      '类型注册错（拼错、或用了内置的八个之外的名字却没注册）**不会报错**，那个子层就什么都不画：页面上是一片空白，控制台却是干净的。先 register 再写 children。',
+      '标签子层写了 clip: false：柱顶那行字本来就压在 plot 边缘，裁一半就不像标签了。',
+      'guide 是纯函数：位置全来自 ctx（标度 + 坐标 + plot），没有一处读 DOM 尺寸，所以同一份输入永远得到同样的坐标。',
+      '样式（颜色、线宽、字号）不在 ctx 里，而是跟着闭包进来：与网格的 stroke、轴的 line.color 同一个惯例。切主题时示例整页重建一次，闭包里读到的就是新颜色。',
+      '自定义 guide 的节点 id 由你自己起，但必须在本条 guide 内唯一：插件按 id + 图形类型复用节点，两个不同形状共用一个 id 会每帧互相覆盖（这里重复就直接抛错）。',
+      '目标线不画成 mark：它不属于任何一行数据，也就没有任何 join 语义；阈值来自业务而不来自数据。',
+    ],
+    code: customCode,
   },
 ];
 

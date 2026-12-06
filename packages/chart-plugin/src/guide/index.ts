@@ -1,25 +1,37 @@
 import {buildAxis} from './axis';
+import {buildCustom} from './custom';
 import {buildGrid} from './grid';
 import {buildLegend} from './legend';
 
 import type {AxisGuideOptions} from './axis';
+import type {CustomGuideOptions} from './custom';
 import type {GridGuideOptions} from './grid';
 import type {LegendGuideOptions} from './legend';
 import type {GuideContext, GuideNodeSpec} from './types';
 
 export {buildAxis, axisSize} from './axis';
+export {buildCustom} from './custom';
 export {buildGrid} from './grid';
 export {buildLegend} from './legend';
 export {guideScales} from './scales';
 export {defaultMaxLabels, guideTicks, inferTickCount} from './ticks';
 
 export type {AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions} from './axis';
+export type {CustomGuideOptions} from './custom';
 export type {GridGuideOptions} from './grid';
 export type {LegendGuideOptions, LegendItem} from './legend';
 export type {GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, TickOptions} from './types';
 
-/** 一张图上可以挂的 guide。三个成员靠 `type` 区分，没有第四个概念 */
-export type GuideSpec = AxisGuideOptions | GridGuideOptions | LegendGuideOptions;
+/**
+ * 一张图上可以挂的 guide。
+ *
+ * 三个内置成员靠 `type` 区分，第四种是 `'custom'`：内置三种覆盖不到的形状（阈值线、区间带、
+ * 注记）由调用方给一个求值函数，见 `CustomGuideOptions`。
+ *
+ * 四种走同一条路：`buildGuides` 求值成 `GuideNodeSpec[]` 之后，建节点、按 id 复用、
+ * 分三层、淡入淡出全都一样——自定义 guide 不是一条旁路。
+ */
+export type GuideSpec = AxisGuideOptions | GridGuideOptions | LegendGuideOptions | CustomGuideOptions;
 
 /**
  * 不给 `id` 时的默认名字。
@@ -57,6 +69,7 @@ export function buildGuides(specs: readonly GuideSpec[], ctx: GuideContext): Gui
 
     if (spec.type === 'axis') out.push(...buildAxis(spec, ctx, prefix));
     else if (spec.type === 'grid') out.push(...buildGrid(spec, ctx, prefix));
+    else if (spec.type === 'custom') out.push(...buildCustom(spec, ctx, prefix));
     else out.push(...buildLegend(spec, ctx, prefix));
   }
 

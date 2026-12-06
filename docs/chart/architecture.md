@@ -677,6 +677,8 @@ mark 每行求值一次，guide 每次 `render` 求值一次、产出几十个�
 const specs = buildGuides([{type: 'axis', axis: 'x', size: 32, tick: {maxLabels: 12}}], {coord, plot, scales, dpr});
 ```
 
+`GuideSpec` 有四个成员：三种内置（`axis` / `grid` / `legend`）加一种 `custom`。`custom` 只多一个求值函数，走的是同一条路——求值成 `GuideNodeSpec[]` 之后，建节点、按 id 复用、分三层、淡入淡出全都一样，不是旁路。自定义 guide 的颜色也不从 `ctx` 取：与网格的 `stroke`、轴的 `line.color` 同一惯例，样式是闭包进来的选项（详见 [自定义 mark 与 guide](./custom)）。
+
 同一份输入永远给出同样的坐标——没有字体、没有语言、没有 `measureText`，所以轴的每个刻度位置都能在单测里逐值断言。
 第二步（建节点、按 id 复用、销毁）归插件：`render()` 里 marks 算完再求一次 guide，刻度和柱子必然是同一套映射。
 
@@ -896,7 +898,7 @@ invert(370.35) → 'k1234'                   仍然精确
 | 位置                 | 放什么                                                                                              | 进版本库 |
 | -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
 | `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
-| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，26 张图                                                        | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，27 张图                                                        | 是       |
 | `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
 | `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
 | `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
@@ -972,9 +974,10 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 之后不动实现，只把示例补齐：**多系列折线**（三条线各一个子层、curve 三种插值）、
 **堆叠柱 / 堆叠面积**（行上 `y0` 当基线，三层共用一个标度实例）、**玫瑰图**（`radius: 'value'`）、
 **对数轴**（跨四个数量级 + `tick.values`）、**窗口**（4000 行只建一屏，`overscan` / `pad` 补邻点）。
-现在 `playground/chart` 的 26 张图覆盖了八种内置 mark、三种坐标系用法、
-五种标度（band / point / linear / sqrt / log）、mark / guide / 窗口 / 过渡 / 交互各自的选项。
-chart-plugin 测试 392 条，全仓 1405 条。
+现在 `playground/chart` 的 27 张图覆盖了八种内置 mark、三种坐标系用法、
+五种标度（band / point / linear / sqrt / log）、mark / guide / 窗口 / 过渡 / 交互各自的选项，
+外加两个扩展点的范例（自定义 mark 与自定义 guide）。
+chart-plugin 测试 424 条（ 27 个文件），全仓 1459 条。
 
 | 已实现                                                                                                  | 未实现 |
 | ------------------------------------------------------------------------------------------------------- | ------ |
@@ -995,7 +998,7 @@ chart-plugin 测试 392 条，全仓 1405 条。
 | 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                      |        |
 | 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                           |        |
 | 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动       |        |
-| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死                |        |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend` / `custom`，纯函数求值，标签数量由像素上限定死     |        |
 | 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`         |        |
 | plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs    |        |
 | 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                   |        |

@@ -10,7 +10,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | -------- | ------------------------------- | --------------------------- |
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
-| 图表示例 | `/playground/chart/`            | 目录页：26 张图表           |
+| 图表示例 | `/playground/chart/`            | 目录页：27 张图表           |
 | 色卡     | `/playground/palette/`          | 目录页：20 张色卡           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
@@ -256,6 +256,12 @@ Playground 的界面不是自己一套配色：中性色逐条拄 docs 站点（
 | [折线数据过渡 Series](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line-flow)  | 四幕：换值 → 多一个月 → 少两个月 → 换回来。线按点插值，点跟着走，新点落在目标值上。               |
 | [悬停提示 Tooltip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=tooltip)       | 指针停在哪一列就报那一列的两个指标：命中靠 invert 反推，不要求压住柱子；准线吸在命中行上。        |
 | [刷选 Brush](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=brush)               | 拖出一段区间：框钳在 plot 内，松手时按数据算出选中了哪些行，并给出反解出来的数值区间。            |
+
+### 扩展
+
+| 示例                                                                                                        | 说明                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [自定义 mark 与 guide Custom](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=custom) | 两个扩展点各写一个真东西：柱顶数值标签（mark）与目标线加标注（guide）。教程见[这里](/chart/custom)。 |
 
 ## 色卡
 

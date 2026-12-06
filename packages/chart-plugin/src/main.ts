@@ -32,7 +32,7 @@ export type {BrushAxes, BrushBox, BrushOptions, BrushSelection, ChartHit, HitAxi
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
 export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
-export {axisSize, buildAxis, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideScales, guideTicks, inferTickCount} from './guide';
+export {axisSize, buildAxis, buildCustom, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideScales, guideTicks, inferTickCount} from './guide';
 export type {
   AxisGuideOptions,
   AxisLabelOptions,
@@ -40,6 +40,7 @@ export type {
   AxisSide,
   AxisTickLineOptions,
   AxisTitleOptions,
+  CustomGuideOptions,
   GridGuideOptions,
   GuideContext,
   GuideGeometry,
