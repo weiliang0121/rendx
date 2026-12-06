@@ -233,6 +233,39 @@ chartPlugin({
 `renderSeries()` 开头会 `clearRows()`，叠两个 mark 时后画的会把前一个的节点清空。现在清理
 只发生在“同一个子层内从一种形态切到另一种”，并有回归用例守着。
 
+## 箱线图：统计归统计，几何归几何
+
+箱线图是“一组观测 → 一个图形”的聚合 mark：不是一行一个箱，而是先分组、再算五数。
+所以它拆成两半：
+
+- `stat/box.ts`：`quantile` / `tukeyFences` / `groupBox`，只做“观测 → 五数 + 异常值”，不碰几何，
+  将来小提琴图、误差棒可以直接复用；
+- `mark/box.ts`：`createBoxMark` 把五数摊成一条 path。
+
+**一个类别一个节点、一条 `d` 画完整个箱**：箱体（闭合矩形）、中位线、上下须、须帽、异常小方块
+全在同一段 path 里。这是有代价的取舍：整箱只有一种 `fill` + 一种 `stroke`，
+**中位线没法单独加粗着色**，异常点也不能单独命中。要那种效果就叠子层——
+`children: [{type: 'box'}, {type: 'point', ...}]`，正好复用上面那套 mark 组合。
+
+**五个统计量必须共用一个值标度实例**，否则箱体和须会错位。`boxValueChannels` 只给值轴挂实例，
+其余四个通道只给字段名——插件只在 `spec.scale` 存在时才建标度，没有实例的通道值原样进 `row.values`：
+
+```ts
+// boxValueChannels 产出的形状（简化）
+channels[names.min] = {field: names.min}; // 无 scale → 不建标度
+channels[valueAxis] = {field: names.q2, scale: instance}; // 值轴只有这一份
+```
+
+**须端取栅栏内最远的实际观测**，不是栅栏本身。常规数据上与“直接画栅栏”等价；`IQR = 0` 时分叉：
+退化成一个点时须端退回中位数，否则同一个值会既当须端又当异常点。
+
+**箱宽来自类别标度的 `bandwidth()`**，`width` 是它的比例。用 `pointScale` 会退化成 1px——
+不是 bug，但图上等于看不见。
+
+**已知边界**：值域默认取「须端 ∪ 异常点」，所以极端异常点正好落在域边界上，
+它的小方块有一半在 plot 外。这是域语义（保证异常点不被排除）与 plot 裁剪之间的缺口，
+要垫开就由调用方显式给 `domain`，或者等 plot 裁剪落地。
+
 ## 三层
 
 插件声明三个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
@@ -310,7 +343,7 @@ invert(370.35) → 'k1234'                   仍然精确
 
 ## 现在的状态
 
-P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏，以及 mark 组合（`children`）。测试 199 条（P3 结束时 164）。
+P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏、mark 组合（`children`），以及聚合 mark 的首例箱线图（`stat/box` + `box` mark，可叠均值点）。chart-plugin 测试 211 条，全仓 1211 条。
 
 | 已实现                                                                                             | 未实现                     |
 | -------------------------------------------------------------------------------------------------- | -------------------------- |
@@ -320,6 +353,7 @@ P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道
 | `cartesian` / `polar` + `polarRadiusRange`                                                         | plot 裁剪                  |
 | `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | symbol 尺寸编码            |
 | `bar` / `point` / `line` / `area` 四种 mark                                                        | tooltip / brush 的逻辑命中 |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                 | 小提琴图 / 误差棒          |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

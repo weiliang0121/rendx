@@ -1,8 +1,24 @@
 import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createAreaMark, createBarMark, createLineMark, createPointMark, domainKeys, domainRange, linearScale, scaleResolution, CHART_LAYERS} from 'rendx-chart-plugin';
+import {
+  bandScale,
+  boxDomain,
+  boxValueChannels,
+  cartesian,
+  chartPlugin,
+  createAreaMark,
+  createBarMark,
+  createLineMark,
+  createPointMark,
+  domainKeys,
+  domainRange,
+  groupBox,
+  linearScale,
+  scaleResolution,
+  CHART_LAYERS,
+} from 'rendx-chart-plugin';
 
 import type {Layer, TextShape} from 'rendx-engine';
-import type {PlotRect} from 'rendx-chart-plugin';
+import type {BoxDatum, PlotRect} from 'rendx-chart-plugin';
 
 // ── 页面骨架 ──
 
@@ -347,15 +363,78 @@ for (const value of [0, 10, 20, 30]) {
   if (y < 0 || y > plot8.y + plot8.height) continue;
   text(app8, String(value), plot8.x + plot8.width + 22, y, 10, '#7b9ee8');
 }
+// 轴标签是在第一次 render 之后才加进 scene 的（标度得先有），所以要再画一遍才会上屏
+app8.render();
 
 const layer8 = marksLayer(app8);
 stats.push('');
 stats.push(`compose：子层 ${chart8.children.join(' + ')}，marks 层共 ${layer8.getQueue().length} 个节点（柱 ${chart8.nodesOf('bar').size} + 线 ${chart8.seriesNodesOf('rate').size}）`);
 stats.push(`  左轴域 ${JSON.stringify(domainRange(chart8.domainsOf('bar').y))}，右轴域 ${JSON.stringify(domainRange(chart8.domainsOf('rate').y))}，x 轴是同一个实例：${chart8.scalesOf('bar').x === chart8.scalesOf('rate').x}`);
 
+// ── 9. 箱线图：五数概括 + 一个节点画完整箱 + 均值点叠加 ──
+
+interface ScoreRow {
+  team: string;
+  score: number;
+}
+
+const SCORES: Record<string, number[]> = {
+  A: [62, 68, 70, 72, 74, 76, 78, 80, 82, 84],
+  B: [55, 60, 62, 64, 66, 68, 70, 72, 74, 108],
+  C: [70, 72, 74, 76, 78, 80],
+};
+const scoreRows: ScoreRow[] = Object.entries(SCORES).flatMap(([team, values]) => values.map(score => ({team, score})));
+const {boxes} = groupBox(scoreRows, {x: 'team', y: 'score'});
+
+const W9 = 640;
+const H9 = 320;
+const plot9: PlotRect = {x: 52, y: 24, width: W9 - 96, height: H9 - 84};
+const app9 = panel('box · groupBox 五数概括 · 一个节点一条 path 画完箱 / 须 / 中位线 / 异常点 · 第二个子层叠均值点', W9, H9);
+backdrop(app9, plot9);
+
+const yScale9 = linearScale({domain: boxDomain(boxes), range: [plot9.height, 0]});
+const chart9 = chartPlugin<BoxDatum>({
+  data: boxes,
+  key: row => row.x,
+  channels: {
+    x: {field: 'x', scale: domain => bandScale({domain: domainKeys(domain), range: [0, plot9.width], paddingInner: 0.45})},
+    ...boxValueChannels(boxes, {scale: yScale9}),
+  },
+  coord: cartesian(plot9),
+  children: [
+    {type: 'box', id: 'box'},
+    // 均值点：同一个值标度实例，只换字段——子层覆盖只影响它声明过的通道
+    {type: 'point', id: 'mean', channels: {y: {field: 'mean', scale: yScale9}}},
+  ],
+});
+app9.use(chart9);
+app9.render();
+
+// y 轴网格与刻度：域是 [50, 110]，每 10 一格
+for (const value of [50, 60, 70, 80, 90, 100, 110]) {
+  const y = plot9.y + yScale9.map(value);
+  if (y < plot9.y - 0.5 || y > plot9.y + plot9.height + 0.5) continue;
+  const grid = Node.create('rect', {fill: '#eef1f6'});
+  grid.shape.from(plot9.x, y, plot9.width, 1);
+  app9.scene.add(grid);
+  text(app9, String(value), plot9.x - 16, y, 10, '#98a2b3');
+}
+
+// x 轴类别标签：类别中心由同一个 band 标度给出
+const xScale9 = chart9.scalesOf('box').x;
+for (const box of boxes) text(app9, String(box.x), plot9.x + xScale9.map(box.x), plot9.y + plot9.height + 18, 11);
+// 同上：网格与刻度都在 render 之后才加，补一次绘制
+app9.render();
+
+stats.push('');
+stats.push(`box：${boxes.length} 组，marks 层 ${marksLayer(app9).getQueue().length} 个节点（箱 ${chart9.nodesOf('box').size} + 均值点 ${chart9.nodesOf('mean').size}）`);
+for (const box of boxes) {
+  stats.push(`  ${box.x}: n=${box.count} 五数 ${box.min} / ${box.q1} / ${box.q2} / ${box.q3} / ${box.max}，均值 ${box.mean.toFixed(1)}，异常 ${JSON.stringify(box.outliers)}`);
+}
+
 // ── 汇总 ──
 
-stats.unshift(`画布：canvas 2D · 8 个 App · devicePixelRatio=${window.devicePixelRatio}`);
+stats.unshift(`画布：canvas 2D · 9 个 App · devicePixelRatio=${window.devicePixelRatio}`);
 stats.unshift(`环境：${navigator.userAgent.replace(/^Mozilla\/5\.0\s*/, '').slice(0, 88)}`);
 statsEl.textContent = stats.join('\n');
 
