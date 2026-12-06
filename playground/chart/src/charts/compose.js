@@ -2,11 +2,14 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 300;
 
 // 线和右轴同一支颜色：一眼看出「这条线读的是右边那把尺」，而不是和柱子混成一色
-const ACCENT = '#d9480f';
+const ACCENT = C.series[1];
 
 // ── 数据：12 个月，两个量级差很大的指标 ──
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
@@ -23,7 +26,7 @@ const rightY = linearScale({domain: [0, 60], range: [plot.height, 0]});
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
@@ -51,11 +54,11 @@ const chart = chartPlugin({
   ],
   guides: [
     // 网格读图级的 y（左轴那一份），落在 marks 之下
-    {type: 'grid', axis: 'y', tick: {interval: 25}},
-    {type: 'axis', axis: 'x', size: 28, tick: {maxLabels: 12}},
-    {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {interval: 25}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 28, tick: {maxLabels: 12}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
     // 右轴的刻度来自 rate 子层自己的标度：child 指向它，而不是图级那份
-    {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: ACCENT}, title: {text: '占比', fill: ACCENT}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: ACCENT}, title: {text: '占比', fill: ACCENT}},
   ],
 });
 app.use(chart);

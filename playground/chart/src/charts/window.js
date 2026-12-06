@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {cartesian, chartPlugin, createLineMark, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 // 560 是「页面上放得下」的给定宽度：预览栏在 1280 视口里约 580 宽
 const WIDTH = 560;
 const HEIGHT = 300;
@@ -21,7 +24,7 @@ const windowScale = start => linearScale({domain: [start, start + SPAN], range: 
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
 app.scene.add(backdrop);
 
@@ -36,16 +39,16 @@ const chart = chartPlugin({
   coord: cartesian(PLOT),
   window: EXTRA,
   markType: 'line',
-  marks: [createLineMark({stroke: '#3f6ea8', strokeWidth: 1.6})],
+  marks: [createLineMark({stroke: C.series[0], strokeWidth: 1.6})],
   guides: [
-    {type: 'grid', axis: 'y', tick: {count: 4}},
-    {type: 'axis', axis: 'y', size: 44, tick: {count: 4}, title: {text: '指标'}},
-    {type: 'axis', axis: 'x', size: 26, tick: {count: 4}},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 44, tick: {count: 4}, title: {text: '指标'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 26, tick: {count: 4}},
   ],
 });
 app.use(chart);
 
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'start') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'start') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
@@ -53,7 +56,7 @@ function text(content, x, y, size = 11, fill = '#56606d', anchor = 'start') {
   return node;
 }
 
-const caption = text('', PLOT.x, HEIGHT - 12, 10, '#98a2b3');
+const caption = text('', PLOT.x, HEIGHT - 12, 10, C.faint);
 const say = start => {
   const range = chart.windowRange;
   const built = range ? range.end - range.start : 0;

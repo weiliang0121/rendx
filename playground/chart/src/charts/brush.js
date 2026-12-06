@@ -3,6 +3,9 @@
 import {App, Node} from 'rendx-engine';
 import {cartesian, chartPlugin, formatNumber, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 320;
 
@@ -14,12 +17,12 @@ const rows = Array.from({length: 24}, (_, i) => ({x: i + 1, v: 40 + Math.round(2
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
 // 顶上一行字：报“选中了几行、区间是多少”。位置是给定的常量，不量文本
-const status = Node.create('text', {fill: '#475467', fontSize: 12, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
+const status = Node.create('text', {fill: C.ink, fontSize: 12, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
 status.shape.from('拖动框选一段区间（拖得比 4px 短算点击，不算刷选）', plot.x, 14);
 app.scene.add(status);
 
@@ -34,16 +37,16 @@ const chart = chartPlugin({
   markType: 'point',
   marks: [],
   guides: [
-    {type: 'grid', axis: 'y', tick: {interval: 20}},
-    {type: 'axis', axis: 'x', size: 28, tick: {interval: 5}},
-    {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 20}, title: {text: '读数'}},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {interval: 20}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 28, tick: {interval: 5}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', side: 'left', size: 40, tick: {interval: 20}, title: {text: '读数'}},
   ],
   brush: {
     // 单轴选区：框在竖直方向铺满 plot，看起来就是一段区间
     axes: 'x',
     threshold: 4,
     fill: 'rgba(91, 143, 249, 0.14)',
-    stroke: '#5b8ff9',
+    stroke: C.series[0],
     // 松手才回调一次：拖拽过程中不叫，免得每帧都跑一遍上位逻辑
     onSelect: selection => {
       const range = selection.x;

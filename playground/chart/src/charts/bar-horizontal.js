@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 300;
 
@@ -14,7 +17,7 @@ const plot = {x: 60, y: 20, width: WIDTH - 96, height: HEIGHT - 64};
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
@@ -29,11 +32,11 @@ const chart = chartPlugin({
   },
   coord: cartesian(plot),
   // 只改这一处：横向柱子的宽高来源在 mark 里换，通道和坐标都不用动
-  marks: [createBarMark({valueAxis: 'x', fill: '#9270ca'})],
+  marks: [createBarMark({valueAxis: 'x', fill: C.series[0]})],
 });
 app.use(chart);
 
-function text(content, x, y, size = 11, fill = '#56606d') {
+function text(content, x, y, size = 11, fill = C.muted) {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: 'middle', dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
@@ -43,7 +46,7 @@ function text(content, x, y, size = 11, fill = '#56606d') {
 for (const row of rows) {
   const cy = plot.y + chart.scales.y.map(row.dept);
   text(row.dept, plot.x - 26, cy);
-  text(String(row.n), plot.x + chart.scales.x.map(row.n) + 16, cy, 10, '#98a2b3');
+  text(String(row.n), plot.x + chart.scales.x.map(row.n) + 16, cy, 10, C.faint);
 }
 
 app.render();

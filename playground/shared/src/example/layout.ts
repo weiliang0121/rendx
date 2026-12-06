@@ -58,6 +58,8 @@ export function mountShell(section: SectionKey): HTMLElement {
   mountThemeToggle(document.querySelector('.topbar-end'));
   // #hint 在 CSS 里靠 data-ready 关掉：脚本没跑起来（file:// 打开、模块 404）时它才会露出来
   document.body.dataset.ready = '1';
+  // 画布底的取色按节分：chart 跟主题走，basic 一直是白纸（见 base.css 的 #canvas-container）
+  document.body.dataset.section = section;
   const main = document.getElementById('main');
   if (!main) throw new Error('渲染顶栏后找不到 #main');
   return main;

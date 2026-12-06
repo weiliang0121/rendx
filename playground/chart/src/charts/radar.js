@@ -3,6 +3,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, chartPlugin, createLineMark, createPointMark, linearScale, polar} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 560;
 const HEIGHT = 340;
 const TAU = Math.PI * 2;
@@ -41,8 +44,8 @@ const chart = chartPlugin({
   children: [{type: 'line'}, {type: 'point', clip: false}],
   marks: [
     // 闭合折线：最后一个点连回第一个点，画出来的才是一个多边形
-    createLineMark({closed: true, stroke: '#5b8ff9', strokeWidth: 2, fill: 'rgba(91, 143, 249, 0.16)'}),
-    createPointMark({r: 3.5, fill: '#5b8ff9', stroke: '#ffffff', strokeWidth: 2}),
+    createLineMark({closed: true, stroke: C.series[0], strokeWidth: 2, fill: 'rgba(91, 143, 249, 0.16)'}),
+    createPointMark({r: 3.5, fill: C.series[0], stroke: C.paper, strokeWidth: 2}),
   ],
   // 半径超出 100 的墨迹没有：裁到 plot 里。点有半径，所以它自己关掉裁剪
   tooltip: {
@@ -58,12 +61,12 @@ app.use(chart);
 const [cx, cy] = coord.map(0, 0);
 
 for (const radius of [R / 3, (R * 2) / 3, R]) {
-  const ring = Node.create('circle', {fill: 'none', stroke: '#e3e8ef', strokeWidth: 1});
+  const ring = Node.create('circle', {fill: 'none', stroke: C.grid, strokeWidth: 1});
   ring.shape.from(cx, cy, radius);
   app.scene.add(ring);
 }
 
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'middle') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'middle') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
@@ -73,13 +76,13 @@ for (const cat of CATS) {
   // 角度取自图表自己的标度：轴、顶点、标签用的是同一个数
   const angle = chart.scales.x.map(cat);
   const [vx, vy] = coord.map(angle, R);
-  const spoke = Node.create('line', {stroke: '#e3e8ef', strokeWidth: 1});
+  const spoke = Node.create('line', {stroke: C.grid, strokeWidth: 1});
   spoke.shape.from(cx, cy, vx, vy);
   app.scene.add(spoke);
 
   const [lx, ly] = coord.map(angle, R + 16);
   const cos = Math.cos(angle);
-  text(cat, lx, ly, 11, '#56606d', cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle');
+  text(cat, lx, ly, 11, C.muted, cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle');
 }
 
 // 刻度：只有三圈参考环，不写数值——极坐标的 guide 还没做，

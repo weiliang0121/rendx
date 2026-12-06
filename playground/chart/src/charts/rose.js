@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {chartPlugin, createArcMark, linearScale, polar} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 560;
 const HEIGHT = 340;
 const TAU = Math.PI * 2;
@@ -23,7 +26,7 @@ const ITEMS = [
   {name: '建材', value: 29},
   {name: '其他', value: 20},
 ];
-const COLORS = ['#5b8ff9', '#61ddaa', '#f6bd16', '#e8684a', '#9270ca', '#3f6ea8', '#2f9e44', '#98a2b3'];
+const COLORS = [C.series[0], C.series[1], C.series[2], C.series[3], C.series[4], C.series[5], C.series[6], C.faint];
 const MAX = Math.max(...ITEMS.map(item => item.value));
 
 // 角度按序等分：x0 是这一片的起点，x 是终点——和饼图同一套口径，只是半径另算
@@ -46,10 +49,11 @@ const chart = chartPlugin({
   coord,
   children: [{type: 'arc'}],
   // radius: 'value' 让外半径来自 y 值；padAngle 是弧度（同一圈上内窄外宽，用像素给会各缺一块）
-  marks: [createArcMark({palette: COLORS, radius: 'value', padAngle: 0.02, stroke: '#ffffff', strokeWidth: 1})],
+  marks: [createArcMark({palette: COLORS, radius: 'value', padAngle: 0.02, stroke: C.paper, strokeWidth: 1})],
   guides: [
     {
       type: 'legend',
+      ...C.guide.legend,
       x: 296,
       y: 78,
       itemWidth: 110,
@@ -67,12 +71,12 @@ app.use(chart);
 // 三圈参考线是示例自己画的：半径标尺不画出来，就只能比“谁更长”，读不出具体倍数
 const [cx, cy] = coord.map(0, 0);
 for (const ratio of [1 / 3, 2 / 3, 1]) {
-  const ring = Node.create('circle', {fill: 'none', stroke: '#e3e8ef', strokeWidth: 1});
+  const ring = Node.create('circle', {fill: 'none', stroke: C.grid, strokeWidth: 1});
   ring.shape.from(cx, cy, OUTER * ratio);
   app.scene.add(ring);
 }
 
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'middle') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'middle') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
@@ -80,9 +84,9 @@ function text(content, x, y, size = 11, fill = '#56606d', anchor = 'middle') {
 
 // 半径刻度标在 12 点钟左侧：位置取自同一个比例，不是估出来的
 for (const ratio of [1 / 3, 2 / 3, 1]) {
-  text(String(Math.round(MAX * ratio)), cx + 4, cy - OUTER * ratio, 9, '#98a2b3', 'start');
+  text(String(Math.round(MAX * ratio)), cx + 4, cy - OUTER * ratio, 9, C.faint, 'start');
 }
-text('角度都是 45°，长度才是数值：这张图比较的是半径，不是面积', PLOT.x, HEIGHT - 14, 10, '#98a2b3', 'start');
+text('角度都是 45°，长度才是数值：这张图比较的是半径，不是面积', PLOT.x, HEIGHT - 14, 10, C.faint, 'start');
 
 app.render();
 

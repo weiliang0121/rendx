@@ -4,6 +4,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 // 560 是「页面上放得下」的给定宽度：用例页的预览栏在 1280 视口里约 580 宽
 const WIDTH = 560;
 const HEIGHT = 360;
@@ -27,7 +30,7 @@ const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
 // 背景画满整块 plot：格子之间的间隙因此是「露出来的背景」，不是白色缝隙
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
 app.scene.add(backdrop);
 
@@ -53,9 +56,9 @@ const chart = chartPlugin({
     guides: 'edge',
   },
   guides: [
-    {type: 'grid', axis: 'y', tick: {interval: 25}},
-    {type: 'axis', axis: 'y', size: 34, tick: {interval: 25}},
-    {type: 'axis', axis: 'x', size: 22},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {interval: 25}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 34, tick: {interval: 25}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 22},
   ],
   transition: {
     enter: {duration: 320, easing: 'outCubic'},
@@ -67,7 +70,7 @@ const chart = chartPlugin({
 app.use(chart);
 
 const caption = Node.create('text', {
-  fill: '#6b7684',
+  fill: C.series[0],
   fontSize: 11,
   fontFamily: 'system-ui, sans-serif',
   textAnchor: 'middle',

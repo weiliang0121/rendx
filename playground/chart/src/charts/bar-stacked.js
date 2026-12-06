@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 560;
 const HEIGHT = 320;
 // 左边留 44 给 y 轴，下边留 44 给两行 x 标签（类别 + 合计）
@@ -11,9 +14,9 @@ const QUARTERS = ['24Q1', '24Q2', '24Q3', '24Q4', '25Q1', '25Q2', '25Q3', '25Q4'
 
 // 三段营收，单位万元
 const SEGMENTS = [
-  {id: 'product', name: '产品', color: '#5b8ff9', values: [42, 50, 46, 58, 62, 68, 65, 74]},
-  {id: 'service', name: '服务', color: '#61ddaa', values: [28, 30, 33, 35, 38, 40, 44, 47]},
-  {id: 'license', name: '授权', color: '#f6bd16', values: [15, 18, 22, 26, 31, 36, 42, 50]},
+  {id: 'product', name: '产品', color: C.series[0], values: [42, 50, 46, 58, 62, 68, 65, 74]},
+  {id: 'service', name: '服务', color: C.series[1], values: [28, 30, 33, 35, 38, 40, 44, 47]},
+  {id: 'license', name: '授权', color: C.series[2], values: [15, 18, 22, 26, 31, 36, 42, 50]},
 ];
 
 // 累计由调用方算：row[id] 是这一段的顶，row[id + '0'] 是这一段的底
@@ -37,7 +40,7 @@ const yScale = linearScale({domain: [0, TOTAL], range: [PLOT.height, 0]});
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
 app.scene.add(backdrop);
 
@@ -58,11 +61,12 @@ const chart = chartPlugin({
   })),
   marks: SEGMENTS.map(segment => ({...createBarMark({fill: segment.color}), type: segment.id})),
   guides: [
-    {type: 'grid', axis: 'y', tick: {count: 4}},
-    {type: 'axis', axis: 'y', size: 44, tick: {count: 4}, title: {text: '万元'}},
-    {type: 'axis', axis: 'x', size: 26},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 44, tick: {count: 4}, title: {text: '万元'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 26},
     {
       type: 'legend',
+      ...C.guide.legend,
       x: PLOT.x + 30,
       y: 0,
       itemWidth: 84,
@@ -74,7 +78,7 @@ const chart = chartPlugin({
 });
 app.use(chart);
 
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'start') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'start') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
@@ -83,9 +87,9 @@ function text(content, x, y, size = 11, fill = '#56606d', anchor = 'start') {
 // 合计写在类别下面：堆叠柱读的是「顶在哪里」，合计就是这个顶
 for (const row of rows) {
   const x = PLOT.x + chart.scales.x.map(row.q);
-  text(String(row.total), x, PLOT.y + PLOT.height + 30, 9, '#98a2b3', 'middle');
+  text(String(row.total), x, PLOT.y + PLOT.height + 30, 9, C.faint, 'middle');
 }
-text('类别下方是合计：它等于最上面那一段的顶，不是三段相加的另一次计算', PLOT.x, HEIGHT - 12, 10, '#98a2b3');
+text('类别下方是合计：它等于最上面那一段的顶，不是三段相加的另一次计算', PLOT.x, HEIGHT - 12, 10, C.faint);
 
 app.render();
 

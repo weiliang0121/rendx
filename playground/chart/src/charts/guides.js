@@ -3,6 +3,9 @@
 import {App} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 320;
 
@@ -35,21 +38,22 @@ const chart = chartPlugin({
   ],
   guides: [
     // 网格在 marks 之下：横线不会把柱子切成条纹
-    {type: 'grid', axis: 'y', tick: {count: 5, maxLabels: 8}},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 5, maxLabels: 8}},
     // 轴带的厚度、刻度数、标签间距全是给定的，没有一项来自文本测量
-    {type: 'axis', axis: 'x', size: 32, tick: {maxLabels: 12}},
-    {type: 'axis', axis: 'y', size: 44, tick: {count: 5, maxLabels: 8}, title: {text: '万元'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 32, tick: {maxLabels: 12}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 44, tick: {count: 5, maxLabels: 8}, title: {text: '万元'}},
     // 图例按格子摆：每格 96×18，两列；位置也是给定的
     {
       type: 'legend',
+      ...C.guide.legend,
       x: plot.x + plot.width - 200,
       y: 4,
       itemWidth: 100,
       itemHeight: 18,
       columns: 2,
       items: [
-        {label: '实测', color: '#3f6ea8', shape: 'rect'},
-        {label: '目标', color: '#c2410c', shape: 'line'},
+        {label: '实测', color: C.series[0], shape: 'rect'},
+        {label: '目标', color: C.series[1], shape: 'line'},
       ],
     },
   ],

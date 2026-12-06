@@ -4,6 +4,9 @@
 import {App} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 300;
 const HEIGHT = 260;
 
@@ -23,7 +26,7 @@ function mountChart(clipped) {
 
   const caption = document.createElement('div');
   caption.textContent = clipped ? 'clip: true（默认）' : 'clip: false';
-  caption.style.cssText = 'font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#56606d;';
+  caption.style.cssText = `font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:${C.muted};`;
   host.append(caption);
   container.append(host);
 
@@ -43,9 +46,9 @@ function mountChart(clipped) {
       coord: cartesian(plot),
       clip: clipped,
       guides: [
-        {type: 'grid', axis: 'y', tick: {count: 4, maxLabels: 6}},
-        {type: 'axis', axis: 'y', size: 40, tick: {count: 4, maxLabels: 6}, title: {text: '万元'}},
-        {type: 'axis', axis: 'x', size: 28, tick: {maxLabels: 6}},
+        {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4, maxLabels: 6}},
+        {type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: {count: 4, maxLabels: 6}, title: {text: '万元'}},
+        {type: 'axis', ...C.guide.axis, axis: 'x', size: 28, tick: {maxLabels: 6}},
       ],
     }),
   );

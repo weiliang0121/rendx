@@ -7,7 +7,8 @@
  * 所以「跟随文档网站」不是一句形容：在 docs 里点过浅色，进来这里就是浅色。
  * 深色那几个值有测试对着 docs 的 CSS 逐条比，两边都不许单独改（shared/tests/theme.test.ts）。
  *
- * 唯一的例外是画布：它是纸（--paper）。示例里的字全按白底写的，界面换主题它不跟着换。
+ * 画布分两档：basic 的示例是深色的图，画布当白纸（--paper，两档都是白底）；
+ * chart 的示例跟着界面明暗走（--chart-* 一组，见下面的「图表画布」段）。
  *
  * 顺序：变量 → 基础排版 → 顶栏 → 侧栏 → 按钮与状态 → 工作区小件 → 卡片。
  */
@@ -30,9 +31,28 @@
   --danger: #b42318;
   --warn: #8a5a00;
 
-  /* 画布是纸：示例的字按白底写，界面切明暗时它不跟着变。边线画在纸上，也不跟界面走 */
+  /* basic 的画布是纸：那些示例的字按白底写，界面切明暗时它不跟着变。边线画在纸上，也不跟界面走 */
   --paper: #fff;
   --paper-ring: rgb(0 0 0 / 10%);
+
+  /*
+   * 图表画布：chart/ 的示例跟着界面明暗走。
+   *   paper 画布底 / plot 绘图区浅底 / ring 绘图区边线
+   *   ink 标题 / muted 标签 / faint 次要标签（单位、刻度外的注）
+   *   grid 网格线 / axis 轴线 / hilite 悬停与选中底
+   * 深色那份不是把浅色取反：绘图区比画布**亮**一点，网格比绘图区**亮**一点，
+   * 层级仍靠明度差表达，只是方向反过来。
+   * 例子里的值走 chartTheme()（shared/src/example/chart-theme.ts），不直接写 hex。
+   */
+  --chart-paper: #fff;
+  --chart-plot: #f7f9fc;
+  --chart-ring: #e3e8ef;
+  --chart-ink: #0f172a;
+  --chart-muted: #56606d;
+  --chart-faint: #98a2b3;
+  --chart-grid: #e9edf3;
+  --chart-axis: #b6bec9;
+  --chart-hilite: #eef1f6;
 
   --font-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
@@ -71,6 +91,17 @@
 
   /* 白纸在黑底上本来就分得开，边线只需一点点 */
   --paper-ring: rgb(0 0 0 / 30%);
+
+  /* 图表画布：画布 = 卡片色，绘图区比它亮一档，网格再亮一点 */
+  --chart-paper: #171717;
+  --chart-plot: #1f1f1f;
+  --chart-ring: #333;
+  --chart-ink: #fafafa;
+  --chart-muted: #a1a1a1;
+  --chart-faint: #737373;
+  --chart-grid: #2b2b2b;
+  --chart-axis: #4d4d4d;
+  --chart-hilite: #2a2a2a;
 }
 
 *,
@@ -431,9 +462,9 @@ button:focus-visible,
   background: var(--ring);
 }
 
-/* 画布当纸看：容器是 --paper，明暗两档都是白底，不跟界面一起变。
- * 示例里的文字颜色是按白底写的，界面配色再怎么改，这里都不该跟着变——否则图上的标签会看不见。
- * 边线同理用 --paper-ring（画在纸上的线），不用 --border（那是界面分割线）。 */
+/* 画布底：默认是 --paper（basic 的示例按白底画，两档都不变）。
+ * chart 那一节换成 --chart-paper，跟着界面明暗走——那边的示例颜色取自 chartTheme()，
+ * 图上每个色都会跟着换，所以纸也可以换。 */
 #canvas-container {
   display: flex;
   flex: 1;
@@ -449,6 +480,14 @@ button:focus-visible,
   display: block;
   margin: auto;
   box-shadow: 0 0 0 1px var(--paper-ring);
+}
+
+body[data-section='chart'] #canvas-container {
+  background: var(--chart-paper);
+}
+
+body[data-section='chart'] #canvas-container canvas {
+  box-shadow: 0 0 0 1px var(--chart-ring);
 }
 
 /* basic 的 demo 会自己包一层 #container，让它在留白里居中 */

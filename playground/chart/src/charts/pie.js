@@ -3,6 +3,9 @@
 import {App, Node} from 'rendx-engine';
 import {chartPlugin, createArcMark, linearScale, polar, polarRadiusRange} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 560;
 const HEIGHT = 340;
 const TAU = Math.PI * 2;
@@ -21,7 +24,7 @@ const ITEMS = [
   {name: '西南', value: 14},
   {name: '其他', value: 8},
 ];
-const COLORS = ['#5b8ff9', '#61ddaa', '#f6bd16', '#e8684a', '#9270ca'];
+const COLORS = [C.series[0], C.series[1], C.series[2], C.series[3], C.series[4]];
 const TOTAL = ITEMS.reduce((sum, item) => sum + item.value, 0);
 
 // 累计和是数据的事：框架不替谁求和，它只认行上的 start / end
@@ -53,11 +56,12 @@ const chart = chartPlugin({
   coord,
   children: [{type: 'arc'}],
   // cornerRadius 是给定的像素半径：窄片放不下时按几何上限收缩，不会画到邻片上去
-  marks: [createArcMark({palette: COLORS, stroke: '#ffffff', strokeWidth: 1, cornerRadius: 8})],
+  marks: [createArcMark({palette: COLORS, stroke: C.paper, strokeWidth: 1, cornerRadius: 8})],
   // 图例的色块颜色由调用方给：和上面的 palette 是同一份常量，不是框架猜出来的
   guides: [
     {
       type: 'legend',
+      ...C.guide.legend,
       x: 300,
       y: 86,
       itemWidth: 208,
@@ -78,22 +82,22 @@ const chart = chartPlugin({
 app.use(chart);
 
 // 文字按锚点居中：位置由标度和同一个 coord 算出，不量文本
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'middle') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'middle') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
 }
 
 const [cx, cy] = coord.map(0, 0);
-text(`${TOTAL} 万`, cx, cy - 6, 15, '#364152');
-text('合计', cx, cy + 12, 10, '#98a2b3');
+text(`${TOTAL} 万`, cx, cy - 6, 15, C.ink);
+text('合计', cx, cy + 12, 10, C.faint);
 
 // 每片的外侧标签：角度取这一片的中点，半径比外沿多 14px
 const outer = SIZE / 2;
 for (const row of rows) {
   const mid = (row.start + row.end) / 2;
   const [lx, ly] = coord.map(chart.scales.x.map(mid), outer + 14);
-  text(row.name, lx, ly, 10, '#56606d');
+  text(row.name, lx, ly, 10, C.muted);
 }
 
 app.render();

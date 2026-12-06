@@ -127,8 +127,13 @@ export function mountExamplePage(options: ExamplePageOptions): void {
     tabSize: 2,
   });
 
-  // 主题切换：编辑器画在 canvas 上，CSS 换了它不知道，得再告诉它一次
-  onThemeChange(state => applyEditorTheme(state.dark));
+  // 主题切换：编辑器画在 canvas 上，CSS 换了它不知道，得再告诉它一次。
+  // 示例的画布同理——颜色是重建时从 CSS 读出来的字面值，所以整页重跑一遍才会换。
+  // 只在「上一次跑成功了」时重跑：编辑器里改坏了代码，切主题不该顺手把报错刷成新的一份。
+  onThemeChange(state => {
+    applyEditorTheme(state.dark);
+    if (current) void run();
+  });
 
   editor.addAction({
     id: 'run-example-code',

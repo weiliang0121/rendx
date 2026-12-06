@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {cartesian, chartPlugin, createAreaMark, domainKeys, linearScale, pointScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 560;
 const HEIGHT = 320;
 // 左边留 48 给三位数的 y 轴刻度与竖排标题，下边留 26 给 x 轴，上边留 24 给图例
@@ -11,9 +14,9 @@ const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', 
 
 // 三层渠道，各自的月销量（万件）
 const LAYERS = [
-  {id: 'direct', name: '直营', color: '#5b8ff9', values: [52, 58, 61, 66, 70, 74, 78, 83, 86, 90, 94, 99]},
-  {id: 'franchise', name: '加盟', color: '#61ddaa', values: [30, 33, 36, 38, 42, 45, 48, 50, 53, 56, 58, 61]},
-  {id: 'online', name: '线上', color: '#f6bd16', values: [12, 15, 18, 22, 26, 31, 36, 42, 49, 57, 66, 76]},
+  {id: 'direct', name: '直营', color: C.series[0], values: [52, 58, 61, 66, 70, 74, 78, 83, 86, 90, 94, 99]},
+  {id: 'franchise', name: '加盟', color: C.series[1], values: [30, 33, 36, 38, 42, 45, 48, 50, 53, 56, 58, 61]},
+  {id: 'online', name: '线上', color: C.series[2], values: [12, 15, 18, 22, 26, 31, 36, 42, 49, 57, 66, 76]},
 ];
 
 // 累计和是调用方的事：每行给「这一层的上界」和「下界」，mark 只认这两个数。
@@ -37,7 +40,7 @@ const yScale = linearScale({domain: [0, TOTAL], range: [PLOT.height, 0]});
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
 app.scene.add(backdrop);
 
@@ -58,11 +61,12 @@ const chart = chartPlugin({
   // 上边描一道同色线：堆叠层的形状靠色块之间的边读，不靠阴影
   marks: LAYERS.map(layer => ({...createAreaMark({fill: layer.color, stroke: layer.color, strokeWidth: 1}), type: layer.id})),
   guides: [
-    {type: 'grid', axis: 'y', tick: {count: 4}},
-    {type: 'axis', axis: 'y', size: 44, tick: {count: 4}, title: {text: '万件'}},
-    {type: 'axis', axis: 'x', size: 26},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 44, tick: {count: 4}, title: {text: '万件'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 26},
     {
       type: 'legend',
+      ...C.guide.legend,
       x: PLOT.x + 26,
       y: 0,
       itemWidth: 84,
@@ -74,13 +78,13 @@ const chart = chartPlugin({
 });
 app.use(chart);
 
-function text(content, x, y, size = 11, fill = '#56606d', anchor = 'start') {
+function text(content, x, y, size = 11, fill = C.muted, anchor = 'start') {
   const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: anchor, dominantBaseline: 'middle'});
   node.shape.from(content, x, y);
   app.scene.add(node);
 }
 
-text('每一层的下界都是上一层的上界；三层共用一个标度实例，边界才对得齐', PLOT.x, HEIGHT - 12, 10, '#98a2b3');
+text('每一层的下界都是上一层的上界；三层共用一个标度实例，边界才对得齐', PLOT.x, HEIGHT - 12, 10, C.faint);
 
 app.render();
 

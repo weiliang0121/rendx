@@ -2,6 +2,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 340;
 
@@ -19,7 +22,7 @@ const plot = {x: 44, y: 24, width: WIDTH - 76, height: HEIGHT - 96};
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
@@ -41,16 +44,16 @@ const chart = chartPlugin({
     stagger: 45,
   },
   guides: [
-    {type: 'grid', axis: 'y', tick: {count: 4}},
-    {type: 'axis', axis: 'y', size: 40, tick: {count: 4}, title: {text: '万元'}},
-    {type: 'axis', axis: 'x', size: 26},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: {count: 4}, title: {text: '万元'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 26},
   ],
 });
 app.use(chart);
 
 // 一句说明：文字按锚点摆放，不量宽度
 const caption = Node.create('text', {
-  fill: '#6b7684',
+  fill: C.series[0],
   fontSize: 11,
   fontFamily: 'system-ui, sans-serif',
   textAnchor: 'middle',

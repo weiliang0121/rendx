@@ -5,6 +5,9 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 // 560 是「页面上放得下」的给定宽度：用例页的预览栏在 1280 视口里约 580 宽，
 // 画布比它宽的话右侧（正是新柱进场的地方）会被裁掉，看不到完整效果
 const WIDTH = 560;
@@ -20,7 +23,7 @@ const rowsOf = values => values.map((v, i) => ({id: String.fromCharCode(65 + i),
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(PLOT.x, PLOT.y, PLOT.width, PLOT.height);
 app.scene.add(backdrop);
 
@@ -34,9 +37,9 @@ const chart = chartPlugin({
   coord: cartesian(PLOT),
   // 轴与网格读的是同一套标度：柱子滑动时它们必须一起走，否则刻度与柱高对不上
   guides: [
-    {type: 'grid', axis: 'y', tick: {count: 4}},
-    {type: 'axis', axis: 'y', size: 40, tick: {count: 4}, title: {text: '件'}},
-    {type: 'axis', axis: 'x', size: 26},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: {count: 4}, title: {text: '件'}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 26},
   ],
   // 三个时长各管一类变化：节点进出、值补间、标度重排；reflow 缺省就是 follow
   transition: {
@@ -50,7 +53,7 @@ app.use(chart);
 
 // 说明按锚点居中：位置是给的，不量宽度
 const caption = Node.create('text', {
-  fill: '#6b7684',
+  fill: C.series[0],
   fontSize: 11,
   fontFamily: 'system-ui, sans-serif',
   textAnchor: 'middle',

@@ -3,10 +3,13 @@
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, formatNumber, linearScale} from 'rendx-chart-plugin';
 
+// 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
+const C = chartTheme();
+
 const WIDTH = 640;
 const HEIGHT = 320;
 
-const ACCENT = '#d9480f';
+const ACCENT = C.series[1];
 
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 const VALUES = [42, 68, 35, 88, 54, 72, 61, 95, 48, 77, 66, 83];
@@ -21,7 +24,7 @@ const rightY = linearScale({domain: [0, 60], range: [plot.height, 0]});
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: '#f7f9fc', stroke: '#e3e8ef'});
+const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
@@ -39,10 +42,10 @@ const chart = chartPlugin({
     {type: 'trend', id: 'rate', channels: {y: {field: 'rate', baseline: 0, scale: rightY}}},
   ],
   guides: [
-    {type: 'grid', axis: 'y', tick: {interval: 25}},
-    {type: 'axis', axis: 'x', size: 28, tick: {maxLabels: 12}},
-    {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
-    {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: ACCENT}, title: {text: '占比', fill: ACCENT}},
+    {type: 'grid', ...C.guide.grid, axis: 'y', tick: {interval: 25}},
+    {type: 'axis', ...C.guide.axis, axis: 'x', size: 28, tick: {maxLabels: 12}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
+    {type: 'axis', ...C.guide.axis, axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: ACCENT}, title: {text: '占比', fill: ACCENT}},
   ],
   tooltip: {
     // 尺寸全是给定量：宽度、行高、内边距、偏移都是像素常量，这里不量文本
@@ -58,7 +61,7 @@ const chart = chartPlugin({
       return [`${hit.key}`, `销售额 ${formatNumber(row.v)}`, `占比 ${formatNumber(row.rate, {precision: 1})}%`];
     },
     // 准线贴着“命中的那一列”，而不是跟着指针飘：所以看得出吸附到哪了
-    crosshair: {stroke: '#98a2b3'},
+    crosshair: {stroke: C.faint},
   },
 });
 app.use(chart);
