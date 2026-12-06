@@ -125,11 +125,13 @@ body {
 main {
   flex: 1;
   min-width: 0;
-  max-width: 880px;
   padding: 32px 40px 64px;
+  display: flex;
+  flex-direction: column;
 }
 
 .page-head {
+  max-width: 760px;
   margin-bottom: 22px;
 }
 
@@ -153,29 +155,141 @@ main {
   color: #56606d;
 }
 
-.chart-figure {
-  margin: 0 0 20px;
-}
+/* ── 工作区：左编辑器、右画布，操作习惯与 basic/ 一致 ── */
 
-.canvas-box {
-  position: relative;
+.workbench {
+  display: flex;
+  height: clamp(420px, calc(100vh - 300px), 760px);
+  margin-bottom: 22px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+
+#editor-pane {
+  /* 画布默认占多一点：示例给的是 640px 宽，给窄了会裁掉右边的柱子 */
+  flex: 0 1 36%;
+  min-width: 200px;
+  overflow: hidden;
+}
+
+#divider {
+  width: 4px;
+  flex-shrink: 0;
+  background: var(--border);
+  cursor: col-resize;
+  transition: background 0.15s;
+}
+
+#divider:hover,
+#divider.dragging {
+  background: var(--accent);
+}
+
+#preview-pane {
+  flex: 0 1 64%;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
   background: #fff;
+  border-bottom: 1px solid var(--border);
 }
 
-.canvas-box canvas {
-  display: block;
-}
-
-figcaption {
-  margin-top: 8px;
+#toolbar button {
+  padding: 4px 12px;
   font-size: 12px;
+  color: #1f2d3d;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+#toolbar button:hover:not(:disabled) {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#status {
+  margin-left: auto;
+  font-size: 11.5px;
   color: var(--muted);
 }
 
-figcaption code,
+#status[data-state='ok'] {
+  color: #2f8f5b;
+}
+
+#status[data-state='error'] {
+  color: #c0392b;
+}
+
+#canvas-container {
+  flex: 1;
+  display: flex;
+  /* 不用居中当对齐：flex 居中的内容一溢出，左/上那半就滚不到了 */
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  background: #fff;
+}
+
+#canvas-container canvas {
+  display: block;
+  /* 画布小于容器时居中；大于容器时从左上开始，可滚动看全。
+     不用 max-width:100% 缩放：App 给 canvas 写了行内 height，只缩宽不缩高会把图压扁 */
+  margin: auto;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+#console-output {
+  flex-shrink: 0;
+  height: 88px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  font-family: 'SF Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #d4d4d4;
+  background: #1e1e1e;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+#console-output:empty::before {
+  content: '示例里的 console.log 和报错都落在这一栏';
+  color: #6b7280;
+}
+
+.console-warn {
+  color: #e0b34a;
+}
+
+.console-error {
+  color: #f2777a;
+}
+
 .summary code,
 #hint code {
   padding: 1px 4px;

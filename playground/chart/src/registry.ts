@@ -1,15 +1,106 @@
-import {areaDemo} from './charts/area';
-import {barDemo} from './charts/bar';
-import {horizontalBarDemo} from './charts/bar-horizontal';
-import {boxDemo} from './charts/box';
-import {composeDemo} from './charts/compose';
-import {lineDemo} from './charts/line';
-import {pointDemo} from './charts/point';
+import areaCode from './charts/area.js?raw';
+import barCode from './charts/bar.js?raw';
+import horizontalBarCode from './charts/bar-horizontal.js?raw';
+import boxCode from './charts/box.js?raw';
+import composeCode from './charts/compose.js?raw';
+import lineCode from './charts/line.js?raw';
+import pointCode from './charts/point.js?raw';
 
 import type {ChartDemo} from './types';
 
-/** 顺序 = 侧栏与索引页的顺序。加一张图：写一个 charts/*.ts，再在这里加一行。 */
-export const charts: readonly ChartDemo[] = [barDemo, lineDemo, areaDemo, pointDemo, horizontalBarDemo, composeDemo, boxDemo];
+/**
+ * 一页一张图的注册表：顺序 = 侧栏与索引页的顺序。
+ *
+ * `code` 用 `?raw` 导入，所以 `charts/*.js` 那份源码就是页面上跑的那份，
+ * 不存在「编辑器里显示的副本和真正执行的实现不一致」这种事。
+ * 加一张图：写一个 `charts/<id>.js`，再在这里加一行。
+ */
+export const charts: readonly ChartDemo[] = [
+  {
+    id: 'bar',
+    title: '柱状图',
+    summary: '类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合',
+    notes: [
+      '柱宽不是传数值，而是来自 band 标度的 bandwidth()：类别数一变，柱宽自己跟着变，不会溢出 plot。',
+      'baseline: 0 同时管两件事——把 0 并进 y 域、让柱底画在 0 上。少了它，0 落在域外，柱底会跑到 plot 外面。',
+      '类别标签压在柱心：位置由 chart.scales.x.map() 算出，不需要量文本宽度，换字体也不会错位。',
+    ],
+    group: '基础标记',
+    code: barCode,
+  },
+  {
+    id: 'line',
+    title: '折线图',
+    summary: '单系列 24 点，t=8、9 连续缺值 → 断成 2 段；一个系列只有一个节点',
+    notes: [
+      '系列 mark 是「一个系列一个节点」：24 个点画成一条 path，不是 24 个节点。点图那页是反过来的。',
+      '缺值用 null 而不是 0：0 会真的画一条贴底的水平线，null 才断成两段，不会折回去连出一个假山峰。',
+      '组内强制按 x 升序——这条不能交给调用方，乱序数据画折线会来回折。',
+    ],
+    group: '基础标记',
+    code: lineCode,
+  },
+  {
+    id: 'area',
+    title: '面积图',
+    summary: '同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断',
+    notes: [
+      '和折线图那页是同一份数据字面量、同一套通道，只有 markType 从 line 换成 area——差异全在几何。',
+      '下边界由 y 通道的 baseline 决定，不是写死的 y=0：换成 baseline: 100 就是自上而下的面积。',
+      '上边界断开时下边界必须一起断，否则会从缺值处折回基线，多出一块三角形。',
+    ],
+    group: '基础标记',
+    code: areaCode,
+  },
+  {
+    id: 'point',
+    title: '点图',
+    summary: '逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在',
+    notes: [
+      '和折线图同样的数据、同样的通道，但 point 是逐行 mark：一个数据行一个节点，所以能单独 hover、单独换色。',
+      '缺值行保留节点身份（key 还在 join 表里），只是 setVisible(false)；补上值就地恢复，不用重建。',
+      '节点池按 key 复用：数据滚动时进出窗口的行只是 park/restore，建节点的成本才是这套池子真正省下的东西。',
+    ],
+    group: '基础标记',
+    code: pointCode,
+  },
+  {
+    id: 'bar-horizontal',
+    title: '横向条形图',
+    summary: 'valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读',
+    notes: [
+      'mark 的 valueAxis 决定哪根轴是「值」：设成 x，柱宽就来自 x 的线性标度，柱高来自 y 的 band 带宽。',
+      '类别轴在 y 上时，band 标度管的是行高；类别名一长也不用挤，标签在 plot 左侧外面。',
+      '基线依旧是通道属性：x 通道写 baseline: 0，柱子的左端才落在 0 上，而不是贴着 plot 左边框。',
+    ],
+    group: '基础标记',
+    code: horizontalBarCode,
+  },
+  {
+    id: 'compose',
+    title: '组合图',
+    summary: '柱读 v 看左轴、线读 rate 看右轴：两个子层各持节点表与 join',
+    notes: [
+      'children 里的每一项都有独立的节点表、join 和标度表——共用一份 Map<Key, Node> 的话，后画的子层会拿前一个的节点当自己要复用的对象。',
+      '子层只重算它真正声明过的通道：这里只有 rate 子层覆盖了 y，所以 x 仍然是图级那一份，两边才对得齐。',
+      '双轴不是「两个坐标系」：两条曲线共用同一个 cartesian，只是各自的 y 域不同，所以左右刻度可以各标各的。',
+    ],
+    group: '组合与统计',
+    code: composeCode,
+  },
+  {
+    id: 'box',
+    title: '箱线图',
+    summary: 'groupBox 出五数概括，一个节点一条 path 画完箱 / 须 / 中位线 / 异常点',
+    notes: [
+      '统计与几何分开：stat/box.ts 只算分位数与 Tukey 栅栏，不碰坐标；换坐标、换方向都不用重算统计。',
+      '须端取栅栏内「最远的实际观测」，不是栅栏本身——栅栏是界，不是数据点，画在界上会凭空多出一段。',
+      '一个节点一条 path 是有代价的：整箱只有一种 fill 和一种 stroke，中位线没法单独加粗。要那样就再叠一个子层。',
+    ],
+    group: '组合与统计',
+    code: boxCode,
+  },
+];
 
 export function findChart(id: string | undefined): ChartDemo | undefined {
   return id === undefined ? undefined : charts.find(demo => demo.id === id);

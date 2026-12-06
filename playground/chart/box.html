@@ -12,8 +12,8 @@
     <script>
       // 模块 404（file:// 打开或没起 dev server）时给一句话，而不是留一张白页
       setTimeout(() => {
-        if (!document.querySelector('.canvas-box canvas')) document.getElementById('hint').hidden = false;
-      }, 400);
+        if (!document.querySelector('#editor-pane .monaco-editor')) document.getElementById('hint').hidden = false;
+      }, 800);
     </script>
     <script type="module" src="./src/page.ts"></script>
   </body>

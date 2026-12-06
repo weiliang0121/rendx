@@ -345,13 +345,14 @@ invert(370.35) → 'k1234'                   仍然精确
 
 示例、性能、机制验证不放在同一个页面里：
 
-| 位置                | 放什么                                                                                                     | 进版本库 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
-| `playground/basic/` | 引擎与插件演示：Monaco 编辑器 + 实时画布，左侧列表切 demo；`basic/editor.html` 是全功能图编辑器            | 是       |
-| `playground/chart/` | 图表示例，**一页一张图**：柱 / 折线 / 面积 / 点 / 横向条形 / 组合 / 箱线，入口是 `chart/index.html` 索引页 | 是       |
-| `bench/browser/`    | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空             | 是       |
-| `bench/*.bench.ts`  | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                                  | 是       |
-| `.local/lab/`       | 机制探针：可表达性读数、canvas 与 svg 的几何逐值比较、清空后恢复、箱线五数                                 | 否       |
+| 位置                 | 放什么                                                                                                         | 进版本库 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
+| `playground/basic/`  | 引擎与插件演示：Monaco 编辑器 + 实时画布，左侧列表切 demo；`basic/editor.html` 是全功能图编辑器                | 是       |
+| `playground/chart/`  | 图表示例，**一页一张图**：柱 / 折线 / 面积 / 点 / 横向条形 / 组合 / 箱线，每页是「左代码、右画布 + Run/Reset」 | 是       |
+| `playground/shared/` | `basic/` 与 `chart/` 共用的 Monaco 环境（worker 与 TS 选项），免得两边各抄一份                                 | 是       |
+| `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空                 | 是       |
+| `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                                      | 是       |
+| `.local/lab/`        | 机制探针：可表达性读数、canvas 与 svg 的几何逐值比较、清空后恢复、箱线五数                                     | 否       |
 
 分开的理由不是洁癖：示例页是要被人直接抄走的，混进 `performance.now()` 和 `getQueue().length` 就没法看了；
 而性能页真要的是一个「确实画出像素」的场景和稳定的计时环境。两边共用一张页面时，最先牺牲的总是示例。
@@ -367,19 +368,26 @@ invert(370.35) → 'k1234'                   仍然精确
 playground/chart/
 ├── index.html          索引页（只列链接，不画图）
 ├── bar.html … box.html 七个图表页，每页只声明自己是谁：<body data-chart="box">
-├── style.css           侧栏 + 版式
+├── style.css           侧栏 + 版式 + 编辑器/画布分栏
 └── src/
-    ├── registry.ts     charts 数组 = 侧栏顺序 = 索引页顺序
+    ├── registry.ts     charts 数组 = 侧栏顺序 = 索引页顺序，code 用 ?raw 导入
     ├── shell.ts        侧栏 + 空 main，由注册表生成
-    ├── page.ts         单图页：读 data-chart → 填 main → demo.draw(el)
+    ├── page.ts         单图页：Monaco + 画布 + Run/Reset + 输出区
+    ├── runtime.ts      源码字符串 → 真执行：import 换引用 + new Function
     ├── gallery.ts      索引页
-    ├── data.ts         示例数据（折线/面积/点共用一份）
-    ├── drawing.ts      建 App、plot 垫底、居中文字
-    └── charts/*.ts     每张图一个模块：id / 标题 / 摘要 / 要点 / 尺寸 / draw()
+    └── charts/*.js     每张图的示例源码：编辑器里显示的就是它，Run 执行的就是它
 ```
 
-加一张图 = 写一个 `charts/*.ts` + 在 `registry.ts` 加一行 + 建一个几十行的 HTML 壳（Vite 入口是 `vite.config.ts` 扫目录得来的，
-不用再改配置）。侧栏、页面骨架、画布框都不用重写——这也是为什么壳子只放一个 `data-chart` 属性。
+加一张图 = 写一个 `charts/<id>.js` + 在 `registry.ts` 加一行 + 建一个几十行的 HTML 壳（Vite 入口是 `vite.config.ts` 扫目录得来的，
+不用再改配置）。侧栏、页面骨架、编辑器与画布的分栏都不用重写——这也是为什么壳子只放一个 `data-chart` 属性。
+
+### 为什么示例是源码字符串，而不是 `draw()` 模块
+
+先前每页是一个 TS 模块，导出 `draw(container)`；要做成可编辑，就得再写一份"给人看的代码"。
+两份一定会漂：改了模块忘了改展示稿，页面上跑的和看到的就不是一回事。
+所以现在只有一份——`charts/*.js` 用 `?raw` 导入成字符串，Monaco 显示它，`runtime.ts` 执行它，
+`Reset` 也是把编辑器设回它。代价是这些示例不受 `tsc` 与 eslint 约束（跟 `basic/src/demos/*.js` 一样），
+换来的是一条执行路径。
 
 ## 现在的状态
 

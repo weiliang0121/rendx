@@ -1,25 +1,5 @@
-import * as monaco from 'monaco-editor';
-import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
-import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
+import {monaco} from '../../shared/src/monaco';
 import {demos} from './demos';
-
-// ── Monaco worker setup ──
-self.MonacoEnvironment = {
-  getWorker(_: string, label: string) {
-    if (label === 'typescript' || label === 'javascript') {
-      return new tsWorker();
-    }
-    return new editorWorker();
-  },
-};
-
-monaco.typescript.javascriptDefaults.setCompilerOptions({
-  allowNonTsExtensions: true,
-  checkJs: false,
-  target: monaco.typescript.ScriptTarget.ESNext,
-  module: monaco.typescript.ModuleKind.ESNext,
-  moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
-});
 
 // ── DOM refs ──
 const demoListEl = document.getElementById('demo-list')!;
