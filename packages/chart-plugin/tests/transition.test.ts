@@ -1,11 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App, Node} from 'rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, CHART_LAYERS, createLineMark, domainKeys, domainRange, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Node} from 'rendx-engine';
+import type {RectShape} from 'rendx-engine';
 import type {ChartPluginOptions, MarkDefinition} from '../src/main';
 
 beforeEach(() => {
@@ -233,5 +233,130 @@ describe('chart-plugin / enter、exit 过渡', () => {
     expect(chart.transitioning).toBe(0);
     expect(() => app.advance(50)).not.toThrow();
     expect(chart.transitioning).toBe(0);
+  });
+});
+
+describe('chart-plugin / 数据变化（update 过渡）', () => {
+  /** 固定域：数据变了标度不动，插值出来的像素值才可断言 */
+  function makeFixed(data: readonly Row[], options: ChartPluginOptions<Row> = {}, key: (row: Row, index: number) => string = row => row.m) {
+    const app = new App({width: 200, height: 200});
+    const chart = chartPlugin<Row>({
+      data,
+      key,
+      channels: {
+        x: {field: 'm', scale: bandScale({domain: ['a', 'b'], range: [0, 100], paddingInner: 0})},
+        y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
+      },
+      coord: cartesian(PLOT),
+      ...options,
+    });
+    app.use(chart);
+    return {app, chart};
+  }
+
+  const heightOf = (node: Node): number => (node.shape as RectShape).height;
+
+  it('不配 update：数据一变，几何立刻是目标值', () => {
+    const {app, chart} = makeFixed([{m: 'a', v: 20}]);
+    const node = nodeOf(chart, 'a');
+    expect(heightOf(node)).toBe(20);
+
+    chart.setData([{m: 'a', v: 80}]);
+    chart.render();
+
+    expect(heightOf(node)).toBe(80);
+    // 没有在跑的过渡：这一帧之后不再要求下一帧
+    app.advance(0);
+    expect(app.advance(50)).toBe(false);
+  });
+
+  it('配了 update：起步帧还是旧高度，中途是真实中间值，收尾到目标值', () => {
+    const {app, chart} = makeFixed([{m: 'a', v: 20}], {transition: {update: {duration: 100, easing: 'linear'}}});
+    const node = nodeOf(chart, 'a');
+
+    chart.setData([{m: 'a', v: 80}]);
+    chart.render();
+    // 若这一帧就写 80，会先闪一下新高度再回到 20 重新长
+    expect(heightOf(node)).toBe(20);
+
+    app.advance(0);
+    expect(heightOf(node)).toBe(20);
+
+    app.advance(50);
+    expect(heightOf(node)).toBeCloseTo(50, 6);
+
+    app.advance(100);
+    expect(heightOf(node)).toBe(80);
+    expect(app.advance(150)).toBe(false);
+  });
+
+  it('只插值数值通道：同一 key 的类别字段直接是新值', () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const probe: MarkDefinition<Row> = {
+      type: 'probe',
+      create: () => Node.create('rect', {fill: '#000'}),
+      update(_node, row) {
+        seen.push({...row.values});
+      },
+    };
+    // key 按下标：数据换行时身份不变，类别字段（字符串）跟着变
+    const {app, chart} = makeFixed([{m: 'a', v: 20}], {marks: [probe], markType: 'probe', transition: {update: {duration: 100, easing: 'linear'}}}, (_row, index) => String(index));
+
+    chart.setData([{m: 'b', v: 80}]);
+    chart.render();
+    app.advance(0);
+    app.advance(50);
+
+    const last = seen[seen.length - 1];
+    expect(last.x).toBe('b'); // 字符串没有中间态，直接用目标值
+    expect(last.y).toBeCloseTo(50, 6);
+  });
+
+  it('出场之后回来：从目标值开始，不从上次的值补间', () => {
+    const {app, chart} = makeFixed(
+      [
+        {m: 'a', v: 20},
+        {m: 'b', v: 30},
+      ],
+      {
+        transition: {exit: {duration: 100}, update: {duration: 100, easing: 'linear'}},
+      },
+    );
+
+    chart.setData([{m: 'a', v: 20}]);
+    chart.render();
+    app.advance(0);
+    app.advance(100);
+
+    chart.setData([
+      {m: 'a', v: 20},
+      {m: 'b', v: 90},
+    ]);
+    chart.render();
+    // 上一个节点已经销毁、值是新的：没有旧值可插
+    expect(heightOf(nodeOf(chart, 'b'))).toBe(90);
+  });
+
+  it('过渡中途再换数据：从当前高度接着走，不跳回去', () => {
+    const {app, chart} = makeFixed([{m: 'a', v: 20}], {transition: {update: {duration: 100, easing: 'linear'}}});
+    const node = nodeOf(chart, 'a');
+
+    chart.setData([{m: 'a', v: 80}]);
+    chart.render();
+    app.advance(0);
+    app.advance(50);
+    expect(heightOf(node)).toBeCloseTo(50, 6);
+
+    chart.setData([{m: 'a', v: 100}]);
+    chart.render();
+    // 重新出发的那一帧画的是「现在到哪」，不是上一轮的目标 80
+    expect(heightOf(node)).toBeCloseTo(50, 6);
+
+    app.advance(100);
+    expect(heightOf(node)).toBeCloseTo(50, 6);
+    app.advance(150);
+    expect(heightOf(node)).toBeCloseTo(75, 6);
+    app.advance(200);
+    expect(heightOf(node)).toBe(100);
   });
 });

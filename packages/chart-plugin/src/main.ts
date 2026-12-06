@@ -31,7 +31,7 @@ export type {BoxDatum, BoxSummary, GroupBoxOptions, GroupBoxResult, OutlierDatum
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
 
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
-export type {ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartWindowOptions, MarkSpec} from './plugin';
+export type {ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, MarkSpec} from './plugin';
 export type {ChannelDomain, ChannelSpec, ScaleFactory} from './types';
 export type {
   BandScaleOptions,

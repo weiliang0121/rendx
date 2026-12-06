@@ -106,6 +106,8 @@ interface MarkChild<T> {
    * 所以必须另存一份：同 key 在淡完之前又回来时，靠它把**同一个节点**抢回来。
    */
   readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
+  /** 每个 key 上一次真正画出去的值：数据变了，过渡从这里出发 */
+  readonly values: Map<Key, Record<string, unknown>>;
   /** 建这批节点时用的是哪个定义；销毁必须用同一个 */
   nodeDef: MarkDefinition<T> | null;
   seriesDef: SeriesMarkDefinition<T> | null;
@@ -135,16 +137,29 @@ export interface ChartTransitionStep {
   readonly to?: number;
 }
 
+/** 数据变化的过渡：只插值**通道值**，几何仍由 mark 按插值后的值重算 */
+export interface ChartUpdateStep {
+  /** 毫秒。`0` 等价于不动画（默认） */
+  readonly duration: number;
+  /** `rendx-ease` 里的名字，如 `inOutCubic`；不认识的名字退回 `linear` */
+  readonly easing?: string;
+}
+
 /**
  * enter / exit 过渡。
  *
- * 只动 `opacity`：内置 mark 都不写这个属性，所以过渡不和几何打架，canvas 与 svg
- * 也走同一条路径。几何仍是「数据 + 标度 + 坐标」的纯函数——过渡只负责让节点
- * 出现 / 消失，不插值几何，因此也不需要知道柱子从哪长出来。
+ * enter / exit 只动 `opacity`：内置 mark 都不写这个属性，所以过渡不和几何打架，
+ * canvas 与 svg 也走同一条路径。`update` 不动属性，改的是喂给 mark 的通道值——
+ * 几何仍是「数据 + 标度 + 坐标」的纯函数，所以柱子的新旧高度是算出来的，不是插出来的。
  */
 export interface ChartTransitionOptions {
   readonly enter?: ChartTransitionStep;
   readonly exit?: ChartTransitionStep;
+  /**
+   * 数据变化。插的是**值**不是几何：每帧仍走 mark 的 `update`，
+   * 所以柱子长多高依旧由「数据 + 标度 + 坐标」算出，过渡不需要知道任何 mark 的内部结构。
+   */
+  readonly update?: ChartUpdateStep;
   /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
   readonly stagger?: number;
 }
@@ -169,6 +184,25 @@ interface Fade<T> {
   readonly def: AnyMarkDefinition<T> | null;
   /** 过渡开始前这个节点原本的 opacity（内置 mark 都没有，收尾时还原） */
   readonly restore: {had: boolean; value: unknown};
+}
+
+/** 一条数据过渡：同一个节点的通道值从 `from` 走到 `to`，几何每帧按插值结果重算 */
+interface UpdateTween<T> {
+  readonly child: MarkChild<T>;
+  readonly key: Key;
+  readonly node: Node;
+  readonly def: MarkDefinition<T>;
+  readonly ctx: MarkContext;
+  readonly datum: T;
+  readonly index: number;
+  readonly from: Record<string, unknown>;
+  readonly to: Record<string, unknown>;
+  /** 真正要插值的通道名：两边都是有限数值、且确实变了 */
+  readonly fields: readonly string[];
+  /** 首帧用帧时间戳确定；-1 表示还没开始 */
+  start: number;
+  readonly duration: number;
+  readonly ease: (t: number) => number;
 }
 
 export interface ChartPluginOptions<T = Record<string, unknown>> {
@@ -290,6 +324,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #offFrame: (() => void) | null = null;
   /** 正在跑的过渡：一个节点至多一条记录 */
   #fades = new Map<Node, Fade<T>>();
+  /** 数据过渡。按节点索引：同一个 key 在两张子层里可以重名，节点不会 */
+  #updateTweens = new Map<Node, UpdateTween<T>>();
 
   // ── 派生状态：全部按版本号失效，避免每帧重算 ──
   #merged: Record<string, ChannelSpec<T>> = {};
@@ -800,6 +836,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     this.#exit(child, 'rows', join.remove, 'remove', def);
     this.#exit(child, 'rows', join.park, 'park', def);
+    // 这一帧还在的 key 才有「上一次的值」；出场的一律丢掉，回来时从目标值开始
+    const live = new Set(join.keys);
+    this.#dropUpdatesOf(child, key => !live.has(key));
 
     // 游标一次性算好：池里回来的节点也按这个位置往后排，不会被追加到上层子层之上
     let at = this.#insertPoint(layer, order);
@@ -810,6 +849,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const datum = this.#rows.get(key) as T;
       const index = this.#indexOf.get(key) ?? 0;
       let node = child.rows.nodes.get(key);
+      let created = false;
       if (!node) {
         node = def.create();
         // 名字带上子层 id：同层里两个 mark 的 key 会重复，不带前缀就相互覆盖
@@ -819,11 +859,14 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         this.#rank.set(node, order);
         this.#startFade(child, key, node, 'rows', 'enter', entered * stagger);
         entered += 1;
+        created = true;
       }
       // 池里回来的节点没有父节点，重新挂上去；已经在层上的不要再 add（会重复入 children）
       if (!node.parent) layer.add(node, at++);
-      const row: MarkRow<T> = {key, datum, index, values: this.#valuesOf(datum, index, merged)};
-      def.update(node, row, ctx);
+      const target = this.#valuesOf(datum, index, merged);
+      // 新节点没有「上一次的值」：直接画目标值，出现这件事交给 enter 淡入
+      const values = this.#startUpdate(child, key, node, target, ctx, def, datum, index, created);
+      def.update(node, {key, datum, index, values}, ctx);
       this.#attachClip(node, child.spec.clip);
     }
   }
@@ -1047,6 +1090,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 返回 `true` 表示还有过渡在跑，rAF 链继续——即使这一帧一个属性都没变。
    */
   #step = (time: number): boolean => {
+    const fading = this.#stepFades(time);
+    const updating = this.#stepUpdates(time);
+    return fading || updating;
+  };
+
+  /** 推进淡入淡出；返回是否还有在跑的 */
+  #stepFades(time: number): boolean {
     if (this.#fades.size === 0) return false;
 
     const done: Fade<T>[] = [];
@@ -1078,11 +1128,101 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
 
     return this.#fades.size > 0;
-  };
+  }
+
+  /**
+   * 推进数据过渡。
+   *
+   * 每帧把通道值插到当前进度，再走一遍 mark 的 `update`——几何是重算的，
+   * 所以「值变到一半」画出来的是真实的中间值，不是两段几何的加权平均。
+   */
+  #stepUpdates(time: number): boolean {
+    if (this.#updateTweens.size === 0) return false;
+
+    for (const [node, tween] of [...this.#updateTweens]) {
+      // 这一帧里被重新渲染顶掉过的记录不再推进
+      if (this.#updateTweens.get(node) !== tween) continue;
+      if (tween.start < 0) tween.start = time;
+      const raw = tween.duration > 0 ? (time - tween.start) / tween.duration : 1;
+      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+      const eased = tween.ease(t);
+      const values = {...tween.to};
+      for (const name of tween.fields) {
+        const a = tween.from[name] as number;
+        const b = tween.to[name] as number;
+        values[name] = a + (b - a) * eased;
+      }
+      tween.def.update(node, {key: tween.key, datum: tween.datum, index: tween.index, values}, tween.ctx);
+      // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
+      tween.child.values.set(tween.key, values);
+      if (t >= 1) this.#updateTweens.delete(node);
+    }
+
+    return this.#updateTweens.size > 0;
+  }
+
+  /**
+   * 数据变化：同一个 key 的通道值从「上次画的」走到「这次的」。
+   *
+   * 插的是值不是几何，所以不需要任何 mark 声明「哪些属性可插值」。
+   * 返回这一帧该画的值——起步帧等于上一帧的值，否则会先闪一下新高度。
+   */
+  #startUpdate(child: MarkChild<T>, key: Key, node: Node, target: Record<string, unknown>, ctx: MarkContext, def: MarkDefinition<T>, datum: T, index: number, fresh: boolean): Record<string, unknown> {
+    // 新节点没有「上一次」：记住这次的值，下一次变化才有起点可插
+    if (fresh) {
+      child.values.set(key, target);
+      return target;
+    }
+    const prev = child.values.get(key);
+    child.values.set(key, target);
+    // 上一轮还没走完：从「现在画出来的」重新出发（`prev` 每帧都被写回，就是当前值）
+    this.#updateTweens.delete(node);
+
+    const step = this.#transition?.update;
+    if (!prev || !step || step.duration <= 0) return target;
+
+    const fields: string[] = [];
+    for (const name of Object.keys(target)) {
+      const a = prev[name];
+      const b = target[name];
+      // 只插值两边都是有限数值、且确实变了的通道：月份这类字符串没有中间态
+      if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) fields.push(name);
+    }
+    if (fields.length === 0) return target;
+
+    const from = {...target};
+    for (const name of fields) from[name] = prev[name];
+    this.#updateTweens.set(node, {
+      child,
+      key,
+      node,
+      def,
+      ctx,
+      datum,
+      index,
+      from,
+      to: target,
+      fields,
+      start: -1,
+      duration: step.duration,
+      // 缺省 inOutCubic：起步和收尾都慢，中间快，视觉上不会「一顿一冲」
+      ease: easeMap[step.easing ?? 'inOutCubic'] ?? easeMap.linear,
+    });
+    return from;
+  }
+
+  /** 丢掉某些 key 上还挂着的值与过渡：出场后回来从目标值开始，不从上次的值补间 */
+  #dropUpdatesOf(child: MarkChild<T>, stale: (key: Key) => boolean) {
+    for (const [node, tween] of [...this.#updateTweens]) {
+      if (tween.child !== child || !stale(tween.key)) continue;
+      this.#updateTweens.delete(node);
+    }
+    for (const key of [...child.values.keys()]) if (stale(key)) child.values.delete(key);
+  }
 
   /** 有过渡就请求一帧。未挂载的 App 没有帧循环，交给调用方 `advance` */
   #kick() {
-    if (this.#fades.size === 0) return;
+    if (this.#fades.size === 0 && this.#updateTweens.size === 0) return;
     if (this.#app?.mounted) this.#app.requestRender();
   }
 
@@ -1149,6 +1289,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #clearRowsOf(child: MarkChild<T>) {
     // 正在淡出的节点可能已经不在节点表里了，先按过渡表清一遍
     this.#dropFadesOf(child, 'rows');
+    this.#dropUpdatesOf(child, () => true);
     const def = child.nodeDef;
     const nodes = [...child.rows.nodes.values()];
     for (const node of nodes) {
@@ -1196,6 +1337,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       rows: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
       series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
       exiting: new Map(),
+      values: new Map(),
       nodeDef: null,
       seriesDef: null,
       merged: null,
@@ -1217,6 +1359,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     for (const child of this.#children) this.#unmount(child);
     this.#children = [];
     this.#fades.clear();
+    this.#updateTweens.clear();
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();

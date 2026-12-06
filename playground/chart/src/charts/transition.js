@@ -1,4 +1,4 @@
-// 过渡：一批柱子同时进场 / 退场，逐根错开。只改 opacity，几何仍然只由数据与标度决定
+// 过渡：进出淡入淡出，数据变化按值补间。几何始终由数据 + 标度算出，过渡不碰它
 import {App, Node} from 'rendx-engine';
 import {bandScale, cartesian, chartPlugin, linearScale} from 'rendx-chart-plugin';
 
@@ -6,11 +6,13 @@ const WIDTH = 640;
 const HEIGHT = 340;
 
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-const VALUES = [42, 68, 35, 88, 54, 72, 61, 95, 48, 77, 66, 83];
+const BASE = [42, 68, 35, 88, 54, 72, 61, 95, 48, 77, 66, 83];
+// 另一组高度：柱子从旧值走到新值，中间画出来的是真实的中间值
+const NEXT = [88, 35, 72, 42, 95, 48, 77, 54, 68, 83, 61, 66];
 
-const ALL = MONTHS.map((m, i) => ({m, v: VALUES[i]}));
-// 开局 4 根，之后每次一次性多出 / 少掉 8 根：一次只动一根，错开的时间差根本看不出来
-const FEW = 4;
+const rowsOf = values => MONTHS.map((m, i) => ({m, v: values[i]}));
+const ALL = rowsOf(BASE);
+const SHIFTED = rowsOf(NEXT);
 
 const plot = {x: 44, y: 24, width: WIDTH - 76, height: HEIGHT - 96};
 
@@ -22,20 +24,20 @@ backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
 const chart = chartPlugin({
-  data: ALL.slice(0, FEW),
+  data: ALL,
   key: row => row.m,
   channels: {
     // 两个标度都给实例：x 固定 12 个槽位、y 固定 0–100。
-    // 域若跟着数据走，多出 8 根的那一刻其余 4 根会一起变宽变矮（band 的带宽、y 的上界都变了），
-    // 画面里两种变化叠在一起，就分不清哪些是「正在进场」的了
+    // 域若跟着数据走，数据一变其余柱子会一起变宽变矮，和「值在变」混在一起看不出来
     x: {field: 'm', scale: bandScale({domain: MONTHS, range: [0, plot.width], paddingInner: 0.25})},
     y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [plot.height, 0]})},
   },
   coord: cartesian(plot),
-  // 时长、缓动、起止不透明度都是给定的；stagger 让同一批按顺序错开
+  // 三种过渡各管各的：进出只改不透明度，值变化只改喂给 mark 的数据
   transition: {
     enter: {duration: 420, easing: 'outCubic', from: 0},
     exit: {duration: 260, easing: 'inCubic', to: 0},
+    update: {duration: 600, easing: 'inOutCubic'},
     stagger: 45,
   },
   guides: [
@@ -54,18 +56,29 @@ const caption = Node.create('text', {
   textAnchor: 'middle',
   dominantBaseline: 'middle',
 });
-caption.shape.from('每 1.1s 一次：4 根 ↔ 12 根，8 根一批同时进出（进场 420ms、退场 260ms、stagger 45ms）', WIDTH / 2, HEIGHT - 14);
+const say = text => {
+  caption.shape.from(text, WIDTH / 2, HEIGHT - 14);
+  caption.setDirty(true);
+};
 app.scene.add(caption);
 
+// 每一幕：换数据 + 换说明。几何怎么变全由数据与标度决定
+// 开场那 12 根本身就是一次进场（420ms、逐根错开 45ms），所以第一幕直接换值
+const SCENES = [
+  {note: '值变了：12 根从旧高度走到新高度（600ms 补间）', data: SHIFTED},
+  {note: '8 根退场：淡完才摘，剩下 4 根不动', data: SHIFTED.slice(0, 4)},
+  {note: '8 根一批重新进场', data: SHIFTED},
+  {note: '再变一次值：回到原来那组高度', data: ALL},
+];
+
+say('12 根进场，随后换一组值');
 app.render();
 
 // 循环用帧时间计时：过渡本来就走 App.onFrame，这里不需要另开定时器
 const INTERVAL = 1100;
-// 3 轮后停在 12 根：最后一帧是完整的图，不是半张
-const ROUNDS = 3;
 let last = -1;
 let elapsed = 0;
-let round = 0;
+let scene = 0;
 
 app.onFrame(time => {
   if (last < 0) last = time;
@@ -74,10 +87,12 @@ app.onFrame(time => {
   if (elapsed < INTERVAL) return true;
 
   elapsed = 0;
-  round += 1;
+  if (scene >= SCENES.length) return false;
   // 跑完就停：返回 false 之后这条 rAF 链不再为演示空转
-  if (round > ROUNDS) return false;
-  chart.setData(round % 2 === 1 ? ALL : ALL.slice(0, FEW)).render();
+  const next = SCENES[scene];
+  scene += 1;
+  say(next.note);
+  chart.setData(next.data).render();
   return true;
 });
 
