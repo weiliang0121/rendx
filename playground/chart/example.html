@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>用例 · Rendx Playground</title>
+    <link rel="stylesheet" href="../shared/src/example.css" />
+  </head>
+  <body>
+    <!-- 脚本没跑起来（file:// 打开、模块 404）时才会露出来；CSS 里靠 body[data-ready] 关掉 -->
+    <p id="hint">页面没起来：这一页由 Vite 转译，直接双击源码打不开。在 <code>playground/</code> 下跑 <code>pnpm dev</code>，再打开 <code>http://localhost:5174/chart/example.html?id=bar</code>。</p>
+    <div id="app"></div>
+    <script type="module" src="./src/page.ts"></script>
+  </body>
+</html>

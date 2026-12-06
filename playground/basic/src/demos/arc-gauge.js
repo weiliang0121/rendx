@@ -1,4 +1,4 @@
-const {App, Node} = __rendx_engine__;
+import {App, Node} from 'rendx-engine';
 
 const app = new App({width: 600, height: 420});
 app.mount(container);

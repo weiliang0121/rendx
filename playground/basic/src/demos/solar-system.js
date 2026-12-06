@@ -1,4 +1,4 @@
-const {App, Node, Group} = __rendx_engine__;
+import {App, Node, Group} from 'rendx-engine';
 
 // ── 太阳-地球-月亮 轨道运动 ──
 // 演示场景图层级变换（hierarchical transform）的威力：

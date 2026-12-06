@@ -1,5 +1,5 @@
-const {App, Node} = __rendx_engine__;
-const {selectionPlugin} = __rendx_selection_plugin__;
+import {App, Node} from 'rendx-engine';
+import {selectionPlugin} from 'rendx-selection-plugin';
 
 const app = new App({width: 600, height: 400});
 app.mount(container);

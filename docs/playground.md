@@ -1,145 +1,195 @@
 # Playground
 
-Playground 是一个独立的交互式编辑器应用，用于在线体验 Rendx 引擎的所有能力。左侧选择 Demo，右侧实时预览渲染结果。
+Playground 是引擎与图表的在线示例站。两节的结构完全一样：先是**目录页**，点进去是**一条一页**的用例页。
 
 ## 在线体验
 
-**[打开在线 Playground →](https://weiliang0121.github.io/rendx/playground/)**
+**[打开 Playground →](https://weiliang0121.github.io/rendx/playground/)**
 
-## 功能特性
+| 入口     | 地址                            | 内容                        |
+| -------- | ------------------------------- | --------------------------- |
+| 入口页   | `/playground/`                  | 两节的入口卡                |
+| 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
+| 图表示例 | `/playground/chart/`            | 目录页：7 张图表            |
+| 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
-| 功能          | 说明                        |
-| ------------- | --------------------------- |
-| Monaco 编辑器 | 语法高亮、自动补全          |
-| 实时预览      | 在右侧面板查看渲染结果      |
-| 内置示例      | 左侧边栏选择不同 demo       |
-| 控制台        | 底部显示 `console.log` 输出 |
-| 可调分割      | 拖拽中间分割条调整比例      |
+每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
 
-## Demo 列表
+## 一页里有什么
 
-以下是 Playground 内置的所有 Demo，可点击直接跳转到对应示例。
+两节的用例页是同一份模板，固定四段：
+
+1. **介绍**：标题 + 一句话说清这一页演示哪个机制。
+2. **代码与渲染**：左右平分（中间那条可拖），左边 Monaco、右边画布；顶部 `Run` / `Reset`，`Ctrl/Cmd + Enter` 也能跑。
+3. **说明**：这一页的取舍与易错点，写的是「为什么」，不是「画面上有什么」。
+4. **上一 / 下一**：按目录顺序翻，不用每次退回目录。
+
+页面骨架由 `playground/shared/src/example/` 统一渲染，`basic/` 与 `chart/` 各自只提供一份注册表和两行入口：
+
+```text
+playground/
+├── index.html                  入口页
+├── shared/src/
+│   ├── example.css             两节共用的版式（@import base.css）
+│   └── example/
+│       ├── layout.ts           顶栏 + main，相对路径只取决于是哪一节
+│       ├── page.ts             用例页：介绍 / 代码与渲染 / 说明 / 上一·下一
+│       ├── catalog.ts          目录页：分节卡片
+│       ├── runtime.ts          源码字符串 → 真执行（import 重写 + App 回收）
+│       └── types.ts            Example / ExampleMeta
+├── basic/
+│   ├── index.html              目录页
+│   ├── example.html            用例页（?id=<id>）
+│   ├── editor.html             图编辑器（独立应用，自带 UI）
+│   └── src/{registry,catalog,page}.ts + demos/*.js
+└── chart/
+    ├── index.html              目录页
+    ├── example.html            用例页（?id=<id>）
+    └── src/{registry,catalog,page}.ts + charts/*.js
+```
+
+## 示例源码就是跑的那一份
+
+每条示例是一段独立的可执行源码，写标准 `import {…} from 'rendx-*'`：编辑器里显示它、`Run` 执行它、`Reset` 恢复它。运行时把 import 换成对注入模块的引用再执行，能 import 的包只有 workspace 里那 10 个；写了别的包名会在执行前报错，而不是静默变成 `undefined`。
+
+示例里的 `container` 是注入的画布容器，`new App({width, height})` 决定画布尺寸。**尺寸写死在示例里**，不读容器大小——这是「给定宽度」的前提；窄屏下画布因此可能横向滚动，拖动中间的分栏条可以把空间让给画布。
+
+## 基础示例
 
 ### 基础渲染
 
-| Demo                                                                                                         | 说明                                |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| [基础图形 Basic Shapes](https://weiliang0121.github.io/rendx/playground/basic/?demo=基础图形+Basic+Shapes)   | circle、rect、line、text 等基础图形 |
-| [圆角矩形 Round Rect](https://weiliang0121.github.io/rendx/playground/basic/?demo=圆角矩形+Round+Rect)       | 圆角矩形形状                        |
-| [虚线样式 Dash Patterns](https://weiliang0121.github.io/rendx/playground/basic/?demo=虚线样式+Dash+Patterns) | strokeDasharray 虚线                |
-| [路径图形 Path Shape](https://weiliang0121.github.io/rendx/playground/basic/?demo=路径图形+Path+Shape)       | 自定义 SVG 路径                     |
+| 示例                                                                                                          | 说明                                                                                 |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [基础图形 Basic Shapes](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=basic-shapes)   | 一次建出圆、矩形、直线、文字四种基础图元：样式在创建时给全，几何交给 shape.from。    |
+| [圆角矩形 Round Rect](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=round-rect)       | 圆角矩形：外框由 shape.from 定，圆角单独走 options，统一半径与逐角半径是两种写法。   |
+| [虚线样式 Dash Patterns](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=dash-patterns) | strokeDasharray 用一串数字控制描边节奏，同一套图案既能画虚线，也能画闭合轮廓的点线。 |
+| [自由路径 Path Shape](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=path-shape)       | 把 SVG 路径字符串直接当图形数据用：手写贝塞尔画心形，循环拼 L 指令画螺旋。           |
 
-### 定位与更多图形
+### 定位与变换
 
-| Demo                                                                                             | 说明                       |
-| ------------------------------------------------------------------------------------------------ | -------------------------- |
-| [变换 Transform](https://weiliang0121.github.io/rendx/playground/basic/?demo=变换+Transform)     | translate / rotate / scale |
-| [层叠顺序 Z-Index](https://weiliang0121.github.io/rendx/playground/basic/?demo=层叠顺序+Z-Index) | zIndex 控制渲染顺序        |
-| [符号图形 Symbol](https://weiliang0121.github.io/rendx/playground/basic/?demo=符号图形+Symbol)   | 内置符号类型               |
-| [图片加载 Image](https://weiliang0121.github.io/rendx/playground/basic/?demo=图片加载+Image)     | 图片节点                   |
+| 示例                                                                                                  | 说明                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [变换分组 Transform](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=transform) | 一组图形放进 Group，整组位置由 group 的一次 translate 决定，子图形只写相对原点的坐标。 |
+| [层叠顺序 Z-Index](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=z-index)     | 绘制层级由 z 单独控制，与加入场景的先后无关：重叠区域里谁压在上面看 z 的大小。         |
+| [符号图元 Symbol](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=symbol)       | 同一个 symbol 图元切换多种预设形状，尺寸只给一个数，形状名走 options。                 |
+| [图片节点 Image](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=image)         | 用 URL 建图片节点：shape.from 一次给地址与目标矩形，解码完成后自动补上像素。           |
 
 ### 场景图
 
-| Demo                                                                                                           | 说明                                |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| [场景树 Scene Tree](https://weiliang0121.github.io/rendx/playground/basic/?demo=场景树+Scene+Tree)             | Scene → Layer → Group → Node 树结构 |
-| [多图层 Multi-Layer](https://weiliang0121.github.io/rendx/playground/basic/?demo=多图层+Multi-Layer)           | 多 Canvas 分层渲染                  |
-| [可见性切换 Visibility](https://weiliang0121.github.io/rendx/playground/basic/?demo=可见性切换+Visibility)     | setDisplay / setVisible             |
-| [穿透点击 Pointer Events](https://weiliang0121.github.io/rendx/playground/basic/?demo=穿透点击+Pointer+Events) | pointerEvents 控制                  |
-| [太阳系 Solar System](https://weiliang0121.github.io/rendx/playground/basic/?demo=太阳系+Solar+System)         | 嵌套 Group 旋转动画                 |
+| 示例                                                                                                            | 说明                                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [场景树 Scene Tree](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=scene-tree)           | Group 套出三层结构：find 做深度查找、path 打印层级链，屏幕坐标由整条链累加。           |
+| [多图层 Multi-Layer](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=multi-layer)         | App 构造时用 layers 声明 background 与 content，再按 getLayer 取回两条画布分别挂内容。 |
+| [显示开关 Visibility](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=visibility-toggle)  | 用 display 读状态、setDisplay 翻转显隐，节点状态改完即生效，不经场景增删。             |
+| [指针事件 Pointer Events](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=pointer-events) | setPointerEvents(false) 把节点从命中测试里摘出去：点击穿透到下层，节点照样绘制。       |
+| [太阳系 Solar System](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=solar-system)       | 公转拆成两级 Group：旋转层管角度、平移臂管半径，屏幕坐标由世界矩阵层层合成。           |
 
 ### 事件与交互
 
-| Demo                                                                                                           | 说明                        |
-| -------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| [交互悬停 Hover](https://weiliang0121.github.io/rendx/playground/basic/?demo=交互悬停+Hover)                   | pointerenter / pointerleave |
-| [拖拽交互 Drag & Drop](https://weiliang0121.github.io/rendx/playground/basic/?demo=拖拽交互+Drag+%26+Drop)     | pointermove 手动拖拽        |
-| [事件冒泡 Event Bubbling](https://weiliang0121.github.io/rendx/playground/basic/?demo=事件冒泡+Event+Bubbling) | capture → target → bubble   |
+| 示例                                                                                                            | 说明                                                                                      |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [交互悬停 Hover](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=interactive-hover)       | 六个矩形各绑 pointerenter、pointerleave、click：回调只改渲染属性再显式重绘。              |
+| [拖拽交互 Drag & Drop](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=drag-drop)         | 拖拽拆成按下记偏移、移动改 translate、松开收尾三段，移动与松开挂在 scene 上而不是节点上。 |
+| [事件冒泡 Event Bubbling](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=event-bubbling) | 嵌套 Group 上同时注册捕获与冒泡监听，点击内层圆时事件按捕获、目标、冒泡穿过父子链。       |
 
-### 数据可视化图形
+### 图形与数据
 
-| Demo                                                                                                                       | 说明                |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| [扇形与弧 Sector & Arc](https://weiliang0121.github.io/rendx/playground/basic/?demo=扇形与弧+Sector+%26+Arc)               | 扇形、弧形形状      |
-| [多边形与曲线 Polygon & Curve](https://weiliang0121.github.io/rendx/playground/basic/?demo=多边形与曲线+Polygon+%26+Curve) | 多边形 + 曲线插值   |
-| [面积图 Area Chart](https://weiliang0121.github.io/rendx/playground/basic/?demo=面积图+Area+Chart)                         | area 形状构建面积图 |
+| 示例                                                                                                                | 说明                                                                              |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [扇形与弧 Sector & Arc](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=sector-arc)           | 扇区按占比累加角度拼成整圆，同一个 sector 靠 innerRadius 在饼图与环形图之间切换。 |
+| [多边形与曲线 Polygon & Curve](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=polygon-curve) | 多边形与曲线都从点集生成：顶点由角度和半径算出，平滑与否交给 options。            |
+| [面积图 Area Chart](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=area-chart)               | area 接收上下两条边界线并填充两者之间，两条边界另有 curve 节点单独描边。          |
 
 ### 视觉属性
 
-| Demo                                                                                                         | 说明                     |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| [渐变 Gradient](https://weiliang0121.github.io/rendx/playground/basic/?demo=渐变+Gradient)                   | 线性/径向渐变            |
-| [静态裁剪 Clip Path](https://weiliang0121.github.io/rendx/playground/basic/?demo=静态裁剪+Clip+Path)         | clipBox 裁剪             |
-| [自定义数据 Custom Data](https://weiliang0121.github.io/rendx/playground/basic/?demo=自定义数据+Custom+Data) | node.data 自定义数据挂载 |
+| 示例                                                                                                        | 说明                                                                               |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [渐变 Gradient](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=gradient)             | attrs.gradient() 把线性或径向渐变挂到节点上，用 type、direction 与 stops 描述。    |
+| [静态裁剪 Clip Path](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=static-clip)     | attrs.clip() 用一段路径数据裁剪节点：路径之外的绘制被丢弃，裁剪路径本身不显示。    |
+| [自定义数据 Custom Data](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=custom-data) | 业务字段挂在节点的 data 上：柱子存产品名、销量与增长率，点击时从节点读回这些字段。 |
 
-### 基础动画
+### 动画
 
-| Demo                                                                                                             | 说明                       |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| [平移动画 Translate](https://weiliang0121.github.io/rendx/playground/basic/?demo=平移动画+Translate)             | useTransform().translate() |
-| [旋转动画 Rotate](https://weiliang0121.github.io/rendx/playground/basic/?demo=旋转动画+Rotate)                   | useTransform().rotate()    |
-| [属性动画 Attribute](https://weiliang0121.github.io/rendx/playground/basic/?demo=属性动画+Attribute)             | useAttributeTransform()    |
-| [缓动函数 Easing Showcase](https://weiliang0121.github.io/rendx/playground/basic/?demo=缓动函数+Easing+Showcase) | 33 种缓动函数对比          |
-
-### 复杂动画
-
-| Demo                                                                                                                 | 说明               |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| [扇形动画 Sector Animation](https://weiliang0121.github.io/rendx/playground/basic/?demo=扇形动画+Sector+Animation)   | 扇形角度动画       |
-| [仪表盘 Arc Gauge](https://weiliang0121.github.io/rendx/playground/basic/?demo=仪表盘+Arc+Gauge)                     | 弧形仪表盘进度动画 |
-| [裁剪动画 ClipBox Animation](https://weiliang0121.github.io/rendx/playground/basic/?demo=裁剪动画+ClipBox+Animation) | 裁剪框揭露动效     |
+| 示例                                                                                                                  | 说明                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [平移与缩放 Translate](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=translate-animation)     | 先 useTransform 开变换通道，再用 transform.translate 与 scale 挂上时长、缓动与 repeat。       |
+| [旋转动画 Rotate](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=rotate-animation)             | 整组图形放进 Group 统一旋转：rotate 从 0 到 2π，linear 加 repeat 让转动匀速不停。             |
+| [属性动画 Attribute](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=attribute-animation)       | 样式属性也能补间：attrs.transform.attr 把 opacity、fill、stroke 指向目标值再串时长。          |
+| [缓动对比 Easing Showcase](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=easing-showcase)     | 十种缓动排成十条轨道：同样的距离、同样的时长、同一个 translate 动画，只换 easing 名字。       |
+| [扇形生长 Sector Animation](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=sector-animation)   | 饼图与环图的入场动画：扇形先建成零张角，再把 endAngle 补间到目标角，delay 递增依次展开。      |
+| [仪表盘 Arc Gauge](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=arc-gauge)                   | 用 arc 拼刻度仪表：底层三段低透明度弧当区间，上层粗弧从零张角补间到目标比例。                 |
+| [裁剪揭示 ClipBox Animation](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=clipbox-animation) | 四种方向的裁剪揭示：开启裁剪框变换后用 direction 指定从左到右、从右到左、从上到下、从下到上。 |
 
 ### 引擎特性
 
-| Demo                                                                                                       | 说明              |
-| ---------------------------------------------------------------------------------------------------------- | ----------------- |
-| [序列化 Serialization](https://weiliang0121.github.io/rendx/playground/basic/?demo=序列化+Serialization)   | toJSON / fromJSON |
-| [插件系统 Plugin](https://weiliang0121.github.io/rendx/playground/basic/?demo=插件系统+Plugin)             | 自定义插件示例    |
-| [随机圆 Random Circles](https://weiliang0121.github.io/rendx/playground/basic/?demo=随机圆+Random+Circles) | 大量节点渲染性能  |
+| 示例                                                                                                            | 说明                                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [场景序列化 Serialization](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=serialization) | 把挂载后的场景交给 app.toJSON() 导出成普通对象，按图层数组看结构。                     |
+| [插件系统 Plugin](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=plugin)                 | 一个只带 install 与 dispose 的普通对象就是插件：app.use 注册，安装时能操作同一个 app。 |
+| [随机圆 Random Circles](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=random-circles)   | 循环里批量建 circle 节点并逐个入场景，最后统一 render 一次。                           |
 
-### 插件 Demo
+### 插件 · 图
 
-| Demo                                                                                                                         | 说明                      |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| [图插件 Graph Plugin](https://weiliang0121.github.io/rendx/playground/basic/?demo=图插件+Graph+Plugin)                       | graph-plugin 基本用法     |
-| [元素生命周期 Element Lifecycle](https://weiliang0121.github.io/rendx/playground/basic/?demo=元素生命周期+Element+Lifecycle) | 元素创建/更新/销毁        |
-| [元素+历史 Element History](https://weiliang0121.github.io/rendx/playground/basic/?demo=元素%2B历史+Element+History)         | graph + history 集成      |
-| [选框插件 Selection Basic](https://weiliang0121.github.io/rendx/playground/basic/?demo=选框插件+Selection+Basic)             | selection-plugin 基本用法 |
-| [选框+图集成 Selection Graph](https://weiliang0121.github.io/rendx/playground/basic/?demo=选框%2B图集成+Selection+Graph)     | selection + graph 集成    |
-| [拖拽基础 Drag Basic](https://weiliang0121.github.io/rendx/playground/basic/?demo=拖拽基础+Drag+Basic)                       | drag-plugin 基本用法      |
-| [拖拽+图集成 Drag Graph](https://weiliang0121.github.io/rendx/playground/basic/?demo=拖拽%2B图集成+Drag+Graph)               | drag + graph 集成         |
-| [连线基础 Connect Basic](https://weiliang0121.github.io/rendx/playground/basic/?demo=连线基础+Connect+Basic)                 | connect-plugin 基本用法   |
-| [连线+图集成 Connect Graph](https://weiliang0121.github.io/rendx/playground/basic/?demo=连线%2B图集成+Connect+Graph)         | connect + graph 集成      |
-| [缩放平移 Zoom Basic](https://weiliang0121.github.io/rendx/playground/basic/?demo=缩放平移+Zoom+Basic)                       | zoom-plugin 基本用法      |
+| 示例                                                                                                                    | 说明                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [图插件 Graph Plugin](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=graph-plugin)               | createNode 与 createEdge 声明节点和边类型，交给 graphPlugin 管生命周期与依赖。       |
+| [元素生命周期 Element Lifecycle](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=graph-lifecycle) | 按步推进对比三种更新：只改坐标走平移、改数据触发重建、删节点要先处理挂在它上面的边。 |
+| [撤销重做 Element History](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=graph-history)         | historyPlugin 在每次改动前存一份快照，undo 与 redo 把图元素连同边一起回滚。          |
+
+### 插件 · 选框
+
+| 示例                                                                                                                | 说明                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [选框基础 Selection Basic](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=selection-basic)   | selectionPlugin 统一处理点选、Shift 多选与空白拖拽框选，业务侧只订阅事件。               |
+| [图选框集成 Selection Graph](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=selection-graph) | 把选框装到图场景上：hitDelegate 把命中上抛到带 selectable 标记的分组，节点和边都能选中。 |
+
+### 插件 · 拖拽
+
+| 示例                                                                                                      | 说明                                                                                  |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [基础拖拽 Drag Basic](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=drag-basic)   | 拖拽插件挂在纯引擎场景上：threshold 决定起拖、constraint 的 bounds 把位移夹在画布内。 |
+| [图节点拖拽 Drag Graph](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=drag-graph) | 图插件建卡片与贝塞尔边，拖拽插件在其上移动节点，边按依赖自动重算。                    |
+
+### 插件 · 连线
+
+| 示例                                                                                                          | 说明                                                                           |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [基础连线 Connect Basic](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=connect-basic) | 连线插件接管手势：把整个节点组标成可连接，从一个节点拖到另一个节点就成一条边。 |
+| [端口连线 Connect Graph](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=connect-graph) | 卡片带左右端口，连线插件按边类型自动建边，再配合拖拽插件就成了可编辑流程。     |
+
+### 插件 · 缩放
+
+| 示例                                                                                                    | 说明                                                                            |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [基础缩放 Zoom Basic](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=zoom-basic) | 缩放插件接管滚轮与拖拽平移，minZoom、maxZoom 限定区间，缩放方法由外部按钮调用。 |
+
+### 插件 · 协同
+
+| 示例                                                                                                                              | 说明                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [插件协同 Interaction Coordinator](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=interaction-coordinator) | 五个插件同时在场：元素用 traits 声明能力，端口由函数解析，指针流靠通道锁分配。 |
 
 ## 图表示例
 
-图表插件（`rendx-chart-plugin`）的示例单独一套，**一页一张图**，入口是索引页。每页左边是可编辑的示例源码（Monaco），右边是真实画布：`Run`（或 `Ctrl/Cmd+Enter`）按当前代码重画，`Reset` 把编辑器恢复成原始示例；页面底部写的是这张图「为什么这么画」。
+### 基础标记
 
-编辑器里显示的就是 `chart/src/charts/<id>.js` 那份文件本身（`?raw` 导入），不是另写一份展示用的副本——不存在「看到的代码」和「跑着的实现」不一致。示例代码里能 import 的只有 `rendx-engine` 与 `rendx-chart-plugin`，写其他包名会在执行前直接报错。
+| 示例                                                                                                              | 说明                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [柱状图 Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar)                           | 类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合。   |
+| [折线图 Line](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line)                         | 单系列 24 点，t=8、9 连续缺值断成 2 段；一个系列只有一个节点。        |
+| [面积图 Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area)                         | 同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断。 |
+| [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。             |
+| [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。          |
 
-| 页面                                                                                    | 说明                                           |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [索引](https://weiliang0121.github.io/rendx/playground/chart/)                          | 七张图的入口                                   |
-| [柱状图](https://weiliang0121.github.io/rendx/playground/chart/bar.html)                | 类别轴 + `baseline: 0`，柱宽来自 `bandwidth()` |
-| [折线图](https://weiliang0121.github.io/rendx/playground/chart/line.html)               | 单系列一个节点，缺值处断成两段                 |
-| [面积图](https://weiliang0121.github.io/rendx/playground/chart/area.html)               | 同一份数据换 `markType`，上下边界一起断        |
-| [点图](https://weiliang0121.github.io/rendx/playground/chart/point.html)                | 逐行 mark：一行一个节点                        |
-| [横向条形图](https://weiliang0121.github.io/rendx/playground/chart/bar-horizontal.html) | `valueAxis: 'x'`，类别轴走 y                   |
-| [组合图](https://weiliang0121.github.io/rendx/playground/chart/compose.html)            | 柱看左轴、线看右轴，两个子层各持 join          |
-| [箱线图](https://weiliang0121.github.io/rendx/playground/chart/box.html)                | `groupBox` 五数概括，一个节点一条 path         |
+### 组合与统计
 
-页面的分工与图表示例的目录结构见[图表架构](/chart/architecture)。
+| 示例                                                                                            | 说明                                                                |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [组合图 Compose](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=compose) | 柱读 v 看左轴、线读 rate 看右轴：两个子层各持节点表与 join。        |
+| [箱线图 Box](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=box)         | groupBox 出五数概括，一个节点一条 path 画完箱、须、中位线与异常点。 |
 
-## 本地开发
+## 加一条示例
 
-```bash
-# 在仓库根目录
-pnpm --filter rendx-playground dev
-```
-
-启动后访问 `http://localhost:5174`：根上是入口页，基础示例在 `http://localhost:5174/basic/`，图编辑器在 `http://localhost:5174/basic/editor.html`，图表示例在 `http://localhost:5174/chart/`。
-
-演示源码是 `playground/basic/src/demos/*.js`（以 `?raw` 方式引入编辑器），列表在 `playground/basic/src/demos.ts`。新增演示：建一个 `.js` 文件，再在 `demos.ts` 里 import 并挂到对应分组。
-
-完整的仓库命令（构建、测试、基准、文档站）见[本地开发](./guide/development)。
+1. 把源码放进 `basic/src/demos/` 或 `chart/src/charts/`（写标准 `import`，结尾 `return app` 可选）。
+2. 在对应 `registry.ts` 里加一条：`id` / `title` / `group` / `summary` / `notes` / `code`。
+3. 目录页、上一 / 下一、URL 都会自动带上，不用改 HTML，也不用改 `vite.config.ts`。

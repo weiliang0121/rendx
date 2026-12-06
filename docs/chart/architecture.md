@@ -345,41 +345,46 @@ invert(370.35) → 'k1234'                   仍然精确
 
 示例、性能、机制验证不放在同一个页面里：
 
-| 位置                 | 放什么                                                                                                         | 进版本库 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
-| `playground/basic/`  | 引擎与插件演示：Monaco 编辑器 + 实时画布，左侧列表切 demo；`basic/editor.html` 是全功能图编辑器                | 是       |
-| `playground/chart/`  | 图表示例，**一页一张图**：柱 / 折线 / 面积 / 点 / 横向条形 / 组合 / 箱线，每页是「左代码、右画布 + Run/Reset」 | 是       |
-| `playground/shared/` | `basic/` 与 `chart/` 共用的 Monaco 环境（worker 与 TS 选项），免得两边各抄一份                                 | 是       |
-| `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空                 | 是       |
-| `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                                      | 是       |
-| `.local/lab/`        | 机制探针：可表达性读数、canvas 与 svg 的几何逐值比较、清空后恢复、箱线五数                                     | 否       |
+| 位置                 | 放什么                                                                                              | 进版本库 |
+| -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
+| `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，7 张图                                                         | 是       |
+| `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
+| `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
+| `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
+| `.local/lab/`        | 机制探针：可表达性读数、canvas 与 svg 的几何逐值比较、清空后恢复、箱线五数                          | 否       |
 
 分开的理由不是洁癖：示例页是要被人直接抄走的，混进 `performance.now()` 和 `getQueue().length` 就没法看了；
 而性能页真要的是一个「确实画出像素」的场景和稳定的计时环境。两边共用一张页面时，最先牺牲的总是示例。
 
-## 图表示例为什么一页一张图
+## 用例页为什么是同一份模板
 
-七张图挤在一页时，页面同时在做三件事：展示、比对、被抄。合成一页后每张图只能分到半屏，注释也没处放，
-于是「看」和「抄」都变差。拆成一页一图后，每页只有：标题与一句话摘要、画布、三条要点。
+两节曾经是两套排版：basic 是「整屏应用 + 左侧列表切 demo」，chart 是「一图一个 HTML + 侧栏」。
+同一件东西（改代码、按 Run、看画布）在两处长得不一样，说明这套排版逻辑被复制了两份，而复制出来的两份注定会漂。
 
-代价是导航不能再靠滚动，所以结构是「注册表 + 壳子」：
+现在两节都是「**目录页 → 用例页（`example.html?id=<id>`）**」，用例页固定四段：介绍、代码与渲染（左右平分、中间可拖）、说明、上一 / 下一。
+骨架在 `playground/shared/src/example/`，`basic/` 与 `chart/` 各自只剩注册表与两行入口：
 
 ```text
-playground/chart/
-├── index.html          索引页（只列链接，不画图）
-├── bar.html … box.html 七个图表页，每页只声明自己是谁：<body data-chart="box">
-├── style.css           侧栏 + 版式 + 编辑器/画布分栏
-└── src/
-    ├── registry.ts     charts 数组 = 侧栏顺序 = 索引页顺序，code 用 ?raw 导入
-    ├── shell.ts        侧栏 + 空 main，由注册表生成
-    ├── page.ts         单图页：Monaco + 画布 + Run/Reset + 输出区
-    ├── runtime.ts      源码字符串 → 真执行：import 换引用 + new Function
-    ├── gallery.ts      索引页
-    └── charts/*.js     每张图的示例源码：编辑器里显示的就是它，Run 执行的就是它
+playground/
+├── index.html                  入口页
+├── shared/src/example.css      两节共用的版式（@import base.css）
+├── shared/src/example/
+│   ├── layout.ts               顶栏 + main；相对路径只取决于是哪一节
+│   ├── page.ts                 用例页：介绍 / 代码与渲染 / 说明 / 上一·下一
+│   ├── catalog.ts              目录页：分节卡片
+│   ├── runtime.ts              源码字符串 → 真执行（import 重写 + App 回收）
+│   └── types.ts                Example / ExampleMeta
+├── basic/{index,example,editor}.html + src/{registry,catalog,page}.ts + demos/*.js
+└── chart/{index,example}.html        + src/{registry,catalog,page}.ts + charts/*.js
 ```
 
-加一张图 = 写一个 `charts/<id>.js` + 在 `registry.ts` 加一行 + 建一个几十行的 HTML 壳（Vite 入口是 `vite.config.ts` 扫目录得来的，
-不用再改配置）。侧栏、页面骨架、编辑器与画布的分栏都不用重写——这也是为什么壳子只放一个 `data-chart` 属性。
+加一条示例 = 放一个源码文件 + 在注册表加一条。目录页、上一 / 下一、URL 全部自动带上，不写 HTML，也不改 `vite.config.ts`。
+
+两处取舍值得记下来：
+
+- **用例页不再有侧栏。** 那 216px 直接决定右边放不放得下画布：1440 视口下 50/50 平分后每栏约 688px，减掉内边距还有 656px，640px 的图表示例刚好放得下；留着侧栏就只剩 440px。窄屏下两栏改上下排列，分栏条隐去。
+- **一条一页，而不是一页里切 demo。** URL 就是身份（`?id=box` 可分享、可回退），代价是目录与上一 / 下一必须由注册表生成——这正好也是不用维护第二份导航的原因。
 
 ### 为什么示例是源码字符串，而不是 `draw()` 模块
 

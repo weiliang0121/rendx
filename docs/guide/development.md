@@ -27,19 +27,19 @@ pnpm build
 
 ## 常用命令
 
-| 命令                                 | 作用                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `pnpm --filter rendx-playground dev` | 启动演示站，`http://localhost:5174`（`/basic/` 基础示例、`/basic/editor.html` 图编辑器、`/chart/` 图表示例） |
-| `pnpm --filter rendx-docs dev`       | 启动文档站，`http://localhost:5173/rendx/`                                                                   |
-| `pnpm build`                         | 全量构建（turbo）                                                                                            |
-| `pnpm test`                          | 跑单元测试（vitest run）                                                                                     |
-| `pnpm test:watch`                    | 监听模式                                                                                                     |
-| `pnpm test:coverage`                 | 覆盖率（v8，仅统计 `packages/engine/src`）                                                                   |
-| `pnpm bench`                         | 性能基准，详见[性能基准](/benchmarks)                                                                        |
-| `pnpm bench:build`                   | 先构建再跑基准                                                                                               |
-| `pnpm lint` / `pnpm lint:fix`        | ESLint                                                                                                       |
-| `pnpm format` / `pnpm format:check`  | Prettier                                                                                                     |
-| `pnpm changeset`                     | 记录一条待发布变更                                                                                           |
+| 命令                                 | 作用                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter rendx-playground dev` | 启动演示站，`http://localhost:5174`（`/basic/` 与 `/chart/` 各是目录页，用例页是 `example.html?id=…`；图编辑器在 `/basic/editor.html`） |
+| `pnpm --filter rendx-docs dev`       | 启动文档站，`http://localhost:5173/rendx/`                                                                                              |
+| `pnpm build`                         | 全量构建（turbo）                                                                                                                       |
+| `pnpm test`                          | 跑单元测试（vitest run）                                                                                                                |
+| `pnpm test:watch`                    | 监听模式                                                                                                                                |
+| `pnpm test:coverage`                 | 覆盖率（v8，仅统计 `packages/engine/src`）                                                                                              |
+| `pnpm bench`                         | 性能基准，详见[性能基准](/benchmarks)                                                                                                   |
+| `pnpm bench:build`                   | 先构建再跑基准                                                                                                                          |
+| `pnpm lint` / `pnpm lint:fix`        | ESLint                                                                                                                                  |
+| `pnpm format` / `pnpm format:check`  | Prettier                                                                                                                                |
+| `pnpm changeset`                     | 记录一条待发布变更                                                                                                                      |
 
 改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。
 

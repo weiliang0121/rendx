@@ -1,5 +1,5 @@
-const {App, Node} = __rendx_engine__;
-const {createNode, createEdge, graphPlugin} = __rendx_graph_plugin__;
+import {App, Node} from 'rendx-engine';
+import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

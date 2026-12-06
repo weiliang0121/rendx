@@ -1,8 +1,8 @@
-const {App, Node} = __rendx_engine__;
-const {createNode, createEdge, graphPlugin} = __rendx_graph_plugin__;
-const {historyPlugin} = __rendx_history_plugin__;
-const {Path} = __rendx_path__;
-const {bumpX} = __rendx_curve__;
+import {App, Node} from 'rendx-engine';
+import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
+import {historyPlugin} from 'rendx-history-plugin';
+import {Path} from 'rendx-path';
+import {bumpX} from 'rendx-curve';
 
 // ── 演示：Graph + History 插件协同（Undo / Redo） ──
 // 点击按钮执行操作 → push 快照（操作前保存） → undo/redo 验证 graph 元素完整恢复

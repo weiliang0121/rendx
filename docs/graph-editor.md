@@ -4,7 +4,7 @@
 
 ## 在线体验
 
-**[打开在线 Graph Editor →](https://weiliang0121.github.io/rendx/playground/editor.html)**
+**[打开在线 Graph Editor →](https://weiliang0121.github.io/rendx/playground/basic/editor.html)**
 
 ## 功能特性
 

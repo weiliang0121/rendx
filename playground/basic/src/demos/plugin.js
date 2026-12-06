@@ -1,4 +1,4 @@
-const {App, Node} = __rendx_engine__;
+import {App, Node} from 'rendx-engine';
 
 // Create a custom plugin
 const FPSPlugin = {

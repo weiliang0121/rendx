@@ -4,42 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>基础示例 · Rendx Playground</title>
-    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="../shared/src/example.css" />
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
-      <nav class="topnav">
-        <a href="./" aria-current="page">基础示例</a>
-        <a href="../chart/">图表示例</a>
-      </nav>
-      <div class="topbar-end">
-        <a class="topbar-link" href="./editor.html">图编辑器 →</a>
-      </div>
-    </header>
-    <div id="app">
-      <aside id="sidebar">
-        <p class="nav-group">示例</p>
-        <ul id="demo-list" class="nav-list"></ul>
-      </aside>
-      <main id="workspace">
-        <!-- 操作栏横跨整个工作区：Run / Reset 改的是左边那份代码，挂到画布那半边会让人以为它只管预览 -->
-        <div id="toolbar" class="pane-bar">
-          <span class="pane-label">示例源码</span>
-          <button id="btn-run" class="btn btn-primary" type="button" title="Run (Ctrl/Cmd+Enter)">▶ Run</button>
-          <button id="btn-reset" class="btn" type="button" title="Reset：恢复成该示例的原始代码">↺ Reset</button>
-          <kbd class="kbd-hint">Ctrl/Cmd ↵</kbd>
-        </div>
-        <div id="panes">
-          <div id="editor-pane"></div>
-          <div id="divider"></div>
-          <div id="preview-pane">
-            <div id="canvas-container"></div>
-            <pre id="console-output"></pre>
-          </div>
-        </div>
-      </main>
-    </div>
-    <script type="module" src="./src/main.ts"></script>
+    <!-- 脚本没跑起来（file:// 打开、模块 404）时才会露出来；CSS 里靠 body[data-ready] 关掉 -->
+    <p id="hint">页面没起来：这一页由 Vite 转译，直接双击源码打不开。在 <code>playground/</code> 下跑 <code>pnpm dev</code>，再打开 <code>http://localhost:5174/basic/</code>。</p>
+    <div id="app"></div>
+    <script type="module" src="./src/catalog.ts"></script>
   </body>
 </html>

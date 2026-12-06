@@ -1,9 +1,9 @@
-const {App, Node} = __rendx_engine__;
-const {createNode, createEdge, graphPlugin} = __rendx_graph_plugin__;
-const {selectionPlugin} = __rendx_selection_plugin__;
-const {dragPlugin} = __rendx_drag_plugin__;
-const {Path} = __rendx_path__;
-const {bumpX} = __rendx_curve__;
+import {App, Node} from 'rendx-engine';
+import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
+import {selectionPlugin} from 'rendx-selection-plugin';
+import {dragPlugin} from 'rendx-drag-plugin';
+import {Path} from 'rendx-path';
+import {bumpX} from 'rendx-curve';
 
 const app = new App({width: 700, height: 450});
 app.mount(container);
