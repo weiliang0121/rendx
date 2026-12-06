@@ -1,0 +1,517 @@
+/*
+ * Playground 的公共外观：入口页、basic/、chart/ 三处都先引这一份，再叠各自的页面布局。
+ *
+ * 配色直接沿用 docs 站点那套中性色——纸上画图，界面不抢内容：只有黑白灰，
+ * 加两个只用于状态提示的色。docs 有明暗切换器，这里没有，所以不做一套「看起来支持」的暗色。
+ *
+ * 顺序：变量 → 基础排版 → 顶栏 → 侧栏 → 按钮与状态 → 工作区小件 → 卡片。
+ */
+
+:root {
+  color-scheme: light;
+
+  --bg: #fff;
+  --bg-soft: #f5f5f5;
+  --card: #fff;
+  --fg: #0a0a0a;
+  --fg-muted: #737373;
+  --border: #e5e5e5;
+  --border-strong: #d4d4d4;
+  --primary: #171717;
+  --primary-fg: #fafafa;
+  --primary-hover: #404040;
+  --ring: #a1a1a1;
+  --soft: rgb(0 0 0 / 5%);
+  --danger: #b42318;
+  --warn: #8a5a00;
+
+  --font-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --topbar-h: 52px;
+  --sidebar-w: 216px;
+  --ease: 160ms ease;
+}
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-base);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: var(--soft);
+}
+
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ── 顶栏 ──────────────────────────────────────────────
+ * 三个页面共用一条顶栏：品牌 + 两个区域 + 右侧单页入口。
+ * 页内导航留给侧栏，顶栏只负责「我在哪一块」，所以它不随页面变化，也不从 TS 里生成。
+ */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--topbar-h);
+  padding: 0 18px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.brand-tag {
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.topnav a {
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+
+.topnav a:hover {
+  color: var(--fg);
+  background: var(--bg-soft);
+}
+
+.topnav a[aria-current='page'] {
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--soft);
+}
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.topbar-link {
+  font-size: 12px;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+
+.topbar-link:hover {
+  color: var(--fg);
+}
+
+/* ── 侧栏 ──────────────────────────────────────────────
+ * 只放「这一块里有哪些页」，所以没有品牌、没有跨区链接——那些都在顶栏。
+ * 选中项用底色而不是色条：docs 的侧栏也是这么标的，一屏里不该有两种「当前项」记号。
+ */
+
+.layout {
+  display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - var(--topbar-h));
+}
+
+.sidebar {
+  position: sticky;
+  top: var(--topbar-h);
+  flex: 0 0 var(--sidebar-w);
+  width: var(--sidebar-w);
+  height: calc(100vh - var(--topbar-h));
+  padding: 12px 8px 18px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.nav-group {
+  padding: 0 10px;
+  margin: 16px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.nav-list {
+  display: grid;
+  gap: 1px;
+  list-style: none;
+}
+
+.nav-index,
+.nav-list a,
+.nav-item {
+  display: block;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+
+.nav-index {
+  margin-bottom: 2px;
+}
+
+.nav-item {
+  cursor: pointer;
+}
+
+.nav-index:hover,
+.nav-list a:hover,
+.nav-item:hover {
+  color: var(--fg);
+  background: var(--bg-soft);
+}
+
+.nav-index.active,
+.nav-list a.active,
+.nav-item.active {
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--soft);
+}
+
+/* ── 按钮与状态 ────────────────────────────────────────
+ * Run 是这一页唯一的主操作，用实心；其余按钮一律描边，避免工作区里出现第二个视觉重心。
+ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-soft);
+  border-color: var(--border-strong);
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.btn-primary {
+  color: var(--primary-fg);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-primary:hover:not(:disabled) {
+  color: var(--primary-fg);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.kbd-hint {
+  padding: 1px 5px;
+  font-size: 10.5px;
+  color: var(--fg-muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+/* ── 工作区小件 ────────────────────────────────────────
+ * basic/ 与 chart/ 是同一套工作区：一条操作栏 + 左编辑器 / 右画布 / 底部输出。
+ * 这里只放两边完全一致的样式，分栏比例和容器高度归各自页面。
+ */
+
+.pane-bar {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.pane-label {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding-right: 12px;
+  margin-right: 2px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  border-right: 1px solid var(--border);
+}
+
+.pane-status {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.pane-status[data-state='error'] {
+  color: var(--danger);
+}
+
+#divider {
+  flex: 0 0 4px;
+  width: 4px;
+  background: var(--border);
+  cursor: col-resize;
+  transition: background var(--ease);
+}
+
+#divider:hover,
+#divider.dragging {
+  background: var(--ring);
+}
+
+/* 画布当纸看：容器固定白底，不跟界面一起变。示例里的文字颜色是按白底写的，
+ * 界面配色再怎么改，这里都不该跟着变——否则图上的标签会看不见。 */
+#canvas-container {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+  background: #fff;
+}
+
+#canvas-container canvas {
+  display: block;
+  margin: auto;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* basic 的 demo 会自己包一层 #container，让它在留白里居中 */
+#canvas-container > div {
+  margin: auto;
+}
+
+#console-output {
+  flex: 0 0 auto;
+  height: 96px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--bg-soft);
+  border-top: 1px solid var(--border);
+}
+
+#console-output:empty::before {
+  color: var(--fg-muted);
+  content: '示例里的 console.log 与报错都落在这一栏';
+  opacity: 0.75;
+}
+
+.console-warn {
+  color: var(--warn);
+}
+
+.console-error {
+  color: var(--danger);
+}
+
+/* ── 卡片 ──────────────────────────────────────────────
+ * 入口页和图表索引页共用。
+ *
+ * 没有用「1px 间隙露出背景色」那种发丝线做法（docs 首页那组是三列且总是排满）：
+ * 这里是 auto-fill，7 张卡排到最后一行会留一个空位，空位会把背景色露成一块灰皮。
+ * 所以改成每张卡自带边框 + 12px 间隙——行不满也只是留白，不会多出一块颜色。
+ */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 132px;
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition:
+    background var(--ease),
+    border-color var(--ease);
+}
+
+.card:hover {
+  background: var(--bg-soft);
+  border-color: var(--border-strong);
+}
+
+.card-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.card-summary {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--fg-muted);
+}
+
+.card-go {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* 行内代码：docs 正文里的写法，一处边框 + 极小内边距 */
+.card code,
+.home code,
+#hint code {
+  padding: 1px 5px;
+  font-size: 0.9em;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 12px;
+  }
+
+  .topbar-link {
+    display: none;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    height: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-group {
+    display: none;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .kbd-hint {
+    display: none;
+  }
+}

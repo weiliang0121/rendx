@@ -25,4 +25,11 @@ monaco.typescript.javascriptDefaults.setCompilerOptions({
   moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
 });
 
+/**
+ * 编辑器主题：整个 playground 只有一套亮色，和 docs 同一套配色。
+ * 页面是白底 + 发丝线，编辑器再留一块深色就会在工作区里切出一个黑洞，
+ * 所以用 vs 而不是 vs-dark。basic/ 与 chart/ 都从这里取，避免两边各写一遍。
+ */
+export const editorTheme = 'vs';
+
 export {monaco};

@@ -1,0 +1,74 @@
+@import './shared/src/base.css';
+
+/*
+ * 入口页只有两段：一句说明 + 两个入口卡片。
+ * 背景那层 64px 网格和 docs 首页是同一套（向下淡出），用来让人一眼看出这是同一站点的另一间屋，
+ * 而不是又一个自己长出来的页面。
+ */
+
+body {
+  position: relative;
+}
+
+.home {
+  max-width: 880px;
+  padding: 76px 24px 96px;
+  margin: 0 auto;
+}
+
+.home::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 420px;
+  content: '';
+  pointer-events: none;
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 55%), transparent);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.home h1 {
+  margin-top: 14px;
+  font-size: clamp(30px, 4vw, 42px);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+}
+
+.home-lede {
+  max-width: 560px;
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--fg-muted);
+}
+
+.home .cards {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  margin-top: 40px;
+}
+
+.home-foot {
+  padding-top: 20px;
+  margin-top: 40px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--fg-muted);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .home {
+    padding: 48px 18px 64px;
+  }
+}

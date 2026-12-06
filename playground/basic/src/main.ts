@@ -1,4 +1,4 @@
-import {monaco} from '../../shared/src/monaco';
+import {editorTheme, monaco} from '../../shared/src/monaco';
 import {demos} from './demos';
 
 // ── DOM refs ──
@@ -19,7 +19,7 @@ let currentApp: any = null;
 const editor = monaco.editor.create(editorPaneEl, {
   value: demos[0].code,
   language: 'javascript',
-  theme: 'vs-dark',
+  theme: editorTheme,
   minimap: {enabled: false},
   automaticLayout: true,
   fontSize: 13,
@@ -39,7 +39,7 @@ editor.addAction({
 
 // ── Demo list ──
 function renderDemoList() {
-  demoListEl.innerHTML = demos.map((d, i) => `<li data-index="${i}" class="${i === currentIndex ? 'active' : ''}">${d.name}</li>`).join('');
+  demoListEl.innerHTML = demos.map((d, i) => `<li data-index="${i}" class="nav-item${i === currentIndex ? ' active' : ''}">${d.name}</li>`).join('');
 }
 
 demoListEl.addEventListener('click', e => {

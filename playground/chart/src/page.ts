@@ -1,4 +1,4 @@
-import {monaco} from '../../shared/src/monaco';
+import {editorTheme, monaco} from '../../shared/src/monaco';
 import {findChart} from './registry';
 import {runChartCode} from './runtime';
 import {mountShell} from './shell';
@@ -21,25 +21,34 @@ if (!demo) {
 } else {
   const main = mountShell(demo.id);
   main.innerHTML = `
-    <header class="page-head">
-      <p class="eyebrow">图表示例 · ${demo.group}</p>
-      <h2>${demo.title}</h2>
-      <p class="summary">${demo.summary}</p>
-    </header>
-    <div class="workbench">
-      <div id="editor-pane"></div>
-      <div id="divider"></div>
-      <div id="preview-pane">
-        <div id="toolbar">
-          <button id="btn-run" type="button" title="Run (Ctrl/Cmd+Enter)">▶ Run</button>
-          <button id="btn-reset" type="button" title="Reset：把编辑器恢复成原始示例">↺ Reset</button>
-          <span id="status">就绪</span>
+    <div class="page">
+      <header class="page-head">
+        <p class="eyebrow">图表示例 · ${demo.group}</p>
+        <h1>${demo.title}</h1>
+        <p class="summary">${demo.summary}</p>
+      </header>
+      <section class="workbench">
+        <div class="pane-bar">
+          <span class="pane-label">示例源码</span>
+          <button id="btn-run" class="btn btn-primary" type="button" title="Run (Ctrl/Cmd+Enter)">▶ Run</button>
+          <button id="btn-reset" class="btn" type="button" title="Reset：把编辑器恢复成原始示例">↺ Reset</button>
+          <kbd class="kbd-hint">Ctrl/Cmd ↵</kbd>
+          <span id="status" class="pane-status">就绪</span>
         </div>
-        <div id="canvas-container"></div>
-        <pre id="console-output"></pre>
-      </div>
+        <div class="workbench-body">
+          <div id="editor-pane"></div>
+          <div id="divider"></div>
+          <div id="preview-pane">
+            <div id="canvas-container"></div>
+            <pre id="console-output"></pre>
+          </div>
+        </div>
+      </section>
+      <section class="notes-block">
+        <h2>为什么这么画</h2>
+        <ol class="notes">${demo.notes.map(note => `<li>${note}</li>`).join('')}</ol>
+      </section>
     </div>
-    <ul class="notes">${demo.notes.map(note => `<li>${note}</li>`).join('')}</ul>
   `;
 
   const byId = (id: string): HTMLElement => {
@@ -61,7 +70,7 @@ if (!demo) {
   const editor = monaco.editor.create(editorPane, {
     value: demo.code,
     language: 'javascript',
-    theme: 'vs-dark',
+    theme: editorTheme,
     minimap: {enabled: false},
     automaticLayout: true,
     fontSize: 12,

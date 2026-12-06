@@ -3,30 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rendx Playground</title>
+    <title>基础示例 · Rendx Playground</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <nav class="topnav">
+        <a href="./" aria-current="page">基础示例</a>
+        <a href="../chart/">图表示例</a>
+      </nav>
+      <div class="topbar-end">
+        <a class="topbar-link" href="./editor.html">图编辑器 →</a>
+      </div>
+    </header>
     <div id="app">
       <aside id="sidebar">
-        <div class="sidebar-header">
-          <h1>Rendx</h1>
-          <span class="badge">Playground</span>
-        </div>
-        <ul id="demo-list"></ul>
-        <a href="./editor.html" class="editor-link" title="打开全功能图编辑器 Demo">🔧 Graph Editor →</a>
-        <a href="../chart/" class="editor-link" title="打开图表插件示例页">📊 图表示例 →</a>
+        <p class="nav-group">示例</p>
+        <ul id="demo-list" class="nav-list"></ul>
       </aside>
       <main id="workspace">
-        <div id="editor-pane"></div>
-        <div id="divider"></div>
-        <div id="preview-pane">
-          <div id="toolbar">
-            <button id="btn-run" title="Run (Ctrl+Enter)">▶ Run</button>
-            <button id="btn-reset" title="Reset">↺ Reset</button>
+        <!-- 操作栏横跨整个工作区：Run / Reset 改的是左边那份代码，挂到画布那半边会让人以为它只管预览 -->
+        <div id="toolbar" class="pane-bar">
+          <span class="pane-label">示例源码</span>
+          <button id="btn-run" class="btn btn-primary" type="button" title="Run (Ctrl/Cmd+Enter)">▶ Run</button>
+          <button id="btn-reset" class="btn" type="button" title="Reset：恢复成该示例的原始代码">↺ Reset</button>
+          <kbd class="kbd-hint">Ctrl/Cmd ↵</kbd>
+        </div>
+        <div id="panes">
+          <div id="editor-pane"></div>
+          <div id="divider"></div>
+          <div id="preview-pane">
+            <div id="canvas-container"></div>
+            <pre id="console-output"></pre>
           </div>
-          <div id="canvas-container"></div>
-          <pre id="console-output"></pre>
         </div>
       </main>
     </div>
