@@ -34,6 +34,7 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
+    "rendx-core": "workspace:^",
     "rendx-engine": "workspace:^"
   },
   "sideEffects": false,

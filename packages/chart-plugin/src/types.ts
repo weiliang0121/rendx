@@ -30,6 +30,32 @@ export interface Scale {
   invert(pixel: number): unknown;
   /** 仅类别标度有：一个类别可用的宽度 */
   bandwidth?(): number;
+  /** 仅类别标度有：相邻类别之间的间距 */
+  step?(): number;
+  /** 连续与时间标度有：按目标数量给出刻度值 */
+  ticks?(count?: number): unknown[];
+  /** 取整到“好”的端点，返回**新**标度（不就地修改） */
+  nice?(count?: number): Scale;
+}
+
+/**
+ * 类别 → 任意值（颜色、形状名、符号）。
+ *
+ * 位置通道用 `Scale`，非位置通道用这个：返回值不是数字，像素那套语义在这里不成立。
+ */
+export interface OrdinalScale<R = unknown> {
+  readonly domain: readonly Key[];
+  readonly range: readonly R[];
+  /** 未知 key 返回 `undefined`，不隐式扩域 */
+  apply(value: unknown): R | undefined;
+  invert(value: R): Key | undefined;
+}
+
+/** 连续 → 任意值：先把值归一化成 t ∈ [0,1]，再交给调用方的插值函数。 */
+export interface SequentialScale<R = unknown> {
+  readonly domain: readonly [number, number];
+  normalize(value: unknown): number;
+  apply(value: unknown): R | undefined;
 }
 
 /**

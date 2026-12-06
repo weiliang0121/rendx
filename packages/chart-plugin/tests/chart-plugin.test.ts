@@ -111,19 +111,19 @@ describe('chart-plugin / P0 骨架', () => {
     const {layer} = setup();
     expect(layer.getQueue().length).toBe(3);
 
-    // 类别标度：[0,300] 三等分，带宽 80，第一类中心 50
+    // 类别标度：[0,300] 三等分，无内边距时带宽 100、第一类中心 50
     const first = rectAt(layer, 0);
-    expect(first.x).toBe(PLOT.x + 50 - 40);
-    expect(first.width).toBe(80);
+    expect(first.x).toBe(PLOT.x);
+    expect(first.width).toBe(100);
 
     // value=40，y 标度 [0,100]→[100,0]：顶部落在 plot 内 60px，柱高 40
-    expect(first.y).toBe(PLOT.y + 60);
-    expect(first.height).toBe(40);
+    expect(first.y).toBeCloseTo(PLOT.y + 60, 10);
+    expect(first.height).toBeCloseTo(40, 10);
 
-    // value=80 的柱子更高、顶部更靠上
+    // value=80 的柱子更高、顶部更靠上（浮点末位容差，d3 的插值写法同样如此）
     const second = rectAt(layer, 1);
-    expect(second.height).toBe(80);
-    expect(second.y).toBe(PLOT.y + 20);
+    expect(second.height).toBeCloseTo(80, 10);
+    expect(second.y).toBeCloseTo(PLOT.y + 20, 10);
   });
 
   it('命中走 scene.pick，命中区就是柱子的包围盒', () => {
