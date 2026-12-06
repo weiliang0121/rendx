@@ -11,6 +11,123 @@ const EPS = 1e-9;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const at = ([x, y]: readonly [number, number]) => `${round(x)},${round(y)}`;
 
+type Segment = (angle: number, radius: number) => string;
+
+/**
+ * 圆角在一圈上的落点：弧上让开 `shift`（弧度），直线上的切点退到半径 `along` 处。
+ *
+ * 切点是**算出来的**而不是按弧长近似：圆角圆与弧、与径向直线同时相切，两个约束一起解，
+ * 得到的圆心必然落在角平分方向上——近似会让圆角在一侧看起来「咬」进扇区一点。
+ */
+interface Corner {
+  readonly shift: number;
+  readonly along: number;
+}
+
+/** 外角：圆弧与此处的径向直线成 90°，圆角圆心离圆心 `R - r`，于是 `sin(shift) = r / (R - r)` */
+function outerCorner(radius: number, corner: number): Corner {
+  const rho = radius - corner;
+  const shift = Math.asin(rho > 0 ? Math.min(1, corner / rho) : 1);
+  return {shift, along: rho * Math.cos(shift)};
+}
+
+/** 内角：弧在另一侧，圆角圆心在 `R + r` 处（`corner / (radius + corner)` 恒小于 1） */
+function innerCorner(radius: number, corner: number): Corner {
+  const rho = radius + corner;
+  const shift = Math.asin(corner / rho);
+  return {shift, along: rho * Math.cos(shift)};
+}
+
+/** 尖角落在圆心时：两条径向线夹成 `span`，切点离圆心 `r / tan(span / 2)` */
+function centerCorner(corner: number, span: number): number {
+  return corner / Math.tan(span / 2);
+}
+
+/**
+ * 这个圆角放不放得下。四个角要同时成立：弧上让出的角度不超过半个扇区，
+ * 两个切点之间那段径向直线不能变成负长。
+ */
+function fitsCorner(corner: number, span: number, radii: Radii): boolean {
+  const {inner, outer} = radii;
+  const rho = outer - corner;
+  // r ≥ R/2 时外角已经没有地方放圆角了
+  if (rho <= 0 || corner / rho >= 1) return false;
+  const o = outerCorner(outer, corner);
+  if (o.shift > span / 2) return false;
+  if (inner <= 0) {
+    // 圆心那个角在内角 > 180° 时是反向的，不切；否则切点不能越过外角
+    return span >= Math.PI || centerCorner(corner, span) <= o.along;
+  }
+  const i = innerCorner(inner, corner);
+  return i.shift <= span / 2 && o.along >= i.along;
+}
+
+/**
+ * 请求的圆角能落实多少。
+ *
+ * 放不下就按比例缩，缩到 0 就是直角——与 `padAngle` 比扇区还宽时不画是同一个口径：
+ * 几何上行不通的事不做，也不悄悄画到扇区外面去。每次乘 0.75，24 次足够收到 1e-3 以下。
+ */
+function fitCorner(requested: number, span: number, radii: Radii): number {
+  if (!(requested > 0)) return 0;
+  let corner = requested;
+  for (let i = 0; i < 24 && corner > EPS; i += 1) {
+    if (fitsCorner(corner, span, radii)) return corner;
+    corner *= 0.75;
+  }
+  return 0;
+}
+
+/**
+ * 一片扇区的路径。
+ *
+ * 直角版：外弧 → 径向直线 → 内弧反向（没有内半径时走回圆心）→ 闭合。
+ * 圆角版把每个角换成半径 `corner` 的小圆弧，弧上的切点让开 `shift` 弧度、直线上的切点退到
+ * `along` 半径处，两个切点之间仍是直线（这一段必须留着：整条边都圆掉就不再是同一个扇区）。
+ *
+ * 圆角是**像素**半径，直接写进 `A` 的 `rx`/`ry`——极坐标的 `map` 是刚性变换（旋转 + 平移，
+ * 不缩放），屏幕上的圆在参数空间里仍是圆。
+ */
+function sectorPath(segment: Segment, from: number, to: number, radii: Radii, requested: number): string {
+  const {inner, outer} = radii;
+  const span = to - from;
+  // 第三个参数是这一条弧**实际画过**的角度：`largeArc` 只看它，不看整片的 span
+  const arc = (radius: number, drawn: number, sweep: 0 | 1, end: string) => `A${round(radius)} ${round(radius)} 0 ${drawn > Math.PI ? 1 : 0} ${sweep} ${end}`;
+  const corner = fitCorner(requested, span, radii);
+
+  if (corner <= 0) {
+    // 角度递增在屏幕上是逆时针，SVG 的 sweep=1 是顺时针
+    let d = `M${segment(from, outer)}` + arc(outer, span, 0, segment(to, outer));
+    d += inner > 0 ? `L${segment(to, inner)}` + arc(inner, span, 1, segment(from, inner)) + 'Z' : `L${segment(0, 0)}Z`;
+    return d;
+  }
+
+  const fillet = (end: string) => `A${round(corner)} ${round(corner)} 0 0 0 ${end}`;
+  const o = outerCorner(outer, corner);
+  const outerFrom = from + o.shift;
+  const outerTo = to - o.shift;
+
+  let d = `M${segment(outerFrom, outer)}`;
+  d += arc(outer, outerTo - outerFrom, 0, segment(outerTo, outer)) + fillet(segment(to, o.along));
+
+  if (inner > 0) {
+    const i = innerCorner(inner, corner);
+    const innerFrom = from + i.shift;
+    const innerTo = to - i.shift;
+    d += `L${segment(to, i.along)}` + fillet(segment(innerTo, inner));
+    d += arc(inner, innerTo - innerFrom, 1, segment(innerFrom, inner)) + fillet(segment(from, i.along));
+    d += `L${segment(from, o.along)}`;
+  } else if (span >= Math.PI) {
+    // 圆心那个角的内角 > 180°，切了会往扇区外面鼓：直接走到圆心再出去
+    d += `L${segment(to, 0)}L${segment(from, o.along)}`;
+  } else {
+    const cut = centerCorner(corner, span);
+    d += `L${segment(to, cut)}` + fillet(segment(from, cut)) + `L${segment(from, o.along)}`;
+  }
+
+  return d + fillet(segment(outerFrom, outer)) + 'Z';
+}
+
 export interface ArcMarkOptions {
   /**
    * 半径从哪来，默认 `'range'`。
@@ -41,6 +158,13 @@ export interface ArcMarkOptions {
   readonly palette?: readonly string[];
   readonly stroke?: string;
   readonly strokeWidth?: number;
+  /**
+   * 每个角的圆角半径（像素），默认 0。
+   *
+   * 和轴带宽度、图例格子一样是**给定量**：框架不去按扇区大小推一个「好看」的值。
+   * 放不下时按几何上限收缩（见 `fitCorner`）——窄片和大圆角凑不到一起是几何事实，不是选项写错了。
+   */
+  readonly cornerRadius?: number;
 }
 
 interface Radii {
@@ -82,7 +206,7 @@ function radiiOf(options: ArcMarkOptions, ctx: MarkContext, values: Readonly<Rec
  * 而 SVG 的 sweep=1 是顺时针，所以正向扇区的 sweep 是 0。
  */
 export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptions = {}): MarkDefinition<T> {
-  const {padAngle = 0, fill = '#5b8ff9', palette, stroke = 'none', strokeWidth} = options;
+  const {padAngle = 0, fill = '#5b8ff9', palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
 
   return {
     type: 'arc',
@@ -134,16 +258,7 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
           d += `M${innerEast}A${round(inner)} ${round(inner)} 0 1 1 ${innerWest}A${round(inner)} ${round(inner)} 0 1 1 ${innerEast}Z`;
         }
       } else {
-        const large = span > Math.PI ? 1 : 0;
-        const head = segment(from, outer);
-        const tail = segment(to, outer);
-        // 角度递增在屏幕上是逆时针，SVG 的 sweep=1 是顺时针
-        d = `M${head}A${round(outer)} ${round(outer)} 0 ${large} 0 ${tail}`;
-        if (inner > 0) {
-          d += `L${segment(to, inner)}A${round(inner)} ${round(inner)} 0 ${large} 1 ${segment(from, inner)}Z`;
-        } else {
-          d += `L${segment(0, 0)}Z`;
-        }
+        d = sectorPath(segment, from, to, radii, cornerRadius);
       }
 
       (node.shape as PathShape).from(d);

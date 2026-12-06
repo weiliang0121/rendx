@@ -137,6 +137,47 @@ describe('arc mark（扇形：饼 / 环 / 玫瑰）', () => {
   });
 });
 
+describe('arc mark 的圆角', () => {
+  // 切点是解出来的：圆角圆同时与弧、与径向直线相切，所以弧上让开 asin(r/(R-r))、
+  // 直线上退到 (R-r)cos(同一角度) 处——两条边都没有被「近似掉一块」
+  it('饼的四分之一：外弧两端各让开 Δ，圆心那个角是两条直线的夹角', () => {
+    const {chart} = makePie(slices([0.25, 0.25, 0.25, 0.25]), 0, {cornerRadius: 10});
+    expect(pathOf(chart, 'a')).toBe('M199.381,88.889A100 100 0 0 0 111.111,0.619A10 10 0 0 0 100,10.557L100,90A10 10 0 0 0 110,100L189.443,100A10 10 0 0 0 199.381,88.889Z');
+  });
+
+  it('环的四个角都圆：切点分别落在内外两条弧上', () => {
+    const {chart} = makePie(slices([0.25, 0.25, 0.25, 0.25]), 40, {cornerRadius: 10});
+    expect(pathOf(chart, 'a')).toBe('M199.381,88.889A100 100 0 0 0 111.111,0.619A10 10 0 0 0 100,10.557L100,51.01A10 10 0 0 0 108,60.808A40 40 0 0 1 139.192,92A10 10 0 0 0 148.99,100L189.443,100A10 10 0 0 0 199.381,88.889Z');
+  });
+
+  it('超过半圈的那片：圆心角的内角大于 180°，不能切，直接走到圆心', () => {
+    // 切了会往扇区外面鼓——那是另一片的地方
+    const {chart} = makePie(slices([0.75, 0.25]), 0, {cornerRadius: 10});
+    expect(pathOf(chart, 'a')).toBe('M199.381,88.889A100 100 0 1 0 88.889,199.381A10 10 0 0 0 100,189.443L100,100L189.443,100A10 10 0 0 0 199.381,88.889Z');
+  });
+
+  it('窄片放不下就收缩：留得住一个圆角，但比请求的小', () => {
+    // 0.05 圈 = 0.157 rad，而 r=20 在 R=100 上要吃掉的角是 asin(20/80)=0.25 rad，
+    // 比半个扇区还宽。缩到放得下为止，而不是画到邻片上去
+    const {chart} = makePie(slices([0.025, 0.975]), 0, {cornerRadius: 20});
+    const path = pathOf(chart, 'a');
+    const radii = [...path.matchAll(/A([\d.]+) [\d.]+ 0 /gu)].map(match => Number(match[1]));
+    expect(radii).toHaveLength(4);
+    expect(radii[0]).toBe(100); // 外弧还是整条半径
+    const fillets = radii.slice(1);
+    for (const fillet of fillets) {
+      expect(fillet).toBeGreaterThan(0);
+      expect(fillet).toBeLessThan(20);
+    }
+    expect(new Set(fillets).size).toBe(1); // 四个角用同一个收缩后的半径
+  });
+
+  it('整圆没有角：给了圆角也还是两个半圆', () => {
+    const {chart} = makePie([{name: 'a', start: 0, end: 1, value: 1}], 40, {cornerRadius: 30});
+    expect(pathOf(chart, 'a')).toBe('M200,100A100 100 0 1 0 0,100A100 100 0 1 0 200,100ZM140,100A40 40 0 1 1 60,100A40 40 0 1 1 140,100Z');
+  });
+});
+
 describe('line closed（雷达 = 极坐标里的闭合折线）', () => {
   const CATS = ['a', 'b', 'c', 'd', 'e'];
 

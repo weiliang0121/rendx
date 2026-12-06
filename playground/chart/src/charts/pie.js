@@ -52,7 +52,8 @@ const chart = chartPlugin({
   },
   coord,
   children: [{type: 'arc'}],
-  marks: [createArcMark({palette: COLORS, stroke: '#ffffff', strokeWidth: 1})],
+  // cornerRadius 是给定的像素半径：窄片放不下时按几何上限收缩，不会画到邻片上去
+  marks: [createArcMark({palette: COLORS, stroke: '#ffffff', strokeWidth: 1, cornerRadius: 8})],
   // 图例的色块颜色由调用方给：和上面的 palette 是同一份常量，不是框架猜出来的
   guides: [
     {
