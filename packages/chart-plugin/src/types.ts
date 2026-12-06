@@ -69,6 +69,33 @@ export interface Channel<T = Record<string, unknown>> {
   readonly scale?: Scale;
 }
 
+/**
+ * 一个通道对数据域的贡献。
+ *
+ * 两遍求值的第一遍：先按通道扫一遍数据得到它，再拿它造标度。之所以不能边算边建节点，
+ * 是因为同一张图里多个 mark 必须共用一份 domain——否则两条轴会出现两个量程。
+ *
+ * 连续域只留 `min` / `max` / 有效值个数；类别域留下**首次出现顺序**的 key 列表，
+ * 顺序就是绘制顺序，所以不能换成 Set。
+ */
+export type ChannelDomain = {readonly type: 'continuous'; readonly min: number; readonly max: number; readonly count: number} | {readonly type: 'ordinal'; readonly keys: readonly Key[]};
+
+/** 标度工厂：拿到聚合后的 domain 再造标度。传实例就是固定域，传工厂就是域随数据走。 */
+export type ScaleFactory = (domain: ChannelDomain) => Scale;
+
+/**
+ * 通道配置。
+ *
+ * `scale` 的两种形态决定了域的归属：传**实例**表示域由调用方定死（例如窗口化后的 x），
+ * 传**工厂**表示域从数据聚合（例如 y 的上下界）。这两种不能靠猜，所以用类型区分。
+ */
+export interface ChannelSpec<T = Record<string, unknown>> {
+  readonly field: string | ((datum: T, index: number) => unknown);
+  /** 域类型；不给时先看已有标度，再看数据里是否全是有限数字 */
+  readonly type?: 'continuous' | 'ordinal';
+  readonly scale?: Scale | ScaleFactory;
+}
+
 /** 值域 → 屏幕：把 scale 的输出平移到 plot 矩形里。 */
 export interface Coord {
   readonly plot: PlotRect;
@@ -76,11 +103,17 @@ export interface Coord {
   invert(px: number, py: number): [number, number];
 }
 
-/** 交给 mark 的一行数据。 */
+/**
+ * 交给 mark 的一行数据。
+ *
+ * `values` 是各通道解析出来的**原始值**（还没过标度）：mark 不再自己去读字段，
+ * 这样“这一维取哪个字段”只有一个地方决定，换字段名不需要改 mark。
+ */
 export interface MarkRow<T = Record<string, unknown>> {
   readonly key: Key;
   readonly datum: T;
   readonly index: number;
+  readonly values: Readonly<Record<string, unknown>>;
 }
 
 /** mark 拿到的上下文：坐标系、标度、编码。mark 不自己去取数据，也不自己缩放。 */

@@ -15,14 +15,15 @@ export const barMark: MarkDefinition = {
     return Node.create('rect', {fill: '#5b8ff9', stroke: 'none'});
   },
   update(node, row, ctx) {
-    const {coord, scales, encoding} = ctx;
+    const {coord, scales} = ctx;
     const xScale = scales.x;
     const yScale = scales.y;
-    const width = xScale.bandwidth?.() ?? 0;
+    if (!xScale || !yScale) return;
 
-    const value = row.datum[encoding.y];
-    const centerX = xScale.map(row.datum[encoding.x]);
-    const topY = yScale.map(value);
+    const width = xScale.bandwidth?.() ?? 0;
+    // 通道值已经在 chart 里解析好（values），mark 不再自己读字段：换字段名只需改编码
+    const centerX = xScale.map(row.values.x);
+    const topY = yScale.map(row.values.y);
     const baseY = yScale.map(0);
 
     // 先算出 plot 内的坐标，再交给 coord 平移到 plot 矩形

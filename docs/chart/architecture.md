@@ -20,9 +20,12 @@
 
 ## 管线
 
+每帧三遍，顺序不能换：
+
 ```text
-data ─→ transform（全量，算 domain）─→ channel ─→ scale ─→ coord ─→ mark ─→ 节点
-              └── window（索引区间）──────┘
+① 域    data（全量）─→ channel.domain ─→ 合并 ─→ 标度工厂 ─→ Scale
+② 窗口  x 的 domain ─→ 排序索引 + 二分 ─→ [start, end) ─→ 要画的 key
+③ 值    key ─→ channel 取值 ─→ scale.map ─→ coord.map ─→ mark ─→ 节点属性
 ```
 
 两个方向都是纯函数：
@@ -85,16 +88,32 @@ interface SequentialScale<R> {
 
 刻度和取整复用 `rendx-core` 的 `ticks` / `nice`（与 d3-array 同一套算法），所以浏览器和 Node 里算出同一组刻度，能直接进 golden 断言。
 
-### `Channel`：字段 → 取值
+### `ChannelSpec`：字段 → 取值 → 域
 
 ```ts
-interface Channel<T> {
+interface ChannelSpec<T> {
   readonly field: string | ((datum: T, index: number) => unknown);
-  readonly scale?: Scale;
+  readonly type?: 'continuous' | 'ordinal';
+  readonly scale?: Scale | ScaleFactory; // 实例 = 固定域，工厂 = 域随数据走
 }
+
+type ChannelDomain = {type: 'continuous'; min: number; max: number; count: number} | {type: 'ordinal'; keys: readonly Key[]};
 ```
 
-channel 只描述「这一维取哪个字段」，不持有标度、不建节点、不算几何。它引用的标度是 chart 级的那一份。
+channel 只描述「这一维取哪个字段」，不持有标度、不建节点、不算几何。它做三件事：取值、推域、在值的环节交出 `values`。
+
+**`scale` 的两种形态决定域的归属**，这件事不靠猜，用类型区分：
+
+- 传**工厂** → 域从数据聚合（例：y 的上下界）；
+- 传**实例** → 域由调用方定死（例：窗口化后的 x，缩放就是重建一个 domain 不同的实例）。
+
+域形态的判断优先级是：显式 `type` → 已有标度的能力（有 `bandwidth` 是类别、有 `ticks` 是连续）→ 数据里是否全是有限数字。最后一条只是默认值：**用数字当类别（年份、编码）必须显式写 `type: 'ordinal'`**。
+
+列里只要有一个非数值就被判成类别列，推断不做事后稀释——若把脏值当缺值跳过，图表会静默地少一根柱；判成类别你至少能看见轴上多了一个怪刻度。`'N/A'` 这类占位符要按数值画，就显式写 `type: 'continuous'`。
+
+域按「数据版本 + 字段」缓存：平移只换 x 的 domain，y 的聚合不该跟着重跑（那是 O(n) 一遍）。
+
+mark 不再自己读字段——`MarkRow.values` 已经是各通道解析好的原始值，换字段名只需要改编码。
 
 ### `Coord`：值域 → 屏幕
 
@@ -132,6 +151,36 @@ interface MarkDefinition<T> {
 
 只有三个动作：建节点、写属性、销毁。`update` 每次都拿到完整上下文，所以 mark 不持有状态、也不需要知道自己是 enter 还是 update。
 
+## join：三种之外还要两种
+
+d3 的 data join 是三态（enter / update / exit）。图表有了窗口之后，`exit` 必须拆成两种，否则平移一圈就是「全删再全建」：
+
+| 态          | 含义                     | 节点                                    |
+| ----------- | ------------------------ | --------------------------------------- |
+| `enter`     | 从没建过                 | `create()`                              |
+| `reenter`   | 池里有，直接复用         | 只改属性，不 create                     |
+| `update`    | 已在层上                 | 只改属性                                |
+| `park`      | 出窗但数据还在           | 从层上摘下，留在池里                    |
+| `remove`    | 数据没了 / 池满被淘汰    | 销毁                                    |
+| `duplicate` | 重复 key，只保留首次出现 | 忽略（两个节点抢一个 key 必有一个泄漏） |
+
+这不是优化而是必须：上一轮基准里建一个节点 13.9µs、重算一行几何 171ns，差 80 倍。
+
+身份只来自显式 `key()`：不往用户数据上写 `__id__`（污染调用方数据，冻结对象直接抛错；内容相同的新对象还会被判成新行），也不拿节点名字当标识（名字是展示用的，改标题不该换节点）。
+
+池容量 `performance.maxParked` 默认不限，数字等实现完之后按场景标定。
+
+## 窗口：由 domain 反推
+
+窗口是数据数组上的半开区间 `[start, end)`，来源分两种：
+
+- **类别标度**：`band` / `point` 的 `domain` 本身就是「这一屏有哪几类」，缩放换的是它保留哪些 key；
+- **连续标度**：`domain` 是值区间，把数据按 x 通道值排序后二分得到区间。
+
+`indexByValue` 在输入已升序时只做一次线性扫描（不排序、不分配下标表），乱序才排序。值不是有限数的行不进索引——没有数值就无法定位。
+
+`overscan` / `pad` 会把窗口外的行也建出来，它们画在 plot 之外但仍在画布里，所以只有等 plot 裁剪就位之后才有意义，默认 0。
+
 ## 三层
 
 插件声明三个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
@@ -164,15 +213,17 @@ interface MarkDefinition<T> {
 
 ## 现在的状态
 
-P1 已落地：标度、坐标系、刻度、格式化与文本尺寸都是独立纯函数，24 + 40 条用例里绝大多数断言来自 d3 生成的黄金数据（`tests/fixtures/d3-scales.json`，仓库不依赖 d3）。
+P2 已落地：channel（取值 / 推域 / 缓存）、join 六态与节点池、窗口化，均零运行时依赖。测试 149 条（P1 结束时 94），全套 49 文件 1149 条。
 
 | 已实现                                                                                             | 未实现                    |
 | -------------------------------------------------------------------------------------------------- | ------------------------- |
-| `ChartPlugin`（三层、join、`setData` / `setScales` / `setCoord`）                                  | 窗口化与节点池            |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 轴、图例、tooltip、brush  |
-| `cartesian` / `polar` + `polarRadiusRange`                                                         | 折线 / 面积 / 散点的 mark |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | enter / exit 过渡动画     |
-| `barMark`（柱底固定 `y = 0`）                                                                      | 矩形网格布局（facet）     |
+| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口）                                       | 轴、图例、tooltip、brush  |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 折线 / 面积 / 散点的 mark |
+| `cartesian` / `polar` + `polarRadiusRange`                                                         | enter / exit 过渡动画     |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | 矩形网格布局（facet）     |
+| `barMark`（柱底固定 `y = 0`）                                                                      | plot 裁剪                 |
+
+实测（M3 Max / Node 22，`pnpm bench`）：域聚合 10 万行 1.4ms（连续）/ 5.0ms（类别），排序索引 0.8ms；join compare 10 万个 key 9.2ms，而窗口内 200 个 key 只要 7.6µs——所以图表实际运行时的成本在窗口上，不在全量上。全量 10 万那 9.2ms 已经超出计划里写的 5ms，但它只在「不开窗口 + 改数据」时出现，而同一条路径上逐行更新节点的开销本来就比它高一个量级。
 
 柱子的 baseline 目前写死 0，属于骨架期的简化；真实实现要从 mark 的 `encoding` 里取基线通道。
 

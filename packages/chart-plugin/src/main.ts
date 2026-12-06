@@ -6,8 +6,11 @@ export {cartesian, polar, polarRadiusRange} from './coord';
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
 export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
+export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
 
-export type {ChartPluginOptions} from './plugin';
+export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
+export type {ChartPluginOptions, ChartWindowOptions} from './plugin';
+export type {ChannelDomain, ChannelSpec, ScaleFactory} from './types';
 export type {BandScaleOptions, ContinuousScaleConfig, LinearScaleOptions, LogScaleOptions, OrdinalScaleOptions, PointScaleOptions, PowScaleOptions, ScaleTransform, SequentialScaleOptions, TimeScaleOptions, TimeValue} from './scale';
 export type {PolarCoordOptions} from './coord';
 export type {NumberFormatOptions} from './format';

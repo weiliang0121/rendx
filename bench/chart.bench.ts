@@ -12,7 +12,7 @@ import {test, vi} from 'vitest';
 
 import {App} from 'rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, linearScale, timeScale} from '../packages/chart-plugin/src/main';
+import {bandScale, cartesian, channelDomain, chartPlugin, indexByValue, Join, linearScale, timeScale} from '../packages/chart-plugin/src/main';
 import {formatNumber} from '../packages/chart-plugin/src/format';
 import {declareTextWidth} from '../packages/chart-plugin/src/text';
 
@@ -215,5 +215,72 @@ test('整帧 join', async ({bench}) => {
   // 跑完后层里应当恰好是 10k 个节点，避免基准测的是空循环
   chart.setData(rows).render();
   if (layer.getQueue().length !== 10000) throw new Error(`队列节点数异常: ${layer.getQueue().length}`);
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
+
+// ── P2：channel 派发与 join ──
+
+interface TimeRow {
+  t: number;
+  value: number;
+}
+
+function makeTimeRows(count: number): TimeRow[] {
+  return Array.from({length: count}, (_, i) => ({t: i, value: (i * 7919) % 1000}));
+}
+
+test('channel 派发（10 万行）', async ({bench}) => {
+  const rows = makeTimeRows(100000);
+
+  await bench('channelDomain 连续 × 100k', () => {
+    const domain = channelDomain({field: 'value'}, rows);
+    sink += domain?.type === 'continuous' ? domain.max : 0;
+  }).run();
+
+  await bench('channelDomain 类别 × 100k', () => {
+    const domain = channelDomain({field: 't', type: 'ordinal'}, rows);
+    sink += domain?.type === 'ordinal' ? domain.keys.length : 0;
+  }).run();
+
+  await bench('indexByValue × 100k（输入已有序）', () => {
+    sink += indexByValue(rows, row => row.t).values.length;
+  }).run();
+});
+
+test('join compare（每次数据变化一次）', async ({bench}) => {
+  const keys = Array.from({length: 100000}, (_, i) => i);
+  const shifted = keys.map(i => i + 1);
+
+  const steady = new Join<number>();
+  steady.compare(keys, () => true);
+  await bench('10 万 key，同一份 → 全 update', () => {
+    sink += steady.compare(keys, () => true).update.length;
+  }).run();
+
+  let flip = false;
+  const panning = new Join<number>();
+  panning.compare(keys, () => true);
+  await bench('10 万 key，平移 1 位 → 各 1 个 enter / park', () => {
+    flip = !flip;
+    const result = panning.compare(flip ? shifted : keys, () => true);
+    sink += result.enter.length + result.park.length;
+  }).run();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
+
+test('join compare（窗口内：图表真正的热路径）', async ({bench}) => {
+  const windowed = Array.from({length: 200}, (_, i) => i);
+  const shifted = windowed.map(i => i + 1);
+  const join = new Join<number>();
+  join.compare(windowed, () => true);
+
+  let flip = false;
+  await bench('200 个 key，平移 1 位 → 各 1 个 enter / park', () => {
+    flip = !flip;
+    const result = join.compare(flip ? shifted : windowed, () => true);
+    sink += result.enter.length + result.park.length;
+  }).run();
+
   if (!Number.isFinite(sink)) throw new Error('sink 异常');
 });
