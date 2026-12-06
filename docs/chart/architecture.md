@@ -555,6 +555,57 @@ channels[valueAxis] = {field: names.q2, scale: instance}; // 值轴只有这一�
 它的小方块有一半在 plot 外。这是域语义（保证异常点不被排除）与 plot 裁剪之间的缺口，
 要垫开就由调用方显式给 `domain`，或者等 plot 裁剪落地。
 
+## 小提琴图与误差棒：统计出形状，mark 只摊开
+
+这两个 mark 接的是同一条边界：**形状由统计算好，mark 不估核、不定带宽、不算分位数**。
+
+`stat/violin.ts` 的 `kernelDensity` 只做密度，`groupViolin` 再把 `boxStats` 的五数拼进来——
+所以同一批行可以同时喂给 `violin`（轮廓）与 `box`（内箱），不用算两遍，也不会两处口径打架。
+轮廓与内箱是两个子层，节点各自独立：
+
+```js
+children: [{type: 'violin', id: 'shape'}, {type: 'box', id: 'inner'}],
+marks: [createBoxMark({width: 0.12, fill: 'none', outlierRadius: 0})], // 内箱换成细线
+```
+
+**带宽只给一个公认起点。** 缺省用 Silverman 经验式 `0.9 · min(σ, IQR/1.34) · n^(-1/5)`；
+真正的带宽选择（交叉验证、手挑）属于分析，传 `bandwidth` 就是调用方的决定。
+观测少于 2 个、或全部取值相同时不画：那时 σ 与 IQR 都是 0，密度退化成一根没有宽度的尖刺，
+画出来是一条竖线，容易被读成“这里有个峰”。
+
+**采样点是给定的，不随画布宽度变。** `steps`（默认 32）决定轮廓有多少折点，
+网格向两端各外延 `extend` 个带宽（默认 2）——不外延两头是平的切口，外延太多会拖出两根细长的针。
+`steps` 与画布宽度无关，所以任何尺寸的图都能逐值复现，不需要量任何文本。
+
+**宽度按谁归一是一个口径选择，两种读法互斥。**
+
+| 模式               | 归一                      | 读法                                               |
+| ------------------ | ------------------------- | -------------------------------------------------- |
+| `'shared'`（默认） | 各组共用一个 `maxDensity` | 更宽 = 密度更高 = 分布更集中；峰高可与别组比       |
+| `'own'`            | 每组按自己的峰高          | 每根都占满自己的带，只比形状；“更宽”不再有任何含义 |
+
+playground 的 violin 页量过这件事：各组样本量都在 40 上下（A 班 50），双峰的 A 班峰高只有最窄的 D 班的 42%——
+两簇各占一半质量，峰自然矮一半。这是**正确读数**，不是画错了。
+
+**一条 path 就是一个 fill + 一个 stroke**，和箱线图同样的取舍：轮廓没法单独给中位线上色，
+要区分就叠子层。反过来，`normalize` 只影响宽度，不改形状。
+
+误差棒更小一号：`stat/error.ts` 的 `errorStats` 出中心与区间，`mark/error.ts` 把
+lo→hi 一条竖线加两个端帽画成一条 path（`fill: 'none'`，三个子路径）。
+口径 `sd / se / ci / iqr / minmax` **没有类型默认值**——同一份数据选 sd 还是 se 差 √n 倍，
+所以只有 `groupError` 便捷取 `se`，`errorStats` 必须显式写。
+
+- 样本标准差用 `n − 1`；单观测返回 0 而不是 NaN。
+- `ci` 的倍数是 1.96（95% 正态分位数），不做 t 分布修正：样本量自己通过 `se` 收窄，
+  要不要改用 t 分位数是统计口径，由调用方在拿数之前定。
+- 区间零宽（例如单观测）画成一个十字而不是隐掉：不是“没有误差”，是“按这个口径算出来是 0”。
+- 均值点不在这个 mark 里：一条 path 只有一个 fill，画点会把三条线段一起填成多边形，
+  所以均值交给 `point` 子层（`charts/errorbar.js` 就是这么叠的）。
+
+**过渡上的差异**：误差棒的 lo / hi / center 都是数值通道，`transition.update` 与 `reflow` 照常工作；
+小提琴不行——轮廓的采样点是数组，值插值只处理「两边都是有限数值」的通道，
+换数据时轮廓会直接换成新形状（标度变化仍然逐帧插，因为几何是重算出来的）。
+
 ## guides：轴、网格、图例
 
 guide 不是第四种 mark。mark 关心「数据长什么样」，guide 关心「坐标怎么读」，两者的输入不同：
@@ -751,7 +802,7 @@ invert(370.35) → 'k1234'                   仍然精确
 | 位置                 | 放什么                                                                                              | 进版本库 |
 | -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
 | `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
-| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，15 张图                                                        | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，17 张图                                                        | 是       |
 | `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
 | `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
 | `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
@@ -814,29 +865,34 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 轴、网格、图例每帧用插值中的标度重算，越出轴长的刻度不画，进出与 mark 用同一份时长。
 再往后是**矩形网格**：`facet` 按字段切格，格数变成「子层 × 面板」的 cell；格 rect 与标度共用一段时长，
 裁剪路径是多矩形。
-这一批是**交互**：逻辑命中（像素→数据，不看节点）、tooltip（第 5 层 `chart:overlay`、尺寸给定量、准线吸在命中行）、
-刷选（`pointer-exclusive`，选中是「行」不是「图形」）。chart-plugin 测试 335 条，全仓 1348 条。
+再往后是**交互**：逻辑命中（像素→数据，不看节点）、tooltip（第 5 层 `chart:overlay`、尺寸给定量、准线吸在命中行）、
+刷选（`pointer-exclusive`，选中是「行」不是「图形」）；命中的行表按数据 / 通道版本缓存，10k 行一次命中 0.17ms。
+这一批补完最后两种统计 mark：**小提琴图**（`stat/violin` 核密度 + 五数复用 `boxStats`，一条闭合 path，
+宽度按共用的 `maxDensity` 归一）与**误差棒**（`stat/error` 五种口径，竖线 + 两个端帽一条 path）。
+chart-plugin 测试 357 条，全仓 1370 条。
 
-| 已实现                                                                                               | 未实现            |
-| ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `ChartPlugin`（五层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | 小提琴图 / 误差棒 |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 |                   |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   |                   |
-| `cartesian` / `polar` + `polarRadiusRange`                                                           |                   |
-| 逻辑命中：`hitTest(px, py)` 用 invert 反推，类别轴整列可点，连续轴可给 `radius`                      |                   |
-| tooltip：`chart:overlay` 一层、盒子尺寸全给定量、准线吸在命中行；`format` 自己给内容                 |                   |
-| 刷选：单轴 / 双轴选区、松手回调 `keys` + 数值区间（类别轴恒 `null`）、占 `pointer-exclusive` 通道    |                   |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     |                   |
-| `bar` / `point` / `line` / `area` 四种 mark                                                          |                   |
-| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                   |
-| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                   |                   |
-| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                        |                   |
-| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动    |                   |
-| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                   |
-| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                   |
-| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                   |
-| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                |                   |
-| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长           |                   |
+| 已实现                                                                                                 | 未实现 |
+| ------------------------------------------------------------------------------------------------------ | ------ |
+| `ChartPlugin`（五层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                       | —      |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                   |        |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）     |        |
+| `cartesian` / `polar` + `polarRadiusRange`                                                             |        |
+| 逻辑命中：`hitTest(px, py)` 用 invert 反推，类别轴整列可点，连续轴可给 `radius`                        |        |
+| tooltip：`chart:overlay` 一层、盒子尺寸全给定量、准线吸在命中行；`format` 自己给内容                   |        |
+| 刷选：单轴 / 双轴选区、松手回调 `keys` + 数值区间（类别轴恒 `null`）、占 `pointer-exclusive` 通道      |        |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                       |        |
+| 七种 mark：`bar` / `point` / `line` / `area` / `box` / `violin` / `errorbar`                           |        |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                     |        |
+| `violin`：`kernelDensity`（Silverman 起点、`steps` 与 `extend` 给定）+ 五数复用；宽度 `shared` / `own` |        |
+| `errorbar`：`sd / se / ci / iqr / minmax` 五种口径，竖线 + 两端帽一条 path，零宽画成十字               |        |
+| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                     |        |
+| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                          |        |
+| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动      |        |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死               |        |
+| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`        |        |
+| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs   |        |
+| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                  |        |
+| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长             |        |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

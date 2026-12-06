@@ -1,5 +1,26 @@
 export {ChartPlugin, chartPlugin, CHART_LAYERS} from './plugin';
-export {areaMark, barMark, boxDomain, boxMark, boxValueChannels, builtinMarks, createAreaMark, createBarMark, createBoxMark, createLineMark, createPointMark, DEFAULT_BOX_CHANNELS, lineMark, pointMark} from './mark';
+export {
+  areaMark,
+  barMark,
+  boxDomain,
+  boxMark,
+  boxValueChannels,
+  builtinMarks,
+  createAreaMark,
+  createBarMark,
+  createBoxMark,
+  createErrorMark,
+  createLineMark,
+  createPointMark,
+  createViolinMark,
+  DEFAULT_BOX_CHANNELS,
+  DEFAULT_ERROR_CHANNELS,
+  DEFAULT_VIOLIN_CHANNELS,
+  errorMark,
+  lineMark,
+  pointMark,
+  violinMark,
+} from './mark';
 export {areaSegments, baselineOf, pointSegments, project, toScreen} from './mark';
 
 export {bandScale, continuousScale, identityScale, linearScale, logScale, niceLinear, ordinalScale, pointScale, powScale, scaleResolution, sequentialScale, sqrtScale, timeScale} from './scale';
@@ -28,8 +49,25 @@ export type {
   LegendItem,
   TickOptions,
 } from './guide';
-export {boxStats, groupBox, quantileSorted} from './stat';
-export type {BoxDatum, BoxSummary, GroupBoxOptions, GroupBoxResult, OutlierDatum} from './stat';
+export {boxStats, groupBox, quantileSorted, errorStats, groupError, sampleStdev, groupViolin, kernelDensity} from './stat';
+export type {
+  BoxDatum,
+  BoxSummary,
+  GroupBoxOptions,
+  GroupBoxResult,
+  OutlierDatum,
+  ErrorDatum,
+  ErrorStatsOptions,
+  ErrorSummary,
+  ErrorType,
+  GroupErrorOptions,
+  DensityOptions,
+  DensityPoint,
+  DensityResult,
+  GroupViolinOptions,
+  GroupViolinResult,
+  ViolinDatum,
+} from './stat';
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
 
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
@@ -54,6 +92,6 @@ export type {PolarCoordOptions} from './coord';
 export type {NumberFormatOptions} from './format';
 export type {TimeInterval, TimeUnit} from './time';
 export type {DeclaredTextSize, TextSize} from './text';
-export type {AreaMarkOptions, BarMarkOptions, BoxChannelNames, BoxMarkOptions, BoxValueChannelsOptions, LineMarkOptions, PointMarkOptions} from './mark';
+export type {AreaMarkOptions, BarMarkOptions, BoxChannelNames, BoxMarkOptions, BoxValueChannelsOptions, ErrorChannelNames, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinChannelNames, ViolinMarkOptions} from './mark';
 export type {AnyMarkDefinition, MarkTraits, SeriesMarkDefinition} from './types';
 export type {Channel, Coord, Key, MarkContext, MarkDefinition, MarkRow, OrdinalScale, PlotRect, Scale, ScaleKind, SequentialScale} from './types';

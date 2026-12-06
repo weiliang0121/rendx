@@ -6,6 +6,7 @@ import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
+import errorbarCode from './charts/errorbar.js?raw';
 import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
@@ -13,6 +14,7 @@ import pointCode from './charts/point.js?raw';
 import reflowCode from './charts/reflow.js?raw';
 import tooltipCode from './charts/tooltip.js?raw';
 import transitionCode from './charts/transition.js?raw';
+import violinCode from './charts/violin.js?raw';
 
 import type {Example} from '../../shared/src/example/types';
 
@@ -131,6 +133,33 @@ export const chartExamples: readonly Example[] = [
       '一个节点一条 path 是有代价的：整箱只有一种 fill 和一种 stroke，中位线没法单独加粗。要那样就再叠一个子层。',
     ],
     code: boxCode,
+  },
+  {
+    id: 'violin',
+    title: '小提琴图',
+    subtitle: 'Violin',
+    group: '组合与统计',
+    summary: 'groupViolin 出密度轮廓 + 五数概括，轮廓一个节点一条闭合 path，内箱复用 box 子层。',
+    notes: [
+      '密度是统计量、几何只负责摊开：mark 拿到的是 (value, density) 采样点，不自己估核、不自己定带宽。',
+      '带宽缺省用 Silverman 经验式（0.9 · min(σ, IQR/1.34) · n^(-1/5)）；真正的带宽选择是分析决定，传 bandwidth 就是你的判断。',
+      '宽度按各组共用的 maxDensity 归一：否则“最宽的一根”只说明这组样本多，不说明分布更集中。',
+      '轮廓与内箱是两个子层：整条 path 只有一种 fill，中位线要单独着色就叠 box——它吃的是同一批行，五数不用算两遍。',
+    ],
+    code: violinCode,
+  },
+  {
+    id: 'errorbar',
+    title: '误差棒',
+    subtitle: 'Error Bar',
+    group: '组合与统计',
+    summary: 'groupError 出中心与区间，一条 path 画竖线 + 两个端帽；区间口径（sd / se / ci / iqr / minmax）必须显式选。',
+    notes: [
+      '区间口径不是样式：同一份数据选 sd 还是 se 差 √n 倍，所以类型里不给默认值，只有 groupError 便捷取 se（均值的精度）。',
+      'σ 一样、只有样本量在变：95% 区间按 1/√n 收缩——这张图的一半信息在 n 里，所以 x 轴标签把 n 也写出来了。',
+      '均值点不在这个 mark 里：一条 path 只有一个 fill，画点会把三条线段一起填成多边形，所以均值交给 point 子层。',
+    ],
+    code: errorbarCode,
   },
   {
     id: 'guides',

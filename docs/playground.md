@@ -10,7 +10,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | -------- | ------------------------------- | --------------------------- |
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
-| 图表示例 | `/playground/chart/`            | 目录页：15 张图表           |
+| 图表示例 | `/playground/chart/`            | 目录页：17 张图表           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
 每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
@@ -188,6 +188,8 @@ playground/
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | [组合图 Compose](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=compose)     | 柱读 v 看左轴、线读 rate 看右轴：两个子层各持节点表与 join。             |
 | [箱线图 Box](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=box)             | groupBox 出五数概括，一个节点一条 path 画完箱、须、中位线与异常点。      |
+| [小提琴图 Violin](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=violin)     | groupViolin 出密度轮廓 + 五数：一条闭合 path 画轮廓，内箱复用 box 子层。 |
+| [误差棒 Error Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=errorbar)  | σ 固定、只有 n 在变：95% 区间按 1/√n 收缩，竖线 + 两端帽一条 path。      |
 | [坐标轴与网格 Guides](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=guides) | axis / grid / legend 三个 guide：显式尺寸、无文本测量、标签数由像素定。  |
 | [越界裁剪 Clip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=clip)         | 固定 y 域只到 80、数据到 95：默认裁在 plot 内，关掉就盖到坐标轴上。      |
 | [矩形网格 Facet](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=facet)       | 按地区切成六格：每格一套节点与轴，格数变化时格 rect 与标度一起逐帧变形。 |
