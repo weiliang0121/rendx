@@ -12,11 +12,12 @@ import {test, vi} from 'vitest';
 
 import {App} from 'rendx-engine';
 
-import {bandScale, cartesian, channelDomain, chartPlugin, indexByValue, Join, linearScale, timeScale} from '../packages/chart-plugin/src/main';
+import {bandScale, cartesian, channelDomain, chartPlugin, domainKeys, domainRange, indexByValue, Join, linearScale, logicalHit, timeScale} from '../packages/chart-plugin/src/main';
 import {formatNumber} from '../packages/chart-plugin/src/format';
 import {declareTextWidth} from '../packages/chart-plugin/src/text';
 
 import type {Layer} from 'rendx-engine';
+import type {HitQuery} from '../packages/chart-plugin/src/main';
 
 // ── happy-dom 没有 Canvas2D，App 建层时会拿上下文，这里给个空实现 ──
 const noop = () => {};
@@ -347,6 +348,111 @@ test('系列 mark（折线）：几何随点数线性增长', async ({bench}) =>
     many.chart.render();
   }).run();
   many.app.dispose();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
+
+// ── P7：逻辑命中（每次 pointermove 一次，不是每帧一次） ──
+
+interface HitDatum {
+  cat: string;
+  value: number;
+  region: string;
+}
+
+/**
+ * 命中用的行。开 facet 时**各格共享同一批类别**（每格 1k 条、类别都是 c0..c999）：
+ * facet 的正经用法就是「每格同一套类别、只是数据不同」，这时任一像素都能在该格找到那一行。
+ * 若让每格的类别互不相同，共享域会给它们排成一条 6k 长的轴，指针落到的类别多半不属于这一格，
+ * 命中就是 null——那是数据口径的问题，不是这里要量的路径。
+ */
+const hitRows = (count: number, regions = 1): HitDatum[] =>
+  regions > 1 ? Array.from({length: count}, (_, i) => ({cat: `c${i % 1000}`, value: (i * 7919) % 1000, region: `r${Math.floor(i / 1000)}`})) : Array.from({length: count}, (_, i) => ({cat: `c${i}`, value: (i * 7919) % 1000, region: 'r0'}));
+
+/** 命中用的图：类别轴 + 连续轴；`regions > 1` 时按 region 切格（facet） */
+function hitSetup(count: number, regions = 1) {
+  const rows = hitRows(count, regions);
+  const app = new App({width: 960, height: 480});
+  const chart = chartPlugin<HitDatum>({
+    data: rows,
+    key: row => `${row.region}/${row.cat}`,
+    channels: {
+      // 两个标度都从 plot 拿尺寸：facet 打开时 plot 是格，不是整块画布
+      x: {field: 'cat', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, Math.max(1, plot.width)], paddingInner: 0.2})},
+      y: {field: 'value', baseline: 0, scale: (domain, plot) => linearScale({domain: [0, Math.max(1, domainRange(domain)[1] ?? 1)], range: [plot.height, 0]})},
+    },
+    coord: cartesian(PLOT),
+    facet: regions > 1 ? {field: 'region', columns: 3, gap: {x: 8, y: 12}, titleHeight: 14} : undefined,
+  });
+  app.use(chart);
+  return {app, chart, rows};
+}
+
+test('逻辑命中：像素 → 行', async ({bench}) => {
+  const rows10k = hitRows(10000);
+  const band = bandScale({domain: rows10k.map(row => row.cat), range: [0, PLOT.width], paddingInner: 0.2});
+  const linear = linearScale({domain: [0, 1000], range: [PLOT.height, 0]});
+  const midX = PLOT.x + PLOT.width / 2;
+  const midY = PLOT.y + PLOT.height / 2;
+
+  // 纯函数：行表已备好，量的是扫描本身（band 轴走 invert + filter，不做像素距离）
+  const bandQuery: HitQuery = {
+    coord: cartesian(PLOT),
+    scales: {x: band, y: linear},
+    rows: rows10k.map((row, index) => ({key: row.cat, index, values: {x: row.cat, y: row.value}})),
+  };
+  await bench('logicalHit，band 轴 10k 行', () => {
+    sink += logicalHit(bandQuery, midX, midY)?.rows.length ?? 0;
+  }).run();
+
+  // 连续轴是这里唯一 O(n) 的扫描：逐行算像素距离取最近
+  const linearQuery: HitQuery = {
+    coord: cartesian(PLOT),
+    scales: {x: linearScale({domain: [0, 9999], range: [0, PLOT.width]}), y: linear},
+    rows: rows10k.map((row, index) => ({key: row.cat, index, values: {x: index, y: row.value}})),
+  };
+  await bench('logicalHit，连续轴 10k 行（逐行比距离）', () => {
+    sink += logicalHit(linearQuery, midX, midY)?.rows.length ?? 0;
+  }).run();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
+
+test('命中端到端（插件层：建行表 + values + 吸附）', async ({bench}) => {
+  const midX = PLOT.x + PLOT.width / 2;
+  const midY = PLOT.y + PLOT.height / 2;
+
+  const one = hitSetup(1000);
+  one.chart.render();
+  // 基准必须命中：落在空白处量到的是「提前 return」，不是命中路径
+  if (!one.chart.hitTest(midX, midY)) throw new Error('1k 行的基准坐标没命中');
+  await bench('chart.hitTest，1k 行', () => {
+    sink += one.chart.hitTest(midX, midY)?.keys.length ?? 1;
+  }).run();
+  one.app.dispose();
+
+  const ten = hitSetup(10000);
+  ten.chart.render();
+  if (!ten.chart.hitTest(midX, midY)) throw new Error('10k 行的基准坐标没命中');
+  await bench('chart.hitTest，10k 行', () => {
+    sink += ten.chart.hitTest(midX, midY)?.keys.length ?? 1;
+  }).run();
+
+  // 对照组：同一个坐标、同一张图，走节点命中（scene.pick）
+  await bench('scene.pick，10k 节点（对照）', () => {
+    sink += ten.app.scene.pick([midX, midY]) ? 1 : 0;
+  }).run();
+  ten.app.dispose();
+
+  const faceted = hitSetup(6000, 6);
+  faceted.chart.render();
+  // 3 列 2 行：y 取第一行的中间，否则会落在两行之间的 gap 上（`#panelAt` 判定为空）
+  const inCell = PLOT.y + 60;
+  if (!faceted.chart.hitTest(midX, inCell)) throw new Error('facet 的基准坐标没命中');
+  await bench('chart.hitTest，facet 6 格 × 1k 行', () => {
+    sink += faceted.chart.hitTest(midX, inCell)?.keys.length ?? 1;
+  }).run();
+  faceted.app.dispose();
 
   if (!Number.isFinite(sink)) throw new Error('sink 异常');
 });

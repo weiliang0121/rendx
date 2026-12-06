@@ -227,6 +227,14 @@ interface MarkCell<T> {
     domains: Record<string, ChannelDomain>;
     baselines: Record<string, number>;
   } | null;
+  /**
+   * 命中用的行表（key / index / values），按版本号失效。
+   *
+   * 表只随**数据与通道**变，与指针位置、标度、布局都无关，所以不必每次指针事件重建：
+   * 之前每次 pointermove 都要为每行新建一个 row 对象加一个 values 对象，10k 行时
+   * 这份重建占了命中端到端 1.1ms 里的 0.9ms（`pnpm bench` 的「逻辑命中」一组）。
+   */
+  hitRows: {dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow>} | null;
 }
 
 /**
@@ -1406,15 +1414,51 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const layout = cell.layout;
     const scales = layout ? lerpScales(layout.from, layout.to, this.#layoutProgress(layout)) : resolved.scales;
     const plot = this.#plotOf(panel);
+    const cache = this.#hitRowsOf(cell);
+    const visible = this.#visibleOf(cell, this.#visibleKeys(scales));
+    // 没开窗口时 `#visibleKeys` 返回的就是全量顺序表本身（同一个引用），整表直接给；
+    // 开了窗口、或这一格只有一部分行，才按可见 key 取——代价随可见行数走，不随总行数
+    let rows: readonly HitRow[];
+    if (visible === this.#order) {
+      rows = cache.all;
+    } else {
+      const picked: HitRow[] = [];
+      for (const key of visible) {
+        const row = cache.byKey.get(key);
+        if (row !== undefined) picked.push(row);
+      }
+      rows = picked;
+    }
+    return {coord: this.#coordFor(plot), scales, rows, axis, radius: options.radius};
+  }
+
+  /**
+   * 一个 cell 的命中行表，按「数据版本 + 通道版本」缓存。
+   *
+   * facet 下每格只收属于自己那一段：判定用的是面板缓存里那份 `ofKey`，
+   * 与绘制时的 `#visibleOf` 同一套口径，所以「点得到的那批行」与「画出来的那批行」始终一致。
+   */
+  #hitRowsOf(cell: MarkCell<T>): {dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow>} {
+    const cached = cell.hitRows;
+    if (cached && cached.dataVersion === this.#dataVersion && cached.configVersion === this.#configVersion) return cached;
+
     const merged = this.#mergeFor(cell.decl);
-    const rows: HitRow[] = [];
-    for (const key of this.#visibleOf(cell, this.#visibleKeys(scales))) {
+    const ofKey = this.#panelCache?.ofKey;
+    const all: HitRow[] = [];
+    const byKey = new Map<Key, HitRow>();
+    for (const key of this.#order) {
+      if (cell.panel !== null && ofKey?.get(key) !== cell.panel) continue;
       const datum = this.#rows.get(key);
       const index = this.#indexOf.get(key);
       if (datum === undefined || index === undefined) continue;
-      rows.push({key, index, values: this.#valuesOf(datum, index, merged)});
+      const row: HitRow = {key, index, values: this.#valuesOf(datum, index, merged)};
+      all.push(row);
+      byKey.set(key, row);
     }
-    return {coord: this.#coordFor(plot), scales, rows, axis, radius: options.radius};
+
+    const next = {dataVersion: this.#dataVersion, configVersion: this.#configVersion, all, byKey};
+    cell.hitRows = next;
+    return next;
   }
 
   #setHover(hit: ChartHit<T> | null) {
@@ -2533,6 +2577,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       coord: this.#coordFor(panel.plot),
       lastPlot: null,
       resolved: null,
+      hitRows: null,
     };
   }
 

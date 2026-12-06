@@ -210,6 +210,38 @@ describe('hitTest（插件）', () => {
     // 显式指面板只限定“哪一格”，像素仍按那一格的 plot 解释
     expect(chart.hitTest(PLOT.x + 50 + 31, PLOT.y + 40, {panel: '右'})?.key).toBe('C');
   });
+
+  it('行表按版本缓存：同一份数据重复命中复用同一批行对象', () => {
+    const {chart} = makeChart(rows([10, 20, 30]));
+    const first = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
+    const again = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
+    expect(again).not.toBeNull();
+    // 命中结果本身是逐次新建的（datum / snap 跟着指针走），行对象是同一批：
+    // 每次 pointermove 重造一遍 10k 个 row + values，正是端到端里那 0.9ms
+    expect(again?.rows[0]).toBe(first?.rows[0]);
+    expect(again).not.toBe(first);
+  });
+
+  it('数据换了之后行表重建：新行能命中，旧的不在了', () => {
+    const {chart} = makeChart(rows([10, 20, 30]));
+    expect(chart.hitTest(PLOT.x + 10, PLOT.y + 40)?.key).toBe('A');
+    chart.setData([{m: 'Z', v: 99}]).render();
+    const hit = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
+    expect(hit?.key).toBe('Z');
+    expect(hit?.values.bar).toMatchObject({x: 'Z', y: 99});
+  });
+
+  it('通道换了之后行表按新通道重建：values 不是缓存里那份旧的', () => {
+    const data = rows([10, 20, 30]).map((row, i) => ({...row, w: (i + 1) * 7}));
+    const {chart} = makeChart(data);
+    expect(chart.hitTest(PLOT.x + 50, PLOT.y + 40)?.values.bar.y).toBe(20);
+    // 数据没变、只有通道换了：版本号要能单独把行表打掉，否则提示里还是旧字段
+    chart.setChannels({
+      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100], paddingInner: 0})},
+      y: {field: 'w', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})},
+    });
+    expect(chart.hitTest(PLOT.x + 50, PLOT.y + 40)?.values.bar.y).toBe(14);
+  });
 });
 
 describe('tooltip', () => {
