@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "rendx-core": "workspace:^",
+    "rendx-ease": "workspace:^",
     "rendx-engine": "workspace:^"
   },
   "sideEffects": false,

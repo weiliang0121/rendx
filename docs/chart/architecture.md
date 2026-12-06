@@ -260,6 +260,42 @@ channels: {size: {field: 'pop', scale: d => sqrtScale({domain: [0, domainRange(d
   退回默认值仍然读得出 x / y。
 - 通道值只认有限数值。`Number(null)` 是 0，照那样算会把缺值画成最小的一颗点。
 
+## 过渡：只动 opacity，逐帧由引擎推进
+
+`transition` 是图级选项，两个方向各自给时长与缓动，`stagger` 决定同一批里错开多少毫秒：
+
+```js
+transition: {
+  enter: {duration: 420, easing: 'outCubic', from: 0},
+  exit: {duration: 240, easing: 'inCubic', to: 0},
+  stagger: 55,
+}
+```
+
+只动 `opacity` 是有意的边界：内置 mark 都不写这个属性（`bar` 只改几何与 `visible`），
+所以过渡不会和几何打架。几何仍然是「数据 + 标度 + 坐标」的纯函数，动画不插值它——
+换 mark、换坐标系、换标度都不需要改过渡，柱子从哪长出来由标度算，过渡只负责让节点出现与消失。
+它也只是节点上的一个属性，所以 canvas 与 svg 走同一条路径。
+
+**退场不是立刻删除，而是「淡完再收场」**。`park`（出窗）与 `remove`（数据删除）都等淡出画完
+才真正摘节点，区别在收场时怎么处理 `#rank`：
+
+- `park` 把节点从层上摘下来、**保留 rank**，下次从池里回来时插入位置还认得它；
+- `remove` 连 rank 一起删，并按当初建它的定义销毁。
+
+这条不能省：`#insertPoint` 从层末尾往前走，遇到 rank 表里没有的节点会当它「来路不明」直接停下。
+淡出节点要是提前丢了 rank，新节点就会被追加到层末尾、压到上层子层（线）上面。
+
+**淡出没画完就同 key 回来，会复活原节点**：从当前不透明度接着淡回 1，而不是先跳回 0。
+节点身份不变是关键——换一个新节点，命中反查、对外引用和池里的旧节点都会错位。
+为此子层额外记一份「正在淡出的 key → 节点」，`remove` 侧被抢回来时还要放回节点表。
+
+**逐帧推进交给引擎**：`App.onFrame(fn)` 在 `scene.tick` 之后、绘制之前调用，返回 `true` 表示
+还有事没做完，rAF 链就继续——即使这一帧没有任何层变脏（比如还卡在 stagger 的延迟里）。
+配合 `App.advance(time)`，测试可以用给定时间戳把动画推到任意确定的位置，不需要 mock rAF、
+也不依赖真实耗时；未挂载的 App（测试、静态导出）不会自己动，由调用方 `advance` 驱动。
+同一帧里淡完的节点一次性摘（`#detach` 超过 32 个走 `removeChildren`），避开逐个 `remove` 的 O(n²)。
+
 ## 箱线图：统计归统计，几何归几何
 
 箱线图是“一组观测 → 一个图形”的聚合 mark：不是一行一个箱，而是先分组、再算五数。
@@ -539,19 +575,22 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 `guideChildMisses`；playground 的 compose 示例从手写文本刻度改成两条真轴。
 之后补了两件：**子层顺序在运行中也成立**（`Graphics.add(child, index)`，晚进 / 池里回来的节点插回自己那一段）、
 **尺寸编码**（`size` 通道挂 `sqrtScale`，`range` 是半径像素）。
-chart-plugin 测试 259 条，全仓 1267 条。
+再往后是 **enter / exit 过渡**：只动 `opacity`，退场节点淡完才摘，同 key 回来会复活原节点；
+引擎为此补了 `App.onFrame(fn)` 与 `App.advance(time)`，动画的测试不再需要 mock rAF。
+chart-plugin 测试 268 条，全仓 1281 条。
 
 | 已实现                                                                                               | 未实现                     |
 | ---------------------------------------------------------------------------------------------------- | -------------------------- |
 | `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | tooltip、brush             |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 | enter / exit 过渡动画      |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   | 矩形网格布局（facet）      |
-| `cartesian` / `polar` + `polarRadiusRange`                                                           |                            |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | tooltip / brush 的逻辑命中 |
-| `bar` / `point` / `line` / `area` 四种 mark                                                          | 小提琴图 / 误差棒          |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 | 矩形网格布局（facet）      |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   |                            |
+| `cartesian` / `polar` + `polarRadiusRange`                                                           | tooltip / brush 的逻辑命中 |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | 小提琴图 / 误差棒          |
+| `bar` / `point` / `line` / `area` 四种 mark                                                          |                            |
 | `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                            |
 | 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                   |                            |
 | 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                        |                            |
+| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动    |                            |
 | guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                            |
 | 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                            |
 | plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |

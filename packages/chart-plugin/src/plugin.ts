@@ -1,3 +1,4 @@
+import {easeMap} from 'rendx-ease';
 import {Node} from 'rendx-engine';
 
 import type {ClipPath} from 'rendx-core';
@@ -98,6 +99,13 @@ interface MarkChild<T> {
   kind: 'rows' | 'series' | null;
   readonly rows: {join: Join<Key>; nodes: Map<Key, Node>};
   readonly series: {join: Join<Key>; nodes: Map<Key, Node>};
+  /**
+   * 正在淡出的 key。
+   *
+   * 退出得等淡出画完才摘节点，这段时间它已经不在节点表里了（`remove` 侧），
+   * 所以必须另存一份：同 key 在淡完之前又回来时，靠它把**同一个节点**抢回来。
+   */
+  readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
   /** 建这批节点时用的是哪个定义；销毁必须用同一个 */
   nodeDef: MarkDefinition<T> | null;
   seriesDef: SeriesMarkDefinition<T> | null;
@@ -114,6 +122,54 @@ interface MarkChild<T> {
 
 const NO_JOIN: JoinResult<Key> = {keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: []};
 const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
+
+/** 一个方向的过渡：时长 + 缓动名（`rendx-ease` 的键） */
+export interface ChartTransitionStep {
+  /** 毫秒。`0` 等价于不动画（默认） */
+  readonly duration: number;
+  /** `rendx-ease` 里的名字，如 `outCubic`；不认识的名字退回 `linear` */
+  readonly easing?: string;
+  /** 起始不透明度，默认 0（只有 enter 用） */
+  readonly from?: number;
+  /** 结束不透明度，默认 0（只有 exit 用） */
+  readonly to?: number;
+}
+
+/**
+ * enter / exit 过渡。
+ *
+ * 只动 `opacity`：内置 mark 都不写这个属性，所以过渡不和几何打架，canvas 与 svg
+ * 也走同一条路径。几何仍是「数据 + 标度 + 坐标」的纯函数——过渡只负责让节点
+ * 出现 / 消失，不插值几何，因此也不需要知道柱子从哪长出来。
+ */
+export interface ChartTransitionOptions {
+  readonly enter?: ChartTransitionStep;
+  readonly exit?: ChartTransitionStep;
+  /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
+  readonly stagger?: number;
+}
+
+/** 一条过渡记录：一个节点在某段时间里把 `opacity` 从 `from` 走到 `to` */
+interface Fade<T> {
+  readonly node: Node;
+  readonly child: MarkChild<T>;
+  readonly key: Key;
+  readonly side: 'rows' | 'series';
+  readonly phase: 'enter' | 'exit';
+  /** 首个 step 时用帧时间戳确定；-1 表示还没开始 */
+  start: number;
+  readonly delay: number;
+  readonly duration: number;
+  readonly ease: (t: number) => number;
+  readonly from: number;
+  readonly to: number;
+  /** exit 结束后怎么收场：回池 / 销毁 */
+  readonly end: 'park' | 'remove' | null;
+  /** 销毁时要用的定义：子层的 `nodeDef` 之后可能被换掉 */
+  readonly def: AnyMarkDefinition<T> | null;
+  /** 过渡开始前这个节点原本的 opacity（内置 mark 都没有，收尾时还原） */
+  readonly restore: {had: boolean; value: unknown};
+}
 
 export interface ChartPluginOptions<T = Record<string, unknown>> {
   /** 初始数据 */
@@ -159,6 +215,13 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    * `false` 时它们会画到坐标轴和图例身上。guide / 标签层永远不裁——它们本来就在 plot 之外。
    */
   clip?: boolean;
+  /**
+   * 进场 / 退场的过渡。不传就是旧行为：节点一出现就是全不透明，数据没了就立刻摘掉。
+   *
+   * 只改 `opacity`，且逐帧由 `App.onFrame` 推进：未挂载的 App（测试、静态导出）
+   * 不会自己动，靠调用方 `app.advance(t)` 驱动。
+   */
+  transition?: ChartTransitionOptions;
 }
 
 /**
@@ -220,6 +283,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #clipPath: ClipPath | null = null;
   /** 本帧要挂的裁剪，`render()` 开头算一次，避免逐节点拼路径字符串 */
   #activeClip: ClipPath | null = null;
+  #transition: ChartTransitionOptions | null = null;
+  /** 装上来的 App：`#kick` 用它请帧；退出后置空 */
+  #app: App | null = null;
+  /** 帧回调的退订函数 */
+  #offFrame: (() => void) | null = null;
+  /** 正在跑的过渡：一个节点至多一条记录 */
+  #fades = new Map<Node, Fade<T>>();
 
   // ── 派生状态：全部按版本号失效，避免每帧重算 ──
   #merged: Record<string, ChannelSpec<T>> = {};
@@ -247,6 +317,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#maxParked = options.performance?.maxParked;
     if (options.guides) this.#guides = options.guides;
     if (options.clip !== undefined) this.#clip = options.clip;
+    if (options.transition) this.#transition = options.transition;
     this.#mergeChannels();
     // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
     const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
@@ -275,6 +346,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       // 而且标签数量由 `maxLabels` 定死，这层本来就不可能放“大量”节点
       if (name === CHART_LAYERS.labels) layer.culling = false;
     }
+    this.#app = app;
+    // 逐帧推进过渡：引擎在 tick 之后、绘制之前调它，改完 opacity 当帧就画出来
+    this.#offFrame = app.onFrame(this.#step);
     this.render();
   }
 
@@ -432,6 +506,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this.#children.map(child => child.id);
   }
 
+  /** 还在跑过渡的节点数：全淡完就回到 0，可用来判断「动画是否结束」 */
+  get transitioning(): number {
+    return this.#fades.size;
+  }
+
   /** 当前存活的节点：key → 节点（含池里待命的），用于命中后的反查 */
   get nodes(): ReadonlyMap<Key, Node> {
     return this.nodesOf();
@@ -535,6 +614,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    *
    * enter / reenter / update 都走 `update`：mark 拿到的总是完整上下文，不需要自己判断三态。
    * `park` 只把节点从层上摘下来（留在 `#nodes` 里），`remove` 才真正销毁。
+   *
+   * 配了 `transition` 时多一步：新节点从 `enter.from` 淡入，要走的节点先留在层上淡出，
+   * 淡完再按 `park` / `remove` 收场。几何本身仍只由这份函数决定。
    */
   render() {
     const layer = this.#marksLayer;
@@ -559,6 +641,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     // guides 依赖标度与 plot：marks 算完再来一遍，刻度位置和柱子必然是同一套映射
     this.#renderGuides();
+
+    // 有过渡就要有帧：挂载时靠 rAF 链推进；未挂载（测试 / 静态导出）交给调用方 advance
+    this.#kick();
 
     return this;
   }
@@ -709,13 +794,17 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     child.kind = 'rows';
 
     const merged = this.#mergeFor(child);
+    // 淡出还没画完就同 key 回来：先把节点抢回来，身份不变
+    this.#resurrect(child, visible);
     const join = child.rows.join.compare(visible, key => this.#rows.has(key));
 
-    this.#reap(child.rows.nodes, join.remove, def);
-    this.#park(join.park, child.rows.nodes);
+    this.#exit(child, 'rows', join.remove, 'remove', def);
+    this.#exit(child, 'rows', join.park, 'park', def);
 
     // 游标一次性算好：池里回来的节点也按这个位置往后排，不会被追加到上层子层之上
     let at = this.#insertPoint(layer, order);
+    const stagger = this.#stagger();
+    let entered = 0;
 
     for (const key of join.keys) {
       const datum = this.#rows.get(key) as T;
@@ -728,6 +817,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.rows.nodes.set(key, node);
         this.#rank.set(node, order);
+        this.#startFade(child, key, node, 'rows', 'enter', entered * stagger);
+        entered += 1;
       }
       // 池里回来的节点没有父节点，重新挂上去；已经在层上的不要再 add（会重复入 children）
       if (!node.parent) layer.add(node, at++);
@@ -745,12 +836,15 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     child.kind = 'series';
 
     const groups = this.#groupRows(child, visible);
+    this.#resurrect(child, [...groups.keys()]);
     const join = child.series.join.compare([...groups.keys()], key => groups.has(key));
 
-    this.#reap(child.series.nodes, join.remove, def);
-    this.#park(join.park, child.series.nodes);
+    this.#exit(child, 'series', join.remove, 'remove', def);
+    this.#exit(child, 'series', join.park, 'park', def);
 
     let at = this.#insertPoint(layer, order);
+    const stagger = this.#stagger();
+    let entered = 0;
 
     for (const key of join.keys) {
       let node = child.series.nodes.get(key);
@@ -760,6 +854,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.series.nodes.set(key, node);
         this.#rank.set(node, order);
+        this.#startFade(child, key, node, 'series', 'enter', entered * stagger);
+        entered += 1;
       }
       if (!node.parent) layer.add(node, at++);
       def.update(node, groups.get(key) as MarkRow<T>[], ctx);
@@ -813,30 +909,209 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return out;
   }
 
-  /** 销毁一批节点（并从 key 表里删掉）；批量走一次 `removeChildren` */
-  #reap(map: Map<Key, Node>, keys: readonly Key[], def: AnyMarkDefinition<T> | null) {
+  /**
+   * 一批节点离场。
+   *
+   * 没配 `transition.exit`（或时长为 0）就是旧行为：`remove` 立刻销毁、`park` 立刻摘下来进池。
+   * 配了就先把它们留在层上淡出，淡完再按 `mode` 收场。
+   *
+   * `#rank` 必须保留到真正摘除为止：`#insertPoint` 遇到 rank 表里没有的节点会当它
+   * 「来路不明」直接停下，于是新节点被追加到层末尾、压到上层子层（线）上面——
+   * 那正是「子层顺序」修复之前的样子。
+   */
+  #exit(child: MarkChild<T>, side: 'rows' | 'series', keys: readonly Key[], mode: 'park' | 'remove', def: AnyMarkDefinition<T> | null) {
     if (keys.length === 0) return;
-    const nodes: Node[] = [];
+    const table = side === 'rows' ? child.rows.nodes : child.series.nodes;
+    const leaving: {key: Key; node: Node}[] = [];
     for (const key of keys) {
-      const node = map.get(key);
+      const node = table.get(key);
       if (!node) continue;
-      def?.destroy?.(node);
-      nodes.push(node);
-      map.delete(key);
-      this.#rank.delete(node);
+      leaving.push({key, node});
+      // remove 侧先离开节点表：这批数据已经没了。join 的 `has` 看的是数据，不受影响
+      if (mode === 'remove') table.delete(key);
     }
-    this.#detach(nodes);
+    if (leaving.length === 0) return;
+
+    if ((this.#transition?.exit?.duration ?? 0) <= 0) {
+      const nodes: Node[] = [];
+      for (const {node} of leaving) {
+        if (mode === 'remove') {
+          def?.destroy?.(node);
+          this.#rank.delete(node);
+        }
+        // 淡入还没画完就要走：先把 opacity 还原，别把半透明留在池里
+        this.#cancelFade(node);
+        nodes.push(node);
+      }
+      this.#detach(nodes);
+      return;
+    }
+
+    const stagger = this.#stagger();
+    leaving.forEach(({key, node}, i) => {
+      this.#startFade(child, key, node, side, 'exit', i * stagger, mode, def);
+      child.exiting.set(key, {node, side, mode});
+    });
   }
 
-  /** 出窗：从层上摘下来但留在池里，下次回来直接复用 */
-  #park(keys: readonly Key[], map: Map<Key, Node>) {
-    if (keys.length === 0) return;
-    const nodes: Node[] = [];
+  /**
+   * 淡出还没画完，同 key 又回来了：把节点从「淡出中」抢回来，从当前不透明度淡回 1。
+   *
+   * 节点身份不变是关键——换一个节点，命中、临时引用和池里的旧节点都会错位。
+   */
+  #resurrect(child: MarkChild<T>, keys: readonly Key[]) {
+    if (child.exiting.size === 0) return;
     for (const key of keys) {
-      const node = map.get(key);
-      if (node) nodes.push(node);
+      const entry = child.exiting.get(key);
+      if (!entry) continue;
+      child.exiting.delete(key);
+      const fade = this.#fades.get(entry.node);
+      // 淡完了、节点也已摘下来的话没什么可抢的：走正常 enter（池里有就复用）
+      if (!fade || fade.phase !== 'exit') continue;
+      if (entry.mode === 'remove') {
+        (entry.side === 'rows' ? child.rows.nodes : child.series.nodes).set(key, entry.node);
+      }
+      // 从当前不透明度接着淡，而不是回到 `enter.from`：否则同一帧会先闪成全透明
+      this.#startFade(child, key, entry.node, entry.side, 'enter', 0, null, null, this.#opacityOf(entry.node));
     }
-    this.#detach(nodes);
+  }
+
+  /**
+   * 起一条过渡。
+   *
+   * `from` 只在「复活」时显式给：那时要从当前不透明度接着淡。
+   */
+  #startFade(child: MarkChild<T>, key: Key, node: Node, side: 'rows' | 'series', phase: 'enter' | 'exit', delay: number, end: 'park' | 'remove' | null = null, def: AnyMarkDefinition<T> | null = null, from?: number) {
+    const step = phase === 'enter' ? this.#transition?.enter : this.#transition?.exit;
+    const duration = step?.duration ?? 0;
+    const prev = this.#fades.get(node);
+    const restore = prev?.restore ?? this.#snapshotOpacity(node);
+    if (prev) this.#fades.delete(node);
+
+    if (duration <= 0) {
+      this.#restoreOpacity(node, restore);
+      return;
+    }
+
+    const start = phase === 'enter' ? (from ?? step?.from ?? 0) : this.#opacityOf(node);
+    this.#fades.set(node, {
+      node,
+      child,
+      key,
+      side,
+      phase,
+      start: -1,
+      delay: Math.max(0, delay),
+      duration,
+      ease: easeMap[step?.easing ?? 'linear'] ?? easeMap.linear,
+      from: start,
+      to: phase === 'enter' ? 1 : (step?.to ?? 0),
+      end: phase === 'exit' ? end : null,
+      def,
+      restore,
+    });
+    // 建节点那一帧就得是 `from`，否则会先以全不透明闪一下
+    if (phase === 'enter') this.#writeOpacity(node, start);
+  }
+
+  /** 取消一个节点上还挂着的过渡（不销毁节点） */
+  #cancelFade(node: Node) {
+    const fade = this.#fades.get(node);
+    if (!fade) return;
+    this.#fades.delete(node);
+    if (fade.child.exiting.get(fade.key)?.node === node) fade.child.exiting.delete(fade.key);
+    this.#restoreOpacity(node, fade.restore);
+  }
+
+  /** 一个子层某一侧正在淡出的记录：清理节点时必须一起清，否则它们会永远留在层上 */
+  #dropFadesOf(child: MarkChild<T>, side: 'rows' | 'series') {
+    for (const fade of [...this.#fades.values()]) {
+      if (fade.child !== child || fade.side !== side) continue;
+      this.#fades.delete(fade.node);
+      child.exiting.delete(fade.key);
+      this.#restoreOpacity(fade.node, fade.restore);
+      // 还在节点表里的交给 clear 去销毁；remove 侧早已离表，这里不管就没人管了
+      if (fade.end === 'remove') {
+        fade.def?.destroy?.(fade.node);
+        this.#rank.delete(fade.node);
+        this.#detach([fade.node]);
+      }
+    }
+  }
+
+  /**
+   * 逐帧推进过渡。
+   *
+   * 由 `App.onFrame` 调，帧时间戳由引擎给：测试用 `app.advance(t)` 就能把动画推到
+   * 任意确定的位置，不需要 mock rAF、也不依赖真实耗时。
+   * 返回 `true` 表示还有过渡在跑，rAF 链继续——即使这一帧一个属性都没变。
+   */
+  #step = (time: number): boolean => {
+    if (this.#fades.size === 0) return false;
+
+    const done: Fade<T>[] = [];
+    for (const fade of this.#fades.values()) {
+      if (fade.start < 0) fade.start = time;
+      const raw = fade.duration > 0 ? (time - fade.start - fade.delay) / fade.duration : 1;
+      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+      this.#writeOpacity(fade.node, fade.from + (fade.to - fade.from) * fade.ease(t));
+      if (t >= 1) done.push(fade);
+    }
+
+    if (done.length > 0) {
+      const nodes: Node[] = [];
+      for (const fade of done) {
+        // 同一帧里被复活 / 重启过的旧记录不能再收一次
+        if (this.#fades.get(fade.node) !== fade) continue;
+        this.#fades.delete(fade.node);
+        if (fade.child.exiting.get(fade.key)?.node === fade.node) fade.child.exiting.delete(fade.key);
+        this.#restoreOpacity(fade.node, fade.restore);
+        if (fade.phase !== 'exit') continue;
+        if (fade.end === 'remove') {
+          fade.def?.destroy?.(fade.node);
+          this.#rank.delete(fade.node);
+        }
+        nodes.push(fade.node);
+      }
+      // 一帧里淡完的节点一次性摘：逐个 `layer.remove` 是 O(n²)
+      this.#detach(nodes);
+    }
+
+    return this.#fades.size > 0;
+  };
+
+  /** 有过渡就请求一帧。未挂载的 App 没有帧循环，交给调用方 `advance` */
+  #kick() {
+    if (this.#fades.size === 0) return;
+    if (this.#app?.mounted) this.#app.requestRender();
+  }
+
+  #stagger(): number {
+    return this.#transition?.stagger ?? 0;
+  }
+
+  #opacityOf(node: Node): number {
+    const value = node.attrs.get('opacity');
+    return typeof value === 'number' && Number.isFinite(value) ? value : 1;
+  }
+
+  #snapshotOpacity(node: Node): {had: boolean; value: unknown} {
+    return {had: 'opacity' in node.attrs.values, value: node.attrs.values.opacity};
+  }
+
+  /** 过渡开始前的 opacity 原样还回去：内置 mark 都没有这个属性 */
+  #restoreOpacity(node: Node, restore: {had: boolean; value: unknown}) {
+    if (restore.had) {
+      node.attrs.set('opacity', restore.value);
+      return;
+    }
+    if (!('opacity' in node.attrs.values)) return;
+    delete node.attrs.values.opacity;
+    node.attrs.needUpdate = true;
+  }
+
+  #writeOpacity(node: Node, value: number) {
+    node.attrs.set('opacity', value);
   }
 
   /**
@@ -872,6 +1147,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 清掉某个子层逐行 mark 的节点（含池），下次全部走 enter */
   #clearRowsOf(child: MarkChild<T>) {
+    // 正在淡出的节点可能已经不在节点表里了，先按过渡表清一遍
+    this.#dropFadesOf(child, 'rows');
     const def = child.nodeDef;
     const nodes = [...child.rows.nodes.values()];
     for (const node of nodes) {
@@ -886,6 +1163,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 清掉某个子层系列 mark 的节点（含池） */
   #clearSeriesOf(child: MarkChild<T>) {
+    this.#dropFadesOf(child, 'series');
     if (child.series.nodes.size === 0) {
       child.series.join.reset();
       child.seriesDef = null;
@@ -917,6 +1195,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       kind: null,
       rows: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
       series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
+      exiting: new Map(),
       nodeDef: null,
       seriesDef: null,
       merged: null,
@@ -933,12 +1212,16 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   dispose() {
+    this.#offFrame?.();
+    this.#offFrame = null;
     for (const child of this.#children) this.#unmount(child);
     this.#children = [];
+    this.#fades.clear();
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();
     this.#rank.clear();
+    this.#app = null;
     this.#marksLayer = null;
   }
 

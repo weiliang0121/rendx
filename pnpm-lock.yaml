@@ -101,6 +101,9 @@ importers:
       rendx-core:
         specifier: workspace:^
         version: link:../core
+      rendx-ease:
+        specifier: workspace:^
+        version: link:../ease
       rendx-engine:
         specifier: workspace:^
         version: link:../engine

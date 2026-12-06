@@ -191,6 +191,12 @@ playground/
 | [坐标轴与网格 Guides](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=guides) | axis / grid / legend 三个 guide：显式尺寸、无文本测量、标签数由像素定。 |
 | [越界裁剪 Clip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=clip)         | 固定 y 域只到 80、数据到 95：默认裁在 plot 内，关掉就盖到坐标轴上。     |
 
+### 过渡与动画
+
+| 示例                                                                                                    | 说明                                                           |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [过渡动画 Transition](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=transition) | 进场逐根淡入、退场淡出：只动 opacity，几何仍由数据与标度决定。 |
+
 ## 加一条示例
 
 1. 把源码放进 `basic/src/demos/` 或 `chart/src/charts/`（写标准 `import`，结尾 `return app` 可选）。

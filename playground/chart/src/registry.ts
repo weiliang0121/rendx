@@ -8,6 +8,7 @@ import composeCode from './charts/compose.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
+import transitionCode from './charts/transition.js?raw';
 
 import type {Example} from '../../shared/src/example/types';
 
@@ -152,6 +153,20 @@ export const chartExamples: readonly Example[] = [
       '路径按节点本地坐标解释（canvas 在 setTransform 之后才 clip，SVG 是 userSpaceOnUse）；内置 mark 都是单位矩阵，所以 plot 矩形可以直接当本地坐标用。',
     ],
     code: clipCode,
+  },
+  {
+    id: 'transition',
+    title: '过渡动画',
+    subtitle: 'Transition',
+    group: '过渡与动画',
+    summary: '进场逐根淡入、退场淡出：只动 opacity，几何仍由数据与标度决定。',
+    notes: [
+      '过渡不插值几何：柱子怎么长出来由标度算，动画只负责让节点出现 / 消失——换 mark、换坐标系都不用改过渡。',
+      '退场节点先留在层上淡完再摘：park（出窗）与 remove（数据删除）都在淡完那一刻才真正收场，不会一秒前就消失。',
+      '淡出没画完时同一个 key 回来会复活原节点、从当前不透明度接着淡入；换个新节点会让命中与池里的引用错位。',
+      '时长、缓动、stagger 全是给定值；动画由 App.onFrame 逐帧推进，测试用 app.advance(t) 推到确定位置，不依赖真实耗时。',
+    ],
+    code: transitionCode,
   },
 ];
 

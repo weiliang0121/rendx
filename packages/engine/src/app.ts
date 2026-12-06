@@ -19,6 +19,13 @@ export interface AppConfig extends RendererConfig {
   autoResize?: boolean;
 }
 
+/**
+ * 逐帧回调。
+ *
+ * 返回 `true` 表示「还有事没做完」，这一帧结束后 rAF 链会继续——哪怕没有任何层变脏。
+ */
+export type FrameHook = (time: number) => boolean | void;
+
 /** state 元信息（调试/快照用） */
 interface StateMeta {
   owner: string;
@@ -75,6 +82,7 @@ export class App {
   #eventLayer: Layer;
   #resizeObserver: ResizeObserver | null = null;
   #plugins: Plugin[] = [];
+  #frameHooks = new Set<FrameHook>();
 
   // ========================
   // State Management
@@ -337,11 +345,41 @@ export class App {
     }
   }
 
-  #frame(time: number) {
-    // 先清标记，frame 执行期间如果又有新请求会重新标脏
+  /**
+   * 注册逐帧回调。
+   *
+   * 回调在 `scene.tick` 之后、绘制**之前**执行，所以改完属性同一帧就画出来了。
+   * 返回 `true` 表示「还有事没做完」，rAF 链会继续——即使这一帧没有任何层变脏
+   * （过渡刚开始还在延迟里、或者进度恰好落在同一个像素上）。返回取消函数。
+   *
+   * 没有这个入口，插件只能靠反复 `requestRender()` 猜时机，或者自己另开一条
+   * 与引擎无关的 rAF。
+   */
+  onFrame(hook: FrameHook): () => void {
+    this.#frameHooks.add(hook);
+    return () => {
+      this.#frameHooks.delete(hook);
+    };
+  }
+
+  /**
+   * 同步推进一帧：tick → 帧回调 → 绘制脏层。
+   *
+   * 返回「是否还需要下一帧」：有脏层、帧回调要求继续、或者这一帧里又有人调了
+   * `requestRender()`。rAF 链（`#frame`）就是循环调用它；测试也能直接调它，
+   * 用给定时间戳把动画推到确定的位置，不必等真实帧、也不必 mock rAF。
+   */
+  advance(time: number): boolean {
+    // 先清标记，推进期间如果又有新请求会重新标脏
     this.#renderDirty = false;
 
     this.scene.tick(time);
+
+    let pending = false;
+    for (const hook of this.#frameHooks) {
+      if (hook(time)) pending = true;
+    }
+
     this.scene.updateMatrix();
 
     let anyDirty = false;
@@ -352,11 +390,15 @@ export class App {
       }
     }
 
-    // 决定是否继续下一帧：
-    // 1. 有脏层（动画还在跑）→ 继续
-    // 2. frame 执行期间又有新的 requestRender 调用 → 继续
-    // 3. 否则彻底停止，等下次 requestRender 唤醒
-    if (anyDirty || this.#renderDirty) {
+    // 继续下一帧的三个理由：
+    // 1. 有脏层（动画还在跑）
+    // 2. 帧回调说还没完（在延迟里、或这一帧恰好没有属性变化）
+    // 3. 这一帧里又有新的 requestRender 调用
+    return anyDirty || pending || this.#renderDirty;
+  }
+
+  #frame(time: number) {
+    if (this.advance(time)) {
       this.#rafId = requestAnimationFrame(t => this.#frame(t));
     } else {
       this.#rafId = null;
@@ -438,8 +480,9 @@ export class App {
     }
     this.#plugins = [];
 
-    // 清理事件总线、状态和交互管理器
+    // 清理事件总线、帧回调、状态和交互管理器
     this.bus.removeAllListeners();
+    this.#frameHooks.clear();
     this.#state.clear();
     this.#stateMeta.clear();
     this.#scheduler.clear();
