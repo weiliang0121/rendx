@@ -4,32 +4,89 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rendx Playground</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 40px 24px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+        color: #1f2d3d;
+        background: #f7f9fc;
+      }
+      main {
+        width: 100%;
+        max-width: 720px;
+      }
+      h1 {
+        margin-bottom: 6px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .sub {
+        margin-bottom: 24px;
+        font-size: 13.5px;
+        line-height: 1.7;
+        color: #6b7785;
+      }
+      .entry {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+        padding: 18px 20px;
+        background: #fff;
+        border: 1px solid #e3e8ef;
+        border-radius: 12px;
+        color: inherit;
+        text-decoration: none;
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+      .entry:hover {
+        border-color: #9ec5ff;
+        box-shadow: 0 2px 12px rgba(31, 45, 61, 0.07);
+      }
+      .entry-title {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .entry-desc {
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: #6b7785;
+      }
+      code {
+        padding: 1px 4px;
+        font-family: 'SF Mono', ui-monospace, monospace;
+        font-size: 11.5px;
+        background: #f2f5f9;
+        border-radius: 4px;
+      }
+    </style>
   </head>
   <body>
-    <div id="app">
-      <aside id="sidebar">
-        <div class="sidebar-header">
-          <h1>Rendx</h1>
-          <span class="badge">Playground</span>
-        </div>
-        <ul id="demo-list"></ul>
-        <a href="./editor.html" class="editor-link" title="打开全功能图编辑器 Demo">🔧 Graph Editor →</a>
-        <a href="./chart.html" class="editor-link" title="打开图表插件示例页">📊 图表示例 →</a>
-      </aside>
-      <main id="workspace">
-        <div id="editor-pane"></div>
-        <div id="divider"></div>
-        <div id="preview-pane">
-          <div id="toolbar">
-            <button id="btn-run" title="Run (Ctrl+Enter)">▶ Run</button>
-            <button id="btn-reset" title="Reset">↺ Reset</button>
-          </div>
-          <div id="canvas-container"></div>
-          <pre id="console-output"></pre>
-        </div>
-      </main>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+    <main>
+      <h1>Rendx Playground</h1>
+      <p class="sub">两个目录、两套页面。基础示例练引擎与插件，图表示例一页一张图。 都从这里进，页面之间也互相有链接。</p>
+      <a class="entry" href="./basic/">
+        <span class="entry-title">基础示例 →</span>
+        <span class="entry-desc">
+          引擎的图形、场景树、动画、事件，以及七个插件的交互； 左侧列表切换，右侧是源码编辑器（Monaco）与实时画布。 另有全功能图编辑器
+          <code>basic/editor.html</code>。
+        </span>
+      </a>
+      <a class="entry" href="./chart/">
+        <span class="entry-title">图表示例 →</span>
+        <span class="entry-desc"> 图表插件：柱 / 折线 / 面积 / 点 / 横向条形 / 组合 / 箱线，每张图单独一页， 页面底部写的是这张图「为什么这么画」。 </span>
+      </a>
+    </main>
   </body>
 </html>

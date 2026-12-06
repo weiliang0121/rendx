@@ -27,11 +27,11 @@ pnpm install
 pnpm --filter rendx-playground dev
 ```
 
-启动后访问 `http://localhost:5174/editor.html`。
+启动后访问 `http://localhost:5174/basic/editor.html`。
 
 ## 架构概览
 
-Graph Editor 的代码位于 `playground/src/editor/` 目录下，由四个文件组成：
+Graph Editor 的代码位于 `playground/basic/src/editor/` 目录下，由四个文件组成：
 
 ```
 editor/

@@ -1,0 +1,266 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --sidebar-width: 208px;
+  --sidebar-bg: #1e1e2e;
+  --sidebar-text: #cdd6f4;
+  --sidebar-hover: #45475a;
+  --sidebar-active: #313244;
+  --accent: #4fc3f7;
+  --border: #e3e8ef;
+  --muted: #6b7785;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+  color: #1f2d3d;
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── 侧栏：由 registry 生成，8 个页面共用一份 ── */
+
+#sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 18px 0 20px;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+
+.sidebar-header h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.badge {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(79, 195, 247, 0.16);
+  color: var(--accent);
+}
+
+.nav-group {
+  padding: 14px 16px 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.8px;
+  color: #7f849c;
+}
+
+.nav-list {
+  list-style: none;
+}
+
+.nav-list a,
+.nav-index {
+  display: block;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--sidebar-text);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+}
+
+.nav-index {
+  margin-bottom: 4px;
+}
+
+.nav-list a:hover,
+.nav-index:hover {
+  background: var(--sidebar-hover);
+}
+
+.nav-list a.active,
+.nav-index.active {
+  background: var(--sidebar-active);
+  border-left-color: var(--accent);
+  color: #fff;
+}
+
+.sidebar-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 16px 16px 0;
+}
+
+.side-link {
+  font-size: 12px;
+  color: #89b4fa;
+  text-decoration: none;
+}
+
+.side-link:hover {
+  color: var(--accent);
+}
+
+/* ── 正文 ── */
+
+main {
+  flex: 1;
+  min-width: 0;
+  max-width: 880px;
+  padding: 32px 40px 64px;
+}
+
+.page-head {
+  margin-bottom: 22px;
+}
+
+.eyebrow {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+
+.page-head h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.summary {
+  max-width: 720px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #56606d;
+}
+
+.chart-figure {
+  margin: 0 0 20px;
+}
+
+.canvas-box {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.canvas-box canvas {
+  display: block;
+}
+
+figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+figcaption code,
+.summary code,
+#hint code {
+  padding: 1px 4px;
+  font-family: 'SF Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  background: #f2f5f9;
+  border-radius: 4px;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 720px;
+  list-style: none;
+}
+
+.notes li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #3f4a58;
+}
+
+.notes li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b8c2cf;
+}
+
+/* ── 索引页：只放链接，不画图 ── */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  max-width: 880px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.card:hover {
+  border-color: #9ec5ff;
+  box-shadow: 0 2px 10px rgba(31, 45, 61, 0.06);
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card-summary {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* ── 兜底：模块没加载出来 ── */
+
+#hint {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #8a5a00;
+  background: #fff8e6;
+  border: 1px solid #f0dfae;
+  border-radius: 8px;
+}

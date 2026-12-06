@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rendx Playground</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <div class="sidebar-header">
+          <h1>Rendx</h1>
+          <span class="badge">Playground</span>
+        </div>
+        <ul id="demo-list"></ul>
+        <a href="./editor.html" class="editor-link" title="打开全功能图编辑器 Demo">🔧 Graph Editor →</a>
+        <a href="../chart/" class="editor-link" title="打开图表插件示例页">📊 图表示例 →</a>
+      </aside>
+      <main id="workspace">
+        <div id="editor-pane"></div>
+        <div id="divider"></div>
+        <div id="preview-pane">
+          <div id="toolbar">
+            <button id="btn-run" title="Run (Ctrl+Enter)">▶ Run</button>
+            <button id="btn-reset" title="Reset">↺ Reset</button>
+          </div>
+          <div id="canvas-container"></div>
+          <pre id="console-output"></pre>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

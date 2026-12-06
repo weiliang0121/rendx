@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>横向条形图 · Rendx 图表示例</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-chart="bar-horizontal">
+    <p id="hint" hidden>图没出来：本页由 Vite 转译，直接双击源码打不开。在 <code>playground/</code> 下跑 <code>pnpm dev</code>，再打开 <code>http://localhost:5174/chart/bar-horizontal.html</code>。</p>
+    <div id="app"></div>
+    <script>
+      // 模块 404（file:// 打开或没起 dev server）时给一句话，而不是留一张白页
+      setTimeout(() => {
+        if (!document.querySelector('.canvas-box canvas')) document.getElementById('hint').hidden = false;
+      }, 400);
+    </script>
+    <script type="module" src="./src/page.ts"></script>
+  </body>
+</html>

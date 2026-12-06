@@ -2,7 +2,7 @@
  * 真浏览器下的图表性能页。
  *
  * 归属 `bench/browser`：这个文件只做测量，不画示例、不做断言。
- * - 示例页：`playground/chart.html`
+ * - 示例页：`playground/chart/`
  * - 过程性验证（可表达性判定、跨后端属性对比、清空后恢复）：`.local/lab`（不进版本库）
  *
  * 运行：`pnpm bench:browser:dev` 起 dev server，或 `pnpm bench:browser` 构建到 `bench/browser/dist`。

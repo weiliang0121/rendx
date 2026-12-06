@@ -80,8 +80,8 @@ hero:
 
   <section class="home-section" aria-labelledby="editor">
     <h2 id="editor">编辑器是八个插件的一次组合</h2>
-    <p>仓库里的图编辑器把图层、拖拽、连线、撤销放进同一个 <code>App</code>，是全部插件同时在场、被完整跑通的例子。源码在 <code>playground/src/editor</code>，文档逐段说明它为什么这样接线。</p>
-    <p><a href="./graph-editor">读图编辑器的实现 <span aria-hidden="true">↗</span></a> · <a href="https://weiliang0121.github.io/rendx/playground/editor.html">在线打开编辑器 <span aria-hidden="true">↗</span></a> · <a href="./playground">查看 Playground <span aria-hidden="true">↗</span></a></p>
+    <p>仓库里的图编辑器把图层、拖拽、连线、撤销放进同一个 <code>App</code>，是全部插件同时在场、被完整跑通的例子。源码在 <code>playground/basic/src/editor</code>，文档逐段说明它为什么这样接线。</p>
+    <p><a href="./graph-editor">读图编辑器的实现 <span aria-hidden="true">↗</span></a> · <a href="https://weiliang0121.github.io/rendx/playground/basic/editor.html">在线打开编辑器 <span aria-hidden="true">↗</span></a> · <a href="./playground">查看 Playground <span aria-hidden="true">↗</span></a></p>
   </section>
 
   <section class="home-section" aria-labelledby="scope">
