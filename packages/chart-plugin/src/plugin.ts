@@ -1490,7 +1490,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
 
     tip.box.display = true;
-    tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', lineWidth: 1});
+    tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
     (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
     tip.box.setDirty(true);
 
@@ -1510,7 +1510,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const crosshair = tip.crosshair;
     if (crosshair) {
       crosshair.display = true;
-      crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', lineWidth: 1});
+      crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1});
       const shape = crosshair.shape as LineShape;
       if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
       else shape.from(plot.x, hit.snap[1], plot.x + plot.width, hit.snap[1]);
@@ -1562,7 +1562,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
     let node = this.#brushRect;
     if (!node) {
-      node = Node.create('rect', {fill: this.#brushOptions?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: this.#brushOptions?.stroke ?? '#5b8ff9', lineWidth: 1});
+      node = Node.create('rect', {fill: this.#brushOptions?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: this.#brushOptions?.stroke ?? '#5b8ff9', strokeWidth: 1});
       node.setName('chart:brush');
       node.setPointerEvents(false);
       node.z = 0;

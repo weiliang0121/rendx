@@ -9,13 +9,14 @@ export type AxisSide = 'left' | 'right' | 'bottom' | 'top';
 
 export interface AxisLineOptions {
   readonly color?: string;
-  readonly width?: number;
+  /** 轴线粗细，像素。渲染层的属性名是 `strokeWidth`（canvas 与 svg 两个后端读同一套） */
+  readonly strokeWidth?: number;
   readonly hidden?: boolean;
 }
 
 export interface AxisTickLineOptions {
   readonly color?: string;
-  readonly width?: number;
+  readonly strokeWidth?: number;
   readonly hidden?: boolean;
 }
 
@@ -109,7 +110,9 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
   const fontFamily = options.label?.fontFamily;
   const labelFill = options.label?.fill ?? LABEL_COLOR;
   const lineColor = options.line?.color ?? LINE_COLOR;
-  const lineWidth = options.line?.width ?? 1;
+  const strokeWidth = options.line?.strokeWidth ?? 1;
+  // 刻度线的粗细是**自己的**：默认 1，和轴线分开给（写在一个字段里会让「轴线加粗」连刻度一起变）
+  const tickStrokeWidth = options.tickLine?.strokeWidth ?? 1;
   const tickColor = options.tickLine?.color ?? lineColor;
 
   const ticks = guideTicks(scale, extent, options.tick ?? {}, ctx.dpr ?? 1);
@@ -133,7 +136,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:line`,
         layer: 'guides',
-        attrs: {stroke: lineColor, lineWidth},
+        attrs: {stroke: lineColor, strokeWidth},
         geometry: {kind: 'line', x1: x0, y1: axisY, x2: x1, y2: axisY},
       });
     }
@@ -149,7 +152,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
         out.push({
           id: `${prefix}:tick:${tick.index}`,
           layer: 'guides',
-          attrs: {stroke: tickColor, lineWidth: 1},
+          attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
           geometry: {kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength},
         });
       }
@@ -185,7 +188,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     out.push({
       id: `${prefix}:line`,
       layer: 'guides',
-      attrs: {stroke: lineColor, lineWidth},
+      attrs: {stroke: lineColor, strokeWidth},
       geometry: {kind: 'line', x1: axisX, y1: y0, x2: axisX, y2: y1},
     });
   }
@@ -201,7 +204,7 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:tick:${tick.index}`,
         layer: 'guides',
-        attrs: {stroke: tickColor, lineWidth: 1},
+        attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
         geometry: {kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty},
       });
     }

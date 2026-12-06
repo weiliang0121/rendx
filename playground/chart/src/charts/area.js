@@ -31,7 +31,7 @@ const chart = chartPlugin({
   },
   coord: cartesian(plot),
   markType: 'area',
-  marks: [createAreaMark({fill: 'rgba(91,143,249,0.35)', stroke: '#5b8ff9', lineWidth: 1.5})],
+  marks: [createAreaMark({fill: 'rgba(91,143,249,0.35)', stroke: '#5b8ff9', strokeWidth: 1.5})],
 });
 app.use(chart);
 

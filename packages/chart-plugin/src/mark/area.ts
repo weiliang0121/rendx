@@ -9,7 +9,7 @@ export interface AreaMarkOptions {
   readonly curve?: string;
   readonly fill?: string;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
   /** 下边界取哪个通道的基线，默认 `'y'` */
   readonly baselineChannel?: string;
 }
@@ -21,14 +21,14 @@ export interface AreaMarkOptions {
  * 两侧在缺值处必须一起断开，否则多边形会从缺值处折回去，多出一块三角形。
  */
 export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', fill = '#5b8ff9', stroke = 'none', lineWidth, baselineChannel = 'y'} = options;
+  const {curve = 'linear', fill = '#5b8ff9', stroke = 'none', strokeWidth, baselineChannel = 'y'} = options;
 
   return {
     type: 'area',
     series: true,
     traits: {pickable: false},
     create() {
-      return Node.create('area', {fill, stroke, lineWidth});
+      return Node.create('area', {fill, stroke, strokeWidth});
     },
     update(node, rows, ctx) {
       const shape = node.shape as AreaShape;

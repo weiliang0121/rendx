@@ -121,6 +121,23 @@ describe('guide / 轴', () => {
     expect(specOf(specs, 'axis-y:label:0').attrs.dominantBaseline).toBe('middle');
   });
 
+  it('线宽用渲染层的属性名 strokeWidth：写成 lineWidth 会被静默忽略', () => {
+    // canvas 读 strokeWidth 赋给 ctx.lineWidth，svg 把驼峰转成 stroke-width；
+    // 两个后端都不认 lineWidth——写错了不报错，只是粗细永远是 1。
+    const plain = build([{type: 'axis', axis: 'x', tick: {maxLabels: 10}}]);
+    expect(specOf(plain, 'axis-x:line').attrs.strokeWidth).toBe(1);
+    expect(specOf(plain, 'axis-x:tick:0').attrs.strokeWidth).toBe(1);
+
+    // 轴线加粗不带上刻度线：两个字段各管各的
+    const thick = build([{type: 'axis', axis: 'x', line: {strokeWidth: 3}, tick: {maxLabels: 10}}]);
+    expect(specOf(thick, 'axis-x:line').attrs.strokeWidth).toBe(3);
+    expect(specOf(thick, 'axis-x:tick:0').attrs.strokeWidth).toBe(1);
+
+    const ticks = build([{type: 'axis', axis: 'x', tickLine: {strokeWidth: 2}, tick: {maxLabels: 10}}]);
+    expect(specOf(ticks, 'axis-x:tick:0').attrs.strokeWidth).toBe(2);
+    expect(specOf(ticks, 'axis-x:line').attrs.strokeWidth).toBe(1);
+  });
+
   it('标签旋转是度数，交给节点矩阵；坐标本身不变', () => {
     const specs = build([{type: 'axis', axis: 'x', label: {rotate: 45}, tick: {maxLabels: 10}}]);
     expect(textOf(specs, 'axis-x:label:1').rotate).toBe(45);

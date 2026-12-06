@@ -2,9 +2,13 @@ import {describe, it, expect, beforeEach, vi} from 'vitest';
 import {CanvasRenderer} from '../src/main';
 
 // happy-dom does not support getContext('2d') / Path2D, so we mock them
-(globalThis as any).Path2D = class Path2D {
-  constructor(_d?: string) {}
-};
+class Path2DStub {
+  readonly path: string | undefined;
+  constructor(path?: string) {
+    this.path = path;
+  }
+}
+(globalThis as unknown as {Path2D: typeof Path2DStub}).Path2D = Path2DStub;
 
 const mockCtx = {
   save: vi.fn(),
@@ -53,7 +57,7 @@ const mockCtx = {
 
 const origGetContext = HTMLCanvasElement.prototype.getContext;
 beforeEach(() => {
-  HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as unknown as HTMLCanvasElement['getContext'];
   return () => {
     HTMLCanvasElement.prototype.getContext = origGetContext;
   };
@@ -139,8 +143,13 @@ describe('CanvasRenderer', () => {
   });
 
   describe('setAttributes', () => {
-    it('accepts attribute object without error', () => {
-      expect(() => renderer.setAttributes({fill: 'red', strokeWidth: 2})).not.toThrow();
+    it('strokeWidth 落到 ctx.lineWidth：画布没有 strokeWidth 这个属性', () => {
+      renderer.setAttributes({stroke: 'red', strokeWidth: 2});
+      renderer.rect(0, 0, 10, 10);
+
+      expect(mockCtx.strokeStyle).toBe('red');
+      // 认的名字是 strokeWidth，落到的属性是 lineWidth——两件事不能混
+      expect(mockCtx.lineWidth).toBe(2);
     });
   });
 

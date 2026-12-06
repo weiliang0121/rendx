@@ -19,7 +19,7 @@ export interface BarMarkOptions {
   readonly baselineChannel?: string;
   readonly fill?: string;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
 }
 
 /**
@@ -30,13 +30,13 @@ export interface BarMarkOptions {
  * `baselineOf`（行上的 `<通道>0` → 通道配置的 `baseline` → 0）。
  */
 export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptions = {}): MarkDefinition<T> {
-  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = '#5b8ff9', stroke = 'none', lineWidth} = options;
+  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = '#5b8ff9', stroke = 'none', strokeWidth} = options;
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'bar',
     create() {
-      return Node.create('rect', {fill, stroke, lineWidth});
+      return Node.create('rect', {fill, stroke, strokeWidth});
     },
     update(node, row, ctx) {
       const catScale = ctx.scales[categoryAxis];

@@ -34,7 +34,7 @@ const chart = chartPlugin({
   },
   coord: cartesian(plot),
   markType: 'line',
-  marks: [createLineMark({stroke: '#5b8ff9', lineWidth: 2})],
+  marks: [createLineMark({stroke: '#5b8ff9', strokeWidth: 2})],
 });
 app.use(chart);
 

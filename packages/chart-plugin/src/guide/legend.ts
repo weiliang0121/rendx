@@ -95,7 +95,7 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {stroke: item.color, lineWidth: 2},
+          attrs: {stroke: item.color, strokeWidth: 2},
           geometry: {kind: 'line', x1: cellX, y1: centerY, x2: cellX + swatchWidth, y2: centerY},
         });
       } else if (item.shape === 'circle') {

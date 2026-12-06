@@ -18,7 +18,7 @@ export interface GridGuideOptions {
   readonly child?: string;
   readonly tick?: TickOptions;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
   /** 虚线样式，例如 `[4, 4]`；空数组表示实线 */
   readonly dash?: readonly number[];
   readonly hidden?: boolean;
@@ -35,7 +35,7 @@ export function buildGrid(options: GridGuideOptions, ctx: GuideContext, prefix: 
 
   const extent = axis === 'x' ? plot.width : plot.height;
   const ticks = guideTicks(scale, extent, options.tick ?? {}, ctx.dpr ?? 1);
-  const attrs: Record<string, unknown> = {stroke: options.stroke ?? DEFAULT_STROKE, lineWidth: options.lineWidth ?? 1};
+  const attrs: Record<string, unknown> = {stroke: options.stroke ?? DEFAULT_STROKE, strokeWidth: options.strokeWidth ?? 1};
   const dash = options.dash ?? [];
   if (dash.length > 0) attrs.strokeDasharray = dash.join(',');
 

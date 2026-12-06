@@ -44,7 +44,7 @@ export interface BoxMarkOptions {
   readonly outlierRadius?: number;
   readonly fill?: string;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
   readonly channels?: Partial<BoxChannelNames>;
 }
 
@@ -66,14 +66,14 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * 不是观测极值——极值已经落在 `outliers` 里了。
  */
 export function createBoxMark<T = Record<string, unknown>>(options: BoxMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.6, cap = 0.5, outlierRadius = 2.5, fill = '#dbe6fd', stroke = '#3f5f9e', lineWidth = 1} = options;
+  const {valueAxis = 'y', width = 0.6, cap = 0.5, outlierRadius = 2.5, fill = '#dbe6fd', stroke = '#3f5f9e', strokeWidth = 1} = options;
   const names: BoxChannelNames = {...DEFAULT_BOX_CHANNELS, ...options.channels};
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'box',
     create() {
-      return Node.create('path', {fill, stroke, lineWidth});
+      return Node.create('path', {fill, stroke, strokeWidth});
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const categoryScale = ctx.scales[categoryAxis];

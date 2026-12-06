@@ -80,7 +80,7 @@ const chart = chartPlugin({
     {type: 'box', id: 'inner'},
   ],
   // 内箱换成细线：默认那个箱宽 0.6 会把轮廓整个盖住
-  marks: [createBoxMark({width: 0.12, fill: 'none', stroke: '#334155', lineWidth: 1, outlierRadius: 0})],
+  marks: [createBoxMark({width: 0.12, fill: 'none', stroke: '#334155', strokeWidth: 1, outlierRadius: 0})],
 });
 app.use(chart);
 

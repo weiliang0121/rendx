@@ -17,7 +17,7 @@ export interface PointMarkOptions {
   readonly sizeChannel?: string;
   readonly fill?: string;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
 }
 
 /**
@@ -28,12 +28,12 @@ export interface PointMarkOptions {
  * 面积正比于数值请用 `sqrtScale`（range 给的是半径，线性映射会让面积按平方放大）。
  */
 export function createPointMark<T = Record<string, unknown>>(options: PointMarkOptions = {}): MarkDefinition<T> {
-  const {r = 3, sizeChannel = 'size', fill = '#5b8ff9', stroke = 'none', lineWidth} = options;
+  const {r = 3, sizeChannel = 'size', fill = '#5b8ff9', stroke = 'none', strokeWidth} = options;
 
   return {
     type: 'point',
     create() {
-      return Node.create('circle', {fill, stroke, lineWidth});
+      return Node.create('circle', {fill, stroke, strokeWidth});
     },
     update(node, row, ctx) {
       const point = toScreen(ctx, project(ctx.scales.x, row.values.x), project(ctx.scales.y, row.values.y));

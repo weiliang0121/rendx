@@ -38,7 +38,7 @@ const chart = chartPlugin({
   },
   coord: cartesian(plot),
   // 线的颜色由 mark 定义给：内置 line 是默认蓝，这里注册一个换色的同类
-  marks: [{...createLineMark({stroke: ACCENT, lineWidth: 2}), type: 'trend'}],
+  marks: [{...createLineMark({stroke: ACCENT, strokeWidth: 2}), type: 'trend'}],
   children: [
     // 顺序即 z 序：柱在下、线在上。运行中新增的行也会插回自己那一段，不会盖到线上面
     {type: 'bar', id: 'bar'},

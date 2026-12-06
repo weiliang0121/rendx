@@ -9,7 +9,7 @@ export interface LineMarkOptions {
   /** 曲线插值方式，透传给 `rendx-shape` 的 segmentLine（linear / cardinal / …） */
   readonly curve?: string;
   readonly stroke?: string;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
   readonly fill?: string;
 }
 
@@ -22,14 +22,14 @@ export interface LineMarkOptions {
  * 默认不参与命中：细线的包围盒铺满整个 plot，让它可点会让空白处也能选中它。
  */
 export function createLineMark<T = Record<string, unknown>>(options: LineMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', stroke = '#5b8ff9', lineWidth = 2, fill = 'none'} = options;
+  const {curve = 'linear', stroke = '#5b8ff9', strokeWidth = 2, fill = 'none'} = options;
 
   return {
     type: 'line',
     series: true,
     traits: {pickable: false},
     create() {
-      return Node.create('curve', {stroke, lineWidth, fill});
+      return Node.create('curve', {stroke, strokeWidth, fill});
     },
     update(node, rows, ctx) {
       const shape = node.shape as CurveShape;

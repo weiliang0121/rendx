@@ -398,4 +398,21 @@ describe('chart-plugin / P3 边界', () => {
       expect(readFileSync(join(dir, file), 'utf8')).not.toContain('rendx-dom');
     }
   });
+
+  it('源码里不出现 lineWidth：渲染层认的线宽属性是 strokeWidth', () => {
+    // canvas 读 strokeWidth 赋给 ctx.lineWidth，svg 把它转成 stroke-width。
+    // 写成 lineWidth 两个后端都不认，也不报错——粗细永远停在 1。静默失效只能靠扫源码挡住。
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return entry.name.endsWith('.ts') ? [full] : [];
+      });
+    const root = join(process.cwd(), 'packages/chart-plugin/src');
+    const files = walk(root);
+    expect(files.length).toBeGreaterThan(20);
+
+    const offenders = files.filter(file => readFileSync(file, 'utf8').includes('lineWidth'));
+    expect(offenders.map(file => file.slice(root.length + 1))).toEqual([]);
+  });
 });

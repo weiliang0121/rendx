@@ -33,7 +33,7 @@ const chart = chartPlugin({
     y: {field: 'v', baseline: 0, scale: leftY},
   },
   coord: cartesian(plot),
-  marks: [{...createLineMark({stroke: ACCENT, lineWidth: 2}), type: 'trend'}],
+  marks: [{...createLineMark({stroke: ACCENT, strokeWidth: 2}), type: 'trend'}],
   children: [
     {type: 'bar', id: 'bar'},
     {type: 'trend', id: 'rate', channels: {y: {field: 'rate', baseline: 0, scale: rightY}}},

@@ -42,7 +42,7 @@ const chart = chartPlugin({
   coord: cartesian(plot),
   // 圆有半径，压在图边时该整个看见，所以这一层不裁
   children: [{type: 'point', clip: false}],
-  marks: [createPointMark({fill: '#5b8ff9', stroke: '#2b5fd9', lineWidth: 1})],
+  marks: [createPointMark({fill: '#5b8ff9', stroke: '#2b5fd9', strokeWidth: 1})],
   guides: [
     {type: 'grid', axis: 'y', tick: {count: 5}},
     // 轴带宽度是给定的：4 位数标签约 28px，加上竖排标题要 60 才放得下（给少了标题会压到标签上）

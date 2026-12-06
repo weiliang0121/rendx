@@ -22,7 +22,7 @@ export interface ErrorMarkOptions {
   readonly valueAxis?: 'x' | 'y';
   /** 端帽宽相对带宽的比例，默认 0.4。和柱宽、箱宽同一条口径：间隙归标度，mark 只决定画多满 */
   readonly width?: number;
-  readonly lineWidth?: number;
+  readonly strokeWidth?: number;
   readonly stroke?: string;
   readonly channels?: Partial<ErrorChannelNames>;
 }
@@ -43,14 +43,14 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * 是“按这个口径算出来的误差是 0”，隐掉会让人以为这组数据缺失。
  */
 export function createErrorMark<T = Record<string, unknown>>(options: ErrorMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.4, lineWidth = 1, stroke = '#3f5f9e'} = options;
+  const {valueAxis = 'y', width = 0.4, strokeWidth = 1, stroke = '#3f5f9e'} = options;
   const names: ErrorChannelNames = {...DEFAULT_ERROR_CHANNELS, ...options.channels};
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'errorbar',
     create() {
-      return Node.create('path', {fill: 'none', stroke, lineWidth});
+      return Node.create('path', {fill: 'none', stroke, strokeWidth});
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const categoryScale = ctx.scales[categoryAxis];
