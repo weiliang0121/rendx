@@ -8,6 +8,7 @@ import type {Scale} from '../types';
  */
 export function identityScale(): Scale {
   return {
+    kind: 'identity',
     domain: [0, 1],
     range: [0, 1],
     map: value => Number(value),

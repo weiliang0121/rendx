@@ -8,6 +8,8 @@ export {ordinalScale} from './ordinal';
 export {sequentialScale} from './sequential';
 export {identityScale} from './identity';
 export {timeScale} from './time';
+export {scaleResolution} from './resolution';
+export type {ResolutionOptions, ScaleResolution} from './resolution';
 export type {ContinuousScaleConfig, ScaleTransform} from './continuous';
 export type {LinearScaleOptions} from './linear';
 export type {LogScaleOptions} from './log';

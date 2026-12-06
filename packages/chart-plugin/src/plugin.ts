@@ -5,6 +5,8 @@ import {Join} from './channel/join';
 import {indexByValue, windowIndices} from './channel/window';
 import type {JoinResult, SortedIndex, WindowRange} from './channel';
 import {builtinMarks} from './mark';
+import {scaleResolution} from './scale/resolution';
+import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
 import type {AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, MarkRow, Scale, ScaleFactory, SeriesMarkDefinition} from './types';
 
 /** 没有系列通道时，整张图算一个系列 */
@@ -12,6 +14,12 @@ const ALL_SERIES = '__all__';
 
 /** 超过这个数量就走 `removeChildren` 批量摘，否则逐个删（省一次全层扫描） */
 const BATCH_REMOVE = 32;
+
+/** 浏览器里取设备像素比；Node / headless 退化为 1，判定不会因为环境不同而变 */
+function defaultDpr(): number {
+  const value = (globalThis as {devicePixelRatio?: number}).devicePixelRatio;
+  return typeof value === 'number' && value > 0 ? value : 1;
+}
 
 /** 图层名：三个都低于 selection 的 zIndex 10，选中框永远压在图上 */
 export const CHART_LAYERS = {
@@ -243,6 +251,20 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   get scales(): Readonly<Record<string, Scale>> {
     this.#syncRows();
     return this.#resolve().scales;
+  }
+
+  /**
+   * 当前每个位置标度在真实像素上的可表达性。
+   *
+   * 只报告、不改写：窗口化与聚合是调用方的策略，框架只回答“这个映射在这段像素里还能不能分辨”。
+   * 判定口径（`step` 决定寻址、`bandwidth` 决定成像）见 `scaleResolution`。
+   */
+  resolution(options: ResolutionOptions = {}): Readonly<Record<string, ScaleResolution>> {
+    this.#syncRows();
+    const dpr = options.dpr ?? defaultDpr();
+    const out: Record<string, ScaleResolution> = {};
+    for (const [name, scale] of Object.entries(this.#resolve().scales)) out[name] = scaleResolution(scale, {...options, dpr});
+    return out;
   }
 
   /** 按 key 反查一行数据 */

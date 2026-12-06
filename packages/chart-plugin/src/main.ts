@@ -2,7 +2,7 @@ export {ChartPlugin, chartPlugin, CHART_LAYERS} from './plugin';
 export {areaMark, barMark, builtinMarks, createAreaMark, createBarMark, createLineMark, createPointMark, lineMark, pointMark} from './mark';
 export {areaSegments, baselineOf, pointSegments, project, toScreen} from './mark';
 
-export {bandScale, continuousScale, identityScale, linearScale, logScale, niceLinear, ordinalScale, pointScale, powScale, sequentialScale, sqrtScale, timeScale} from './scale';
+export {bandScale, continuousScale, identityScale, linearScale, logScale, niceLinear, ordinalScale, pointScale, powScale, scaleResolution, sequentialScale, sqrtScale, timeScale} from './scale';
 export {cartesian, polar, polarRadiusRange} from './coord';
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
@@ -12,11 +12,25 @@ export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join,
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
 export type {ChartPluginOptions, ChartWindowOptions} from './plugin';
 export type {ChannelDomain, ChannelSpec, ScaleFactory} from './types';
-export type {BandScaleOptions, ContinuousScaleConfig, LinearScaleOptions, LogScaleOptions, OrdinalScaleOptions, PointScaleOptions, PowScaleOptions, ScaleTransform, SequentialScaleOptions, TimeScaleOptions, TimeValue} from './scale';
+export type {
+  BandScaleOptions,
+  ContinuousScaleConfig,
+  LinearScaleOptions,
+  LogScaleOptions,
+  OrdinalScaleOptions,
+  PointScaleOptions,
+  PowScaleOptions,
+  ResolutionOptions,
+  ScaleResolution,
+  ScaleTransform,
+  SequentialScaleOptions,
+  TimeScaleOptions,
+  TimeValue,
+} from './scale';
 export type {PolarCoordOptions} from './coord';
 export type {NumberFormatOptions} from './format';
 export type {TimeInterval, TimeUnit} from './time';
 export type {DeclaredTextSize, TextSize} from './text';
 export type {AreaMarkOptions, BarMarkOptions, LineMarkOptions, PointMarkOptions} from './mark';
 export type {AnyMarkDefinition, MarkTraits, SeriesMarkDefinition} from './types';
-export type {Channel, Coord, Key, MarkContext, MarkDefinition, MarkRow, OrdinalScale, PlotRect, Scale, SequentialScale} from './types';
+export type {Channel, Coord, Key, MarkContext, MarkDefinition, MarkRow, OrdinalScale, PlotRect, Scale, ScaleKind, SequentialScale} from './types';

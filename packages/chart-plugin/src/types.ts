@@ -17,6 +17,15 @@ export interface PlotRect {
 }
 
 /**
+ * 标度在像素上的行为类别。
+ *
+ * `band` 与 `point` 只差带宽（point 的带宽恒为 0），`continuous` 覆盖 linear / log / pow，
+ * `time` 的域是毫秒，`identity` 的值本身就是像素。`scaleResolution` 靠它决定按哪种口径判定
+ * 可表达性；自建的标度可以不填，会按结构推断（有 `step` → 类别，有 `ticks` → 连续，否则恒等）。
+ */
+export type ScaleKind = 'band' | 'point' | 'continuous' | 'time' | 'identity';
+
+/**
  * 数据域 → 值域。
  *
  * 图表里唯一的“放缩”入口：缩放只换 `domain`，`map` / `invert` 本身不变，
@@ -24,6 +33,8 @@ export interface PlotRect {
  * 与 `linear` / `time` 的区间 domain 是两种语义，不要用一个标量 zoom level 同时驱动它们。
  */
 export interface Scale {
+  /** 行为类别，只影响像素可表达性的判定，不参与映射 */
+  readonly kind?: ScaleKind;
   readonly domain: readonly unknown[];
   readonly range: readonly [number, number];
   map(value: unknown): number;

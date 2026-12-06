@@ -52,6 +52,7 @@ export function continuousScale(config: ContinuousScaleConfig): Scale {
   const clampValue = (value: number) => (value < lo ? lo : value > hi ? hi : value);
 
   return {
+    kind: 'continuous',
     domain,
     range,
     map(value) {

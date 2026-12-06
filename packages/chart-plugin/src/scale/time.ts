@@ -35,6 +35,7 @@ function buildTimeScale(domain: readonly [number, number], range: readonly [numb
   });
 
   const scale: Scale = {
+    kind: 'time',
     domain: [new Date(domain[0]), new Date(domain[1])],
     range,
     map: value => base.map(value),
