@@ -196,7 +196,7 @@ playground/
 | 示例                                                                                                    | 说明                                                                                              |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [过渡动画 Transition](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=transition) | 四幕：换值 → 8 根退场 → 8 根进场 → 值换回来。进出淡 opacity，值变化插的是数据（几何仍然算出来）。 |
-| [长度变化 Reflow](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=reflow)         | 三块面板并排：显式冻结 / 跟随（默认）/ 跟随但摘除离场柱；三块的轴与网格都跟着数据一起动。         |
+| [长度变化 Reflow](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=reflow)         | 4 根 ⇄ 8 根来回：默认的 follow——柱子边变窄边滑到新槽位，轴、网格、标签同步；离场柱淡完才摘。      |
 
 ## 加一条示例
 
