@@ -1,8 +1,13 @@
 /*
  * Playground 的公共外观：入口页、basic/、chart/ 三处都先引这一份，再叠各自的页面布局。
  *
- * 配色直接沿用 docs 站点那套中性色——纸上画图，界面不抢内容：只有黑白灰，
- * 加两个只用于状态提示的色。docs 有明暗切换器，这里没有，所以不做一套「看起来支持」的暗色。
+ * 配色不是自己定的一套：逐条抄 docs 站点（docs/.vitepress/theme/style.css）的中性色——
+ * 纸上画图，界面不抢内容，只有黑白灰，另加两个只用于状态提示的色。明暗两份都抄，
+ * 切换器、storage 键名与默认值也跟 docs 同一套（见 shared/src/theme.ts），
+ * 所以「跟随文档网站」不是一句形容：在 docs 里点过浅色，进来这里就是浅色。
+ * 深色那几个值有测试对着 docs 的 CSS 逐条比，两边都不许单独改（shared/tests/theme.test.ts）。
+ *
+ * 唯一的例外是画布：它是纸（--paper）。示例里的字全按白底写的，界面换主题它不跟着换。
  *
  * 顺序：变量 → 基础排版 → 顶栏 → 侧栏 → 按钮与状态 → 工作区小件 → 卡片。
  */
@@ -25,6 +30,10 @@
   --danger: #b42318;
   --warn: #8a5a00;
 
+  /* 画布是纸：示例的字按白底写，界面切明暗时它不跟着变。边线画在纸上，也不跟界面走 */
+  --paper: #fff;
+  --paper-ring: rgb(0 0 0 / 10%);
+
   --font-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
@@ -37,12 +46,44 @@
   --ease: 160ms ease;
 }
 
+/*
+ * 深色：逐条等于 docs 的 .dark，只有两个状态色例外——
+ * docs 把 success / warning / danger 也中性化了（都指向正文色），但控制台里的报错必须能跳出来，
+ * 深色下就得换成更亮的一档红，否则它和普通输出长得一样。
+ */
+.dark {
+  color-scheme: dark;
+
+  --bg: #0a0a0a;
+  --bg-soft: #262626;
+  --card: #171717;
+  --fg: #fafafa;
+  --fg-muted: #a1a1a1;
+  --border: rgb(255 255 255 / 10%);
+  --border-strong: rgb(255 255 255 / 15%);
+  --primary: #e5e5e5;
+  --primary-fg: #171717;
+  --primary-hover: #d4d4d4;
+  --ring: #737373;
+  --soft: rgb(255 255 255 / 6%);
+  --danger: #ff8f85;
+  --warn: #e0b563;
+
+  /* 白纸在黑底上本来就分得开，边线只需一点点 */
+  --paper-ring: rgb(0 0 0 / 30%);
+}
+
 *,
 *::before,
 *::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* 覆盖到 html：否则滚到尽头（overscroll）会露出浏览器默认的白底 */
+html {
+  background: var(--bg);
 }
 
 body {
@@ -164,6 +205,49 @@ button:focus-visible,
 
 .topbar-link:hover {
   color: var(--fg);
+}
+
+/* 明暗切换：图标画的是「点下去会得到什么」——浅色时是月亮，深色时是太阳，和 docs 的切换器一致。
+ * 按钮本身不占视觉重心：平时只有图标，hover 才浮出底色。 */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+
+.theme-toggle:hover {
+  color: var(--fg);
+  background: var(--bg-soft);
+  border-color: var(--border);
+}
+
+.theme-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* 默认只画月亮：data-dark 由 theme.ts 写，脚本没跑时也不会两个图标一起出现 */
+.theme-icon-sun {
+  display: none;
+}
+
+.theme-toggle[data-dark='true'] .theme-icon-sun {
+  display: block;
+}
+
+.theme-toggle[data-dark='true'] .theme-icon-moon {
+  display: none;
 }
 
 /* ── 侧栏 ──────────────────────────────────────────────
@@ -347,8 +431,9 @@ button:focus-visible,
   background: var(--ring);
 }
 
-/* 画布当纸看：容器固定白底，不跟界面一起变。示例里的文字颜色是按白底写的，
- * 界面配色再怎么改，这里都不该跟着变——否则图上的标签会看不见。 */
+/* 画布当纸看：容器是 --paper，明暗两档都是白底，不跟界面一起变。
+ * 示例里的文字颜色是按白底写的，界面配色再怎么改，这里都不该跟着变——否则图上的标签会看不见。
+ * 边线同理用 --paper-ring（画在纸上的线），不用 --border（那是界面分割线）。 */
 #canvas-container {
   display: flex;
   flex: 1;
@@ -357,13 +442,13 @@ button:focus-visible,
   min-height: 0;
   padding: 20px;
   overflow: auto;
-  background: #fff;
+  background: var(--paper);
 }
 
 #canvas-container canvas {
   display: block;
   margin: auto;
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: 0 0 0 1px var(--paper-ring);
 }
 
 /* basic 的 demo 会自己包一层 #container，让它在留白里居中 */

@@ -1,3 +1,5 @@
+import {mountThemeToggle} from '../theme';
+
 import type {SectionKey} from './types';
 
 /**
@@ -60,6 +62,8 @@ export function mountShell(section: SectionKey): HTMLElement {
   const root = document.getElementById('app');
   if (!root) throw new Error('页面缺少 #app');
   root.innerHTML = `${topbarHtml(section)}<main id="main"></main>`;
+  // 明暗切换放在顶栏末尾（和 docs 导航栏里的位置一致）。按钮由 theme.ts 生成，图标不在这里再抄一份
+  mountThemeToggle(document.querySelector('.topbar-end'));
   // #hint 在 CSS 里靠 data-ready 关掉：脚本没跑起来（file:// 打开、模块 404）时它才会露出来
   document.body.dataset.ready = '1';
   const main = document.getElementById('main');

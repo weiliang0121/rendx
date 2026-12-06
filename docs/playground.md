@@ -48,6 +48,16 @@ playground/
     └── src/{registry,catalog,page}.ts + charts/*.js
 ```
 
+## 外观与主题
+
+Playground 的界面不是自己一套配色：中性色逐条拄 docs 站点（`docs/.vitepress/theme/style.css`），**明暗两档都有**，顶栏右上角那个按钮就是切换器。有一个用例把两边的 11 个色值逐条比，`shared/tests/theme.test.ts` 盯着——任一边单独改色都会红。
+
+「跟随文档网站」在这里是字面意思：偏好存在 VitePress 那个键里（`vitepress-theme-appearance`，值 `light` / `dark` / `auto`）。docs 与 playground 同源，所以在 docs 里点过浅色，进来 playground 就是浅色，反之亦然。没存过值时也跟 docs 走——docs 配的是 `appearance: 'dark'`，所以**第一次进来是深色**；要改默认就改 `playground/public/theme-boot.js` 里的 `FALLBACK`。
+
+首帧不白闪的代价是一个同步脚本：`playground/public/theme-boot.js` 在 `<head>` 里按普通 `<script>` 引入（不能改成 `module`，那会等解析完才跑）。它放 `public/` 而不是 `src/`，是因为 Vite 只打包 module 脚本，写在 `src/` 里的普通脚本构建后会指向不存在的路径。
+
+画布是例外：**它是纸**（`--paper`）。示例里的字全按白底写的，界面切到深色时画布仍是白底——跟着变会让标签和折线都看不见。编辑器那边换的是底色（`#fff` / `#171717`），语法高亮规则仍用 Monaco 自带的 `vs` / `vs-dark`，不另写一套。图编辑器（`basic/editor.html`）是独立应用，自己的深色界面与这套变量无关。
+
 ## 示例源码就是跑的那一份
 
 每条示例是一段独立的可执行源码，写标准 `import {…} from 'rendx-*'`：编辑器里显示它、`Run` 执行它、`Reset` 恢复它。运行时把 import 换成对注入模块的引用再执行，能 import 的包只有 workspace 里那 10 个；写了别的包名会在执行前报错，而不是静默变成 `undefined`。

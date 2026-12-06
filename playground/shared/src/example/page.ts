@@ -1,4 +1,5 @@
-import {editorTheme, monaco} from '../monaco';
+import {applyEditorTheme, editorTheme, monaco} from '../monaco';
+import {onThemeChange, themeState} from '../theme';
 import {mountShell} from './layout';
 import {runExample} from './runtime';
 
@@ -116,7 +117,7 @@ export function mountExamplePage(options: ExamplePageOptions): void {
   const editor = monaco.editor.create(editorPane, {
     value: entry.code,
     language: 'javascript',
-    theme: editorTheme,
+    theme: editorTheme(themeState().dark),
     minimap: {enabled: false},
     automaticLayout: true,
     fontSize: 12,
@@ -125,6 +126,9 @@ export function mountExamplePage(options: ExamplePageOptions): void {
     padding: {top: 12},
     tabSize: 2,
   });
+
+  // 主题切换：编辑器画在 canvas 上，CSS 换了它不知道，得再告诉它一次
+  onThemeChange(state => applyEditorTheme(state.dark));
 
   editor.addAction({
     id: 'run-example-code',
