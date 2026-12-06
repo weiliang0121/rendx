@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-import {getPalette} from 'rendx-chart-plugin';
+import {defaultSeries, getPalette} from 'rendx-chart-plugin';
 import {afterEach, describe, expect, it} from 'vitest';
 
 import {chartTheme} from '../src/example/chart-theme';
@@ -9,12 +9,12 @@ import {chartTheme} from '../src/example/chart-theme';
 /**
  * 图表示例的配色。
  *
- * 这里钉两件事：
+ * 这里钉三件事：
  *   1. 变量是**一套完整的**：`--chart-*` 九个在浅色与深色里都定义了——少一个不会报错，
  *      只会静默用兜底值，于是「跟着主题走」这句话在那一项上不成立；
- *   2. 读的是当下的 CSS 而不是模块加载那一刻的快照：画布是 2D 上下文，颜色必须在重建时取。
- *
- * 系列色不在这里比色值：它来自色卡目录（`d3.tableau10`），色卡自己有用例钉着来源。
+ *   2. 读的是当下的 CSS 而不是模块加载那一刻的快照：画布是 2D 上下文，颜色必须在重建时取；
+ *   3. 系列色是单色阶：每个色值都能在 `mono.radix-gray-dark` 里找到，且离纸色、
+ *      两两相邻都够远——否则饼图会有两片看起来是同一个颜色（或干脆看不见）。
  */
 
 const css = readFileSync(resolve(process.cwd(), 'playground/shared/src/base.css'), 'utf8');
@@ -41,6 +41,20 @@ const dark = customProps(ruleBlock(css, '.dark'));
 const TOKENS = ['paper', 'plot', 'ring', 'ink', 'muted', 'faint', 'grid', 'axis', 'hilite'] as const;
 
 const root = document.documentElement;
+
+/** WCAG 的相对亮度。只用它算「这两档分不分得开」，不是画图用的颜色空间 */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 afterEach(() => {
   root.classList.remove('dark');
@@ -103,7 +117,41 @@ describe('chartTheme()', () => {
     expect(guide.legend.label.fill).toBe('#020202');
   });
 
-  it('系列色就是色卡里的 Tableau 10，不另抄一份', () => {
-    expect([...chartTheme().series]).toEqual([...getPalette('d3.tableau10').steps]);
+  it('系列色直接用插件给的默认色卡，不另抄一份', () => {
+    const card = getPalette('mono.radix-gray-dark');
+    for (const dark of [false, true]) {
+      root.classList.toggle('dark', dark);
+      const {series} = chartTheme();
+      if (dark) expect([...series]).toEqual([...defaultSeries('dark')]);
+      else expect([...series]).toEqual([...defaultSeries('light')]);
+      expect(series).toHaveLength(7);
+      for (const hex of series) expect(card.steps, `${hex} 不在色卡里`).toContain(hex);
+    }
+  });
+
+  it('深浅两套不是同一组色：深色纸取亮的、浅色纸取暗的', () => {
+    const lightSeries = chartTheme().series;
+    root.classList.add('dark');
+    const darkSeries = chartTheme().series;
+    // 两段在中间几档确实会重叠（同一张卡），但首档一定相反：浅色纸从最暗那头起、深色纸从最亮那头起
+    expect(lightSeries[0]).toBe('#111111');
+    expect(darkSeries[0]).toBe('#eeeeee');
+    expect(darkSeries).not.toEqual(lightSeries);
+    const mean = (series: readonly string[]) => series.reduce((sum, hex) => sum + luminance(hex), 0) / series.length;
+    expect(mean(darkSeries)).toBeGreaterThan(mean(lightSeries));
+  });
+
+  it('每一档都离纸色够远、相邻两档也分得开', () => {
+    const cases = [
+      {dark: false, paper: '#ffffff'},
+      {dark: true, paper: '#171717'},
+    ];
+    for (const {dark, paper} of cases) {
+      root.classList.toggle('dark', dark);
+      root.style.setProperty('--chart-paper', paper);
+      const {series} = chartTheme();
+      for (const hex of series) expect(contrast(hex, paper), `${hex} 贴在 ${paper} 上`).toBeGreaterThanOrEqual(1.25);
+      for (let i = 1; i < series.length; i += 1) expect(contrast(series[i - 1], series[i]), `第 ${i + 1} 档与前一顿分不开`).toBeGreaterThanOrEqual(1.2);
+    }
   });
 });

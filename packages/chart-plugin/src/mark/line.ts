@@ -1,5 +1,7 @@
 import {Node} from 'rendx-engine';
 
+import {DEFAULT_MARK_COLOR} from '../palette/series';
+
 import {pointSegments} from './base';
 
 import type {SeriesMarkDefinition} from '../types';
@@ -30,7 +32,7 @@ export interface LineMarkOptions {
  * 默认不参与命中：细线的包围盒铺满整个 plot，让它可点会让空白处也能选中它。
  */
 export function createLineMark<T = Record<string, unknown>>(options: LineMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', stroke = '#5b8ff9', strokeWidth = 2, fill = 'none', closed = false} = options;
+  const {curve = 'linear', stroke = DEFAULT_MARK_COLOR, strokeWidth = 2, fill = 'none', closed = false} = options;
 
   return {
     type: 'line',

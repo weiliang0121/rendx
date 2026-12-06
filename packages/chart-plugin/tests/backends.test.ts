@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import {App, Node} from 'rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '../src/main';
+import {DEFAULT_MARK_COLOR, bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '../src/main';
 import {collectBoth, diffBackends} from './helpers/backends';
 
 import type {CircleShape, Layer, LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
@@ -146,7 +146,7 @@ describe('canvas / SVG 双后端一致性', () => {
     // 裁剪：柱子与线都落在 plot 里，轴与网格不进裁剪
     const marks = canvas.filter(node => node.clip !== undefined);
     expect(marks.length).toBe(5);
-    expect(canvas.filter(node => node.kind === 'rect' && node.fill === '#5b8ff9')).toHaveLength(4);
+    expect(canvas.filter(node => node.kind === 'rect' && node.fill === DEFAULT_MARK_COLOR)).toHaveLength(4);
     expect(canvas.filter(node => node.stroke !== null && node.kind === 'path')).toHaveLength(1);
   });
 
@@ -164,7 +164,7 @@ describe('canvas / SVG 双后端一致性', () => {
   it('facet 三格：节点数与每格裁剪都一致', () => {
     const {canvas, svg} = collectBoth(200, 180, facetScene);
 
-    expect(canvas.filter(node => node.fill === '#5b8ff9')).toHaveLength(9);
+    expect(canvas.filter(node => node.fill === DEFAULT_MARK_COLOR)).toHaveLength(9);
     expect(diffBackends(canvas, svg)).toEqual([]);
     // 三格共用一份「多矩形」裁剪（一条 path、三个子路径），guide 不进裁剪所以是 undefined
     const clips = new Set(canvas.map(node => node.clip).filter(clip => clip !== undefined));

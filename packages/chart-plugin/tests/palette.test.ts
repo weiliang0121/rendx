@@ -1,11 +1,25 @@
 import {describe, expect, it} from 'vitest';
-import {getPalette, paletteIds, palettes, sampleRamp} from '../src/main';
+import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR, defaultSeries, getPalette, paletteIds, palettes, sampleRamp, SERIES_PALETTE} from '../src/main';
 
 /**
  * 色卡是**抄来的数据**，所以这里不测「好不好看」，只测三件事：
  * 值有没有抄错（挑几个有出处可比对的端点）、结构与类型自洽、派生（sampleRamp）不改语义。
  */
 const HEX = /^#[0-9a-f]{6}$/;
+
+/** WCAG 相对亮度：只用来算「两档分不分得开」，不是画图用的颜色空间 */
+const relative = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [relative(a), relative(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
 
 const luma = (hex: string) => {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -102,5 +116,57 @@ describe('sampleRamp：按索引等距取档', () => {
   it('边界：0 档给空表，1 档给第一档', () => {
     expect(sampleRamp('d3.greys', 0)).toEqual([]);
     expect(sampleRamp('d3.greys', 1)).toEqual(['#ffffff']);
+  });
+});
+
+describe('defaultSeries：默认系列色', () => {
+  const card = getPalette(SERIES_PALETTE);
+
+  it('两套都是七档，且每一档都是这张卡上的原值', () => {
+    for (const theme of ['dark', 'light'] as const) {
+      const series = defaultSeries(theme);
+      expect(series, theme).toHaveLength(7);
+      for (const hex of series) expect(card.steps, `${theme} ${hex}`).toContain(hex);
+    }
+  });
+
+  it('浅色纸从最暗那档起、深色纸从最亮那档起；不给参数就是深色', () => {
+    expect(defaultSeries('light')[0]).toBe('#111111');
+    expect(defaultSeries('dark')[0]).toBe('#eeeeee');
+    expect(defaultSeries()).toEqual(defaultSeries('dark'));
+  });
+
+  it('每一档离纸色 ≥ 1.25、相邻两档 ≥ 1.2', () => {
+    // 这两条是这套默认色能用的**下限**：低于它就分不出两片（或干脆看不见）。
+    // 想要更多档位不是把这个数调小，而是换一张分类色卡。
+    const papers = {dark: '#171717', light: '#ffffff'} as const;
+    for (const theme of ['dark', 'light'] as const) {
+      const series = defaultSeries(theme);
+      for (const hex of series) expect(contrast(hex, papers[theme]), `${theme} ${hex} 贴纸色`).toBeGreaterThanOrEqual(1.25);
+      for (let i = 1; i < series.length; i += 1) expect(contrast(series[i - 1], series[i]), `${theme} 第 ${i + 1} 档`).toBeGreaterThanOrEqual(1.2);
+    }
+  });
+});
+
+describe('默认色：没传颜色时用色卡里的哪一档', () => {
+  const card = getPalette(SERIES_PALETTE);
+
+  it('默认填充与描边都取自这张卡', () => {
+    expect(card.steps).toContain(DEFAULT_MARK_COLOR);
+    expect(card.steps).toContain(DEFAULT_OUTLINE_COLOR);
+    expect(DEFAULT_MARK_COLOR).toBe('#7b7b7b'); // 第 10 档
+    expect(DEFAULT_OUTLINE_COLOR).toBe('#484848'); // 第 7 档
+  });
+
+  it('默认填充在两种纸面上对比一样：挑中间档的全部理由', () => {
+    const onWhite = contrast(DEFAULT_MARK_COLOR, '#ffffff');
+    const onDark = contrast(DEFAULT_MARK_COLOR, '#171717');
+    expect(onWhite).toBeGreaterThanOrEqual(4);
+    expect(Math.abs(onWhite - onDark)).toBeLessThan(0.1);
+  });
+
+  it('描边比填充深，白纸上仍看得出轮廓', () => {
+    expect(relative(DEFAULT_OUTLINE_COLOR)).toBeLessThan(relative(DEFAULT_MARK_COLOR));
+    expect(contrast(DEFAULT_OUTLINE_COLOR, '#ffffff')).toBeGreaterThanOrEqual(8);
   });
 });

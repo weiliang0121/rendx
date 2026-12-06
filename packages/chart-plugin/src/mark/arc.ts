@@ -1,5 +1,7 @@
 import {Node} from 'rendx-engine';
 
+import {DEFAULT_MARK_COLOR} from '../palette/series';
+
 import {baselineOf, project} from './base';
 
 import type {MarkContext, MarkDefinition, MarkRow} from '../types';
@@ -206,7 +208,7 @@ function radiiOf(options: ArcMarkOptions, ctx: MarkContext, values: Readonly<Rec
  * 而 SVG 的 sweep=1 是顺时针，所以正向扇区的 sweep 是 0。
  */
 export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptions = {}): MarkDefinition<T> {
-  const {padAngle = 0, fill = '#5b8ff9', palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
+  const {padAngle = 0, fill = DEFAULT_MARK_COLOR, palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
 
   return {
     type: 'arc',

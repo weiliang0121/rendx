@@ -1,6 +1,7 @@
 import {Node} from 'rendx-engine';
 
 import {toNumber} from '../channel/channel';
+import {DEFAULT_OUTLINE_COLOR} from '../palette/series';
 
 import {project} from './base';
 
@@ -43,7 +44,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * 是“按这个口径算出来的误差是 0”，隐掉会让人以为这组数据缺失。
  */
 export function createErrorMark<T = Record<string, unknown>>(options: ErrorMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.4, strokeWidth = 1, stroke = '#3f5f9e'} = options;
+  const {valueAxis = 'y', width = 0.4, strokeWidth = 1, stroke = DEFAULT_OUTLINE_COLOR} = options;
   const names: ErrorChannelNames = {...DEFAULT_ERROR_CHANNELS, ...options.channels};
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 

@@ -1,5 +1,7 @@
 import {Node} from 'rendx-engine';
 
+import {DEFAULT_MARK_COLOR} from '../palette/series';
+
 import {baselineOf, project, toScreen} from './base';
 
 import type {MarkDefinition} from '../types';
@@ -30,7 +32,7 @@ export interface BarMarkOptions {
  * `baselineOf`（行上的 `<通道>0` → 通道配置的 `baseline` → 0）。
  */
 export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptions = {}): MarkDefinition<T> {
-  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = '#5b8ff9', stroke = 'none', strokeWidth} = options;
+  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth} = options;
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {

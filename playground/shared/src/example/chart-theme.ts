@@ -1,4 +1,4 @@
-import {getPalette} from 'rendx-chart-plugin';
+import {defaultSeries} from 'rendx-chart-plugin';
 
 /**
  * 图表示例的配色。**值不在 TypeScript 里，在 CSS 里**（`shared/src/base.css` 的 `--chart-*`），
@@ -8,9 +8,8 @@ import {getPalette} from 'rendx-chart-plugin';
  * 而不会跟随主题。所以示例必须在**每次重建**时把颜色读成字面值；主题一换，示例页就用当前内容
  * 重跑一遍（见 `example/page.ts`），读完的又是新的一套值。
  *
- * 系列色不跟着主题变，这一点是有意的：颜色代表的是数据（这条线是哪个系列），
- * 不该因为界面换了个底色就把「华东」从蓝变成橙。深浅两档共用 d3 的 Tableau 10，
- * 它本来就是为「同一套色在白底和深底上都还能分辨」挑的；值来自色卡目录，不在这里再抄一份。
+ * 系列色取自色卡 `mono.radix-gray-dark`：深浅两档各取这张卡的一半（`defaultSeries`
+ * 在插件里，不只是 playground 的事）。那是一列明度台阶，不是一列色相。
  */
 
 export interface ChartTheme {
@@ -63,8 +62,6 @@ const FALLBACK: Omit<ChartTheme, 'dark' | 'series' | 'guide'> = {
   hilite: '#eef1f6',
 };
 
-const SERIES: readonly string[] = getPalette('d3.tableau10').steps;
-
 function read(name: string, fallback: string): string {
   if (typeof getComputedStyle !== 'function') return fallback;
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -88,7 +85,7 @@ export function chartTheme(): ChartTheme {
     grid: read('--chart-grid', FALLBACK.grid),
     axis: read('--chart-axis', FALLBACK.axis),
     hilite: read('--chart-hilite', FALLBACK.hilite),
-    series: SERIES,
+    series: defaultSeries(dark ? 'dark' : 'light'),
     guide: {
       axis: {line: {color: read('--chart-axis', FALLBACK.axis)}, label: {fill: read('--chart-muted', FALLBACK.muted)}, title: {fill: read('--chart-ink', FALLBACK.ink)}},
       grid: {stroke: read('--chart-grid', FALLBACK.grid)},

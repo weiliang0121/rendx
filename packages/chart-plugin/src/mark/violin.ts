@@ -1,6 +1,7 @@
 import {Node} from 'rendx-engine';
 
 import {toNumber} from '../channel/channel';
+import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
 
 import {project} from './base';
 
@@ -66,7 +67,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * - 采样点是给定的（`steps`），轮廓的折点数不随画布宽度变——那要先量宽度，而宽度是给定量。
  */
 export function createViolinMark<T = Record<string, unknown>>(options: ViolinMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.9, fill = '#dbe6fd', stroke = '#3f5f9e', strokeWidth = 1} = options;
+  const {valueAxis = 'y', width = 0.9, fill = DEFAULT_MARK_COLOR, stroke = DEFAULT_OUTLINE_COLOR, strokeWidth = 1} = options;
   const names: ViolinChannelNames = {...DEFAULT_VIOLIN_CHANNELS, ...options.channels};
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 

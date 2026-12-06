@@ -1,5 +1,7 @@
 import {Node} from 'rendx-engine';
 
+import {DEFAULT_MARK_COLOR} from '../palette/series';
+
 import {areaSegments} from './base';
 
 import type {SeriesMarkDefinition} from '../types';
@@ -21,7 +23,7 @@ export interface AreaMarkOptions {
  * 两侧在缺值处必须一起断开，否则多边形会从缺值处折回去，多出一块三角形。
  */
 export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', fill = '#5b8ff9', stroke = 'none', strokeWidth, baselineChannel = 'y'} = options;
+  const {curve = 'linear', fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth, baselineChannel = 'y'} = options;
 
   return {
     type: 'area',

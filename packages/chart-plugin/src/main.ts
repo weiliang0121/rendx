@@ -71,7 +71,7 @@ export type {
   ViolinDatum,
 } from './stat';
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
-export {getPalette, paletteIds, palettes, sampleRamp} from './palette';
+export {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR, defaultSeries, getPalette, paletteIds, palettes, sampleRamp, SERIES_PALETTE} from './palette';
 export type {PaletteDef, PaletteGroup, PaletteKind} from './palette';
 
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
