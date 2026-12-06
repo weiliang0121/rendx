@@ -10,7 +10,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | -------- | ------------------------------- | --------------------------- |
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
-| 图表示例 | `/playground/chart/`            | 目录页：20 张图表           |
+| 图表示例 | `/playground/chart/`            | 目录页：26 张图表           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
 每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
@@ -173,20 +173,24 @@ playground/
 
 ### 基础标记
 
-| 示例                                                                                                              | 说明                                                                       |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [柱状图 Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar)                           | 类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合。        |
-| [折线图 Line](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line)                         | 单系列 24 点，t=8、9 连续缺值断成 2 段；一个系列只有一个节点。             |
-| [面积图 Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area)                         | 同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断。      |
-| [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。                  |
-| [气泡图 Bubble](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bubble)                     | x / y 之外再挂 size 通道：半径由标度的 range 给定，sqrt 让面积正比于数值。 |
-| [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。               |
+| 示例                                                                                                              | 说明                                                                        |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [柱状图 Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar)                           | 类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合。         |
+| [折线图 Line](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line)                         | 单系列 24 点，t=8、9 连续缺值断成 2 段；一个系列只有一个节点。              |
+| [多系列折线 Multi Series](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line-multi)       | 三条线各一个子层、共用一把 y 尺子；curve 分别是 linear / cardinal / step。  |
+| [面积图 Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area)                         | 同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断。       |
+| [堆叠面积 Stacked Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area-stacked)       | 行上同时给 y（上界）与 y0（下界）：三层各一个 area 子层，共用一个标度实例。 |
+| [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。                   |
+| [气泡图 Bubble](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bubble)                     | x / y 之外再挂 size 通道：半径由标度的 range 给定，sqrt 让面积正比于数值。  |
+| [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。                |
+| [堆叠柱 Stacked Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-stacked)           | y 是这一段的顶、y0 是底：baselineOf 先读行上的 y0，段宽仍来自同一个带宽。   |
 
 ### 极坐标
 
 | 示例                                                                                         | 说明                                                                                                |
 | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | [饼图 / 环形 Pie](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=pie) | 极坐标 + 扇形：角度取自 [x0, x] 的累计区间，半径取 y 标度 range 两端；命中按角度区段判。            |
+| [玫瑰图 Rose](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=rose)    | 同一角度、半径由值决定：同一个 arc mark，radius: 'value' 就在这里；带三圈参考线。                   |
 | [雷达图 Radar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=radar)  | 角度轴是类别轴、半径轴是 0–100：折线加 closed 就是多边形，顶点用 point 子层（尺寸、环、轴自己画）。 |
 
 ### 组合与统计
@@ -200,6 +204,13 @@ playground/
 | [坐标轴与网格 Guides](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=guides) | axis / grid / legend 三个 guide：显式尺寸、无文本测量、标签数由像素定。  |
 | [越界裁剪 Clip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=clip)         | 固定 y 域只到 80、数据到 95：默认裁在 plot 内，关掉就盖到坐标轴上。      |
 | [矩形网格 Facet](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=facet)       | 按地区切成六格：每格一套节点与轴，格数变化时格 rect 与标度一起逐帧变形。 |
+
+### 标度与窗口
+
+| 示例                                                                                          | 说明                                                                           |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [对数轴 Log Scale](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=log) | 值跨四个数量级：对数轴 + 显式刻度值（1k / 10k / 100k），网格与标签共用同一组。 |
+| [窗口 Window](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=window)   | 4000 行、一屏只建 240 多行：换 x 的域，overscan / pad 让跨边界的那一段不断线。 |
 
 ### 过渡与动画
 

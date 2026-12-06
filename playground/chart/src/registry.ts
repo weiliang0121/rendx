@@ -1,5 +1,7 @@
 import areaCode from './charts/area.js?raw';
+import areaStackedCode from './charts/area-stacked.js?raw';
 import barCode from './charts/bar.js?raw';
+import barStackedCode from './charts/bar-stacked.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
 import boxCode from './charts/box.js?raw';
 import brushCode from './charts/brush.js?raw';
@@ -11,13 +13,17 @@ import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import lineFlowCode from './charts/line-flow.js?raw';
+import lineMultiCode from './charts/line-multi.js?raw';
+import logCode from './charts/log.js?raw';
 import pointCode from './charts/point.js?raw';
 import pieCode from './charts/pie.js?raw';
 import radarCode from './charts/radar.js?raw';
 import reflowCode from './charts/reflow.js?raw';
+import roseCode from './charts/rose.js?raw';
 import tooltipCode from './charts/tooltip.js?raw';
 import transitionCode from './charts/transition.js?raw';
 import violinCode from './charts/violin.js?raw';
+import windowCode from './charts/window.js?raw';
 
 import type {Example} from '../../shared/src/example/types';
 
@@ -55,6 +61,21 @@ export const chartExamples: readonly Example[] = [
     code: lineCode,
   },
   {
+    id: 'line-multi',
+    title: '多系列折线',
+    subtitle: 'Multi Series',
+    group: '基础标记',
+    summary: '三条线共用一把 y 尺子、各自一个子层；颜色与曲线插值（linear / cardinal / step）由 mark 给。',
+    notes: [
+      '一个 mark 只有一种样式：要三条颜色不同的线就分三个子层；颜色可以一样时，一个 line mark 加 series 通道也能一次画完。',
+      'y 传的是标度实例而不是工厂：三条线共用一把尺子，交叉点才画在真位置上。各自按自己的数据算域，线高就不能互相比较了。',
+      '子层只覆盖「y 读哪一列」，x 仍来自图级那一份：三条线的类别位置因此严格同源，不会一条线一个偏移。',
+      'curve 是 mark 的选项，透传给路径生成：linear 直连、cardinal 过点平滑、step 走水平-竖直-水平——同一份数据，连法不同。',
+      '折线的 x 用 pointScale（带宽 0）：类别各自落在一个点上，band 的带宽在折线里没有意义。',
+    ],
+    code: lineMultiCode,
+  },
+  {
     id: 'area',
     title: '面积图',
     subtitle: 'Area',
@@ -66,6 +87,21 @@ export const chartExamples: readonly Example[] = [
       '上边界断开时下边界必须一起断，否则会从缺值处折回基线，多出一块三角形。',
     ],
     code: areaCode,
+  },
+  {
+    id: 'area-stacked',
+    title: '堆叠面积',
+    subtitle: 'Stacked Area',
+    group: '基础标记',
+    summary: '三层堆叠：行上的 y 是这一层的上界、y0 是下界，每层一个 area 子层，三层共用一个标度实例。',
+    notes: [
+      '堆叠不是 mark 的功能，是数据的形状：mark 只把「上界 + 下界」围成一个多边形，累计和由调用方算。',
+      'area mark 读的基线通道是 `${baselineChannel}0`（默认 y0）：写在行上而不是通道配置里，所以一层一行、互不干扰。',
+      '三层必须共用同一个标度实例：各算各的域，第 2 层的底会被画成它自己的最小值，层与层之间就会出现台阶或重叠。',
+      '下界就是下一层的上界：堆叠对不对齐，取决于这一步累计算得对不对，不取决于 mark。',
+      '缺值时上下边界一起断：只断上界会从缺值处折回基线，多出一块三角形。',
+    ],
+    code: areaStackedCode,
   },
   {
     id: 'point',
@@ -106,6 +142,21 @@ export const chartExamples: readonly Example[] = [
       '基线依旧是通道属性：x 通道写 baseline: 0，柱子的左端才落在 0 上，而不是贴着 plot 左边框。',
     ],
     code: horizontalBarCode,
+  },
+  {
+    id: 'bar-stacked',
+    title: '堆叠柱',
+    subtitle: 'Stacked Bar',
+    group: '基础标记',
+    summary: '一个类别叠三段：y 是这一段的顶、y0 是底，段宽仍来自同一个 band 带宽。',
+    notes: [
+      '柱子的底不是 0：baselineOf 先看行上的 y0，再看通道配置的 baseline，最后才退回 0——堆叠柱靠的就是第一档。',
+      '三段读同一个 x 通道，宽度来自同一个 bandwidth()：段与段自动对齐，不需要给每段另调宽度。',
+      '三段共用一个 y 标度实例：各自算域的话，每段会被拉成「和它自己一样高」，堆叠的总高就假了。',
+      '类别下方写的是合计，它就是最上面那一段的顶：图和数字不一致时，先怀疑累计那一步。',
+      '段与段的边界靠颜色区分、不描边：描边会把接缝画成一条线，看起来像三根独立的柱子。',
+    ],
+    code: barStackedCode,
   },
   {
     id: 'compose',
@@ -191,6 +242,37 @@ export const chartExamples: readonly Example[] = [
     code: clipCode,
   },
   {
+    id: 'log',
+    title: '对数轴',
+    subtitle: 'Log Scale',
+    group: '标度与窗口',
+    summary: '值跨四个数量级：对数轴让每月的相对增长都看得见，刻度用显式值给、网格与标签同一组。',
+    notes: [
+      '对数轴的域必须同号且不含 0：混号或含 0 时 map 返回 NaN 而不是抛错——数据脏了该由上层过滤，标度不替调用方决定。',
+      '刻度用 tick.values 显式给：对数标度自己生成的刻度是 1000/2000/…/100000 一长串，按像素截断只会留下几个不整齐的值。',
+      '网格与标签共用同一组值：网格线就画在标签那一行上，读数不用在两条线之间估算。',
+      '对数轴上等距不等于等量：所以每个点旁边标了真实值，避免把「相邻等距」读成「相邻等量」。',
+      '点是逐行 mark、线是系列 mark：两种 mark 吃同一份数据与标度，线讲趋势、点给每月的实际值。',
+    ],
+    code: logCode,
+  },
+  {
+    id: 'window',
+    title: '窗口',
+    subtitle: 'Window',
+    group: '标度与窗口',
+    summary: '4000 行数据、一屏只建 240 多行：换的是 x 的域，场景矩阵始终不动。',
+    notes: [
+      '窗口不是抽样、也不是裁剪：窗口外的行根本不建节点（join 只看到窗口内那批 key），所以数据量涨十倍节点数不变。',
+      '缩放换的是 x 标度的 domain，场景矩阵始终是单位阵：命中、tooltip、刷选读同一份标度，跟着窗口一起变。',
+      'overscan / pad 是「多带几行」：折线跨过边界时两端都要有邻点，否则线会断在最外面那个点上；多带的行画在 plot 之外，靠默认裁剪切掉。',
+      '窗口由 x 通道的 domain 反推，所以 x 传的是标度实例：域由调用方定死，窗口才有确定的边界。',
+      '平移就是换 domain：setScales({x}) 再 render()，几何是标度现算的，不需要另一套平移逻辑。',
+      '图下写着窗口与「建了几行节点」：这两个数都读得出来，不用猜。',
+    ],
+    code: windowCode,
+  },
+  {
     id: 'facet',
     title: '矩形网格',
     subtitle: 'Facet',
@@ -273,6 +355,21 @@ export const chartExamples: readonly Example[] = [
       '圆角（cornerRadius）也是给定的像素值：切点由「圆角圆同时与弧、与径向直线相切」解出来，两条边都没有被吃掉一块；窄片放不下就按几何上限收缩，超过半圈的那片圆心角不切（那是反向的角）。',
     ],
     code: pieCode,
+  },
+  {
+    id: 'rose',
+    title: '玫瑰图',
+    subtitle: 'Rose',
+    group: '极坐标',
+    summary: '角度等分、半径由值决定：同一个 arc mark，把 radius 换成 value 就从饼图变成玫瑰图。',
+    notes: [
+      '饼图与玫瑰图是同一个 mark 的两种半径口径：radius: "range" 用 y 标度的两端（半径恒定），"value" 用 y 的值（半径随值变）。',
+      '角度仍然来自 [x0, x]：这里每片都是 1/8，所以角度相等；要不等角度就把 x 的域按累计值分。',
+      'padAngle 是弧度不是像素：同一圈上内窄外宽，用像素给会让每片各缺一块。',
+      '三圈参考线与半径刻度是示例自己画的：极坐标的 guide（极轴、极网格）还没有，示意图不假装是框架画的。',
+      '这里比较的是半径、不是面积：眼睛读面积会把差异放大，所以刻度要标出来。',
+    ],
+    code: roseCode,
   },
   {
     id: 'radar',

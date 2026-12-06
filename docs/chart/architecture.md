@@ -896,7 +896,7 @@ invert(370.35) → 'k1234'                   仍然精确
 | 位置                 | 放什么                                                                                              | 进版本库 |
 | -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
 | `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
-| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，20 张图                                                        | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，26 张图                                                        | 是       |
 | `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
 | `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
 | `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
@@ -969,6 +969,11 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 视觉属性 / 裁剪，另加一张 SVG 属性白名单。
 再往后是**系列 mark 的数据过渡**：`line` / `area` 按行 key 逐点插值、每帧重算路径，
 新点落在目标值上、走了的点当场离场；系列同时吃 reflow 的混合标度（折线在换域时也逐帧滑）。
+之后不动实现，只把示例补齐：**多系列折线**（三条线各一个子层、curve 三种插值）、
+**堆叠柱 / 堆叠面积**（行上 `y0` 当基线，三层共用一个标度实例）、**玫瑰图**（`radius: 'value'`）、
+**对数轴**（跨四个数量级 + `tick.values`）、**窗口**（4000 行只建一屏，`overscan` / `pad` 补邻点）。
+现在 `playground/chart` 的 26 张图覆盖了八种内置 mark、三种坐标系用法、
+五种标度（band / point / linear / sqrt / log）、mark / guide / 窗口 / 过渡 / 交互各自的选项。
 chart-plugin 测试 392 条，全仓 1405 条。
 
 | 已实现                                                                                                  | 未实现 |
