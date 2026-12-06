@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rendx Chart 层渲染验证</title>
+    <title>Rendx 图表示例</title>
     <style>
       :root {
         color-scheme: light;
@@ -36,18 +36,6 @@
         font-size: 13px;
         color: #6b7785;
       }
-      #stats {
-        margin: 14px 0 0;
-        padding: 12px 14px;
-        font-size: 12.5px;
-        line-height: 1.75;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: #123;
-        background: #f6f8fb;
-        border: 1px solid #e3e8ef;
-        border-radius: 8px;
-        white-space: pre-wrap;
-      }
       main {
         display: flex;
         flex-wrap: wrap;
@@ -77,9 +65,8 @@
   </head>
   <body>
     <header>
-      <h1>chart-plugin 真实浏览器渲染</h1>
-      <p class="sub">canvas 2D 后端 · 每个面板都是 <code>new App({width, height}).mount(el)</code> + <code>app.use(chartPlugin(...))</code></p>
-      <pre id="stats">测量中…</pre>
+      <h1>Rendx 图表示例</h1>
+      <p class="sub">chart-plugin · canvas 2D 后端 · 每个面板都是一次 <code>new App({width, height}).mount(el)</code> + <code>app.use(chartPlugin(...))</code></p>
     </header>
     <main id="grid"></main>
     <script type="module" src="/src/chart-demo.ts"></script>

@@ -18,6 +18,8 @@
     "test:coverage": "vitest run --coverage",
     "bench": "vitest bench --config vitest.bench.config.ts",
     "bench:build": "turbo run build && vitest bench --config vitest.bench.config.ts",
+    "bench:browser": "vite build --config bench/browser/vite.config.ts",
+    "bench:browser:dev": "vite --config bench/browser/vite.config.ts",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "turbo run build && changeset publish",

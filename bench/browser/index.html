@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rendx 图表性能（真浏览器）</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 28px 24px 48px;
+        font-family:
+          system-ui,
+          -apple-system,
+          'PingFang SC',
+          sans-serif;
+        color: #1f2d3d;
+        background: #fff;
+      }
+      header,
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 19px;
+        font-weight: 600;
+      }
+      .sub {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: #6b7785;
+      }
+      #env {
+        margin: 0 0 18px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #123;
+        background: #f6f8fb;
+        border: 1px solid #e3e8ef;
+        border-radius: 8px;
+        white-space: pre-wrap;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        padding: 7px 10px;
+        text-align: right;
+        border-bottom: 1px solid #eef1f6;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        color: #56606d;
+        font-weight: 400;
+      }
+      thead th {
+        font-weight: 600;
+        color: #1f2d3d;
+        border-bottom-color: #dfe5ee;
+      }
+      tr.median td {
+        font-weight: 600;
+        background: #f8fafd;
+      }
+      .canvas-box {
+        margin-top: 20px;
+        border: 1px solid #e3e8ef;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .canvas-box canvas {
+        display: block;
+      }
+      .note {
+        margin-top: 10px;
+        font-size: 12.5px;
+        color: #6b7785;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>chart-plugin 浏览器性能</h1>
+      <p class="sub">真 canvas 2D · 同一份 10k 行数据，量「建节点 / 首帧绘制 / 增量 +10 / 全量重算 / 清空」· 每个场景跑 3 次取中位数。 示例在 <code>playground/chart.html</code>，过程性验证在 <code>.local/lab</code>。</p>
+      <pre id="env">测量中…</pre>
+    </header>
+    <main>
+      <table id="result">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>建节点 + 几何</th>
+            <th>首帧绘制</th>
+            <th>增量 +10</th>
+            <th>全量重算</th>
+            <th>清空</th>
+            <th>节点</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div id="stage"></div>
+      <p class="note">「建节点 + 几何」= <code>chartPlugin()</code> + <code>app.use()</code>；「首帧绘制」= 一次 <code>app.render()</code>。两者分开量，因为成本差一个量级。</p>
+    </main>
+    <script type="module" src="/chart-perf.ts"></script>
+  </body>
+</html>
