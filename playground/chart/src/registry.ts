@@ -2,6 +2,7 @@ import areaCode from './charts/area.js?raw';
 import barCode from './charts/bar.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
 import boxCode from './charts/box.js?raw';
+import bubbleCode from './charts/bubble.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
 import guidesCode from './charts/guides.js?raw';
@@ -68,6 +69,20 @@ export const chartExamples: readonly Example[] = [
       '节点池按 key 复用：数据滚动时进出窗口的行只是 park / restore，建节点的成本才是这套池子真正省下的东西。',
     ],
     code: pointCode,
+  },
+  {
+    id: 'bubble',
+    title: '气泡图',
+    subtitle: 'Bubble',
+    group: '基础标记',
+    summary: 'x / y 之外再挂 size 通道：半径由标度的 range 给定，sqrt 让面积正比于数值。',
+    notes: [
+      '尺寸是第三个编码通道，不是「点大小随数据自动变」：size 通道挂一个带 range 的标度，半径就是 range 里的像素值。',
+      '用 sqrtScale 而不是 linearScale：半径线性映射会让面积按平方放大，眼睛读到的量级会翻倍地夸大数据。',
+      '缺值不隐藏这个点：半径退回默认值，x / y 仍然读得出来——半径是次要编码，藏掉一个点反而会让人以为数据少了一行。',
+      '圆有半径，压在图边时应该整个看见，所以这一层写 clip: false，和柱 / 线 / 箱的溢出处理相反。',
+    ],
+    code: bubbleCode,
   },
   {
     id: 'bar-horizontal',

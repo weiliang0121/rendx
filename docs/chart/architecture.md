@@ -241,6 +241,25 @@ chartPlugin({
 `renderSeries()` 开头会 `clearRows()`，叠两个 mark 时后画的会把前一个的节点清空。现在清理
 只发生在“同一个子层内从一种形态切到另一种”，并有回归用例守着。
 
+## 尺寸编码：range 是像素，映射由调用方给
+
+`size` 是位置之外的第三个编码通道，落点只在 mark 里：
+
+```js
+channels: {size: {field: 'pop', scale: d => sqrtScale({domain: [0, domainRange(d)[1]], range: [3, 16]})}}
+```
+
+`range` 就是半径像素——和轴带的 `size`、图例格子的 `itemWidth` 一样，是调用方给的常量。
+框架不做的两件事：不去看这一批点整体有多大再定范围（那要量，还不稳定），
+也不会因为某个值缺了就换一套映射。
+
+三条口径：
+
+- **面积正比于数值要用 `sqrtScale`**。半径线性映射会把面积按平方放大，眼睛读到的量级就被夸大了一倍。
+- **缺值退回恒定半径，不隐藏这个点**。隐藏会让“少了一个点”和“值为空”分不清，而半径是次要编码，
+  退回默认值仍然读得出 x / y。
+- 通道值只认有限数值。`Number(null)` 是 0，照那样算会把缺值画成最小的一颗点。
+
 ## 箱线图：统计归统计，几何归几何
 
 箱线图是“一组观测 → 一个图形”的聚合 mark：不是一行一个箱，而是先分组、再算五数。
@@ -518,17 +537,21 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 `Attributes.unclip()`、子层级 `clip` 开关——`overscan` 从这一批起才真有用。
 第三批是双轴：轴加 `side`（四侧镜像）与 `child`（读指定子层的标度），子层不存在时那条轴不画并记入
 `guideChildMisses`；playground 的 compose 示例从手写文本刻度改成两条真轴。
-chart-plugin 测试 254 条，全仓 1261 条。
+之后补了两件：**子层顺序在运行中也成立**（`Graphics.add(child, index)`，晚进 / 池里回来的节点插回自己那一段）、
+**尺寸编码**（`size` 通道挂 `sqrtScale`，`range` 是半径像素）。
+chart-plugin 测试 259 条，全仓 1267 条。
 
 | 已实现                                                                                               | 未实现                     |
 | ---------------------------------------------------------------------------------------------------- | -------------------------- |
 | `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | tooltip、brush             |
 | mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 | enter / exit 过渡动画      |
 | 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   | 矩形网格布局（facet）      |
-| `cartesian` / `polar` + `polarRadiusRange`                                                           | symbol 尺寸编码            |
+| `cartesian` / `polar` + `polarRadiusRange`                                                           |                            |
 | `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | tooltip / brush 的逻辑命中 |
 | `bar` / `point` / `line` / `area` 四种 mark                                                          | 小提琴图 / 误差棒          |
 | `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                            |
+| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                   |                            |
+| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                        |                            |
 | guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                            |
 | 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                            |
 | plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |

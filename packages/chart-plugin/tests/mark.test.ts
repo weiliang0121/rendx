@@ -5,7 +5,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 
 import {App, Node} from 'rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale, CHART_LAYERS} from '../src/main';
+import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale, sqrtScale, CHART_LAYERS} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
 import type {AreaShape, CircleShape, CurveShape, Layer, RectShape} from 'rendx-engine';
@@ -160,6 +160,58 @@ describe('chart-plugin / P3 mark 几何', () => {
     const circle = (app.getLayer(CHART_LAYERS.marks) as Layer).getQueue()[0].shape as CircleShape;
     expect(circle.cx).toBe(25);
     expect(circle.cy).toBe(75);
+    expect(circle.r).toBe(3);
+  });
+
+  it('尺寸通道把值映射成半径：sqrt 标度让面积正比于数值', () => {
+    interface Bubble {
+      x: number;
+      y: number;
+      pop: number | null;
+    }
+    const bubbles: Bubble[] = [
+      {x: 25, y: 75, pop: 400},
+      {x: 50, y: 50, pop: 100},
+      {x: 75, y: 25, pop: null},
+    ];
+    const app = new App({width: 200, height: 200});
+    const chart = chartPlugin<Bubble>({
+      data: bubbles,
+      channels: {
+        x: {field: 'x', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
+        y: {field: 'y', scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
+        // 域从数据聚合，range 是半径像素：由调用方给定，不去看别的点有多大
+        size: {field: 'pop', scale: () => sqrtScale({domain: [0, 400], range: [3, 13]})},
+      },
+      coord: cartesian(PLOT),
+      markType: 'point',
+    });
+    app.use(chart);
+
+    const queue = (app.getLayer(CHART_LAYERS.marks) as Layer).getQueue();
+    expect((queue[0].shape as CircleShape).r).toBeCloseTo(13); // 域上界
+    expect((queue[1].shape as CircleShape).r).toBeCloseTo(8); // sqrt(100/400) = 0.5 → 3 + 10 × 0.5
+    // 缺值不隐藏这个点：半径退回默认值，x / y 仍然读得出来
+    expect(queue[2].visible).toBe(true);
+    expect((queue[2].shape as CircleShape).r).toBe(3);
+  });
+
+  it('没有尺寸标度时半径恒定，不猜一个映射', () => {
+    const app = new App({width: 200, height: 200});
+    const chart = chartPlugin<{x: number; y: number; pop: number}>({
+      data: [{x: 25, y: 75, pop: 400}],
+      key: row => row.x,
+      channels: {
+        x: {field: 'x', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
+        y: {field: 'y', scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
+        size: {field: 'pop'},
+      },
+      coord: cartesian(PLOT),
+      markType: 'point',
+    });
+    app.use(chart);
+
+    const circle = (app.getLayer(CHART_LAYERS.marks) as Layer).getQueue()[0].shape as CircleShape;
     expect(circle.r).toBe(3);
   });
 });

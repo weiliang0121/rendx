@@ -173,13 +173,14 @@ playground/
 
 ### 基础标记
 
-| 示例                                                                                                              | 说明                                                                  |
-| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [柱状图 Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar)                           | 类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合。   |
-| [折线图 Line](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line)                         | 单系列 24 点，t=8、9 连续缺值断成 2 段；一个系列只有一个节点。        |
-| [面积图 Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area)                         | 同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断。 |
-| [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。             |
-| [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。          |
+| 示例                                                                                                              | 说明                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [柱状图 Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar)                           | 类别轴 + 基线 0：柱宽来自 band 标度的 bandwidth()，y 域由数据聚合。        |
+| [折线图 Line](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line)                         | 单系列 24 点，t=8、9 连续缺值断成 2 段；一个系列只有一个节点。             |
+| [面积图 Area](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=area)                         | 同一份数据换 markType：上边界沿 y、下边界沿基线 0，缺值处上下一起断。      |
+| [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。                  |
+| [气泡图 Bubble](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bubble)                     | x / y 之外再挂 size 通道：半径由标度的 range 给定，sqrt 让面积正比于数值。 |
+| [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。               |
 
 ### 组合与统计
 
