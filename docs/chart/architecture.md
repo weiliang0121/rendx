@@ -14,7 +14,7 @@
 
 - **domain**。同一张图里柱子和折线共用一根 y 轴，`domain` 必须是所有 mark 的并集。各自持有就会出现两条量程。
 - **plot 矩形**。坐标系只有一份，所有 mark 的几何都从它推。
-- **图层组**。`marks / labels / guides` 三层要跨 mark 共享，标签层的绘制顺序不能由某个 mark 决定。
+- **图层组**。`grid / marks / labels / guides` 四层要跨 mark 共享，标签层的绘制顺序不能由某个 mark 决定。
 
 这三样一旦跨插件传递，就退化成隐式契约。rendx 已经有前例：`getPlugin('graph')` 那种运行时探测，改个插件名就静默失效。所以落点是：**一个 chart 插件持有数据和坐标，mark 只是注册进它的几何实现**。
 
@@ -266,21 +266,69 @@ channels[valueAxis] = {field: names.q2, scale: instance}; // 值轴只有这一�
 它的小方块有一半在 plot 外。这是域语义（保证异常点不被排除）与 plot 裁剪之间的缺口，
 要垫开就由调用方显式给 `domain`，或者等 plot 裁剪落地。
 
-## 三层
+## guides：轴、网格、图例
 
-插件声明三个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
+guide 不是第四种 mark。mark 关心「数据长什么样」，guide 关心「坐标怎么读」，两者的输入不同：
+mark 每行求值一次，guide 每次 `render` 求值一次、产出几十个节点。
 
-| 层             | zIndex | pointerEvents | 内容                 |
-| -------------- | ------ | ------------- | -------------------- |
-| `chart:marks`  | 1      | 开            | 柱子、折线、点       |
-| `chart:labels` | 2      | 关            | 刻度文字、数据标签   |
-| `chart:guides` | 3      | 关            | 轴线、网格线、图例框 |
+求值拆成两步，因为只有第一步值得测：
 
-三个约束：
+```ts
+// 纯函数：标度 + plot + 选项 → 节点清单（id / 落在哪层 / 属性 / 几何）
+const specs = buildGuides([{type: 'axis', axis: 'x', size: 32, tick: {maxLabels: 12}}], {coord, plot, scales, dpr});
+```
+
+同一份输入永远给出同样的坐标——没有字体、没有语言、没有 `measureText`，所以轴的每个刻度位置都能在单测里逐值断言。
+第二步（建节点、按 id 复用、销毁）归插件：`render()` 里 marks 算完再求一次 guide，刻度和柱子必然是同一套映射。
+
+API 全显式，没有一项来自文本测量：
+
+| 选项                                           | 作用                                                   | 缺省                             |
+| ---------------------------------------------- | ------------------------------------------------------ | -------------------------------- |
+| `size`                                         | 轴带厚度（标题位置、调用方据此扣出 plot）              | 28                               |
+| `tickLength`                                   | 刻度线长度                                             | 4                                |
+| `label.offset`                                 | 标签离刻度线末端的距离                                 | 6                                |
+| `label.anchor` / `label.baseline`              | 文字锚点；x 轴 `middle`/`hanging`，y 轴 `end`/`middle` | —                                |
+| `label.rotate`                                 | 旋转角（度），绕锚点转                                 | 0                                |
+| `tick.count` / `tick.interval` / `tick.values` | 刻度怎么来                                             | 按轴长推 `inferTickCount`        |
+| `tick.maxLabels`                               | 标签上限                                               | `min(像素槽位, ⌊轴长 / minGap⌋)` |
+| `stroke` / `dash`（grid）                      | 网格线样式                                             | `#eef1f5` 实线                   |
+| `itemWidth` × `itemHeight`（legend）           | 图例每一格                                             | 96 × 20                          |
+
+**标签数量由像素定，不由数据量定。** `defaultMaxLabels` 取「`scaleResolution` 报的像素槽位」与「轴长 / `minGap`」的较小值，
+超出就按等步长抽样、补上末位。500 个类别、600px 的轴，画出来是 25 个标签而不是 500 个（单测钉的就是这个数）。
+
+**图例不做自适应。** `x` / `y` 是整块左上角，`itemWidth × itemHeight` 是每一格；文字比格子长就溢出——
+这是「不测量」的已知代价，调大格子或者自己截断标签，不要反过来在渲染时去量。
+
+## 四层
+
+插件声明四个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
+
+| 层             | zIndex | pointerEvents | 逐节点裁剪 | 内容                       |
+| -------------- | ------ | ------------- | ---------- | -------------------------- |
+| `chart:grid`   | 0      | 关            | 开         | 网格线                     |
+| `chart:marks`  | 1      | 开            | 开         | 柱子、折线、点、箱         |
+| `chart:labels` | 2      | 关            | **关**     | 刻度文字、轴标题、图例文字 |
+| `chart:guides` | 3      | 关            | 开         | 轴线、刻度线、图例色块     |
+
+**网格必须在 marks 之下**：横线压在柱子上会把柱子切成条纹。这是分层问题，调 z 序参数解决不了。
+
+**labels 层关掉逐节点视口裁剪**：`TextShape` 默认没有 `measure`，也就没有包围盒，而 `#cullViewport` 对空 bbox
+是「保留」——逐节点比一遍视口只是白算。这层能这么配的前提是标签数量被 `maxLabels` 定死了：它是 `O(ticks)`，不是 `O(数据行)`。
+
+**guides 层不能和 marks 共用一个裁剪框**：刻度标签、轴标题、图例都在 plot 之外。将来给 marks 加 plot 裁剪时
+（渲染器已经支持逐节点 `save → clip → transform → draw → restore`，加个 `attrs.clip` 就行），只能挂在 marks 节点上；
+一旦挪到层上，轴上的文字会一起被裁掉。
+
+三个共同约束：
 
 - 都低于 selection 的 `zIndex: 10`，选中框永远压在图上。
-- 三层都设 `independentTransform = true`，`scene` 的缩放平移对图表无效（同一个 App 里装了 zoom 插件也一样）。
+- 四层都设 `independentTransform = true`，`scene` 的缩放平移对图表无效（同一个 App 里装了 zoom 插件也一样）。
 - 只有 marks 层接受指针。`setPointerEvents(false)` 会向下传播给子节点，`Node.hit` 首行就返回。
+
+`default` 层固定占着 0，所以实际 `layerIndex` 从 1 起（grid=1、marks=2、labels=3、guides=4）；相对顺序才是语义，
+测试断言的就是这组具体值。
 
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
 
@@ -396,17 +444,20 @@ playground/
 
 ## 现在的状态
 
-P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏、mark 组合（`children`），以及聚合 mark 的首例箱线图（`stat/box` + `box` mark，可叠均值点）。chart-plugin 测试 211 条，全仓 1211 条。
+P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏、mark 组合（`children`），以及聚合 mark 的首例箱线图（`stat/box` + `box` mark，可叠均值点）。
+P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来的 `chart:grid` 层、标签上限 `defaultMaxLabels`。
+chart-plugin 测试 236 条，全仓 1236 条。
 
 | 已实现                                                                                             | 未实现                     |
 | -------------------------------------------------------------------------------------------------- | -------------------------- |
-| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | 轴、图例、tooltip、brush   |
+| `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | tooltip、brush             |
 | mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）               | enter / exit 过渡动画      |
 | 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 矩形网格布局（facet）      |
 | `cartesian` / `polar` + `polarRadiusRange`                                                         | plot 裁剪                  |
 | `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | symbol 尺寸编码            |
 | `bar` / `point` / `line` / `area` 四种 mark                                                        | tooltip / brush 的逻辑命中 |
 | `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                 | 小提琴图 / 误差棒          |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死           | 轴跟子层标度走（双轴）     |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

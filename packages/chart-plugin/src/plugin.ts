@@ -1,12 +1,17 @@
-import type {App, Layer, Node, Plugin} from 'rendx-engine';
+import {Node} from 'rendx-engine';
+
+import type {App, Layer, Plugin} from 'rendx-engine';
+import type {LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
 
 import {channelDomain, channelValue, toKey, toNumber} from './channel/channel';
 import {Join} from './channel/join';
 import {indexByValue, windowIndices} from './channel/window';
 import type {JoinResult, SortedIndex, WindowRange} from './channel';
+import {buildGuides} from './guide';
 import {builtinMarks} from './mark';
 import {scaleResolution} from './scale/resolution';
 import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
+import type {GuideGeometry, GuideLayerName, GuideNodeSpec, GuideSpec} from './guide';
 import type {AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, MarkRow, Scale, ScaleFactory, SeriesMarkDefinition} from './types';
 
 /** 没有系列通道时，整张图算一个系列 */
@@ -21,8 +26,15 @@ function defaultDpr(): number {
   return typeof value === 'number' && value > 0 ? value : 1;
 }
 
-/** 图层名：三个都低于 selection 的 zIndex 10，选中框永远压在图上 */
+/**
+ * 图层名：全部低于 selection 的 zIndex 10，选中框永远压在图上。
+ *
+ * 分四层不是为了好看：网格必须在 marks **之下**（横线压在柱子上会把柱子切成条纹），
+ * 而刻度标签、轴标题、图例都在 plot **之外**，一旦和 marks 共用一层被同一个裁剪框裁掉，
+ * 轴上就什么都不剩了。
+ */
 export const CHART_LAYERS = {
+  grid: 'chart:grid',
   marks: 'chart:marks',
   labels: 'chart:labels',
   guides: 'chart:guides',
@@ -117,6 +129,13 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   window?: ChartWindowOptions | null;
   /** 节点池容量等预算；数字留到按场景标定，这里只留机制 */
   performance?: {maxParked?: number};
+  /**
+   * 坐标轴 / 网格 / 图例。每次 `render()` 按当时的标度重算，节点按 id 复用。
+   *
+   * 全部显式尺寸，不做文本测量：轴带 `size`、刻度线 `tickLength`、标签 `label.offset`、
+   * 图例 `itemWidth × itemHeight` 都由调用方给。同一份输入产出的坐标永远相同。
+   */
+  guides?: readonly GuideSpec[];
 }
 
 /**
@@ -133,14 +152,19 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
 export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   name = 'chart';
 
-  // 三层分开的目的不只是 z 序：每层的脏标记独立，改标签颜色时 marks 层不会重绘
+  // 四层分开的目的不只是 z 序：每层的脏标记独立，改标签颜色时 marks 层不会重绘
   layers = [
+    {name: CHART_LAYERS.grid, zIndex: 0},
     {name: CHART_LAYERS.marks, zIndex: 1},
     {name: CHART_LAYERS.labels, zIndex: 2},
     {name: CHART_LAYERS.guides, zIndex: 3},
   ];
 
   #marksLayer: Layer | null = null;
+  #guideLayers: Partial<Record<GuideLayerName, Layer | null>> = {};
+  /** guide 节点按 id 复用：中途插一条 guide 不会让后面全部重建 */
+  #guideNodes = new Map<string, {node: Node; layer: Layer; kind: GuideGeometry['kind']}>();
+  #guides: readonly GuideSpec[] = [];
   #registry = new Map<string, AnyMarkDefinition<T>>();
   /**
    * 组合里的子层。每个子层有自己的 join、节点表与池。
@@ -185,6 +209,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (options.window !== undefined) this.#window = options.window;
     if (options.series) this.#seriesChannel = options.series;
     this.#maxParked = options.performance?.maxParked;
+    if (options.guides) this.#guides = options.guides;
     this.#mergeChannels();
     // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
     const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
@@ -196,6 +221,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   install(app: App) {
     this.#marksLayer = app.getLayer(CHART_LAYERS.marks) ?? null;
+    this.#guideLayers = {
+      grid: app.getLayer(CHART_LAYERS.grid) ?? null,
+      labels: app.getLayer(CHART_LAYERS.labels) ?? null,
+      guides: app.getLayer(CHART_LAYERS.guides) ?? null,
+    };
     for (const name of Object.values(CHART_LAYERS)) {
       const layer = app.getLayer(name);
       if (!layer) continue;
@@ -204,6 +234,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       layer.independentTransform = true;
       // 只有 marks 接受指针，标签层与坐标轴层不参与命中
       if (name !== CHART_LAYERS.marks) layer.setPointerEvents(false);
+      // 文本没有包围盒（`TextShape` 默认不测量），逐节点比一遍视口只是白算：
+      // 而且标签数量由 `maxLabels` 定死，这层本来就不可能放“大量”节点
+      if (name === CHART_LAYERS.labels) layer.culling = false;
     }
     this.render();
   }
@@ -426,7 +459,94 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       else this.#renderRows(layer, child, def as MarkDefinition<T>, ctx, visible);
     }
 
+    // guides 依赖标度与 plot：marks 算完再来一遍，刻度位置和柱子必然是同一套映射
+    this.#renderGuides();
+
     return this;
+  }
+
+  /**
+   * 换一套 guide。需要再调一次 `render()` 才会画出来。
+   *
+   * guide 节点按 id 复用：只改 `label.rotate` 时，那条轴的花线、刻度线、每个标签
+   * 都还是原来那些节点，没有重建。
+   */
+  setGuides(guides: readonly GuideSpec[]) {
+    this.#guides = guides;
+    return this;
+  }
+
+  /** 当前挂着的 guide 节点：id → 节点，用于观察与命中反查 */
+  get guideNodes(): ReadonlyMap<string, Node> {
+    const out = new Map<string, Node>();
+    for (const [id, entry] of this.#guideNodes) out.set(id, entry.node);
+    return out;
+  }
+
+  /** 按当前标度重算 guides；节点按 id 复用，消失的才销毁 */
+  #renderGuides() {
+    const coord = this.#coord;
+    if (!coord) return;
+
+    const wanted = this.#guides.length === 0 ? [] : buildGuides(this.#guides, {coord, plot: coord.plot, scales: this.#resolve().scales, dpr: defaultDpr()});
+    const seen = new Set<string>();
+
+    for (const spec of wanted) {
+      const layer = this.#guideLayers[spec.layer];
+      if (!layer) continue;
+      seen.add(spec.id);
+
+      const existing = this.#guideNodes.get(spec.id);
+      if (existing && existing.layer === layer && existing.kind === spec.geometry.kind) {
+        this.#applyGuide(existing.node, spec);
+        continue;
+      }
+      if (existing) this.#dropGuide(spec.id);
+
+      const node = Node.create(spec.geometry.kind, spec.attrs);
+      node.setName(spec.id);
+      layer.add(node);
+      this.#guideNodes.set(spec.id, {node, layer, kind: spec.geometry.kind});
+      this.#applyGuide(node, spec);
+    }
+
+    for (const id of [...this.#guideNodes.keys()]) if (!seen.has(id)) this.#dropGuide(id);
+  }
+
+  /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
+  #applyGuide(node: Node, spec: GuideNodeSpec) {
+    node.attrs.from(spec.attrs);
+    const g = spec.geometry;
+
+    if (g.kind === 'rect') {
+      (node.shape as RectShape).from(g.x, g.y, g.width, g.height);
+    } else if (g.kind === 'line') {
+      (node.shape as LineShape).from(g.x1, g.y1, g.x2, g.y2);
+    } else if (g.kind === 'path') {
+      (node.shape as PathShape).from(g.path);
+    } else {
+      const rotate = g.rotate ?? 0;
+      // 要旋转就把文字放到局部原点、用节点矩阵平移+旋转；否则直接用形状坐标
+      if (rotate === 0) {
+        (node.shape as TextShape).from(g.text, g.x, g.y);
+        node.translate(0, 0);
+        node.rotate(0);
+      } else {
+        (node.shape as TextShape).from(g.text, 0, 0);
+        node.translate(g.x, g.y);
+        node.rotate((rotate * Math.PI) / 180);
+      }
+    }
+    // `RectShape.from` 不标脏，几何变了必须自己刷一次
+    node.setDirty(true);
+  }
+
+  #dropGuide(id: string) {
+    const entry = this.#guideNodes.get(id);
+    if (!entry) return;
+    if (entry.node.parent === entry.layer) entry.layer.remove(entry.node);
+    entry.node.dispose();
+    this.#guideNodes.delete(id);
   }
 
   /** 逐行 mark：一行一个节点 */

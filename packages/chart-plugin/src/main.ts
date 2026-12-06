@@ -7,6 +7,24 @@ export {cartesian, polar, polarRadiusRange} from './coord';
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
 export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
+export {axisSize, buildAxis, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideTicks, inferTickCount} from './guide';
+export type {
+  AxisGuideOptions,
+  AxisLabelOptions,
+  AxisLineOptions,
+  AxisTickLineOptions,
+  AxisTitleOptions,
+  GridGuideOptions,
+  GuideContext,
+  GuideGeometry,
+  GuideLayerName,
+  GuideNodeSpec,
+  GuideSpec,
+  GuideTick,
+  LegendGuideOptions,
+  LegendItem,
+  TickOptions,
+} from './guide';
 export {boxStats, groupBox, quantileSorted} from './stat';
 export type {BoxDatum, BoxSummary, GroupBoxOptions, GroupBoxResult, OutlierDatum} from './stat';
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';

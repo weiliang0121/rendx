@@ -1,0 +1,101 @@
+import type {Coord, PlotRect, Scale} from '../types';
+
+/**
+ * guide 节点落在哪一层。
+ *
+ * 三层的分法不是随手定的：网格必须在 marks **之下**（否则横线压在柱子上），
+ * 文字必须能画在 plot 之外（刻度标签、轴标题、图例都在 plot 外面），
+ * 所以它们不可能和 marks 共用一层被同一个裁剪框裁掉。
+ */
+export type GuideLayerName = 'grid' | 'labels' | 'guides';
+
+export interface GuideRectGeometry {
+  readonly kind: 'rect';
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface GuideLineGeometry {
+  readonly kind: 'line';
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+export interface GuideTextGeometry {
+  readonly kind: 'text';
+  readonly text: string;
+  /** 锚点位置（屏幕坐标）。`rotate` 不为 0 时以它为中心旋转 */
+  readonly x: number;
+  readonly y: number;
+  /** 旋转角，单位是度；正数顺时针 */
+  readonly rotate?: number;
+}
+
+export interface GuidePathGeometry {
+  readonly kind: 'path';
+  /** SVG path 的 `d`；两个后端都按路径画 */
+  readonly path: string;
+}
+
+export type GuideGeometry = GuideRectGeometry | GuideLineGeometry | GuideTextGeometry | GuidePathGeometry;
+
+/**
+ * guide 的产出：一个节点该怎么画。
+ *
+ * guide 只描述节点，不持有节点、也不碰场景——建节点、复用、销毁由 chart 插件统一做。
+ * 这样 guide 全部是纯函数：同一份标度、同一个 plot、同一组选项，产出的坐标永远相同，
+ * 可以在 CI 里逐值断言，不需要跑浏览器、也不依赖字体。
+ */
+export interface GuideNodeSpec {
+  /** 图内唯一；重复 render 时靠它复用节点，不靠数组下标 */
+  readonly id: string;
+  readonly layer: GuideLayerName;
+  readonly attrs: Record<string, unknown>;
+  readonly geometry: GuideGeometry;
+}
+
+/** guide 求值拿到的上下文：标度、坐标系、plot 矩形 */
+export interface GuideContext {
+  readonly coord: Coord;
+  readonly plot: PlotRect;
+  readonly scales: Readonly<Record<string, Scale>>;
+  /** 设备像素比，只参与「标签上限」的推算，不影响任何坐标 */
+  readonly dpr?: number;
+}
+
+/**
+ * 刻度。
+ *
+ * `position` 是 **plot 内**的偏移（x 轴是横向、y 轴是纵向），不是屏幕坐标：
+ * 加 plot 原点、换算成屏幕这件事归 coord 管，guide 不重复一遍。
+ */
+export interface GuideTick {
+  readonly value: unknown;
+  readonly position: number;
+  readonly label: string;
+}
+
+/**
+ * 刻度生成的选项。全部显式：没有一项来自文本测量。
+ *
+ * 不给 `count` / `interval` / `values` 时按轴长推一个默认数量（`inferTickCount`），
+ * 再被 `maxLabels` 截住——所以标签数量永远是输入的函数，与字体、语言、数据量无关。
+ */
+export interface TickOptions {
+  /** 目标刻度数（连续 / 时间标度）；类别标度不看它 */
+  readonly count?: number;
+  /** 显式步长：数值轴是数值、时间轴是毫秒；给了就不问标度要 ticks */
+  readonly interval?: number;
+  /** 标签上限；缺省取 min(像素槽位, ⌊轴长 / minGap⌋) */
+  readonly maxLabels?: number;
+  /** 相邻标签的最小间距（CSS px），只用于推 `maxLabels`，默认 24 */
+  readonly minGap?: number;
+  /** 值 → 文本；缺省数字去掉多余的 0、字符串原样 */
+  readonly format?: (value: unknown, index: number) => string;
+  /** 直接给定刻度值，绕过标度自己生成的列表 */
+  readonly values?: readonly unknown[];
+}

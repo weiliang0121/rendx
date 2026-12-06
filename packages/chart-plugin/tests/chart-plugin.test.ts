@@ -90,21 +90,28 @@ function rectAt(layer: Layer, index: number) {
 }
 
 describe('chart-plugin / P0 骨架', () => {
-  it('注册 marks / labels / guides 三层，且与 scene 矩阵解耦', () => {
+  it('注册 grid / marks / labels / guides 四层，且与 scene 矩阵解耦', () => {
     const {app} = setup();
 
-    expect(app.getLayer(CHART_LAYERS.marks)?.layerIndex).toBe(1);
-    expect(app.getLayer(CHART_LAYERS.labels)?.layerIndex).toBe(2);
-    expect(app.getLayer(CHART_LAYERS.guides)?.layerIndex).toBe(3);
+    // default 层占着 0，所以 chart 的四个声明从 1 起；相对顺序才是语义
+    expect(app.getLayer(CHART_LAYERS.grid)?.layerIndex).toBe(1);
+    expect(app.getLayer(CHART_LAYERS.marks)?.layerIndex).toBe(2);
+    expect(app.getLayer(CHART_LAYERS.labels)?.layerIndex).toBe(3);
+    expect(app.getLayer(CHART_LAYERS.guides)?.layerIndex).toBe(4);
 
-    // 缩放走 scale.domain，不走场景矩阵：三层都不吃 scene 变换
+    // 缩放走 scale.domain，不走场景矩阵：四层都不吃 scene 变换
+    expect(app.getLayer(CHART_LAYERS.grid)?.independentTransform).toBe(true);
     expect(app.getLayer(CHART_LAYERS.marks)?.independentTransform).toBe(true);
     expect(app.getLayer(CHART_LAYERS.labels)?.independentTransform).toBe(true);
+    expect(app.getLayer(CHART_LAYERS.guides)?.independentTransform).toBe(true);
 
     // 只有 marks 接受指针，标签与坐标轴不参与命中
     expect(app.getLayer(CHART_LAYERS.marks)?.pointerEvents).toBe(true);
     expect(app.getLayer(CHART_LAYERS.labels)?.pointerEvents).toBe(false);
     expect(app.getLayer(CHART_LAYERS.guides)?.pointerEvents).toBe(false);
+
+    // 文本层关掉逐节点视口裁剪：TextShape 默认不测量，没有包围盒可裁
+    expect(app.getLayer(CHART_LAYERS.labels)?.culling).toBe(false);
   });
 
   it('三行数据 → 三个 rect，几何由 scale + coord 推出', () => {

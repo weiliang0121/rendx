@@ -3,6 +3,7 @@ import barCode from './charts/bar.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
 import boxCode from './charts/box.js?raw';
 import composeCode from './charts/compose.js?raw';
+import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
 
@@ -105,6 +106,19 @@ export const chartExamples: readonly Example[] = [
       '一个节点一条 path 是有代价的：整箱只有一种 fill 和一种 stroke，中位线没法单独加粗。要那样就再叠一个子层。',
     ],
     code: boxCode,
+  },
+  {
+    id: 'guides',
+    title: '坐标轴与网格',
+    subtitle: 'Guides',
+    group: '组合与统计',
+    summary: 'axis / grid / legend 三个 guide：全部显式尺寸，标签位置由锚点决定，没有一项来自文本测量。',
+    notes: [
+      '网格画在单独一层、位于 marks 之下：横线压在柱子上会把柱子切成条纹，这个只能靠分层解，调 z 序参数不行。',
+      '轴的口径全是给定的：轴带 size、刻度线 tickLength、标签 label.offset。所以换字体、换语言、在 CI 里跑 headless，刻度坐标完全一样。',
+      '标签数量由像素定而不是数据量定：maxLabels 缺省取 min(像素槽位, ⌊轴长 / minGap⌋)，2000 个类别也只画固定数量的标签。',
+    ],
+    code: guidesCode,
   },
 ];
 
