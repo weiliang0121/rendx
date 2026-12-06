@@ -92,6 +92,13 @@ class ZoomPlugin implements Plugin {
   dispose() {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
+    // 手势状态属于指针流：监听器拆掉之后不会再有 pointerup 来收尾。
+    // 不在这里归位，isPanning() 会永远停在 true，光标也停在 grabbing。
+    const container = this.#app?.container;
+    if (container) container.style.cursor = '';
+    this.#spaceDown = false;
+    this.#isPanning = false;
+    this.#middleButtonPanning = false;
     this.#app = null;
   }
 
@@ -119,6 +126,8 @@ class ZoomPlugin implements Plugin {
    */
   setZoom(zoom: number, cx?: number, cy?: number) {
     if (!this.#app) return;
+    // NaN 会穿过 Math.min/max 原样写进 scene.scale，之后整张画布的矩阵都是 NaN。
+    if (!Number.isFinite(zoom)) return;
     const {minZoom, maxZoom} = this.#opts;
     zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
     const oldZoom = this.#zoom;
@@ -237,7 +246,9 @@ class ZoomPlugin implements Plugin {
 
     if (contentW <= 0 || contentH <= 0 || viewW <= 0 || viewH <= 0) return;
 
-    const zoom = Math.min(viewW / contentW, viewH / contentH, 1);
+    // 与 setZoom 共用同一把尺子：fitView 也不能越过配置的上下限。
+    // 上限 1 仍然保留——内容比视口小时不放大，免得模糊。
+    const zoom = Math.max(this.#opts.minZoom, Math.min(this.#opts.maxZoom, Math.min(viewW / contentW, viewH / contentH, 1)));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     const targetTx = rect.width / 2 - centerX * zoom;

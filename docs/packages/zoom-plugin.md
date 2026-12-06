@@ -88,6 +88,9 @@ interface ZoomChangeEvent {
 | `reset()`           | 重置缩放和平移到初始状态                        |
 | `fitView(padding?)` | 适应视口（居中显示，自动缩放，默认 padding=40） |
 | `isPanning()`       | 是否正在平移操作中                              |
+| `dispose()`         | 拆掉全部监听，并把平移状态与光标归位            |
+
+所有入口（含 `fitView`）都受 `minZoom` / `maxZoom` 约束；`fitView` 在内容比视口小时最多回到 1 倍，不放大。`setZoom` 收到 `NaN` / `Infinity` 会直接返回，不会把 `NaN` 写进场景矩阵。
 
 ## 焦点缩放（Focal Zoom）
 
