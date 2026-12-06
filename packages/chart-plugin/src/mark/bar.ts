@@ -1,0 +1,76 @@
+import {Node} from 'rendx-engine';
+
+import {baselineOf, project, toScreen} from './base';
+
+import type {MarkDefinition} from '../types';
+import type {RectShape} from 'rendx-engine';
+
+export interface BarMarkOptions {
+  /**
+   * 柱宽相对带宽的比例，默认 1。
+   *
+   * 间隙要在**标度**上留（`bandScale({paddingInner})`），不要在 mark 上缩：
+   * 标度负责“一根柱子占多宽”，mark 只决定“在那一格里画多满”。两处都缩会让间隙翻倍。
+   */
+  readonly width?: number;
+  /** 数值轴，默认 `'y'`（竖向柱）。横向条形图用 `'x'`。 */
+  readonly valueAxis?: 'x' | 'y';
+  /** 基线通道名，默认数值轴自己；行上带 `<通道>0` 时优先用行上的值（堆叠图） */
+  readonly baselineChannel?: string;
+  readonly fill?: string;
+  readonly stroke?: string;
+  readonly lineWidth?: number;
+}
+
+/**
+ * 柱形 mark。
+ *
+ * 几何只有三件事：类别轴上取中心、数值轴上取两端（值、基线）、宽度取带宽。
+ * 基线不是写死的 0——堆叠图里中段柱子的底是前一段的顶，所以它来自
+ * `baselineOf`（行上的 `<通道>0` → 通道配置的 `baseline` → 0）。
+ */
+export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptions = {}): MarkDefinition<T> {
+  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = '#5b8ff9', stroke = 'none', lineWidth} = options;
+  const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
+
+  return {
+    type: 'bar',
+    create() {
+      return Node.create('rect', {fill, stroke, lineWidth});
+    },
+    update(node, row, ctx) {
+      const catScale = ctx.scales[categoryAxis];
+      const valueScale = ctx.scales[valueAxis];
+      const band = catScale?.bandwidth?.() ?? 0;
+      const thickness = band * widthFactor;
+
+      const center = project(catScale, row.values[categoryAxis]);
+      const value = project(valueScale, row.values[valueAxis]);
+      const base = project(valueScale, baselineOf(ctx, baselineChannel ?? valueAxis, row.values));
+
+      if (center === undefined || value === undefined || base === undefined) {
+        // 缺值不画：留在零上会冒充真实数据，而节点的身份还要保留（下次数据回来仍是同一个）
+        node.setVisible(false);
+        return;
+      }
+
+      const near = valueAxis === 'y' ? [center - thickness / 2, Math.min(value, base)] : [Math.min(value, base), center - thickness / 2];
+      const far = valueAxis === 'y' ? [center + thickness / 2, Math.max(value, base)] : [Math.max(value, base), center + thickness / 2];
+
+      const a = toScreen(ctx, near[0], near[1]);
+      const b = toScreen(ctx, far[0], far[1]);
+      if (!a || !b) {
+        node.setVisible(false);
+        return;
+      }
+
+      if (!node.visible) node.setVisible(true);
+      (node.shape as RectShape).from(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      // 几何变了要自己标脏：layer 的渲染队列按 dirty 重建
+      node.setDirty(true);
+    },
+  };
+}
+
+/** 默认柱形 mark：竖向、满带宽、基线取通道配置 */
+export const barMark: MarkDefinition = createBarMark();

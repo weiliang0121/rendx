@@ -1,0 +1,49 @@
+import {Node} from 'rendx-engine';
+
+import {areaSegments} from './base';
+
+import type {SeriesMarkDefinition} from '../types';
+import type {AreaShape} from 'rendx-engine';
+
+export interface AreaMarkOptions {
+  readonly curve?: string;
+  readonly fill?: string;
+  readonly stroke?: string;
+  readonly lineWidth?: number;
+  /** 下边界取哪个通道的基线，默认 `'y'` */
+  readonly baselineChannel?: string;
+}
+
+/**
+ * 面积 mark。
+ *
+ * 与折线同属系列 mark，区别是它有上下两条边界：上边界是数值，下边界是基线。
+ * 两侧在缺值处必须一起断开，否则多边形会从缺值处折回去，多出一块三角形。
+ */
+export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOptions = {}): SeriesMarkDefinition<T> {
+  const {curve = 'linear', fill = '#5b8ff9', stroke = 'none', lineWidth, baselineChannel = 'y'} = options;
+
+  return {
+    type: 'area',
+    series: true,
+    traits: {pickable: false},
+    create() {
+      return Node.create('area', {fill, stroke, lineWidth});
+    },
+    update(node, rows, ctx) {
+      const shape = node.shape as AreaShape;
+      const {upper, lower} = areaSegments(rows, ctx, 'y', baselineChannel);
+      if (upper.length === 0) {
+        node.setVisible(false);
+        return;
+      }
+      if (!node.visible) node.setVisible(true);
+      shape.options(curve);
+      shape.from(upper, lower);
+      node.setDirty(true);
+    },
+  };
+}
+
+/** 默认面积 mark */
+export const areaMark: SeriesMarkDefinition = createAreaMark();

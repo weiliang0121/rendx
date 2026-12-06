@@ -284,3 +284,69 @@ test('join compare（窗口内：图表真正的热路径）', async ({bench}) =
 
   if (!Number.isFinite(sink)) throw new Error('sink 异常');
 });
+
+// ── P3：mark 几何与节点池 ──
+
+test('首帧与增量（节点池的直接证据）', async ({bench}) => {
+  // 首帧：从空到 10k 柱，全部 enter（create + update），不含任何销毁
+  await bench('首帧 10k 柱（全 enter）', () => {
+    const {app, chart, layer} = setup(10000);
+    sink += layer.getQueue().length;
+    chart.dispose();
+    app.dispose();
+  }).run();
+
+  // 增量：100 → 110 只有 10 个新节点，已存在的 100 个复用
+  const {app, chart, rows} = setup(100);
+  const more = rows.concat(makeRows(10));
+  await bench('增量 100 → 110（10 个新节点）', () => {
+    chart.setData(more).render();
+    chart.setData(rows).render();
+  }).run();
+  app.dispose();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
+
+interface PointRow {
+  t: number;
+  v: number;
+  s: string;
+}
+
+function seriesSetup(points: number, seriesCount: number) {
+  const rows: PointRow[] = [];
+  for (let s = 0; s < seriesCount; s += 1) {
+    for (let i = 0; i < points; i += 1) rows.push({t: i, v: (i * 7919) % 100, s: `s${s}`});
+  }
+  const app = new App({width: 960, height: 480});
+  const chart = chartPlugin<PointRow>({
+    data: rows,
+    key: row => `${row.s}-${row.t}`,
+    channels: {
+      x: {field: 't', scale: () => linearScale({domain: [0, Math.max(1, points - 1)], range: [0, PLOT.width]})},
+      y: {field: 'v', scale: () => linearScale({domain: [0, 100], range: [PLOT.height, 0]})},
+      series: {field: 's'},
+    },
+    coord: cartesian(PLOT),
+    markType: 'line',
+  });
+  app.use(chart);
+  return {app, chart};
+}
+
+test('系列 mark（折线）：几何随点数线性增长', async ({bench}) => {
+  const one = seriesSetup(10000, 1);
+  await bench('1 个系列 × 10k 点，重算几何', () => {
+    one.chart.render();
+  }).run();
+  one.app.dispose();
+
+  const many = seriesSetup(1000, 10);
+  await bench('10 个系列 × 1k 点，重算几何', () => {
+    many.chart.render();
+  }).run();
+  many.app.dispose();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});

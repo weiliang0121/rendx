@@ -143,6 +143,7 @@ interface Coord {
 ```ts
 interface MarkDefinition<T> {
   readonly type: string;
+  readonly traits?: {pickable?: boolean};
   create(): Node;
   update(node: Node, row: MarkRow<T>, ctx: MarkContext): void;
   destroy?(node: Node): void;
@@ -150,6 +151,23 @@ interface MarkDefinition<T> {
 ```
 
 只有三个动作：建节点、写属性、销毁。`update` 每次都拿到完整上下文，所以 mark 不持有状态、也不需要知道自己是 enter 还是 update。
+
+柱、点这类 mark 一行一个节点；折线和面积不行——一条线的身份是「这条线」，不是线上的点。所以还有第二种：
+
+```ts
+interface SeriesMarkDefinition<T> {
+  readonly type: string;
+  readonly series: true;
+  create(): Node;
+  update(node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext): void;
+}
+```
+
+插件把可见行按 `series` 通道（默认名就叫 `series`，可在构造选项里改）分组，组内按 x 升序，一个组一个节点。没有这个通道时整张图算一个系列。
+
+**`traits.pickable`** 只声明一件事：画出来的东西是否与包围盒相符。矩形与圆点相符；细线的包围盒铺满整个 plot，若参与命中，鼠标落在空白处也会选中它。所以 `line` / `area` 默认 `pickable: false`，创建节点时直接 `setPointerEvents(false)`。
+
+**基线来自通道，不是写死的 0。** `ChannelSpec.baseline` 同时管两件事：域必须包含它（柱状图从 0 起，否则 0 落在域外），以及柱底/面积底画在哪。逐行覆盖走 `<通道>0`（例如堆叠图声明一个 `y0` 通道），`baselineOf` 的优先级是「行上的 `y0` → 通道的 `baseline` → 0」。
 
 ## join：三种之外还要两种
 
@@ -213,19 +231,29 @@ d3 的 data join 是三态（enter / update / exit）。图表有了窗口之后
 
 ## 现在的状态
 
-P2 已落地：channel（取值 / 推域 / 缓存）、join 六态与节点池、窗口化，均零运行时依赖。测试 149 条（P1 结束时 94），全套 49 文件 1149 条。
+P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除。测试 164 条（P2 结束时 149）。
 
-| 已实现                                                                                             | 未实现                    |
-| -------------------------------------------------------------------------------------------------- | ------------------------- |
-| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口）                                       | 轴、图例、tooltip、brush  |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 折线 / 面积 / 散点的 mark |
-| `cartesian` / `polar` + `polarRadiusRange`                                                         | enter / exit 过渡动画     |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | 矩形网格布局（facet）     |
-| `barMark`（柱底固定 `y = 0`）                                                                      | plot 裁剪                 |
+| 已实现                                                                                             | 未实现                             |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `ChartPlugin`（三层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | 轴、图例、tooltip、brush           |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | enter / exit 过渡动画              |
+| `cartesian` / `polar` + `polarRadiusRange`                                                         | 矩形网格布局（facet）              |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | plot 裁剪                          |
+| `bar` / `point` / `line` / `area` 四种 mark                                                        | 同屏混用多种 mark、symbol 尺寸编码 |
 
-实测（M3 Max / Node 22，`pnpm bench`）：域聚合 10 万行 1.4ms（连续）/ 5.0ms（类别），排序索引 0.8ms；join compare 10 万个 key 9.2ms，而窗口内 200 个 key 只要 7.6µs——所以图表实际运行时的成本在窗口上，不在全量上。全量 10 万那 9.2ms 已经超出计划里写的 5ms，但它只在「不开窗口 + 改数据」时出现，而同一条路径上逐行更新节点的开销本来就比它高一个量级。
+实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 
-柱子的 baseline 目前写死 0，属于骨架期的简化；真实实现要从 mark 的 `encoding` 里取基线通道。
+| 场景                                  | 耗时    | 说明                                      |
+| ------------------------------------- | ------- | ----------------------------------------- |
+| 首帧 10k 柱（全 enter）               | 75–89ms | 计划里写的 60ms **没有达到**，见下        |
+| 全量重算 10k 行几何（节点复用）       | 4.4ms   | 441ns/行，仍在 16ms 帧预算内              |
+| 全量重建 10k 行（全 exit + 全 enter） | 85ms    | 批量摘除前是 138ms                        |
+| 增量 100 → 110（10 个新节点）         | 0.074ms | 节点池的直接证据                          |
+| 折线几何：1 系列 × 10k 点             | 3.1ms   | 10 系列 × 1k 点同样是 3.0ms（随点数线性） |
+
+首帧那 60ms 差在哪里：`Node.create` 本身占 4.6µs/节点（10k = 46ms）、`layer.add` 再占 2.6µs，图表的几何只占 4.4ms。也就是说这是引擎的节点成本，不是图表层的。这组数字跑在 happy-dom 上，包含它的 `EventTarget` 开销，真实浏览器里应当更低——但我没有在真浏览器里测过，所以不能当作达标承诺。要真降下来得从引擎侧入手（更轻的节点创建，或分帧创建），不属于 P3。
+
+一个因此被修掉的真问题：`Graphics.remove` 用 `indexOf` 找位置，逐个删是 O(n²)——数据从一万行掉到几十行时，这一项会盖过全部几何计算（实测 10k 全清 54ms）。现在超过 32 个节点就改走一次 `removeChildren()`、把留下的重新挂回去，仍是 O(n)，但常数小两个数量级；层上有来路不明的节点时退回逐个删，不动别人的东西。
 
 ## 两处刻意与 d3 不同
 

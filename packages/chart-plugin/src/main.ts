@@ -1,5 +1,6 @@
 export {ChartPlugin, chartPlugin, CHART_LAYERS} from './plugin';
-export {barMark} from './mark';
+export {areaMark, barMark, builtinMarks, createAreaMark, createBarMark, createLineMark, createPointMark, lineMark, pointMark} from './mark';
+export {areaSegments, baselineOf, pointSegments, project, toScreen} from './mark';
 
 export {bandScale, continuousScale, identityScale, linearScale, logScale, niceLinear, ordinalScale, pointScale, powScale, sequentialScale, sqrtScale, timeScale} from './scale';
 export {cartesian, polar, polarRadiusRange} from './coord';
@@ -16,4 +17,6 @@ export type {PolarCoordOptions} from './coord';
 export type {NumberFormatOptions} from './format';
 export type {TimeInterval, TimeUnit} from './time';
 export type {DeclaredTextSize, TextSize} from './text';
+export type {AreaMarkOptions, BarMarkOptions, LineMarkOptions, PointMarkOptions} from './mark';
+export type {AnyMarkDefinition, MarkTraits, SeriesMarkDefinition} from './types';
 export type {Channel, Coord, Key, MarkContext, MarkDefinition, MarkRow, OrdinalScale, PlotRect, Scale, SequentialScale} from './types';

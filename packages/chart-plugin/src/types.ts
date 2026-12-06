@@ -94,6 +94,13 @@ export interface ChannelSpec<T = Record<string, unknown>> {
   /** 域类型；不给时先看已有标度，再看数据里是否全是有限数字 */
   readonly type?: 'continuous' | 'ordinal';
   readonly scale?: Scale | ScaleFactory;
+  /**
+   * 连续通道的基线。
+   *
+   * 两件事都靠它：域必须包含它（柱状图从 0 起，否则 0 落在域外），以及柱底/面积底画在哪。
+   * 写死 0 是错的——堆叠图中段柱子的底是前一段的顶，不是零。
+   */
+  readonly baseline?: number;
 }
 
 /** 值域 → 屏幕：把 scale 的输出平移到 plot 矩形里。 */
@@ -121,17 +128,50 @@ export interface MarkContext {
   readonly coord: Coord;
   readonly scales: Readonly<Record<string, Scale>>;
   readonly encoding: Readonly<Record<string, string>>;
+  /** 通道 → 基线值（来自 `ChannelSpec.baseline`）；mark 用它算柱底、面积底 */
+  readonly baselines: Readonly<Record<string, number>>;
 }
 
 /**
- * 一种 mark 的几何实现。
+ * mark 的交互能力。
+ *
+ * 只需要声明一件事：画出来的东西是否与包围盒相符。矩形、圆点相符（包围盒就是图形本身）；
+ * 折线与面积不符——一条细线有一个铺满 plot 的包围盒，若参与命中，鼠标落在空白处也会选中它。
+ */
+export interface MarkTraits {
+  /** 是否参与指针命中，默认 `true` */
+  readonly pickable?: boolean;
+}
+
+/**
+ * 逐行 mark：一行数据一个节点。
  *
  * 只有三个动作：建节点、写属性、销毁。数据从哪来、什么时候该重算，由 chart 决定；
  * `update` 每次都会带完整上下文，因此 mark 不持有状态，也不需要知道自己是 enter 还是 update。
  */
 export interface MarkDefinition<T = Record<string, unknown>> {
   readonly type: string;
+  /** 缺省即逐行 mark；`series: true` 的走系列语义 */
+  readonly series?: false;
+  readonly traits?: MarkTraits;
   create(): Node;
   update(node: Node, row: MarkRow<T>, ctx: MarkContext): void;
   destroy?(node: Node): void;
 }
+
+/**
+ * 系列 mark：一个系列一个节点，一次拿到整组行。
+ *
+ * 折线和面积不可能逐行建节点——一条线的身份是“这条线”，不是“线上的点”。
+ * 所以它们拿到的是一整组已按 x 排好序的行，由它自己拼成路径；空数组表示这组没有可画的点。
+ */
+export interface SeriesMarkDefinition<T = Record<string, unknown>> {
+  readonly type: string;
+  readonly series: true;
+  readonly traits?: MarkTraits;
+  create(): Node;
+  update(node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext): void;
+  destroy?(node: Node): void;
+}
+
+export type AnyMarkDefinition<T = Record<string, unknown>> = MarkDefinition<T> | SeriesMarkDefinition<T>;

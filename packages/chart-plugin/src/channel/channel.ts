@@ -91,6 +91,12 @@ export function channelDomain<T>(channel: ChannelSpec<T>, data: readonly T[]): C
     count += 1;
   }
   if (count === 0) return undefined;
+  // 基线也算进域：柱状图的 0 必须落在域内，否则柱底会跑到 plot 外
+  const baseline = channel.baseline;
+  if (baseline !== undefined && Number.isFinite(baseline)) {
+    if (baseline < min) min = baseline;
+    if (baseline > max) max = baseline;
+  }
   return {type: 'continuous', min, max, count};
 }
 
