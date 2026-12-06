@@ -84,6 +84,7 @@ const chartGroup = {
   items: [
     {text: '架构与接口', link: '/chart/architecture'},
     {text: '插件边界矩阵', link: '/chart/boundaries'},
+    {text: '色卡与配色', link: '/chart/palette'},
   ],
 };
 

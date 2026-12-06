@@ -20,6 +20,7 @@
     "bench:build": "turbo run build && vitest bench --config vitest.bench.config.ts",
     "bench:browser": "vite build --config bench/browser/vite.config.ts",
     "bench:browser:dev": "vite --config bench/browser/vite.config.ts",
+    "palette:cards": "turbo run build && node scripts/palette-cards.mjs",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "turbo run build && changeset publish",

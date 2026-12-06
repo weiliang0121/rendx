@@ -6,8 +6,12 @@
  * summary 给介绍，code 给代码与渲染，notes 给说明。
  */
 
-/** 节名：顶栏的两个入口，也是 layout 里相对路径的分支依据 */
-export type SectionKey = 'basic' | 'chart';
+/**
+ * 节名：顶栏的三个入口，也是 layout 里相对路径的依据。
+ *
+ * `palette` 不按「一条一页」走：色卡要摆在一起才比得出来，所以它只有目录页、没有 example.html。
+ */
+export type SectionKey = 'basic' | 'chart' | 'palette';
 
 /** 示例的元信息——目录页与用例页的标题段只需要这些，不含源码 */
 export interface ExampleMeta {

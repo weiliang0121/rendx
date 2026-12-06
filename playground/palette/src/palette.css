@@ -1,0 +1,219 @@
+/*
+ * 色卡页专用的样式：只有色条和它底下的值。
+ *
+ * 一句主张：**色卡上不写字**。色块里塞不进 12 个十六进制，塞进去也只能写一半；
+ * 所以每一条色块只负责颜色本身（title 里有名字），值统一排在色条下面一行等宽字。
+ * 这样深浅、顺序、间隔都是一眼能比的，值想抄的时候再看。
+ */
+
+.pal-beta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  vertical-align: middle;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.pal-usage {
+  padding: 14px 16px;
+  margin: 0 0 32px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--fg-muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.pal-usage b {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.pal-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+}
+
+.group-note {
+  max-width: 760px;
+  margin: -4px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--fg-muted);
+}
+
+.pal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.pal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pal-name {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.pal-id {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-muted);
+}
+
+/* 色条：相邻色块不留缝，圆角只在外侧。1px 内阴影当作分隔线，
+ * 免得浅色档（#fafafa 挨着 #f5f5f5）之间看不到边界 */
+.pal-strip {
+  display: flex;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  /* 浅色主题下 #fcfcfc 与卡片底几乎同色：内环给一道极淡的界线，不然色条没边 */
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 4%);
+}
+
+.pal-swatch {
+  flex: 1;
+  padding: 0;
+  cursor: copy;
+  background-clip: padding-box;
+  border: 0;
+  border-right: 1px solid rgb(0 0 0 / 8%);
+  transition: transform var(--ease);
+}
+
+.pal-swatch:last-child {
+  border-right: 0;
+}
+
+.pal-swatch:hover {
+  transform: scaleY(1.08);
+}
+
+/* 取样演示：同一条色卡按索引取 5 档，比上面那条矮一半 */
+.pal-sampled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pal-sampled .pal-strip {
+  height: 20px;
+}
+
+.pal-sampled-label {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-muted);
+}
+
+.pal-hex {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--fg-muted);
+  word-break: break-word;
+}
+
+.pal-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-muted);
+}
+
+.pal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  margin-top: auto;
+  font-size: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.pal-meta {
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+}
+
+.pal-src {
+  margin-left: auto;
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+
+.pal-src:hover {
+  color: var(--fg);
+}
+
+/* 非 URL 的出处（比如「用户提供的截图」）：不装成链接，点不动 */
+span.pal-src {
+  cursor: default;
+}
+
+.pal-copy {
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--fg);
+  cursor: pointer;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.pal-copy:hover {
+  background: var(--soft);
+}
+
+/* 复制反馈：跟着鼠标不好写，就固定在底部中间，两行以内的信息足够 */
+.pal-toast {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  z-index: 50;
+  padding: 7px 14px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--primary-fg);
+  pointer-events: none;
+  background: var(--primary);
+  border-radius: 999px;
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  transition:
+    opacity var(--ease),
+    transform var(--ease);
+}
+
+.pal-toast[data-on] {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}

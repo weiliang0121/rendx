@@ -11,6 +11,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
 | 图表示例 | `/playground/chart/`            | 目录页：26 张图表           |
+| 色卡     | `/playground/palette/`          | 目录页：20 张色卡           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
 每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
@@ -231,6 +232,16 @@ Playground 的界面不是自己一套配色：中性色逐条拄 docs 站点（
 | [折线数据过渡 Series](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=line-flow)  | 四幕：换值 → 多一个月 → 少两个月 → 换回来。线按点插值，点跟着走，新点落在目标值上。               |
 | [悬停提示 Tooltip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=tooltip)       | 指针停在哪一列就报那一列的两个指标：命中靠 invert 反推，不要求压住柱子；准线吸在命中行上。        |
 | [刷选 Brush](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=brush)               | 拖出一段区间：框钳在 plot 内，松手时按数据算出选中了哪些行，并给出反解出来的数值区间。            |
+
+## 色卡
+
+[色卡页](https://weiliang0121.github.io/rendx/playground/palette/) 不按「一条一页」走——色卡要摆在一起才比得出来。
+
+两组：d3 的定性色（Category 10 / Observable 10 / Tableau 10 / Set 1-3 / Paired / Accent / Dark 2 / Pastel 1-2，外加 ColorBrewer 的 Greys），以及 Radix / Tailwind / IBM Carbon 三套设计系统的黑白灰阶，再加一张从深色仪表盘截图上逐点取色得到的五档。
+
+色值全部抄自各家公开源码，出处写在每张卡右下角；页面不生成、不插值、也不调色。点色块复制单个值，点「复制数组」复制整条。为什么要抄而不是生成、以及深色界面为什么五档就够，写在 [色卡与配色](/chart/palette)。
+
+图片版在同一份文档里：`docs/public/palette/` 下三张 PNG 由 `node scripts/palette-cards.mjs` 生成，数据读的是已构建的插件，所以图和页面的值不会漂开。
 
 ## 加一条示例
 

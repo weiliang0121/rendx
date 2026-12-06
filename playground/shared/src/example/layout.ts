@@ -12,31 +12,22 @@ import type {SectionKey} from './types';
  * 之前用例页左侧那条列表已经去掉：它和目录页是两张同义的导航，还占掉 216px 的画布宽度。
  */
 interface SectionNav {
+  key: SectionKey;
   name: string;
-  href: string;
+  /** 目录相对 playground/ 的路径 */
+  dir: string;
 }
 
-const NAV: Record<SectionKey, SectionNav> = {
-  basic: {name: '基础示例', href: './'},
-  chart: {name: '图表示例', href: './'},
-};
+const NAV: readonly SectionNav[] = [
+  {key: 'basic', name: '基础示例', dir: 'basic'},
+  {key: 'chart', name: '图表示例', dir: 'chart'},
+  {key: 'palette', name: '色卡', dir: 'palette'},
+];
 
 function navOf(section: SectionKey): {links: {key: SectionKey; href: string}[]; editor: string} {
-  if (section === 'basic') {
-    return {
-      links: [
-        {key: 'basic', href: './'},
-        {key: 'chart', href: '../chart/'},
-      ],
-      editor: './editor.html',
-    };
-  }
   return {
-    links: [
-      {key: 'basic', href: '../basic/'},
-      {key: 'chart', href: './'},
-    ],
-    editor: '../basic/editor.html',
+    links: NAV.map(item => ({key: item.key, href: item.key === section ? './' : `../${item.dir}/`})),
+    editor: section === 'basic' ? './editor.html' : '../basic/editor.html',
   };
 }
 
@@ -45,7 +36,8 @@ function topbarHtml(section: SectionKey): string {
   const items = links
     .map(link => {
       const current = link.key === section ? ' aria-current="page"' : '';
-      return `<a href="${link.href}"${current}>${NAV[link.key].name}</a>`;
+      const name = NAV.find(item => item.key === link.key)!.name;
+      return `<a href="${link.href}"${current}>${name}</a>`;
     })
     .join('\n        ');
   return `

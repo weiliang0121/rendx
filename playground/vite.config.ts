@@ -22,6 +22,8 @@ export default defineConfig({
         editor: path.resolve(root, 'basic/editor.html'),
         chart: path.resolve(root, 'chart/index.html'),
         chartExample: path.resolve(root, 'chart/example.html'),
+        // 色卡只有目录页：它要比着看，不按「一条一页」
+        palette: path.resolve(root, 'palette/index.html'),
       },
     },
   },
