@@ -10,6 +10,7 @@ import errorbarCode from './charts/errorbar.js?raw';
 import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
+import lineFlowCode from './charts/line-flow.js?raw';
 import pointCode from './charts/point.js?raw';
 import pieCode from './charts/pie.js?raw';
 import radarCode from './charts/radar.js?raw';
@@ -239,6 +240,21 @@ export const chartExamples: readonly Example[] = [
       '要彻底不重排还有一条路：域自己给定（标度传实例），长度变化就退回成纯粹的「行增删」。',
     ],
     code: reflowCode,
+  },
+  {
+    id: 'line-flow',
+    title: '折线数据过渡',
+    subtitle: 'Series Transition',
+    group: '过渡与动画',
+    summary: '四幕：换值 → 多一个月 → 少两个月 → 换回来。线按点插值、点跟着一起走，新点落在目标值上。',
+    notes: [
+      '线是系列 mark（整条一个节点），点是逐行 mark（一个点一个节点）：两种 mark 吃的是同一条 update 过渡，所以线和点不会各动各的。',
+      '系列按**行 key** 逐点插值：同一个月份从旧值走到新值，每帧重算整条路径——中间帧是「真实中间值连成的线」，不是两条路径的加权平均。',
+      '新来的点直接画目标值：它没有上一次的值，借邻居的值等于画一个这行从来没出现过的数。走了的点当场离开路径，行集合不插中间态。',
+      '标度一变（这里是月份从 8 个变成 9 个）系列也跟着重排：路径本来就是标度现算的，喂混合标度就是逐帧重算，不用另写一套动画。',
+      '行身份要稳定：key 用月份而不是下标——按下标给的话，开头插一行会让每个下标「换人」，那是下标身份的自然后果。',
+    ],
+    code: lineFlowCode,
   },
   {
     id: 'pie',

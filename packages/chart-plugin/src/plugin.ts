@@ -203,6 +203,13 @@ interface MarkCell<T> {
   readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
   /** 每个 key 上一次真正画出去的值：数据变了，过渡从这里出发 */
   readonly values: Map<Key, Record<string, unknown>>;
+  /**
+   * 每个**系列**里逐行上一次真正画出去的值（行 key → 值）。
+   *
+   * 系列 mark 一个系列一个节点，`values` 那套「节点 ↔ key」的记录对不上：
+   * 一条线上有几十个点，起点得按点记。所以多一层 map，外层是系列 key。
+   */
+  readonly seriesValues: Map<Key, Map<Key, Record<string, unknown>>>;
   /** 上一次 render 用的标度：重排插值从这里出发 */
   lastScales: Record<string, Scale> | null;
   /** 这一轮的重排过渡；`null` 表示几何不用插（标度没变，或没开时长，或写了 `freeze`） */
@@ -292,6 +299,10 @@ export interface ChartTransitionOptions {
   /**
    * 数据变化。插的是**值**不是几何：每帧仍走 mark 的 `update`，
    * 所以柱子长多高依旧由「数据 + 标度 + 坐标」算出，过渡不需要知道任何 mark 的内部结构。
+   *
+   * 系列 mark（`line` / `area`）走同一条：一个节点装一整组行，所以按**行 key** 逐点插值。
+   * 新来的点直接画目标值（它没有过去，借邻居的值等于画一个这行从没有过的数），
+   * 走了的点当场离开路径——行集合本身不插，这一帧画的就是新集合。
    */
   readonly update?: ChartUpdateStep;
   /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
@@ -358,6 +369,36 @@ interface UpdateTween<T> {
    * 标度与 plot 分开记：域变了是标度动，面板数变了是格 rect 动，可以只动一个。
    */
   readonly layout: {readonly from: Readonly<Record<string, Scale>>; readonly to: Readonly<Record<string, Scale>>; readonly fromPlot: PlotRect | null; readonly toPlot: PlotRect | null} | null;
+  /** 首帧用帧时间戳确定；-1 表示还没开始 */
+  start: number;
+  readonly duration: number;
+  readonly ease: (t: number) => number;
+}
+
+/**
+ * 系列 mark 的数据过渡：一个系列一条记录，里面按**行**插。
+ *
+ * 行 mark 的过渡一条记录对应一个节点、一个 key；系列只有一个节点却有一整组行，
+ * 所以起点、终点都是「行 key → 值」的表。每帧重算出来的 rows 仍按原顺序交给 mark，
+ * 几何照样是 mark 自己算的——插的还是值，不是那条 `d` 字符串。
+ */
+interface SeriesUpdateTween<T> {
+  readonly child: MarkCell<T>;
+  /** 系列 key（分组字段的取值） */
+  readonly key: Key;
+  readonly node: Node;
+  readonly def: SeriesMarkDefinition<T>;
+  readonly ctx: MarkContext;
+  /** 这一帧要画的行，顺序与渲染时一致（x 升序 / 类别轴原序） */
+  readonly rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[];
+  /** 有「上一次值」的行：只装**变了的**数值通道，其余取目标值 */
+  readonly from: ReadonlyMap<Key, Record<string, unknown>>;
+  /** 目标值：每行一份，过渡期间不动 */
+  readonly to: ReadonlyMap<Key, Record<string, unknown>>;
+  /** 某个行变过的通道名并集：逐帧只比这几个 */
+  readonly fields: readonly string[];
+  /** 重排插值，与行 mark 同一个含义：标度 / 格 rect 变了就一起插 */
+  readonly layout: UpdateTween<T>['layout'];
   /** 首帧用帧时间戳确定；-1 表示还没开始 */
   start: number;
   readonly duration: number;
@@ -594,6 +635,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #fades = new Map<Node, Fade<T>>();
   /** 数据过渡。按节点索引：同一个 key 在两张子层里可以重名，节点不会 */
   #updateTweens = new Map<Node, UpdateTween<T>>();
+  /** 系列 mark 的数据过渡：一个系列一条，按行插值 */
+  #seriesTweens = new Map<Node, SeriesUpdateTween<T>>();
 
   // ── 派生状态：全部按版本号失效，避免每帧重算 ──
   #merged: Record<string, ChannelSpec<T>> = {};
@@ -1957,8 +2000,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (child.seriesDef !== def) this.#clearSeriesOf(child);
     child.seriesDef = def;
     child.kind = 'series';
-    // 系列 mark 不参与重排插值（路径是 d 字符串），但离场策略同样看「这一帧标度变没变」
+    // 系列也吃重排：路径本来就是标度现算的，喂混合标度就是逐帧重算，不需要另一套动画
     const signature = this.#noteScales(child, ctx.scales);
+    const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
 
     const groups = this.#groupRows(child, visible);
     this.#resurrect(child, [...groups.keys()]);
@@ -1966,6 +2010,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     this.#exit(child, 'series', join.remove, 'remove', def);
     this.#exit(child, 'series', join.park, 'park', def);
+    // 这一帧还在的系列才有「上一次的值」：整条走了的丢掉，回来时从目标值开始
+    const live = new Set(join.keys);
+    this.#dropSeriesUpdatesOf(child, key => !live.has(key));
 
     let at = this.#insertPoint(layer, order);
     const stagger = this.#stagger();
@@ -1973,6 +2020,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     for (const key of join.keys) {
       let node = child.series.nodes.get(key);
+      let created = false;
       if (!node) {
         node = def.create();
         node.setName(`series-${child.id}-${String(key)}`);
@@ -1981,9 +2029,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         this.#rank.set(node, order);
         this.#startFade(child, key, node, 'series', 'enter', entered * stagger);
         entered += 1;
+        created = true;
       }
       if (!node.parent) layer.add(node, at++);
-      def.update(node, groups.get(key) as MarkRow<T>[], ctx);
+      const next = this.#startSeriesUpdate(child, key, node, groups.get(key) as MarkRow<T>[], ctx, def, created, plotMoved);
+      def.update(node, next.rows, next.ctx);
       this.#attachClip(node, child.decl.spec.clip);
     }
     child.lastScales = ctx.scales;
@@ -2055,6 +2105,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const node = table.get(key);
       if (!node) continue;
       leaving.push({key, node});
+      // 系列整条走：逐点值与还在跑的过渡一起丢掉，回来时从目标值开始
+      if (side === 'series') {
+        child.seriesValues.delete(key);
+        this.#seriesTweens.delete(node);
+      }
       // remove 侧先离开节点表：这批数据已经没了。join 的 `has` 看的是数据，不受影响
       if (mode === 'remove') table.delete(key);
     }
@@ -2180,9 +2235,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#now = time;
     const fading = this.#stepFades(time);
     const updating = this.#stepUpdates(time);
+    const series = this.#stepSeriesUpdates(time);
     const reflowing = this.#stepLayout(time);
     const guideFading = this.#stepGuideFades(time);
-    return fading || updating || reflowing || guideFading;
+    return fading || updating || series || reflowing || guideFading;
   };
 
   /**
@@ -2438,6 +2494,150 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /**
+   * 丢掉某些系列的逐点值与过渡：整条线走了、或换了一整套行，旧值没有意义。
+   *
+   * 只按系列 key 判断（外层）。行级别的增删不需要在这里处理：新来的行本来就没有
+   * 「上一次值」，走了的行不在这一帧的行集合里。
+   */
+  #dropSeriesUpdatesOf(child: MarkCell<T>, stale: (key: Key) => boolean = () => true) {
+    for (const [node, tween] of [...this.#seriesTweens]) {
+      if (tween.child !== child || !stale(tween.key)) continue;
+      this.#seriesTweens.delete(node);
+    }
+    for (const key of [...child.seriesValues.keys()]) if (stale(key)) child.seriesValues.delete(key);
+  }
+
+  /**
+   * 系列 mark 的一轮数据过渡：按**行 key** 逐点取起点，落一份记录。
+   *
+   * 三条口径：
+   * - 同一个行 key 两边都有，就按通道插值——插的是值，mark 每帧照旧重算路径；
+   * - 新出现的行没有上一次值，**直接画目标值**，不借邻居的值（那会是一个这行从来没有过的数）；
+   * - 走了的行不在这一帧的行集合里，路径当场变短——和整条线走了是同一个道理。
+   *
+   * 行集合本身**不插**：这一帧画的就是新集合，长度不保留中间态（那是数据的形状，不是映射）。
+   */
+  #startSeriesUpdate(child: MarkCell<T>, key: Key, node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext, def: SeriesMarkDefinition<T>, fresh: boolean, plotMoved: boolean): {rows: readonly MarkRow<T>[]; ctx: MarkContext} {
+    const to = new Map<Key, Record<string, unknown>>();
+    for (const row of rows) to.set(row.key, row.values);
+    const prev = child.seriesValues.get(key);
+    // 每帧往这份里写「现在画到哪」，`to` 保持不动：它是目标，不能被插值改写
+    const current = new Map(to);
+    child.seriesValues.set(key, current);
+    // 上一轮还没走完：从「现在画出来的」重新出发
+    this.#seriesTweens.delete(node);
+
+    const step = this.#transition?.update;
+    const duration = step?.duration ?? 0;
+    // 新节点没有「上一次」：记住这次的值，出现这件事交给 enter 淡入
+    if (fresh || duration <= 0) return {rows, ctx};
+
+    const layout = this.#layoutOf(child, plotMoved);
+    const from = new Map<Key, Record<string, unknown>>();
+    const fields = new Set<string>();
+    for (const [rowKey, target] of to) {
+      const before = prev?.get(rowKey);
+      if (!before) continue;
+      const pick: Record<string, unknown> = {};
+      let touched = false;
+      for (const name of Object.keys(target)) {
+        const a = before[name];
+        const b = target[name];
+        // 只插两边都是有限数值、且确实变了的通道：类别没有中间态
+        if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) {
+          pick[name] = a;
+          fields.add(name);
+          touched = true;
+        }
+      }
+      if (touched) from.set(rowKey, pick);
+    }
+    if (from.size === 0 && !layout) return {rows, ctx};
+
+    const frame = rows.map(row => ({key: row.key, datum: row.datum, index: row.index}));
+    this.#seriesTweens.set(node, {
+      child,
+      key,
+      node,
+      def,
+      ctx,
+      rows: frame,
+      from,
+      to,
+      fields: [...fields],
+      layout,
+      start: -1,
+      duration,
+      ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
+    });
+    // 起步帧是上一帧的画面：有 from 的行用旧值，标度也退到旧的那份
+    return {
+      rows: this.#blendSeriesRows(frame, from, to, [...fields], 0),
+      ctx: layout ? this.#lerpContext(ctx, layout, 0) : ctx,
+    };
+  }
+
+  /**
+   * 按进度把每一行的值算出来。
+   *
+   * 没在 `from` 里的行（新来的）直接用目标值：它没有过去，插不了。
+   */
+  #blendSeriesRows(
+    rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[],
+    from: ReadonlyMap<Key, Record<string, unknown>>,
+    to: ReadonlyMap<Key, Record<string, unknown>>,
+    fields: readonly string[],
+    eased: number,
+  ): MarkRow<T>[] {
+    const out: MarkRow<T>[] = [];
+    for (const row of rows) {
+      const target = to.get(row.key) as Record<string, unknown>;
+      const before = from.get(row.key);
+      if (!before) {
+        out.push({key: row.key, datum: row.datum, index: row.index, values: target});
+        continue;
+      }
+      const values: Record<string, unknown> = {...target};
+      for (const name of fields) {
+        const a = before[name];
+        if (typeof a !== 'number') continue;
+        const b = target[name] as number;
+        values[name] = a + (b - a) * eased;
+      }
+      out.push({key: row.key, datum: row.datum, index: row.index, values});
+    }
+    return out;
+  }
+
+  /**
+   * 推进系列 mark 的数据过渡。
+   *
+   * 每帧把每个点的值插到当前进度，再把整组行交给 mark——折线 / 面积自己按标度重算路径，
+   * 所以中间帧画的是「真实中间值连成的线」，不是两条路径的加权平均。
+   */
+  #stepSeriesUpdates(time: number): boolean {
+    if (this.#seriesTweens.size === 0) return false;
+
+    for (const [node, tween] of [...this.#seriesTweens]) {
+      // 这一帧里被重新渲染顶掉过的记录不再推进
+      if (this.#seriesTweens.get(node) !== tween) continue;
+      if (tween.start < 0) tween.start = time;
+      const raw = tween.duration > 0 ? (time - tween.start) / tween.duration : 1;
+      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
+      const eased = tween.ease(t);
+      const ctx = tween.layout ? this.#lerpContext(tween.ctx, tween.layout, eased) : tween.ctx;
+      const rows = this.#blendSeriesRows(tween.rows, tween.from, tween.to, tween.fields, eased);
+      tween.def.update(node, rows, ctx);
+      // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
+      const live = tween.child.seriesValues.get(tween.key);
+      if (live) for (const row of rows) live.set(row.key, row.values);
+      if (t >= 1) this.#seriesTweens.delete(node);
+    }
+
+    return this.#seriesTweens.size > 0;
+  }
+
+  /**
    * 请引擎画一帧。未挂载的 App 没有帧循环，交给调用方 `advance`。
    *
    * 不只是有过渡时才请：几何改完画布得跟着变。否则调用方只写了
@@ -2526,6 +2726,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /** 清掉某个子层系列 mark 的节点（含池） */
   #clearSeriesOf(child: MarkCell<T>) {
     this.#dropFadesOf(child, 'series');
+    this.#dropSeriesUpdatesOf(child);
     if (child.series.nodes.size === 0) {
       child.series.join.reset();
       child.seriesDef = null;
@@ -2567,6 +2768,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
       exiting: new Map(),
       values: new Map(),
+      seriesValues: new Map(),
       lastScales: null,
       layout: null,
       lastSignature: '',
@@ -2620,6 +2822,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#lastPlots = null;
     this.#fades.clear();
     this.#updateTweens.clear();
+    this.#seriesTweens.clear();
     this.#guideFades.clear();
     this.#graphLayout = null;
     this.#lastGraphScales = null;

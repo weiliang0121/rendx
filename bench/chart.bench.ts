@@ -71,6 +71,11 @@ const mockCtx = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
 
+// 画折线要 Path2D：真推进一帧（app.advance）会走一遍 build → fill/stroke，happy-dom 没有这个类
+if (typeof globalThis.Path2D === 'undefined') {
+  vi.stubGlobal('Path2D', class Path2DStub {});
+}
+
 /**
  * 防止 V8 把整段计算判成死代码：所有基准的返回值都累加到这里。
  * 没有它的话，“构造一个标度”“生成一次刻度”这类只分配不返回的结果会被优化掉，
@@ -335,6 +340,37 @@ function seriesSetup(points: number, seriesCount: number) {
   app.use(chart);
   return {app, chart};
 }
+
+test('系列 mark 的数据过渡：每帧重建整条路径', async ({bench}) => {
+  // 过渡中的一个点要重算整组行：行表按 key 查起点、每行一份插值后的 values。
+  // 这里把时长拉到很长，量的是「中间帧」这一条路径，不是收尾。
+  const points = 10000;
+  const base: PointRow[] = Array.from({length: points}, (_, i) => ({t: i, v: (i * 7919) % 100, s: 's0'}));
+  const next: PointRow[] = Array.from({length: points}, (_, i) => ({t: i, v: 100 - ((i * 7919) % 100), s: 's0'}));
+  const app = new App({width: 960, height: 480});
+  const chart = chartPlugin<PointRow>({
+    data: base,
+    key: row => `${row.s}-${row.t}`,
+    channels: {
+      x: {field: 't', scale: () => linearScale({domain: [0, points - 1], range: [0, PLOT.width]})},
+      y: {field: 'v', scale: () => linearScale({domain: [0, 100], range: [PLOT.height, 0]})},
+      series: {field: 's'},
+    },
+    coord: cartesian(PLOT),
+    markType: 'line',
+    transition: {update: {duration: 1e9, easing: 'linear'}},
+  });
+  app.use(chart);
+  chart.setData(next).render();
+  let t = 0;
+  await bench('1 系列 × 10k 点，过渡中间帧', () => {
+    t += 1;
+    app.advance(t);
+  }).run();
+  app.dispose();
+
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
 
 test('系列 mark（折线）：几何随点数线性增长', async ({bench}) => {
   const one = seriesSetup(10000, 1);
