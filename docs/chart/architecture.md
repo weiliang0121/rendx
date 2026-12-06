@@ -14,7 +14,7 @@
 
 - **domain**。同一张图里柱子和折线共用一根 y 轴，`domain` 必须是所有 mark 的并集。各自持有就会出现两条量程。
 - **plot 矩形**。坐标系只有一份，所有 mark 的几何都从它推。
-- **图层组**。`grid / marks / labels / guides` 四层要跨 mark 共享，标签层的绘制顺序不能由某个 mark 决定。
+- **图层组**。`grid / marks / labels / guides / overlay` 五层要跨 mark 共享，标签层的绘制顺序不能由某个 mark 决定。
 
 这三样一旦跨插件传递，就退化成隐式契约。rendx 已经有前例：`getPlugin('graph')` 那种运行时探测，改个插件名就静默失效。所以落点是：**一个 chart 插件持有数据和坐标，mark 只是注册进它的几何实现**。
 
@@ -418,6 +418,85 @@ playground 的 reflow 示例只演示最终方案：4 根 ⇄ 8 根来回，域�
 这一页同时是「三种做法」那次取舍的结论：并排对比是选型手段，选完就该只剩一种——不然每个新读者
 都要先花时间搞清「哪一块是推荐值」。
 
+## 交互：逻辑命中是唯一一种命中
+
+tooltip 与刷选共用一件事：**从像素反推数据**，而不是问“指针压在哪块墨上”。
+
+节点命中在这里不好用：折线与面积是 `pickable: false`（细线的包围盒铺满 plot、面积则把整块 plot 算成自己），
+而柱状图想要的手感恰好相反——整列都能点，包括柱与柱之间的空白。所以命中换个出发点：
+
+```text
+pointer(px, py) → coord.invert → plot 局部像素 → 标度 invert → 这一列是哪一行
+```
+
+三条口径定下来：“点得中”与“画得出”是两件事：
+
+- **类别轴**（band / point）：`invert` 按“离哪个类别中心最近”归属，整列都算命中。容差就是带宽——
+  不需要另一个参数。步骤再小也不影响命中：`invert` 是除法，不是几何判定，所以 0.06 设备像素的间距依然能点中（
+  这正是像素可表达性那张表里 `expressible` 与 `visible` 要分开报的原因）。
+- **连续轴**：逐行比像素距离取最近；要“点空了就没提示”就写 `radius`，一个给定的像素常量，
+  不是拿图形尺寸算的。不写就不设上限（折线常用）。
+- **窗口外的行不参与**：候选集是 `#visibleOf(cell, visibleKeys)`，与画出来的那批逐行一致。
+  于是“看不見的行点不到”，不需要另写一条过滤。
+
+命中结果带着三样东西：`key` 与完整 `datum`；`values`（**每个子层**里这一行的通道值，柱 + 线的组合图
+因此一次拿到两列数）；`snap`（命中行在屏幕上的位置，驱动轴吸附、另一轴取指针）。
+
+### tooltip：尺寸给定量，准线吸在命中的那一行
+
+```js
+tooltip: {
+  width: 104, lineHeight: 16, padding: 8, offset: [14, 14], fontSize: 11,
+  format: hit => [`${hit.key}`, `销售额 ${...}`, `占比 ${...}`],
+  crosshair: {stroke: '#98a2b3'},
+  hit: {radius: 16},   // 可选：碰哪一行（轴、距离上限、用哪个子层）
+}
+```
+
+宽度 / 行高 / 内边距 / 偏移全是像素常量，文本一行也不量：文本比盒子长就溢出，
+与坐标轴标签、facet 标题同一条口径。文本基线按“行顶 + 字号”算，**不用 `dominant-baseline`**：
+canvas 有这张映射表，SVG 没有，同一份代码在两种后端上就会错半个行高。
+盒子默认摆在指针右下方，右边或下边放不下就翻边，最后再钳进 plot，所以贴着画布边悬停也不会跑到轴带上去。
+
+准线画在 **`snap`** 上而不是指针位置：它回答“吸附到了哪一列”。这一条比看起来重要——整列都算命中，
+不给视觉反馈的话，用户无法知道自己其实还没到下一列。
+
+内容默认由 `defaultTooltipLines` 生成（标题是驱动轴上的值，之后一行一个子层，用子层 id 当标签），
+要写中文名就自己传 `format`：框架不猜字段含义。
+
+### 刷选：选中的是行，不是图形
+
+```js
+brush: {axes: 'x', threshold: 4, fill: '...', onSelect: selection => ...}
+```
+
+松手时按“每行的位置是否落在框里”筛，所以：折线（只有一个节点）能选出一串点，被上层盖住的行也算得进来，
+缺值的行永远选不中（它本来就没画）。结果里 `keys` 是主输出；`x` / `y` 是附带的反解区间，
+**类别轴上恒为 `null`**——两个 key 之间没有“区间”。
+
+三条边界：
+
+- 拖得比 `threshold` 还短当点击，不算刷选，上一次的选择保持不动（否则拖动画布会一直清空选区）。
+- 刷选占用 `pointer-exclusive` 通道（优先级 25，drag 是 10）：同一个 App 里装了拖拽插件，也不会两边一起动。
+  拿不到锁就不画，不会悄悄改成拖拽。
+- 拖拽过程中不调 `onSelect`，只在松手时调一次；框留在画布上直到 `clearBrush()`。
+
+### 坐标从哪来（一个容易重复怀疑的问题）
+
+`pointerdown / pointermove` 用 `event.offsetX / offsetY`，它就是 **renderer 本地 CSS 像素**：
+引擎拿 `clientX − 事件层画布的 getBoundingClientRect().left` 算出来，与事件目标无关；
+图表所有层的画布尺寸与位置相同，所以它就是 plot 那一套坐标。`worldX / worldY` 反而不能用：
+那是过了 scene 矩阵的，而图表层是 `independentTransform`。
+
+它成立的前提是 canvas 没有被 CSS 缩放（client px 与 canvas px 不同就会整体偏）；
+playground 里都是自然尺寸摆放。指针离开画布时不会再收到 move，所以额外听了 `pointerleave` 隐藏提示。
+
+### 两个入口共用同一条路径
+
+`hoverAt(px, py)` 与指针事件走同一段代码（事件处理器只负责把 `offsetX / offsetY` 喂进去），
+`hitTest(px, py)` 则只是查询。所以用例可以直接调它们断值，不需要造 DOM 事件；
+反过来，浏览器里发生的也就是测试里那一段。
+
 ## 箱线图：统计归统计，几何归几何
 
 箱线图是“一组观测 → 一个图形”的聚合 mark：不是一行一个箱，而是先分组、再算五数。
@@ -522,14 +601,15 @@ y 轴左边是 `-1`（向左），换到 `top` / `right` 时各自取反。默�
 
 ## 四层
 
-插件声明四个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
+插件声明五个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
 
-| 层             | zIndex | pointerEvents | 逐节点裁剪 | 内容                       |
-| -------------- | ------ | ------------- | ---------- | -------------------------- |
-| `chart:grid`   | 0      | 关            | 开         | 网格线                     |
-| `chart:marks`  | 1      | 开            | 开         | 柱子、折线、点、箱         |
-| `chart:labels` | 2      | 关            | **关**     | 刻度文字、轴标题、图例文字 |
-| `chart:guides` | 3      | 关            | 开         | 轴线、刻度线、图例色块     |
+| 层              | zIndex | pointerEvents | 逐节点裁剪 | 内容                             |
+| --------------- | ------ | ------------- | ---------- | -------------------------------- |
+| `chart:grid`    | 0      | 关            | 开         | 网格线                           |
+| `chart:marks`   | 1      | 开            | 开         | 柱子、折线、点、箱               |
+| `chart:labels`  | 2      | 关            | **关**     | 刻度文字、轴标题、图例文字       |
+| `chart:guides`  | 3      | 关            | 开         | 轴线、刻度线、图例色块           |
+| `chart:overlay` | 4      | 关            | **关**     | tooltip 盒子 / 十字准线 / 刷选框 |
 
 **网格必须在 marks 之下**：横线压在柱子上会把柱子切成条纹。这是分层问题，调 z 序参数解决不了。
 
@@ -542,10 +622,11 @@ marks 节点上（逐节点 `attrs.clip`），一旦挪到层上，轴上的文�
 三个共同约束：
 
 - 都低于 selection 的 `zIndex: 10`，选中框永远压在图上。
-- 四层都设 `independentTransform = true`，`scene` 的缩放平移对图表无效（同一个 App 里装了 zoom 插件也一样）。
+- 五层都设 `independentTransform = true`，`scene` 的缩放平移对图表无效（同一个 App 里装了 zoom 插件也一样）。
 - 只有 marks 层接受指针。`setPointerEvents(false)` 会向下传播给子节点，`Node.hit` 首行就返回。
+  **逻辑命中不依赖这一条**：它读的是标度与数据，与哪个节点在指针下面无关。
 
-`default` 层固定占着 0，所以实际 `layerIndex` 从 1 起（grid=1、marks=2、labels=3、guides=4）；相对顺序才是语义，
+`default` 层固定占着 0，所以实际 `layerIndex` 从 1 起（grid=1、marks=2、labels=3、guides=4、overlay=5）；相对顺序才是语义，
 测试断言的就是这组具体值。
 
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
@@ -645,7 +726,7 @@ invert(370.35) → 'k1234'                   仍然精确
 | 位置                 | 放什么                                                                                              | 进版本库 |
 | -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
 | `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
-| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，7 张图                                                         | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，15 张图                                                        | 是       |
 | `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
 | `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
 | `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
@@ -707,25 +788,30 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 `exitOnReflow: 'remove'` 决定重排那一帧要不要淡出。**guide 跟着同一份混合标度走**：
 轴、网格、图例每帧用插值中的标度重算，越出轴长的刻度不画，进出与 mark 用同一份时长。
 再往后是**矩形网格**：`facet` 按字段切格，格数变成「子层 × 面板」的 cell；格 rect 与标度共用一段时长，
-裁剪路径是多矩形。chart-plugin 测试 308 条，全仓 1321 条。
+裁剪路径是多矩形。
+这一批是**交互**：逻辑命中（像素→数据，不看节点）、tooltip（第 5 层 `chart:overlay`、尺寸给定量、准线吸在命中行）、
+刷选（`pointer-exclusive`，选中是「行」不是「图形」）。chart-plugin 测试 335 条，全仓 1348 条。
 
-| 已实现                                                                                               | 未实现                     |
-| ---------------------------------------------------------------------------------------------------- | -------------------------- |
-| `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | tooltip、brush             |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 |                            |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   |                            |
-| `cartesian` / `polar` + `polarRadiusRange`                                                           | tooltip / brush 的逻辑命中 |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | 小提琴图 / 误差棒          |
-| `bar` / `point` / `line` / `area` 四种 mark                                                          |                            |
-| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                            |
-| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                   |                            |
-| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                        |                            |
-| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动    |                            |
-| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                            |
-| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                            |
-| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |
-| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                |                            |
-| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长           |                            |
+| 已实现                                                                                               | 未实现            |
+| ---------------------------------------------------------------------------------------------------- | ----------------- |
+| `ChartPlugin`（五层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | 小提琴图 / 误差棒 |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 |                   |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   |                   |
+| `cartesian` / `polar` + `polarRadiusRange`                                                           |                   |
+| 逻辑命中：`hitTest(px, py)` 用 invert 反推，类别轴整列可点，连续轴可给 `radius`                      |                   |
+| tooltip：`chart:overlay` 一层、盒子尺寸全给定量、准线吸在命中行；`format` 自己给内容                 |                   |
+| 刷选：单轴 / 双轴选区、松手回调 `keys` + 数值区间（类别轴恒 `null`）、占 `pointer-exclusive` 通道    |                   |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     |                   |
+| `bar` / `point` / `line` / `area` 四种 mark                                                          |                   |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                   |
+| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                   |                   |
+| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                        |                   |
+| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动    |                   |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                   |
+| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                   |
+| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                   |
+| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                |                   |
+| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长           |                   |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

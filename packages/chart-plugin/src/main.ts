@@ -4,6 +4,8 @@ export {areaSegments, baselineOf, pointSegments, project, toScreen} from './mark
 
 export {bandScale, continuousScale, identityScale, linearScale, logScale, niceLinear, ordinalScale, pointScale, powScale, scaleResolution, sequentialScale, sqrtScale, timeScale} from './scale';
 export {cartesian, polar, polarRadiusRange} from './coord';
+export {brushBox, brushSelection, containsPoint, defaultTooltipLines, logicalHit, rowPixel, tooltipLayout} from './interaction';
+export type {BrushAxes, BrushBox, BrushOptions, BrushSelection, ChartHit, HitAxis, HitOptions, HitQuery, HitRow, LogicalHit, TooltipLayout, TooltipLine, TooltipOptions} from './interaction';
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
 export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
@@ -31,7 +33,7 @@ export type {BoxDatum, BoxSummary, GroupBoxOptions, GroupBoxResult, OutlierDatum
 export {channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice} from './channel';
 
 export type {JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange} from './channel';
-export type {ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec} from './plugin';
+export type {ChartHitOptions, ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec} from './plugin';
 export type {ChannelDomain, ChannelSpec, ScaleFactory} from './types';
 export type {
   BandScaleOptions,

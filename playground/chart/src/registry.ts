@@ -2,6 +2,7 @@ import areaCode from './charts/area.js?raw';
 import barCode from './charts/bar.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
 import boxCode from './charts/box.js?raw';
+import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
@@ -10,6 +11,7 @@ import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
 import reflowCode from './charts/reflow.js?raw';
+import tooltipCode from './charts/tooltip.js?raw';
 import transitionCode from './charts/transition.js?raw';
 
 import type {Example} from '../../shared/src/example/types';
@@ -206,6 +208,38 @@ export const chartExamples: readonly Example[] = [
       '要彻底不重排还有一条路：域自己给定（标度传实例），长度变化就退回成纯粹的「行增删」。',
     ],
     code: reflowCode,
+  },
+  {
+    id: 'tooltip',
+    title: '悬停提示',
+    subtitle: 'Tooltip',
+    group: '交互',
+    summary: '柱 + 线的组合图：指针停在哪一列就报那一列的两个指标，准线吸附到命中的那一列。',
+    notes: [
+      '命中是**逻辑命中**：像素经 invert 反解成数据，再找最近的一行。所以不用把指针精确压在柱子或线上——折线那种细路径也能命中，被上层盖住的行也一样。',
+      '类别轴整列都算命中（带宽就是容差）；连续轴要给 radius 才有「点空了」这一说，它是像素常量，不是拿图形尺寸算的。',
+      '盒子宽高、行高、内边距、偏移全是给定量；内容由 format 给字符串数组，框架不测量文本、也不猜字段含义。',
+      '准线画在「命中行」的位置而不是指针位置：所以看得出吸附到了哪一列，而不是让提示跟着鼠标飘。',
+      '悬停状态与指针事件走同一条路径（hoverAt），测试直接调它，不需要造 DOM 事件。',
+      '数据换了之后提示会按新值重画：它读的是同一份通道值与标度，不是缓存下来的字符串。',
+    ],
+    code: tooltipCode,
+  },
+  {
+    id: 'brush',
+    title: '刷选',
+    subtitle: 'Brush',
+    group: '交互',
+    summary: '拖出一段区间：框钳在 plot 内，松手时按数据算出选中了哪些行，并给出数值区间。',
+    notes: [
+      '选中是**行**不是图形：折线只有一个节点，靠图形命中根本选不出点来；这里按每行的位置是否落在框里算。',
+      '连续轴上还给反解出来的数值区间 [min, max]；类别轴上恒为 null——两个 key 之间没有「区间」。',
+      '拖得比 threshold（像素常量）还短就当点击，不算刷选，上一次的选择保持不动。',
+      '刷选占用 pointer-exclusive 通道（优先级 25，高于 drag 的 10）：同一个 App 里装了拖拽也不会两边一起动。',
+      '松手才回调一次 onSelect：拖拽过程中每帧都调上位逻辑既没必要，也容易抖。',
+      '框留在画布上直到 clearBrush()：选完之后要不要保留选区、要不要联动别的图，都是调用方的事。',
+    ],
+    code: brushCode,
   },
 ];
 

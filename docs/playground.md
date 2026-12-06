@@ -10,7 +10,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | -------- | ------------------------------- | --------------------------- |
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
-| 图表示例 | `/playground/chart/`            | 目录页：7 张图表            |
+| 图表示例 | `/playground/chart/`            | 目录页：15 张图表           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
 每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
@@ -198,6 +198,8 @@ playground/
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [过渡动画 Transition](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=transition) | 四幕：换值 → 8 根退场 → 8 根进场 → 值换回来。进出淡 opacity，值变化插的是数据（几何仍然算出来）。 |
 | [长度变化 Reflow](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=reflow)         | 4 根 ⇄ 8 根来回：默认的 follow——柱子边变窄边滑到新槽位，轴、网格、标签同步；离场柱淡完才摘。      |
+| [悬停提示 Tooltip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=tooltip)       | 指针停在哪一列就报那一列的两个指标：命中靠 invert 反推，不要求压住柱子；准线吸在命中行上。        |
+| [刷选 Brush](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=brush)               | 拖出一段区间：框钳在 plot 内，松手时按数据算出选中了哪些行，并给出反解出来的数值区间。            |
 
 ## 加一条示例
 
