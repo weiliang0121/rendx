@@ -91,8 +91,14 @@ export interface Channel<T = Record<string, unknown>> {
  */
 export type ChannelDomain = {readonly type: 'continuous'; readonly min: number; readonly max: number; readonly count: number} | {readonly type: 'ordinal'; readonly keys: readonly Key[]};
 
-/** 标度工厂：拿到聚合后的 domain 再造标度。传实例就是固定域，传工厂就是域随数据走。 */
-export type ScaleFactory = (domain: ChannelDomain) => Scale;
+/**
+ * 标度工厂：拿到聚合后的 domain 再造标度。传实例就是固定域，传工厂就是域随数据走。
+ *
+ * 第二个参数是**这一块 plot 的尺寸**：位置标度的 `range` 通常要写成 `[0, plot.width]`，
+ * 而 facet 下每格不一样宽。老写法只收 `domain` 也照样能用——少写一个参数是允许的，
+ * 只是那样把 range 写死了，换格宽时柱子会溢出到格间距里。
+ */
+export type ScaleFactory = (domain: ChannelDomain, plot: PlotRect) => Scale;
 
 /**
  * 通道配置。

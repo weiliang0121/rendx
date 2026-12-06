@@ -5,6 +5,7 @@ import boxCode from './charts/box.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
+import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
@@ -154,6 +155,24 @@ export const chartExamples: readonly Example[] = [
       '路径按节点本地坐标解释（canvas 在 setTransform 之后才 clip，SVG 是 userSpaceOnUse）；内置 mark 都是单位矩阵，所以 plot 矩形可以直接当本地坐标用。',
     ],
     code: clipCode,
+  },
+  {
+    id: 'facet',
+    title: '矩形网格',
+    subtitle: 'Facet',
+    group: '布局与组合',
+    summary: '一张图按地区切成六格：格 rect 与标度走同一段时长，格数变化时格子自己逐帧变形。',
+    notes: [
+      'facet 不是坐标系：多格要各持标点、各持节点表，所以它是布局层的东西，`Coord` 仍然只管一块 plot 怎么映射。',
+      '切成几列是**给定的下标**，行数是 `ceil(面板数 / 列数)`，每格宽高由外层 plot 均分——没有一项来自「画布够放几格」这种量文本的判断。',
+      '每格一份 join 与节点表：同一个 key 在六格里各有自己的节点，所以 key 要带上分组字段（这里是 `地区/季度`），否则两格会抢同一个 key。',
+      '位置标度的工厂拿得到**这一格的 plot**：`range: [0, plot.width]` 于是自动贴合格宽；写死像素就会溢到格间距里。',
+      "默认 `scales: 'shared'`：六个地区共用一把尺子，格与格能比高矮；换成 `'free'` 每格按自己那段数据算域，形状看得清但格间不可比。",
+      "`guides: 'edge'` 只画外圈——y 轴在第一列、x 轴在最后一行，网格仍然每格都有；默认 `'each'` 是每格一套完整的轴。",
+      '格数变化属于**布局**变化：这次连 plot 矩形也一起插值（裁剪路径是多矩形，每帧重建），否则柱子滑动时格子会瞬切。',
+      '标题带高度是给定常量，标题贴在画图区上方 6px 处居中——宽度不量，长标题会溢出这一格，这是「不测量」的已知代价。',
+    ],
+    code: facetCode,
   },
   {
     id: 'transition',

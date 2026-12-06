@@ -136,7 +136,8 @@ interface Coord {
 
 把角度也改成「归一化 0..1」只会多一层换算，角度的自然单位就是弧度。极坐标的圆心取 plot 中心，`0` 指向正右、`π/2` 指向正上。
 
-矩形网格（facet）没有做成 coord：多格布局要各自持有标度与 plot，属于 chart 的布局层，塞进 coord 会让 `Coord` 不得不持有子坐标系。
+矩形网格（facet）没有做成 coord：多格要各自持有 plot、标度与节点表，属于 chart 的布局层，
+塞进 coord 会让 `Coord` 不得不持有子坐标系——它实现在插件的 `facet` 选项里（见「矩形网格」一节）。
 
 ### `MarkDefinition`：一种几何实现
 
@@ -259,6 +260,47 @@ channels: {size: {field: 'pop', scale: d => sqrtScale({domain: [0, domainRange(d
 - **缺值退回恒定半径，不隐藏这个点**。隐藏会让“少了一个点”和“值为空”分不清，而半径是次要编码，
   退回默认值仍然读得出 x / y。
 - 通道值只认有限数值。`Number(null)` 是 0，照那样算会把缺值画成最小的一颗点。
+
+## 矩形网格（facet）：格是布局，不是坐标系
+
+`facet` 把一个字段的每个取值切成一块 plot。`columns`、`gap`、`titleHeight` 全是调用方给的常量，
+行数是 `ceil(面板数 / columns)`，每格宽高由外层 plot 均分——没有一项来自「画布够放几格」这种量文本的判断。
+
+```js
+facet: {field: '地区', columns: 3, gap: {x: 14, y: 18}, titleHeight: 16, scales: 'shared', guides: 'edge'}
+```
+
+**运行态的单位是「子层 × 面板」。** `children` 是声明，运行态是每声明每格一份 cell（join、节点表、
+值缓存、上次标度都随 cell）。两个直接后果：
+
+- 同一个 key 在每格各有一个节点，**key 必须把分组字段带上**（`${row.q}/${row.m}`），否则两格抢同一个 key；
+- 节点名带面板后缀（`bar@华东`），插入位置仍按声明顺序算，所以格数变了也不会打乱「柱在下、线在上」。
+
+**共享的是域，不是标度实例。** `scales: 'shared'`（默认）下每格的域一样，但位置标度的 range 不一样——
+格宽不同。所以 `ScaleFactory` 的第二个参数是**这一格的 plot**：
+
+```js
+x: {field: 'm', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, plot.width]})}
+```
+
+写死 `[0, 100]` 也能跑，但格宽不是 100 时柱子会溢到格间距里被裁掉——这是「range 是给定像素」在
+facet 下的直接后果。`scales: 'free'` 才是每格按自己那段数据算域，那时格与格**不能比大小**。
+
+**guide 按格求值**：节点 id 加面板前缀（`华东/axis-y:line`），面板标题也走同一套（`华东/facet:title`）。
+`guides: 'each'`（默认）每格一套完整的轴；`'edge'` 只画外圈——x 轴在最后一行，y 轴在第一列、
+`side: 'right'` 的在最后一列，网格仍然每格都画。图例是整张图一份，**不带面板前缀**，
+否则某格消失时它会被当成新节点重建。
+
+**格数变化是布局变化，同样要插值。** 面板数或列数一变，格 rect 就变；这一条单独记在
+`LayoutTransition` 上（`fromPlots` / `toPlots`），与标度用同一段时长、同一个进度：
+
+- 每帧 `lerpPlot` 出这一格的 plot，marks 的补间与 guide 的求值都用它；
+- 裁剪路径是**所有格拼成的多矩形**：一条 path、多个子路径、仍然只有一个 `ClipPath` 对象，每帧重建即可，
+  节点不用按格换引用；
+- 判据是 plot 指纹，不是数据长度：格数没变、只是值变大顶开域时，动的是标度那一段。
+
+**两条已知代价**：标题带高度是常量、标题贴在画图区上方 6px 处居中——宽度不量，长标题会溢出这一格；
+缺值的行不进任何一格，给它一个「空面板」等于把「没填」画成一种分类。
 
 ## 过渡：进出淡 opacity，数据变化插值
 
@@ -659,12 +701,13 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 数据变化插的是通道值；标度变了默认走 `reflow: 'follow'`（把映射从旧标度插到新标度），
 `exitOnReflow: 'remove'` 决定重排那一帧要不要淡出。**guide 跟着同一份混合标度走**：
 轴、网格、图例每帧用插值中的标度重算，越出轴长的刻度不画，进出与 mark 用同一份时长。
-chart-plugin 测试 294 条，全仓 1307 条。
+再往后是**矩形网格**：`facet` 按字段切格，格数变成「子层 × 面板」的 cell；格 rect 与标度共用一段时长，
+裁剪路径是多矩形。chart-plugin 测试 308 条，全仓 1321 条。
 
 | 已实现                                                                                               | 未实现                     |
 | ---------------------------------------------------------------------------------------------------- | -------------------------- |
 | `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | tooltip、brush             |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 | 矩形网格布局（facet）      |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 |                            |
 | 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   |                            |
 | `cartesian` / `polar` + `polarRadiusRange`                                                           | tooltip / brush 的逻辑命中 |
 | `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | 小提琴图 / 误差棒          |
@@ -677,6 +720,7 @@ chart-plugin 测试 294 条，全仓 1307 条。
 | 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                            |
 | plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |
 | 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                |                            |
+| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长           |                            |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 
