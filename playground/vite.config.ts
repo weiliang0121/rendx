@@ -28,6 +28,7 @@ export default defineConfig({
       'rendx-grid-plugin': src('grid-plugin'),
       'rendx-minimap-plugin': src('minimap-plugin'),
       'rendx-zoom-plugin': src('zoom-plugin'),
+      'rendx-chart-plugin': src('chart-plugin'),
     },
   },
   build: {
@@ -35,6 +36,7 @@ export default defineConfig({
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
         editor: path.resolve(import.meta.dirname, 'editor.html'),
+        chart: path.resolve(import.meta.dirname, 'chart.html'),
       },
     },
   },

@@ -20,7 +20,8 @@
     "rendx-minimap-plugin": "workspace:^",
     "rendx-zoom-plugin": "workspace:^",
     "rendx-path": "workspace:^",
-    "rendx-curve": "workspace:^"
+    "rendx-curve": "workspace:^",
+    "rendx-chart-plugin": "workspace:^"
   },
   "devDependencies": {
     "monaco-editor": "^0.58.0",

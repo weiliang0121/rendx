@@ -281,6 +281,9 @@ importers:
 
   playground:
     dependencies:
+      rendx-chart-plugin:
+        specifier: workspace:^
+        version: link:../packages/chart-plugin
       rendx-connect-plugin:
         specifier: workspace:^
         version: link:../packages/connect-plugin
