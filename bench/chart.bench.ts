@@ -1,0 +1,219 @@
+/**
+ * 图表层基准：标度、刻度生成、整帧 join。
+ *
+ * 运行 `pnpm bench`。和 scene/render 两个基准不同，这里量的是「数据 → 像素」这一段：
+ * 标度是每行都要过的热路径，join 是每次数据变化都要全量重跑的路径。
+ *
+ * 标度部分直接 import 源码（`../packages/chart-plugin/src`），因为它们是纯函数，
+ * 不需要构建产物；整帧部分与单元测试一致地用 App + 假 Canvas2D 上下文，
+ * 只量 chart 自己的开销，不含光栅化。
+ */
+import {test, vi} from 'vitest';
+
+import {App} from 'rendx-engine';
+
+import {bandScale, cartesian, chartPlugin, linearScale, timeScale} from '../packages/chart-plugin/src/main';
+import {formatNumber} from '../packages/chart-plugin/src/format';
+import {declareTextWidth} from '../packages/chart-plugin/src/text';
+
+import type {Layer} from 'rendx-engine';
+
+// ── happy-dom 没有 Canvas2D，App 建层时会拿上下文，这里给个空实现 ──
+const noop = () => {};
+const mockCtx = {
+  save: noop,
+  restore: noop,
+  scale: noop,
+  translate: noop,
+  rotate: noop,
+  transform: noop,
+  setTransform: noop,
+  clearRect: noop,
+  beginPath: noop,
+  closePath: noop,
+  moveTo: noop,
+  lineTo: noop,
+  rect: noop,
+  fillRect: noop,
+  strokeRect: noop,
+  arc: noop,
+  fill: noop,
+  stroke: noop,
+  clip: noop,
+  fillText: noop,
+  strokeText: noop,
+  measureText: () => ({width: 0}),
+  createLinearGradient: () => ({addColorStop: noop}),
+  createRadialGradient: () => ({addColorStop: noop}),
+  drawImage: noop,
+  canvas: null as unknown as HTMLCanvasElement,
+  globalAlpha: 1,
+  fillStyle: '',
+  strokeStyle: '',
+  lineWidth: 1,
+  lineCap: 'butt',
+  lineJoin: 'miter',
+  miterLimit: 10,
+  lineDashOffset: 0,
+  font: '',
+  textAlign: 'start',
+  textBaseline: 'alphabetic',
+  globalCompositeOperation: 'source-over',
+  shadowColor: '',
+  shadowBlur: 0,
+  shadowOffsetX: 0,
+  shadowOffsetY: 0,
+  setLineDash: noop,
+  getLineDash: () => [],
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
+
+/**
+ * 防止 V8 把整段计算判成死代码：所有基准的返回值都累加到这里。
+ * 没有它的话，“构造一个标度”“生成一次刻度”这类只分配不返回的结果会被优化掉，
+ * 量出来的百万 Hz 是假的。
+ */
+let sink = 0;
+
+/** 1k / 10k 个类别的 domain（真实场景里相当于逐条记录的类目轴） */
+const CATEGORIES_1K = Array.from({length: 1000}, (_, i) => `c${i}`);
+const CATEGORIES_10K = Array.from({length: 10000}, (_, i) => `c${i}`);
+const VALUES_10K = Array.from({length: 10000}, (_, i) => (i * 7919) % 1000);
+const PLOT = {x: 20, y: 10, width: 900, height: 400};
+
+test('标度构造', async ({bench}) => {
+  await bench('band，1k 类别', () => {
+    bandScale({domain: CATEGORIES_1K, range: [0, PLOT.width], paddingInner: 0.2});
+  }).run();
+
+  await bench('band，10k 类别', () => {
+    bandScale({domain: CATEGORIES_10K, range: [0, PLOT.width], paddingInner: 0.2});
+  }).run();
+
+  await bench('linear', () => {
+    const scale = linearScale({domain: [0, 1000], range: [PLOT.height, 0]});
+    sink += scale.map(500);
+  }).run();
+});
+
+test('标度映射（每行一次）', async ({bench}) => {
+  const band = bandScale({domain: CATEGORIES_10K, range: [0, PLOT.width], paddingInner: 0.2});
+  const linear = linearScale({domain: [0, 1000], range: [PLOT.height, 0]});
+
+  await bench('band.map × 10k', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += band.map(CATEGORIES_10K[i]);
+    return sum;
+  }).run();
+
+  await bench('linear.map × 10k', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += linear.map(VALUES_10K[i]);
+    return sum;
+  }).run();
+
+  await bench('linear.invert × 10k', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += Number(linear.invert(i % 400));
+    return sum;
+  }).run();
+});
+
+test('刻度生成（每次数据变化或 resize 一次）', async ({bench}) => {
+  const linear = linearScale({domain: [0, 987654], range: [PLOT.width, 0]});
+  const time = timeScale({domain: [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 31)], range: [0, PLOT.width]});
+
+  await bench('linear.ticks(10)', () => {
+    sink += (linear.ticks?.(10) ?? []).length;
+  }).run();
+
+  await bench('linear.nice(10)', () => {
+    sink += linear.nice?.(10).range[0] ?? 0;
+  }).run();
+
+  await bench('time.ticks(12)', () => {
+    sink += (time.ticks?.(12) ?? []).length;
+  }).run();
+
+  await bench('time.nice(12)', () => {
+    sink += time.nice?.(12).range[0] ?? 0;
+  }).run();
+});
+
+test('标签文本（不做字体测量）', async ({bench}) => {
+  await bench('declareTextWidth × 10k', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += declareTextWidth('2024-01-01 12:00', 12);
+    return sum;
+  }).run();
+
+  await bench('formatNumber × 10k', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += formatNumber(VALUES_10K[i] * 1000, {thousands: true}).length;
+    return sum;
+  }).run();
+});
+
+// ── 整帧：插件层 ──
+
+interface Row {
+  cat: string;
+  value: number;
+}
+
+function makeRows(count: number): Row[] {
+  return Array.from({length: count}, (_, i) => ({cat: `c${i}`, value: (i * 7919) % 1000}));
+}
+
+function setup(count: number) {
+  const rows = makeRows(count);
+  const app = new App({width: 960, height: 480});
+  const chart = chartPlugin<Row>({
+    data: rows,
+    key: datum => datum.cat,
+    encoding: {x: 'cat', y: 'value'},
+    scales: {
+      x: bandScale({domain: rows.map(row => row.cat), range: [0, PLOT.width], paddingInner: 0.2}),
+      y: linearScale({domain: [0, 1000], range: [PLOT.height, 0]}),
+    },
+    coord: cartesian(PLOT),
+  });
+  app.use(chart);
+  const layer = app.getLayer('chart:marks') as Layer;
+  return {app, chart, layer, rows};
+}
+
+test('整帧 join', async ({bench}) => {
+  const {app, chart, layer, rows} = setup(10000);
+
+  await bench('全量重算 10k 行（节点复用，不动数据）', () => {
+    chart.render();
+  }).run();
+
+  await bench('全量重算 10k + 重建渲染队列', () => {
+    chart.render();
+    layer.setDirty(true);
+    sink += layer.getQueue().length;
+  }).run();
+
+  await bench('全量重建 1k 行（exit 全部 + enter 全部）', () => {
+    chart.setData([]).render();
+    chart.setData(rows.slice(0, 1000)).render();
+  }).run();
+
+  await bench('全量重建 10k 行（exit 全部 + enter 全部）', () => {
+    chart.setData([]).render();
+    chart.setData(rows).render();
+  }).run();
+
+  await bench('命中一个柱子（scene.pick）', () => {
+    sink += app.scene.pick([PLOT.x + 100, PLOT.y + 100]) ? 1 : 0;
+  }).run();
+
+  // 跑完后层里应当恰好是 10k 个节点，避免基准测的是空循环
+  chart.setData(rows).render();
+  if (layer.getQueue().length !== 10000) throw new Error(`队列节点数异常: ${layer.getQueue().length}`);
+  if (!Number.isFinite(sink)) throw new Error('sink 异常');
+});
