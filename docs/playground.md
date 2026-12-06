@@ -188,6 +188,7 @@ playground/
 | [组合图 Compose](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=compose)     | 柱读 v 看左轴、线读 rate 看右轴：两个子层各持节点表与 join。            |
 | [箱线图 Box](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=box)             | groupBox 出五数概括，一个节点一条 path 画完箱、须、中位线与异常点。     |
 | [坐标轴与网格 Guides](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=guides) | axis / grid / legend 三个 guide：显式尺寸、无文本测量、标签数由像素定。 |
+| [越界裁剪 Clip](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=clip)         | 固定 y 域只到 80、数据到 95：默认裁在 plot 内，关掉就盖到坐标轴上。     |
 
 ## 加一条示例
 

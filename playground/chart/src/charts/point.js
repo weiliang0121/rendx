@@ -31,7 +31,8 @@ const chart = chartPlugin({
   coord: cartesian(plot),
   // 逐行 mark：24 行 = 24 个节点，所以每点能单独 hover、单独换色。
   // 缺值那 2 行不画，但节点身份还在 join 表里，补上值就地恢复
-  markType: 'point',
+  // clip: false —— 圆有半径，压在图边时应该整个看见；柱、线、面、箱的溢出才该裁
+  children: [{type: 'point', clip: false}],
   marks: [createPointMark({r: 4, fill: '#5b8ff9'})],
 });
 app.use(chart);

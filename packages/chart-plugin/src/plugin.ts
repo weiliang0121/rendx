@@ -1,5 +1,6 @@
 import {Node} from 'rendx-engine';
 
+import type {ClipPath} from 'rendx-core';
 import type {App, Layer, Plugin} from 'rendx-engine';
 import type {LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
 
@@ -19,6 +20,14 @@ const ALL_SERIES = '__all__';
 
 /** 超过这个数量就走 `removeChildren` 批量摘，否则逐个删（省一次全层扫描） */
 const BATCH_REMOVE = 32;
+
+/**
+ * 裁剪 id 的序号。
+ *
+ * 必须**每个插件实例**一个，不能是写死的常量：SVG 的 `url(#id)` 在全文档范围解析，
+ * 一个页面挂两张图时，第二张图的 marks 会引用到第一张图的裁剪框，按别人的 plot 矩形裁。
+ */
+let clipSeq = 0;
 
 /** 浏览器里取设备像素比；Node / headless 退化为 1，判定不会因为环境不同而变 */
 function defaultDpr(): number {
@@ -67,6 +76,13 @@ export interface MarkSpec<T = Record<string, unknown>> {
   readonly scales?: Record<string, Scale | ScaleFactory>;
   /** 覆盖系列通道名 */
   readonly series?: string;
+  /**
+   * 这个子层要不要裁到 plot，缺省跟随图级 `clip`。
+   *
+   * 需要关掉的情形是“墨迹本来就比数据点大”：点标记有半径、压在图边时应该整个圆都看得见，
+   * 裁一半就不像标记了。柱、线、面、箱的溢出则应该裁——那是真溢出。
+   */
+  readonly clip?: boolean;
 }
 
 /**
@@ -136,6 +152,13 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    * 图例 `itemWidth × itemHeight` 都由调用方给。同一份输入产出的坐标永远相同。
    */
   guides?: readonly GuideSpec[];
+  /**
+   * 是否把 marks 裁到 plot 矩形内，默认 `true`。
+   *
+   * 裁的是**溢出**：固定域之外的柱、`overscan` 多取的行、压在域边界上的异常点。
+   * `false` 时它们会画到坐标轴和图例身上。guide / 标签层永远不裁——它们本来就在 plot 之外。
+   */
+  clip?: boolean;
 }
 
 /**
@@ -184,6 +207,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #coord: Coord | null = null;
   #markType = 'bar';
   #window: ChartWindowOptions | null = null;
+  #clip = true;
+  /** 本实例的 plot 裁切路径；所有 mark 节点共用同一份，id 按实例唯一 */
+  #clipPath: ClipPath | null = null;
+  /** 本帧要挂的裁剪，`render()` 开头算一次，避免逐节点拼路径字符串 */
+  #activeClip: ClipPath | null = null;
 
   // ── 派生状态：全部按版本号失效，避免每帧重算 ──
   #merged: Record<string, ChannelSpec<T>> = {};
@@ -210,6 +238,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (options.series) this.#seriesChannel = options.series;
     this.#maxParked = options.performance?.maxParked;
     if (options.guides) this.#guides = options.guides;
+    if (options.clip !== undefined) this.#clip = options.clip;
     this.#mergeChannels();
     // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
     const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
@@ -332,6 +361,64 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this;
   }
 
+  /**
+   * 开关 plot 裁剪。需要再调一次 `render()` 才会生效。
+   *
+   * 关掉时必须把已有节点上的引用**移除**：裁剪是节点上的一个属性，不是渲染器开关，
+   * 只改一个布尔值会让旧节点继续带着 `clip-path`。
+   */
+  setClip(enabled: boolean) {
+    if (this.#clip === enabled) return this;
+    this.#clip = enabled;
+    if (!enabled) this.#detachClip();
+    return this;
+  }
+
+  /** 当前的 plot 裁剪路径；自建 mark 若自己平移/旋转了节点，需要用反变换后的矩形 */
+  get plotClip(): ClipPath | null {
+    return this.#clipPath;
+  }
+
+  /**
+   * plot 矩形的裁剪路径，每帧一次。
+   *
+   * 矩形只在 plot 变化时改 `path`，对象本身和 id 不变：节点比的是引用，路径变了也不需要重新挂。
+   * 两个后端对坐标系的解释一致——`clip` 路径按**节点本地坐标**解释（canvas 在
+   * `setTransform` 之后才 `ctx.clip`，SVG 是 `userSpaceOnUse`），而内置 mark 全是单位矩阵，
+   * 所以 plot 矩形可以直接当本地矩形用。
+   */
+  #ensureClip(): ClipPath | null {
+    const plot = this.#coord?.plot;
+    if (!this.#clip || !plot) return null;
+    const {x, y, width, height} = plot;
+    const path = `M${x} ${y} L${x + width} ${y} L${x + width} ${y + height} L${x} ${y + height} Z`;
+    if (!this.#clipPath) this.#clipPath = {id: `rendx-chart-clip-${(clipSeq += 1)}`, path};
+    else if (this.#clipPath.path !== path) this.#clipPath.path = path;
+    return this.#clipPath;
+  }
+
+  /** 把本帧的裁剪挂到节点上；已经挂过同一个对象就什么也不做 */
+  #attachClip(node: Node, override?: boolean) {
+    const clip = (override ?? this.#clip) ? this.#activeClip : null;
+    if (!clip) {
+      // 子层自己关掉时要把旧引用清掉：裁剪是节点上的属性，不是渲染器开关
+      if (node.attrs.clipPath) node.attrs.unclip();
+      return;
+    }
+    if (node.attrs.clipPath === clip) return;
+    node.attrs.clip(clip);
+  }
+
+  /** 关掉裁剪：把已有节点上的引用清掉，池里的节点也算（它们还会被复用） */
+  #detachClip() {
+    this.#activeClip = null;
+    this.#clipPath = null;
+    for (const child of this.#children) {
+      for (const node of child.rows.nodes.values()) node.attrs.unclip();
+      for (const node of child.series.nodes.values()) node.attrs.unclip();
+    }
+  }
+
   /** 组合里的子层 id，按声明顺序；第一个是默认子层 */
   get children(): readonly string[] {
     return this.#children.map(child => child.id);
@@ -447,6 +534,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (!layer || !coord) return this;
 
     this.#syncRows();
+    // 裁剪每帧只算一次：节点只拿这一个引用，不是一人一份路径
+    this.#activeClip = this.#ensureClip();
     // 窗口与行顺序属于整张图，不属于子层：所有 mark 看同一段数据
     const visible = this.#visibleKeys(this.#resolve().scales);
 
@@ -579,6 +668,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       if (!node.parent) layer.add(node);
       const row: MarkRow<T> = {key, datum, index, values: this.#valuesOf(datum, index, merged)};
       def.update(node, row, ctx);
+      this.#attachClip(node, child.spec.clip);
     }
   }
 
@@ -605,6 +695,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
       if (!node.parent) layer.add(node);
       def.update(node, groups.get(key) as MarkRow<T>[], ctx);
+      this.#attachClip(node, child.spec.clip);
     }
   }
 

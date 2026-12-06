@@ -171,5 +171,30 @@ describe('SvgRenderer', () => {
       const clip = renderer.el.querySelector('defs clipPath');
       expect(clip).not.toBeNull();
     });
+
+    it('同一 id 只写一份 defs：draw() 是逐节点调过来的', () => {
+      const clip = {id: 'shared', path: 'M0 0 L100 0 L100 100 Z'};
+      for (let i = 0; i < 5; i++) renderer.clipPath(clip);
+      expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(1);
+    });
+
+    it('不同 id 各写一份', () => {
+      renderer.clipPath({id: 'a', path: 'M0 0 L10 0 L10 10 Z'});
+      renderer.clipPath({id: 'b', path: 'M0 0 L20 0 L20 20 Z'});
+      expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(2);
+    });
+
+    it('clear 之后去重表重置，下一帧会重新写定义', () => {
+      const clip = {id: 'shared', path: 'M0 0 L100 0 L100 100 Z'};
+      renderer.clipPath(clip);
+      renderer.clear();
+      expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(0);
+      // 路径变了之后重写的是新路径，而不是被第一帧的去重表挡住
+      clip.path = 'M0 0 L50 0 L50 50 Z';
+      renderer.clipPath(clip);
+      const path = renderer.el.querySelector('defs clipPath path');
+      expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(1);
+      expect(path?.getAttribute('d')).toBe('M0 0 L50 0 L50 50 Z');
+    });
   });
 });

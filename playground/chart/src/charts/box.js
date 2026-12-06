@@ -25,8 +25,11 @@ app.scene.add(backdrop);
 // ── 统计：一组观测 → 五数 + 异常值 ──
 const {boxes} = groupBox(rows, {x: 'team', y: 'score'});
 
-// 值域取「须端 ∪ 异常点」：所以极端异常点会正好压在域边界上，这是已知缺口（等 plot 裁剪）
-const yScale = linearScale({domain: boxDomain(boxes), range: [plot.height, 0]});
+// 值域在「须端 ∪ 异常点」之外再留 5：boxDomain 的上下界正好压在须端与异常值上，
+// 压在边界上的那半个方块会被裁掉。留白多少是调用方的决定（框架只负责把画到 plot 外的东西裁掉），
+// 这里按 10 取整到 [50, 120]
+const [boxLow, boxHigh] = boxDomain(boxes);
+const yScale = linearScale({domain: [Math.floor((boxLow - 5) / 10) * 10, Math.ceil((boxHigh + 5) / 10) * 10], range: [plot.height, 0]});
 
 const chart = chartPlugin({
   data: boxes,

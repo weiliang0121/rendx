@@ -2,6 +2,7 @@ import areaCode from './charts/area.js?raw';
 import barCode from './charts/bar.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
 import boxCode from './charts/box.js?raw';
+import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
@@ -119,6 +120,19 @@ export const chartExamples: readonly Example[] = [
       '标签数量由像素定而不是数据量定：maxLabels 缺省取 min(像素槽位, ⌊轴长 / minGap⌋)，2000 个类别也只画固定数量的标签。',
     ],
     code: guidesCode,
+  },
+  {
+    id: 'clip',
+    title: '越界裁剪',
+    subtitle: 'Clip',
+    group: '组合与统计',
+    summary: '固定 y 域只到 80、数据到 95：默认把 marks 裁在 plot 内，关掉就直接盖到坐标轴上。',
+    notes: [
+      '裁的是溢出，不是数据：柱高仍按真实值算，超出 plot 的那截被切掉——右边不裁时它不会变矮，只会跑到轴标签身上去。',
+      '裁剪框就是 plot 矩形，所有 mark 节点共用同一份：N 个节点不会变成 N 份裁剪定义，SVG 那边也只写一个 clipPath。',
+      '路径按节点本地坐标解释（canvas 在 setTransform 之后才 clip，SVG 是 userSpaceOnUse）；内置 mark 都是单位矩阵，所以 plot 矩形可以直接当本地坐标用。',
+    ],
+    code: clipCode,
   },
 ];
 

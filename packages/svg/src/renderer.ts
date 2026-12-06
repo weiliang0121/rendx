@@ -15,6 +15,8 @@ export class SvgRenderer implements IGraphicsRenderer {
   #defs: SVGDefsElement;
   #stack: SVGGElement[] = [];
   #attributes: AO = {};
+  /** 本帧已经写进 defs 的裁剪 id：同一份路径被 N 个节点引用时只留一份 defs */
+  #clipIds = new Set<string>();
 
   constructor(size: Size = DEFAULT_SIZE) {
     this.#size = size;
@@ -56,6 +58,8 @@ export class SvgRenderer implements IGraphicsRenderer {
     this.#defs.innerHTML = '';
     this.#g = createSvgEl('g');
     this.#stack = [];
+    // defs 一起清空了，去重表也必须跟着重置，否则第二帧不再写裁剪定义
+    this.#clipIds.clear();
     this.#initG();
   }
 
@@ -124,13 +128,22 @@ export class SvgRenderer implements IGraphicsRenderer {
   }
 
   image(source: CanvasImageSource | string, x: number, y: number, width: number, height: number): void {
-    const href = typeof source === 'string' ? source : (source as HTMLImageElement).src ?? '';
+    const href = typeof source === 'string' ? source : ((source as HTMLImageElement).src ?? '');
     const el = this.#addEl<SVGImageElement>('image', {href, x, y, width, height});
     el.setAttribute('preserveAspectRatio', 'none');
     this.#g.appendChild(el);
   }
 
+  /**
+   * 写一份 `<clipPath>` 定义。
+   *
+   * 按 id 去重：`draw()` 是逐节点调过来的，一张图上 N 个节点共用一个裁剪框时，
+   * 每个节点都会走一次这里——不去重就是 N 份同 id 的 defs（`url(#id)` 在文档里按第一个解析，
+   * 多出来的既是垃圾节点，数量还会随节点数线性膨胀）。id 是标识，同 id 就该是同一份定义。
+   */
   clipPath(clipPath: ClipPath): void {
+    if (clipPath.id && this.#clipIds.has(clipPath.id)) return;
+    if (clipPath.id) this.#clipIds.add(clipPath.id);
     const el = createSvgEl<SVGClipPathElement>('clipPath');
     el.setAttribute('id', clipPath.id);
     const pathEl = createSvgEl<SVGPathElement>('path');

@@ -197,7 +197,7 @@ d3 的 data join 是三态（enter / update / exit）。图表有了窗口之后
 
 `indexByValue` 在输入已升序时只做一次线性扫描（不排序、不分配下标表），乱序才排序。值不是有限数的行不进索引——没有数值就无法定位。
 
-`overscan` / `pad` 会把窗口外的行也建出来，它们画在 plot 之外但仍在画布里，所以只有等 plot 裁剪就位之后才有意义，默认 0。
+`overscan` / `pad` 会把窗口外的行也建出来。它们画在 plot 之外，plot 裁剪会把这部分切掉——但节点、`join`、几何计算的成本已经先付了，所以默认 0：要多带几行（例如为了折线在边界上不断开）才开。
 
 ## mark 组合：一张图叠多个 mark
 
@@ -317,9 +317,8 @@ API 全显式，没有一项来自文本测量：
 **labels 层关掉逐节点视口裁剪**：`TextShape` 默认没有 `measure`，也就没有包围盒，而 `#cullViewport` 对空 bbox
 是「保留」——逐节点比一遍视口只是白算。这层能这么配的前提是标签数量被 `maxLabels` 定死了：它是 `O(ticks)`，不是 `O(数据行)`。
 
-**guides 层不能和 marks 共用一个裁剪框**：刻度标签、轴标题、图例都在 plot 之外。将来给 marks 加 plot 裁剪时
-（渲染器已经支持逐节点 `save → clip → transform → draw → restore`，加个 `attrs.clip` 就行），只能挂在 marks 节点上；
-一旦挪到层上，轴上的文字会一起被裁掉。
+**guides 层不能和 marks 共用一个裁剪框**：刻度标签、轴标题、图例都在 plot 之外。plot 裁剪因此只能挂在
+marks 节点上（逐节点 `attrs.clip`），一旦挪到层上，轴上的文字会一起被裁掉，见下一节。
 
 三个共同约束：
 
@@ -331,6 +330,37 @@ API 全显式，没有一项来自文本测量：
 测试断言的就是这组具体值。
 
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
+
+## plot 裁剪
+
+marks 的溢出——固定域之外的柱、`overscan` 多取的行、压在域边界上的异常点——被裁到 plot 矩形内。
+默认开，`clip: false` 关掉整个插件，或子层写 `clip: false` 只关它自己。裁剪路径就是 plot 矩形本身：
+
+```ts
+// 一份对象，所有 mark 节点共用；id 按插件实例生成，不是写死的常量
+{id: 'rendx-chart-clip-3', path: 'M56 28 L616 28 L616 244 L56 244 Z'}
+```
+
+三条约束，都是踩过之后定下来的：
+
+- **挂节点，不挂层。** 渲染器本来就是逐节点 `save → clip → transform → draw → restore`，`attrs.clip` 天然可用；
+  而 guides 与 labels 在 plot 之外，一旦把裁剪挪到层上，轴上的文字会一起消失。
+- **id 按实例唯一。** canvas 的裁剪表是每个 renderer 一张 `Map`，SVG 的 `url(#id)` 却是**文档级**解析。
+  写死一个常量 id 时，一个页面挂两张图，第二张的 marks 会引用到第一张的裁剪框，按别人的 plot 尺寸裁。
+  所以 id 来自模块计数器，测试钉住「两张图 id 不同、各自只有一份定义」。
+- **一份定义，不是 N 份。** `draw()` 是逐节点调过来的，N 个节点就会调 N 次 `clipPath()`。
+  canvas 侧重复写进 `Map` 无害，SVG 侧却会真的追加 N 份同 id 的 `<clipPath>`——所以 `SvgRenderer` 按 id 去重，
+  `clear()` 时重置去重表（否则第二帧不再写定义，路径改了也不会更新）。
+
+路径按**节点本地坐标**解释：canvas 先 `setTransform(worldMatrix)` 再 `ctx.clip`，SVG 是 `userSpaceOnUse`。
+内置 mark 从不给节点设矩阵（坐标全写在 `shape` 上），所以 plot 矩形可以直接当本地矩形用；
+自建 mark 若自己 `translate` / `rotate` 了节点，得自己把 plot 反变换后再挂（`chart.plotClip` 给出当前路径）。
+
+裁掉的是**墨迹**，不是数据：柱高仍按真实值算，超出 plot 的那截被切掉。所以「异常点压在域边界上被切一半」
+的正解不是关裁剪，而是**调用方给域留余量**——箱线图那页就是这么做的（`boxDomain` 外再扩 5 并取整到 10）。
+
+反过来的例外是点标记：圆有半径，压在图边上时应该整个看得见，所以 `point` 子层写 `clip: false`。
+子层级开关存在的理由就是这个——「墨迹比数据点大」是 mark 自身的性质，插件不替它猜。
 
 ## 五条已定的约定
 
@@ -446,18 +476,21 @@ playground/
 
 P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道基线、mark traits、批量摘除；之后又补了像素可表达性判定与 `round` 护栏、mark 组合（`children`），以及聚合 mark 的首例箱线图（`stat/box` + `box` mark，可叠均值点）。
 P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来的 `chart:grid` 层、标签上限 `defaultMaxLabels`。
-chart-plugin 测试 236 条，全仓 1236 条。
+第二批是 plot 裁剪：marks 节点共享一份 `ClipPath`（id 按实例唯一）、`SvgRenderer` 按 id 去重、
+`Attributes.unclip()`、子层级 `clip` 开关——`overscan` 从这一批起才真有用。
+chart-plugin 测试 246 条，全仓 1253 条。
 
-| 已实现                                                                                             | 未实现                     |
-| -------------------------------------------------------------------------------------------------- | -------------------------- |
-| `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                   | tooltip、brush             |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）               | enter / exit 过渡动画      |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity） | 矩形网格布局（facet）      |
-| `cartesian` / `polar` + `polarRadiusRange`                                                         | plot 裁剪                  |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                   | symbol 尺寸编码            |
-| `bar` / `point` / `line` / `area` 四种 mark                                                        | tooltip / brush 的逻辑命中 |
-| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                 | 小提琴图 / 误差棒          |
-| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死           | 轴跟子层标度走（双轴）     |
+| 已实现                                                                                               | 未实现                     |
+| ---------------------------------------------------------------------------------------------------- | -------------------------- |
+| `ChartPlugin`（四层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                     | tooltip、brush             |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                 | enter / exit 过渡动画      |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）   | 矩形网格布局（facet）      |
+| `cartesian` / `polar` + `polarRadiusRange`                                                           | symbol 尺寸编码            |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | tooltip / brush 的逻辑命中 |
+| `bar` / `point` / `line` / `area` 四种 mark                                                          | 小提琴图 / 误差棒          |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   | 轴跟子层标度走（双轴）     |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                            |
+| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

@@ -67,6 +67,20 @@ export class Attributes {
     return this;
   }
 
+  /**
+   * 解除裁剪。
+   *
+   * `clip()` 只能加不能减：裁剪是“这个节点额外带了一份引用”，关掉时必须把引用和值一起清掉，
+   * 只删 `values.clipPath` 会留下悬空的 `clipPath` 字段，下一帧又被别的路径认领。
+   */
+  unclip() {
+    if (!this.clipPath && !('clipPath' in this.values)) return this;
+    this.clipPath = undefined;
+    delete this.values.clipPath;
+    if (this.autoNeedUpdate) this.needUpdate = true;
+    return this;
+  }
+
   setBox(box: BoundingBox) {
     this.#boundingBox = box;
     return this;
