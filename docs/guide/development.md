@@ -41,7 +41,10 @@ pnpm build
 | `pnpm format` / `pnpm format:check`  | Prettier                                                                                                                                |
 | `pnpm changeset`                     | 记录一条待发布变更                                                                                                                      |
 
-改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。
+改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。顺序不能反：各包的入口都是 `dist`
+（`rendx-engine` 的 `main` 就是 `dist/main.cjs`），跨包测试读到的是上一次构建的产物——
+改了 `src` 不 build 直接跑测试，测的是旧实现，而且不会报错。
+只有 playground 与文档站不需要 build：它们的 vite 配置把 alias 指向 `src/main.ts`，刷新就生效。
 
 ## 目录结构
 

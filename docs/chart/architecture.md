@@ -752,6 +752,39 @@ marks 节点上（逐节点 `attrs.clip`），一旦挪到层上，轴上的文�
 
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
 
+## 双后端：同一份场景跑两遍
+
+`canvas` 与 `svg` 两套渲染器的**输入是同一批数字**（引擎逐节点调 `rect` / `path` / `text`…），
+所以「比调用参数」只是在证明一个恒等式。真正会分叉的是每个后端各自的翻译：
+
+- canvas 在 `packages/canvas/src/attributes.ts` 里**按白名单读键**：`strokeWidth` → `ctx.lineWidth`。
+  白名单里没有的键不报错、不警告，`ctx` 保持默认值，画出来一切「正常」。
+- SVG 把每个键 `camelToKebab` 之后 `setAttribute`：`strokeWidth` → `stroke-width`。
+  写错的键会留下一个不存在的属性（`line-width`），浏览器同样静默忽略。
+
+`lineWidth` 就这么活了很久：折线、轴线、箱线图、tooltip 准线的线宽一直是 1，两边的图都看不出问题。
+`tests/backends.test.ts` 因此不比参数，而是比**两个后端的输出**：
+
+- canvas 侧换掉 2D 上下文，在 `fill()` / `stroke()` / `fillText()` 那一刻快照 ctx 状态
+  （那正是光栅化器读它的时刻），`fill` + `stroke` 两次调用合并成一个节点；
+- SVG 侧遍历真实 DOM，累积祖先 `<g>` 的 `transform`，读叶子元素的属性，`clip-path` 回查 `defs`；
+- 两边归一到同一套词汇：kind / geometry / matrix / fill / stroke / strokeWidth / alpha /
+  textAnchor / baseline / clip，逐节点比较，差异按人可读的句子列出。
+
+覆盖的场景：五种形状各一个（属性给全）、真实图表（柱 + 线 + 轴 + 网格 + plot 裁剪）、
+进场过渡的中间帧（这一帧里每个节点的透明度都必须是 0.5）、facet 三格（一份多矩形裁剪）。
+另有一条**属性白名单**：SVG 元素上出现任何非标准属性名就失败——这是唯一能挡住
+「写了个两边都不认识的键」的断言，因为这种错法在两侧都不产生任何可比的数值。
+
+这类测试很容易把自己骗过去，所以留了两条自检，都实测过：`diffBackends` 在人为改色 / 挪 1px /
+改线宽 / 删一个节点时必须各报出一句；把 `strokeWidth` 写回 `lineWidth` 时，白名单只报一句
+`expected [ 'line-width' ] to deeply equal []`；把 canvas 的 `textAnchor` 映射注释掉，
+逐节点比对报 `textAnchor：canvas start ≠ svg middle`。
+
+一个前提：场景里的图表代码走 `../src`，而 engine / canvas / SVG 三个包的入口是 `dist`
+（`rendx-engine` 的 `main` 就是 `dist/main.cjs`）。改这三个包的 `src` 后要先 `pnpm build`，
+否则比的是上一次构建出来的实现——整个测试套都是这个性质，不是这一组独有。
+
 ## plot 裁剪
 
 marks 的溢出——固定域之外的柱、`overscan` 多取的行、压在域边界上的异常点——被裁到 plot 矩形内。
@@ -917,8 +950,10 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 这一批补完最后两种统计 mark：**小提琴图**（`stat/violin` 核密度 + 五数复用 `boxStats`，一条闭合 path，
 宽度按共用的 `maxDensity` 归一）与**误差棒**（`stat/error` 五种口径，竖线 + 两个端帽一条 path）。
 再往后是**极坐标**：`arc` mark（饼 / 环 / 玫瑰，角度来自 `[x0, x]`）、折线的 `closed`（雷达）、
-以及极坐标下的命中（角度按区段包含、半径过标度 range）。
-chart-plugin 测试 374 条，全仓 1387 条。
+以及极坐标下的命中（角度按区段包含、半径过标度 range）；扇区的 `cornerRadius` 由切点解出。
+这一批是**双后端一致性回归**：同一份场景在 canvas 与 SVG 各画一遍，逐节点比几何 / 矩阵 /
+视觉属性 / 裁剪，另加一张 SVG 属性白名单。
+chart-plugin 测试 385 条，全仓 1398 条。
 
 | 已实现                                                                                                  | 未实现 |
 | ------------------------------------------------------------------------------------------------------- | ------ |
