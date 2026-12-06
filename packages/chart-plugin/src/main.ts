@@ -1,11 +1,13 @@
 export {ChartPlugin, chartPlugin, CHART_LAYERS} from './plugin';
 export {
+  arcMark,
   areaMark,
   barMark,
   boxDomain,
   boxMark,
   boxValueChannels,
   builtinMarks,
+  createArcMark,
   createAreaMark,
   createBarMark,
   createBoxMark,
@@ -92,6 +94,19 @@ export type {PolarCoordOptions} from './coord';
 export type {NumberFormatOptions} from './format';
 export type {TimeInterval, TimeUnit} from './time';
 export type {DeclaredTextSize, TextSize} from './text';
-export type {AreaMarkOptions, BarMarkOptions, BoxChannelNames, BoxMarkOptions, BoxValueChannelsOptions, ErrorChannelNames, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinChannelNames, ViolinMarkOptions} from './mark';
+export type {
+  ArcMarkOptions,
+  AreaMarkOptions,
+  BarMarkOptions,
+  BoxChannelNames,
+  BoxMarkOptions,
+  BoxValueChannelsOptions,
+  ErrorChannelNames,
+  ErrorMarkOptions,
+  LineMarkOptions,
+  PointMarkOptions,
+  ViolinChannelNames,
+  ViolinMarkOptions,
+} from './mark';
 export type {AnyMarkDefinition, MarkTraits, SeriesMarkDefinition} from './types';
 export type {Channel, Coord, Key, MarkContext, MarkDefinition, MarkRow, OrdinalScale, PlotRect, Scale, ScaleKind, SequentialScale} from './types';

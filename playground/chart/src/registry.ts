@@ -11,6 +11,8 @@ import facetCode from './charts/facet.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
+import pieCode from './charts/pie.js?raw';
+import radarCode from './charts/radar.js?raw';
 import reflowCode from './charts/reflow.js?raw';
 import tooltipCode from './charts/tooltip.js?raw';
 import transitionCode from './charts/transition.js?raw';
@@ -237,6 +239,38 @@ export const chartExamples: readonly Example[] = [
       '要彻底不重排还有一条路：域自己给定（标度传实例），长度变化就退回成纯粹的「行增删」。',
     ],
     code: reflowCode,
+  },
+  {
+    id: 'pie',
+    title: '饼图 / 环形',
+    subtitle: 'Pie & Donut',
+    group: '极坐标',
+    summary: '极坐标 + 扇形：角度来自 x 通道的 [x0, x]（累计起点 → 终点），半径取 y 标度 range 的两端。',
+    notes: [
+      '饼图不是第二种几何，是「极坐标里的堆叠段」：角度区间来自行上的 x0 → x，与柱状图的基线 → 值是同一套口径。',
+      '累计和由调用方算：框架不替谁求和，也不去数共有几个类别——它只认这一行的起点与终点。',
+      '半径是给定的像素区间（polarRadiusRange 的返回值）：饼与环的区别只在内半径，不改坐标系也不改标度。',
+      '调色板与图例颜色是同一份常量：颜色由调用方给，框架不生成色阶，也不会去猜哪个类别该用哪个颜色。',
+      '命中按角度**区段**判，不是最近端点：一个跨 120° 的扇区，中间离两端都远，「最近」会指到隔壁去。',
+      '环孔与圆形以外的四角不命中：极坐标的 kind 让命中知道另一轴是半径，那里没有墨。',
+      'padAngle 是角度不是像素：同一圈上内窄外宽，用像素给会让每一片各缺一块。',
+    ],
+    code: pieCode,
+  },
+  {
+    id: 'radar',
+    title: '雷达图',
+    subtitle: 'Radar',
+    group: '极坐标',
+    summary: '五个维度各占一段角度、半径是 0–100 的值：闭合折线 + 顶点，坐标换成极坐标就成立。',
+    notes: [
+      '雷达就是「极坐标里的一圈闭合折线」：角度轴是类别轴，半径轴是值轴——和柱状图同一套通道，只是坐标换了。',
+      '闭合是折线的选项（closed），不是新的 mark：少于三个点时它不闭合，两个点加一条回边只是在同一条线上描一遍。',
+      '顶点用 point 子层画：一个系列一个节点，路径上没法单独给顶点着色，拆开叠一层才是各自独立的节点。',
+      'band 标度的「中心」在半格之后，整体回退半格后第一个维度才落在正上方——这是写法，不是框架替谁调的对齐。',
+      '三圈环、五根轴、维度标签与刻度值都是示例自己画的：极坐标的 guide（极轴、极网格）还没做，示意图不假装是框架画的。',
+    ],
+    code: radarCode,
   },
   {
     id: 'tooltip',

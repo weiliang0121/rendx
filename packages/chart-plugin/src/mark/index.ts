@@ -1,3 +1,4 @@
+import {arcMark} from './arc';
 import {areaMark} from './area';
 import {barMark} from './bar';
 import {boxMark} from './box';
@@ -8,6 +9,8 @@ import {violinMark} from './violin';
 
 import type {AnyMarkDefinition} from '../types';
 
+export {createArcMark, arcMark} from './arc';
+export type {ArcMarkOptions} from './arc';
 export {createAreaMark, areaMark} from './area';
 export type {AreaMarkOptions} from './area';
 export {createBarMark, barMark} from './bar';
@@ -27,8 +30,8 @@ export {areaSegments, baselineOf, pointSegments, project, toScreen} from './base
 /**
  * 内置 mark 表。
  *
- * 逐行的五个（bar / point / box / violin / errorbar）走 join 的逐行语义，
+ * 逐行的六个（bar / arc / point / box / violin / errorbar）走 join 的逐行语义，
  * 两个系列 mark（line / area）一个系列一个节点。
- * 插件的内置表就包含这七个，`markType` 不必再传一次定义。
+ * 插件的内置表就包含这八个，`markType` 不必再传一次定义。
  */
-export const builtinMarks: readonly AnyMarkDefinition[] = [barMark, pointMark, boxMark, violinMark, errorMark, lineMark, areaMark];
+export const builtinMarks: readonly AnyMarkDefinition[] = [barMark, arcMark, pointMark, boxMark, violinMark, errorMark, lineMark, areaMark];

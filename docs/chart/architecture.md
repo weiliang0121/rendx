@@ -307,6 +307,45 @@ facet 下的直接后果。`scales: 'free'` 才是每格按自己那段数据算
 
 **缺值行不进任何一格**，也不给它一个空面板：那等于把「没填」画成一种分类。
 
+## 极坐标：饼图是堆叠段，雷达是闭合折线
+
+`polar` 的入参是 **(角度, 半径)**：角度用弧度、半径用像素。所以换坐标不需要新的通道约定——
+`x` 通道就是角度、`y` 通道就是半径，桩状图那套「类别 → 角度、值 → 半径」直接成立。
+
+**饼图不是第二种几何，是极坐标里的堆叠段。** 一行一个扇区，角度区间来自行上的 `x0 → x`，
+与桩状图的「基线 → 值」是同一个口径（`baselineOf` 先看行上的 `x0`）。累计和由调用方算：
+框架不替谁求和，也不去数共有几个类别——`x0` 只是数据里的一个通道，声明它就行。
+
+```js
+channels: {
+  x0: {field: 'start'}, // 累计起点：只取值，不要标度
+  x: {field: 'end', scale: linearScale({domain: [0, 1], range: [START, START - TAU]})},
+  y: {field: () => 1, scale: linearScale({domain: [0, 1], range: polarRadiusRange({plot, innerRadius})})},
+}
+```
+
+半径是**给定的像素区间**：缺省的 `radius: 'range'` 取 `y` 标度 range 的两端，饼与环只差内半径；
+`radius: 'value'` 才把半径交给值映射（玫瑰图）。缝隙 `padAngle` 用弧度不用像素——
+同一圈上内窄外宽，用像素给会让每一片各缺一块；缝隙比扇区还宽时那一片不画（反向的小扇形比空着更误导）。
+
+一条闭合 path 画完一个扇区：外弧 → 内弧反向 → 闭合，环孔靠反向绕行（非零环绕）留出来。
+整圆（只剩一片）不能用一条 `A` 命令，起点终点重合会被当成零弧，所以拆成两个半圆。
+
+**雷达就是「极坐标里的一圈闭合折线」**：角度轴仍是类别轴（`bandScale` 的 range 铺满一圈），
+半径轴是值轴，折线加一个 `closed` 就是多边形。闭合是折线的选项，不是新的 mark——
+少于三个点时它不闭合（两个点加一条回边只是在同一条线上描一遍）。
+
+**命中：极坐标要分两件事。**
+
+- 角度是**区段**不是点：行上带 `<通道>0` 时 `logicalHit` 按区间包含判定。一个跨 120° 的扇区，
+  中间离两端都远，「最近端点」会把指针判给隔壁——这是这一批里真正会读错数的地方。
+- 半径要过一遍 range：`Coord.kind === 'polar'` 时，非驱动轴的那个数是半径，落在
+  `y` 标度 range 之外就不命中。饼图的环孔、圆形以外的四角在纸上没有墨，所以点不到。
+
+两条边界（都写了用例钉住，避免以后被当成 bug））：`padAngle` 是 mark 的渲染细节，命中那层不知道它存在，
+缝隙仍归被切出来的那一片；**极坐标的 guide（极轴、极网格）还没做**，示例里的三圈环与五根轴
+是画布上的普通节点，不假装是框架画的。
+
 ## 过渡：进出淡 opacity，数据变化插值
 
 `transition` 是图级选项，两个方向各自给时长与缓动，`stagger` 决定同一批里错开多少毫秒：
@@ -804,7 +843,7 @@ invert(370.35) → 'k1234'                   仍然精确
 | 位置                 | 放什么                                                                                              | 进版本库 |
 | -------------------- | --------------------------------------------------------------------------------------------------- | -------- |
 | `playground/basic/`  | 引擎与插件示例：目录页 + 用例页（`example.html?id=…`），43 条；`basic/editor.html` 是全功能图编辑器 | 是       |
-| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，17 张图                                                        | 是       |
+| `playground/chart/`  | 图表示例：同一个目录页 + 用例页模板，19 张图                                                        | 是       |
 | `playground/shared/` | 两节共用的页面骨架（layout / page / catalog / runtime）、版式与 Monaco 环境，免得两边各抄一份       | 是       |
 | `bench/browser/`     | 真浏览器性能：`pnpm bench:browser:dev` 起页，10k mark 的建节点 / 首帧 / 增量 / 全量重算 / 清空      | 是       |
 | `bench/*.bench.ts`   | 纯函数与整帧基准（`pnpm bench`，happy-dom + 假 Canvas2D）                                           | 是       |
@@ -871,30 +910,34 @@ P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来�
 刷选（`pointer-exclusive`，选中是「行」不是「图形」）；命中的行表按数据 / 通道版本缓存，10k 行一次命中 0.17ms。
 这一批补完最后两种统计 mark：**小提琴图**（`stat/violin` 核密度 + 五数复用 `boxStats`，一条闭合 path，
 宽度按共用的 `maxDensity` 归一）与**误差棒**（`stat/error` 五种口径，竖线 + 两个端帽一条 path）。
-chart-plugin 测试 357 条，全仓 1370 条。
+再往后是**极坐标**：`arc` mark（饼 / 环 / 玫瑰，角度来自 `[x0, x]`）、折线的 `closed`（雷达）、
+以及极坐标下的命中（角度按区段包含、半径过标度 range）。
+chart-plugin 测试 374 条，全仓 1387 条。
 
-| 已实现                                                                                                 | 未实现 |
-| ------------------------------------------------------------------------------------------------------ | ------ |
-| `ChartPlugin`（五层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                       | —      |
-| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                   |        |
-| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）     |        |
-| `cartesian` / `polar` + `polarRadiusRange`                                                             |        |
-| 逻辑命中：`hitTest(px, py)` 用 invert 反推，类别轴整列可点，连续轴可给 `radius`                        |        |
-| tooltip：`chart:overlay` 一层、盒子尺寸全给定量、准线吸在命中行；`format` 自己给内容                   |        |
-| 刷选：单轴 / 双轴选区、松手回调 `keys` + 数值区间（类别轴恒 `null`）、占 `pointer-exclusive` 通道      |        |
-| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                       |        |
-| 七种 mark：`bar` / `point` / `line` / `area` / `box` / `violin` / `errorbar`                           |        |
-| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                     |        |
-| `violin`：`kernelDensity`（Silverman 起点、`steps` 与 `extend` 给定）+ 五数复用；宽度 `shared` / `own` |        |
-| `errorbar`：`sd / se / ci / iqr / minmax` 五种口径，竖线 + 两端帽一条 path，零宽画成十字               |        |
-| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                     |        |
-| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                          |        |
-| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动      |        |
-| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死               |        |
-| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`        |        |
-| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs   |        |
-| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                  |        |
-| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长             |        |
+| 已实现                                                                                                  | 未实现 |
+| ------------------------------------------------------------------------------------------------------- | ------ |
+| `ChartPlugin`（五层、channel 两遍求值、join + 节点池、窗口、逐行/系列两种 mark）                        | —      |
+| mark 组合：`children` + 子层各自的通道/标度/join/节点表（双轴 = 两个子层各声明 `y`）                    |        |
+| 10 个标度工厂（linear / log / pow / sqrt / band / point / time / ordinal / sequential / identity）      |        |
+| `cartesian` / `polar` + `polarRadiusRange`（`Coord.kind` 告诉命中哪一轴是半径）                         |        |
+| `arc`：一行一扇区，角度来自 `[x0, x]`、半径取 `y` 标度 range；单条闭合 path，环孔靠反向绕行             |        |
+| 极坐标命中：角度按区段包含、半径过 `y` 标度 range（环孔与圆外不命中）                                   |        |
+| 逻辑命中：`hitTest(px, py)` 用 invert 反推，类别轴整列可点，连续轴可给 `radius`                         |        |
+| tooltip：`chart:overlay` 一层、盒子尺寸全给定量、准线吸在命中行；`format` 自己给内容                    |        |
+| 刷选：单轴 / 双轴选区、松手回调 `keys` + 数值区间（类别轴恒 `null`）、占 `pointer-exclusive` 通道       |        |
+| `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                        |        |
+| 八种 mark：`bar` / `arc` / `point` / `line` / `area` / `box` / `violin` / `errorbar`（含折线 `closed`） |        |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                      |        |
+| `violin`：`kernelDensity`（Silverman 起点、`steps` 与 `extend` 给定）+ 五数复用；宽度 `shared` / `own`  |        |
+| `errorbar`：`sd / se / ci / iqr / minmax` 五种口径，竖线 + 两端帽一条 path，零宽画成十字                |        |
+| 尺寸编码：`point` 的 `size` 通道，半径来自标度的 `range`；缺值退回恒定半径，不藏点                      |        |
+| 子层顺序在运行中成立：晚进 / 池里回来的节点插回自己那一段，不盖到上层子层之上                           |        |
+| 进 / 退场过渡：`transition` 只改 `opacity`，`App.onFrame` 逐帧推进，`app.advance(t)` 可确定性驱动       |        |
+| guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死                |        |
+| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`         |        |
+| plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs    |        |
+| 重排时 guide 同步：轴 / 网格 / 图例每帧用混合标度重算，越界刻度不画，进出走同一份时长                   |        |
+| 矩形网格（facet）：格 rect 均分 + 每格一套 cell / 标度 / guide；格数变化与标度共用一段时长              |        |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：
 

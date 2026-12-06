@@ -9,6 +9,7 @@ import type {Coord, PlotRect} from '../types';
 export function cartesian(plot: PlotRect): Coord {
   return {
     plot,
+    kind: 'cartesian',
     map: (x, y) => [plot.x + x, plot.y + y],
     invert: (px, py) => [px - plot.x, py - plot.y],
   };

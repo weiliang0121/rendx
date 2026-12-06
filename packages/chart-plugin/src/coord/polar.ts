@@ -30,6 +30,7 @@ export function polar({plot, startAngle = 0, endAngle = TAU}: PolarCoordOptions)
 
   return {
     plot,
+    kind: 'polar',
     map: (angle, radius) => [cx + radius * Math.cos(angle), cy - radius * Math.sin(angle)],
     invert: (px, py) => {
       const dx = px - cx;

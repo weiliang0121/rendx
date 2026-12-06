@@ -11,6 +11,14 @@ export interface LineMarkOptions {
   readonly stroke?: string;
   readonly strokeWidth?: number;
   readonly fill?: string;
+  /**
+   * 首尾相连，默认 `false`。
+   *
+   * 雷达图就是「极坐标里的一圈闭合折线」：直角坐标下闭合一个普通折线没意义，
+   * 但在极坐标里把最后一个点连回第一个点，画的才是一个多边形而不是一条开口曲线。
+   * 少于三个点的段落不闭（两个点加一条回边只是在同一条线上描一遍）。
+   */
+  readonly closed?: boolean;
 }
 
 /**
@@ -22,7 +30,7 @@ export interface LineMarkOptions {
  * 默认不参与命中：细线的包围盒铺满整个 plot，让它可点会让空白处也能选中它。
  */
 export function createLineMark<T = Record<string, unknown>>(options: LineMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', stroke = '#5b8ff9', strokeWidth = 2, fill = 'none'} = options;
+  const {curve = 'linear', stroke = '#5b8ff9', strokeWidth = 2, fill = 'none', closed = false} = options;
 
   return {
     type: 'line',
@@ -39,7 +47,8 @@ export function createLineMark<T = Record<string, unknown>>(options: LineMarkOpt
         return;
       }
       if (!node.visible) node.setVisible(true);
-      shape.options(curve, false);
+      // 闭合交给 shape：它对每一段自己补 Z，不需要在这里把首点再 push 一遍
+      shape.options(curve, closed && segments.every(segment => segment.length > 2));
       shape.from(segments);
       node.setDirty(true);
     },

@@ -10,7 +10,7 @@ Playground 是引擎与图表的在线示例站。两节的结构完全一样：
 | -------- | ------------------------------- | --------------------------- |
 | 入口页   | `/playground/`                  | 两节的入口卡                |
 | 基础示例 | `/playground/basic/`            | 目录页：43 条引擎与插件示例 |
-| 图表示例 | `/playground/chart/`            | 目录页：17 张图表           |
+| 图表示例 | `/playground/chart/`            | 目录页：19 张图表           |
 | 图编辑器 | `/playground/basic/editor.html` | 全功能图编辑器（独立应用）  |
 
 每条示例的地址就是它的身份：`example.html?id=box`，可以直接贴给别人。
@@ -181,6 +181,13 @@ playground/
 | [点图 Point](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=point)                         | 逐行 mark：24 行 = 24 个节点，缺值那 2 行不画但节点还在。                  |
 | [气泡图 Bubble](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bubble)                     | x / y 之外再挂 size 通道：半径由标度的 range 给定，sqrt 让面积正比于数值。 |
 | [横向条形图 Horizontal Bar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | valueAxis: x —— 值轴走 x、类别轴走 y，同一份数据换个方向读。               |
+
+### 极坐标
+
+| 示例                                                                                         | 说明                                                                                                |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [饼图 / 环形 Pie](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=pie) | 极坐标 + 扇形：角度取自 [x0, x] 的累计区间，半径取 y 标度 range 两端；命中按角度区段判。            |
+| [雷达图 Radar](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=radar)  | 角度轴是类别轴、半径轴是 0–100：折线加 closed 就是多边形，顶点用 point 子层（尺寸、环、轴自己画）。 |
 
 ### 组合与统计
 

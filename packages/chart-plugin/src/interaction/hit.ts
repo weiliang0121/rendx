@@ -86,6 +86,20 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
   const local = axis === 'x' ? lx : ly;
   const xScale = query.scales.x;
   const yScale = query.scales.y;
+
+  // 极坐标：非驱动轴的那个数是**半径**，要先过一遍该轴标度的 range。
+  // 饼图的环孔、圆形以外的矩形四角在图上没有墨，落在那里不该命中任何扇形；
+  // 直角坐标系没有这一层：它的 plot 矩形就是 range，包含判定已经在外面做过了。
+  if (query.coord.kind === 'polar') {
+    const other = query.scales[axis === 'x' ? 'y' : 'x'];
+    if (other) {
+      const lo = Math.min(other.range[0], other.range[1]);
+      const hi = Math.max(other.range[0], other.range[1]);
+      const radius = axis === 'x' ? ly : lx;
+      if (radius < lo || radius > hi) return null;
+    }
+  }
+
   const x = xScale ? xScale.invert(lx) : undefined;
   const y = yScale ? yScale.invert(ly) : undefined;
 
@@ -96,6 +110,20 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
     const category = toKey(driver.invert(local));
     const rows = query.rows.filter(row => toKey(row.values[axis]) === category);
     return rows.length === 0 ? null : {rows, x, y};
+  }
+
+  // 区段语义：行上带 `<通道>0`（饼图扇区、堆叠段）时，这一轴的值是一个**区间**。
+  // 这时“就近找点”是错的：一个跨 120° 的扇区，中间离两端都远，最近的那一行会是
+  // 隔壁扇区的端点。先按区间包含判定，落在缝隙里就是不命中。
+  // 触发条件是**第一行带这个基址**，而不是“整张图开了堆叠”——堆叠本来就是行长属性的。
+  if (query.rows.length > 0 && query.rows[0].values[`${axis}0`] !== undefined) {
+    for (const row of query.rows) {
+      const from = project(driver, row.values[`${axis}0`]);
+      const to = project(driver, row.values[axis]);
+      if (from === undefined || to === undefined) continue;
+      if (local >= Math.min(from, to) && local <= Math.max(from, to)) return {rows: [row], x, y};
+    }
+    return null;
   }
 
   // 连续轴：逐行比像素距离。不做二分是因为行序只在窗口模式下才按 x 排过，

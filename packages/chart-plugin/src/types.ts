@@ -123,6 +123,15 @@ export interface ChannelSpec<T = Record<string, unknown>> {
 /** 值域 → 屏幕：把 scale 的输出平移到 plot 矩形里。 */
 export interface Coord {
   readonly plot: PlotRect;
+  /**
+   * 语义类别，缺省按 `'cartesian'` 处理。
+   *
+   * `map` / `invert` 的入参单位由坐标系自己定：直角坐标系是 plot 内的像素 (x, y)，
+   * 极坐标是 (角度, 半径)。两者都是「两个数进、两个数出」，光看签名分不出来，
+   * 所以由坐标系自己说明——命中要判断非驱动轴的那个数是不是像素（饼图的环孔与
+   * 圆形以外的四角在图上没有墨，落在那里不该命中任何扇形），猜不得。
+   */
+  readonly kind?: 'cartesian' | 'polar';
   map(x: number, y: number): [number, number];
   invert(px: number, py: number): [number, number];
 }
