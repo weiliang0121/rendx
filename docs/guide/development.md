@@ -90,4 +90,11 @@ pnpm bench:build  # 构建 + 基准，一条命令
 | Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages             |
 | Release | push 到 `main`      | changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm 并创建 GitHub Release |
 
-发版走 changesets：`pnpm changeset` 记录变更 → 提交并合并 → Release 工作流开版本 PR → 合并该 PR 即发布。发布需要仓库密钥 `NPM_TOKEN`，没有配置时只有版本 PR，不会推到 npm。
+发版走 changesets：`pnpm changeset` 记录变更 → 提交并合并 → Release 工作流开版本 PR → 合并该 PR 即发布。发布用仓库密钥 `NPM_TOKEN`。
+
+`NPM_TOKEN` 必须是**能创建新包名**的 granular token（Packages and scopes 选 All packages、Read and write）。只勾了 Select packages 的 token 能发已有包的新版本，但发不了一个还没存在过的名字：npm 对此返回 `E404 Not Found - PUT https://registry.npmjs.org/<name>`，读起来像「这个包不存在」，实际是权限。2026-12 连续失败的 Release 就是这么来的 —— `rendx-chart-plugin` 首发，而 token 建于 2026-02、只勾了当时存在的那 20 个包；同一个 run 里「20 packages are already published」说明 token 本身是有效的。
+
+两条与版本号有关的经验：
+
+- **engine 的 minor 会带上所有依赖它的插件一起 patch。** 插件的 `workspace:^` 发布后是 `^0.5.0`，接不上 `0.6.0`，不一起发就会出现两份 engine 同时存在 —— `instanceof` 与 scene 身份都会错。所以要发的不是「改动的那个包」，而是 `pnpm changeset status --verbose` 列出来的整张表。
+- **版本 PR 由 bot 开**，其 CI 运行会停在 `action_required`，需要人工批准一次才跑。合并 PR 本身不看这个状态，但发布前最好让矩阵跑完。
