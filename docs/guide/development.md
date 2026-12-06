@@ -1,0 +1,84 @@
+# 本地开发
+
+这一页面向要改 Rendx 源码的人：环境怎么配、命令有哪些、改完在哪里验证。只用包、不碰引擎源码的话，看[快速开始](./getting-started)就够了。
+
+## 环境要求
+
+| 依赖 | 版本    | 为什么                                                                   |
+| ---- | ------- | ------------------------------------------------------------------------ |
+| Node | ≥ 22.18 | tsup 9 / vitest 5 / changesets 3 都要求 Node 22.12+，Node 20 已 EOL      |
+| pnpm | ≥ 10    | `packageManager` 固定为 `pnpm@10.34.9`，用 corepack 对齐可以避免版本漂移 |
+
+```bash
+corepack enable
+pnpm -v   # 应为 10.x
+```
+
+pnpm 10 默认不执行依赖的安装脚本。仓库在 `pnpm-workspace.yaml` 里用 `onlyBuiltDependencies` 显式放行 `esbuild`，否则 Vite 和 vitest 拿不到可用的二进制。新增需要编译的依赖时记得同步这里。
+
+## 安装与构建
+
+```bash
+pnpm install
+pnpm build
+```
+
+`pnpm build` 由 turbo 调度，构建 21 个包、`docs` 与 `playground`（共 23 个任务），产物在 `packages/*/dist`。单元测试里有一部分用例通过包名跨包引用（例如插件包 `import {App} from 'rendx-engine'`），基准则整体消费 `dist`，所以改完源码要跑 test 或 bench 时，先构建一次。
+
+## 常用命令
+
+| 命令                                 | 作用                                                     |
+| ------------------------------------ | -------------------------------------------------------- |
+| `pnpm --filter rendx-playground dev` | 启动演示站，`http://localhost:5174`（含 `/editor.html`） |
+| `pnpm --filter rendx-docs dev`       | 启动文档站，`http://localhost:5173/rendx/`               |
+| `pnpm build`                         | 全量构建（turbo）                                        |
+| `pnpm test`                          | 跑单元测试（vitest run）                                 |
+| `pnpm test:watch`                    | 监听模式                                                 |
+| `pnpm test:coverage`                 | 覆盖率（v8，仅统计 `packages/engine/src`）               |
+| `pnpm bench`                         | 性能基准，详见[性能基准](/benchmarks)                    |
+| `pnpm bench:build`                   | 先构建再跑基准                                           |
+| `pnpm lint` / `pnpm lint:fix`        | ESLint                                                   |
+| `pnpm format` / `pnpm format:check`  | Prettier                                                 |
+| `pnpm changeset`                     | 记录一条待发布变更                                       |
+
+改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。
+
+## 目录结构
+
+```
+docs/              VitePress 文档站（本页所在）
+playground/        Vite 演示站 + Graph Editor
+packages/          21 个包，分层见「核心概念与架构」
+bench/             性能基准：*.bench.ts + NullRenderer
+```
+
+## 文档站
+
+```bash
+pnpm --filter rendx-docs dev      # 开发服务器
+pnpm --filter rendx-docs build    # 产物在 docs/.vitepress/dist
+pnpm --filter rendx-docs preview  # 预览构建产物
+```
+
+内容都在 `docs/`，导航、侧边栏和 `base` 配置在 `docs/.vitepress/config.ts`。`base` 是 `/rendx/`（对应 GitHub Pages 的子路径），所以本地开发也要带这个前缀，访问根路径会重定向过去。新增页面后记得往 `sidebar` 里加一项，否则只能靠直接输 URL 打开。
+
+## 性能基准
+
+```bash
+pnpm bench        # 假定 dist 已是最新
+pnpm bench:build  # 构建 + 基准，一条命令
+```
+
+基准用独立的 `vitest.bench.config.ts`，不会混进 `pnpm test`。渲染类用例通过 `App({renderer})` 注入 `NullRenderer`，量的是引擎自身开销（矩阵、裁剪、命令派发），不含光栅化。跑法和新增用例的写法见[性能基准](/benchmarks)。
+
+## CI 与发布
+
+仓库有三条 workflow（`.github/workflows/`）：
+
+| 工作流  | 触发                | 做什么                                                                                                     |
+| ------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| CI      | push / PR 到 `main` | Node 22 / 24 / 26 矩阵：install → build → lint → playground 类型检查 → test                                |
+| Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages             |
+| Release | push 到 `main`      | changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm 并创建 GitHub Release |
+
+发版走 changesets：`pnpm changeset` 记录变更 → 提交并合并 → Release 工作流开版本 PR → 合并该 PR 即发布。发布需要仓库密钥 `NPM_TOKEN`，没有配置时只有版本 PR，不会推到 npm。

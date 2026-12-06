@@ -1,0 +1,78 @@
+import type {Node} from 'rendx-engine';
+
+/**
+ * 数据行的身份。
+ *
+ * join 的三态（enter / update / exit）都以它为键：既不是对象引用（内容相同的新对象应当判为同一行），
+ * 也不是节点名字（名字是展示用的，改标题不该换节点）。
+ */
+export type Key = string | number;
+
+/** 屏幕矩形，单位是 renderer 本地像素——不含 scene 矩阵。 */
+export interface PlotRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 数据域 → 值域。
+ *
+ * 图表里唯一的“放缩”入口：缩放只换 `domain`，`map` / `invert` 本身不变，
+ * 场景矩阵始终是单位阵。`band` / `point` 这类类别标度的 domain 是有序 key 列表，
+ * 与 `linear` / `time` 的区间 domain 是两种语义，不要用一个标量 zoom level 同时驱动它们。
+ */
+export interface Scale {
+  readonly domain: readonly unknown[];
+  readonly range: readonly [number, number];
+  map(value: unknown): number;
+  invert(pixel: number): unknown;
+  /** 仅类别标度有：一个类别可用的宽度 */
+  bandwidth?(): number;
+}
+
+/**
+ * 字段 → 取值。
+ *
+ * channel 只描述“这一维取哪个字段”，不持有标度也不建节点——标度由 chart 统一持有，
+ * 因为同一张图里多个 mark 必须共用一份 domain（否则会出现两条轴两个量程）。
+ */
+export interface Channel<T = Record<string, unknown>> {
+  readonly field: string | ((datum: T, index: number) => unknown);
+  readonly scale?: Scale;
+}
+
+/** 值域 → 屏幕：把 scale 的输出平移到 plot 矩形里。 */
+export interface Coord {
+  readonly plot: PlotRect;
+  map(x: number, y: number): [number, number];
+  invert(px: number, py: number): [number, number];
+}
+
+/** 交给 mark 的一行数据。 */
+export interface MarkRow<T = Record<string, unknown>> {
+  readonly key: Key;
+  readonly datum: T;
+  readonly index: number;
+}
+
+/** mark 拿到的上下文：坐标系、标度、编码。mark 不自己去取数据，也不自己缩放。 */
+export interface MarkContext {
+  readonly coord: Coord;
+  readonly scales: Readonly<Record<string, Scale>>;
+  readonly encoding: Readonly<Record<string, string>>;
+}
+
+/**
+ * 一种 mark 的几何实现。
+ *
+ * 只有三个动作：建节点、写属性、销毁。数据从哪来、什么时候该重算，由 chart 决定；
+ * `update` 每次都会带完整上下文，因此 mark 不持有状态，也不需要知道自己是 enter 还是 update。
+ */
+export interface MarkDefinition<T = Record<string, unknown>> {
+  readonly type: string;
+  create(): Node;
+  update(node: Node, row: MarkRow<T>, ctx: MarkContext): void;
+  destroy?(node: Node): void;
+}

@@ -1,7 +1,7 @@
 /**
  * 图编辑器基准：元素增删、依赖追踪（拖节点 → 相连边重建）、查询与快照。
  * 这是 playground 里「拖一个节点」实际走的路径，
- * 元素定义照抄 apps/playground/src/editor/nodes.ts 的结构但做了简化。
+ * 元素定义照抄 playground/src/editor/nodes.ts 的结构但做了简化。
  */
 import {test} from 'vitest';
 

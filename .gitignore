@@ -36,3 +36,6 @@ coverage/
 .env
 .env.local
 .env.*.local
+
+# 本地规划/草稿，不进版本库
+.local/

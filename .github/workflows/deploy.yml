@@ -44,8 +44,8 @@ jobs:
 
       - name: Merge docs + playground into single site
         run: |
-          mkdir -p apps/docs/.vitepress/dist/playground
-          cp -r apps/playground/dist/* apps/docs/.vitepress/dist/playground/
+          mkdir -p docs/.vitepress/dist/playground
+          cp -r playground/dist/* docs/.vitepress/dist/playground/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -53,7 +53,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/docs/.vitepress/dist
+          path: docs/.vitepress/dist
 
   deploy:
     environment:

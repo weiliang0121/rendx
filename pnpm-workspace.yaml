@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
-  - 'apps/*'
+  - 'playground'
+  - 'docs'
 
 # pnpm 10 默认不执行依赖的安装脚本；esbuild（tsup/vite 的底层）需要
 onlyBuiltDependencies:

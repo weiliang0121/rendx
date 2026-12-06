@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "types/**"]
+      "outputs": ["dist/**", "types/**", ".vitepress/dist/**"]
     },
     "lint": {
       "dependsOn": ["^build"]

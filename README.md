@@ -22,11 +22,12 @@
 - ⚡ **高性能** — 多 Canvas 分层渲染、视口裁剪、Z 排序缓存
 - 🎬 **动画系统** — 几何变换 / 属性 / 裁剪 / 弧线 / 扇形 5 种动画，33 种缓动函数
 - 🖱️ **事件系统** — 完整 W3C 三阶段事件流（capture → target → bubble）
-- 📦 **Monorepo** — 20 个包分层架构，按需引用，Tree-shakable
+- 📦 **Monorepo** — 21 个包分层架构，按需引用，Tree-shakable
 - 🔌 **插件化** — Graph / Selection / Drag / Connect / Grid / History / Minimap / Zoom 八大内置插件
 - 🖱️ **选框交互** — 点击选中、Shift 多选、框选、悬停高亮、命中委托、自定义 overlay
 - 📊 **图数据管理** — Node/Edge 生命周期、类型注册、依赖追踪、序列化/反序列化
 - 💾 **序列化** — toJSON / fromJSON 场景持久化
+- 📈 **图表层（骨架）** — `rendx-chart-plugin`：`scale` / `coord` / `mark` 三个契约 + 分层绘制，按插件语义重写中
 
 ## 快速开始
 
@@ -85,6 +86,9 @@ Layer 4
 ├── rendx-history-plugin    撤销/重做
 ├── rendx-minimap-plugin    小地图导航
 └── rendx-zoom-plugin       缩放/平移视口
+
+图表（重写中）
+└── rendx-chart-plugin      标度 / 坐标系 / mark 契约与分层（P0 骨架）
 ```
 
 ## 文档
