@@ -294,12 +294,42 @@ API 全显式，没有一项来自文本测量：
 | `tick.maxLabels`                               | 标签上限                                               | `min(像素槽位, ⌊轴长 / minGap⌋)` |
 | `stroke` / `dash`（grid）                      | 网格线样式                                             | `#eef1f5` 实线                   |
 | `itemWidth` × `itemHeight`（legend）           | 图例每一格                                             | 96 × 20                          |
+| `side`                                         | 画在哪一侧（x 轴 bottom/top，y 轴 left/right）         | x 走下边、y 走左边               |
+| `child`                                        | 读哪个 mark 子层的标度（双轴的右轴靠它）               | 图级（第一个子层）               |
 
 **标签数量由像素定，不由数据量定。** `defaultMaxLabels` 取「`scaleResolution` 报的像素槽位」与「轴长 / `minGap`」的较小值，
 超出就按等步长抽样、补上末位。500 个类别、600px 的轴，画出来是 25 个标签而不是 500 个（单测钉的就是这个数）。
 
 **图例不做自适应。** `x` / `y` 是整块左上角，`itemWidth × itemHeight` 是每一格；文字比格子长就溢出——
 这是「不测量」的已知代价，调大格子或者自己截断标签，不要反过来在渲染时去量。
+
+### 双轴：`side` 与 `child`
+
+一条轴只有两个额外自由度：画在哪一侧（`side`）、读哪一套标度（`child`）。两个合起来就是双轴：
+
+```ts
+guides: [
+  {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
+  {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, title: {text: '占比'}},
+];
+```
+
+**`side` 是纯镜像，只有一个符号在变。** 轴线朝外推、刻度朝外伸、标签朝外挂，三个方向由一个 `dir` 同时决定，
+所以不会出现“轴线在右边、刻度还朝左”这种只镜一半的情况。两轴的基准方向不同：x 轴下边是 `+1`（向下），
+y 轴左边是 `-1`（向左），换到 `top` / `right` 时各自取反。默认 baseline 也跟着换：下边的字用 `hanging`（向下挂）、
+上边的字用 `auto`（alphabetic，压在锚点上方），否则会盖住轴线。
+
+**`child` 决定读哪套标度。** 不给就是图级那份（第一个子层的视角）；给了就取那个子层的 `scales`——
+双轴图里两个子层的 `y` 是两个实例、两个域，所以同一个数值在左右两边的高度不同。
+子层不存在时**一个节点都不产出**，并记进 `chart.guideChildMisses`：拿左轴的数值去画右轴，
+比不画更容易被当成对的。`x` 通常在子层间是共用的，所以上下两条 x 轴写不写 `child` 都是同一份实例。
+
+**右侧留白归调用方。** 库不分配 gutter，`plot` 矩形始终是给定的——`side: 'right'` 时得自己把右边留够
+（偏移 + 刻度线 + 标签 + 轴带厚度），否则会画到画布外面去。这是“不测量、尺寸显式”的直接后果，
+不是待修的缺口：要自动算留白就得先量文本，而那正是这套东西拒绝做的事。
+
+默认 id 也随之带上边：不写 `side` 仍是 `axis-y`，写了就是 `axis-y-right`——双轴的两条 y 轴天然拿到两个名字，
+不靠重名加序号去区分左与右。
 
 ## 四层
 
@@ -478,7 +508,9 @@ P3 已落地：四种 mark（bar / point 逐行，line / area 系列）、通道
 P4 第一批是 guides：`axis` / `grid` / `legend` 三个纯函数、多出来的 `chart:grid` 层、标签上限 `defaultMaxLabels`。
 第二批是 plot 裁剪：marks 节点共享一份 `ClipPath`（id 按实例唯一）、`SvgRenderer` 按 id 去重、
 `Attributes.unclip()`、子层级 `clip` 开关——`overscan` 从这一批起才真有用。
-chart-plugin 测试 246 条，全仓 1253 条。
+第三批是双轴：轴加 `side`（四侧镜像）与 `child`（读指定子层的标度），子层不存在时那条轴不画并记入
+`guideChildMisses`；playground 的 compose 示例从手写文本刻度改成两条真轴。
+chart-plugin 测试 254 条，全仓 1261 条。
 
 | 已实现                                                                                               | 未实现                     |
 | ---------------------------------------------------------------------------------------------------- | -------------------------- |
@@ -488,8 +520,9 @@ chart-plugin 测试 246 条，全仓 1253 条。
 | `cartesian` / `polar` + `polarRadiusRange`                                                           | symbol 尺寸编码            |
 | `timeInterval` / `timeTicks` / `formatTime` / `formatNumber` / `declareTextSize`                     | tooltip / brush 的逻辑命中 |
 | `bar` / `point` / `line` / `area` 四种 mark                                                          | 小提琴图 / 误差棒          |
-| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   | 轴跟子层标度走（双轴）     |
+| `box` 聚合 mark：`groupBox` 五数 + Tukey 栅栏、一箱一节点一条 path、箱子层叠均值点                   |                            |
 | guides：`axis`（x/y、旋转、标题）/ `grid` / `legend`，纯函数求值，标签数量由像素上限定死             |                            |
+| 双轴：轴 `side` 可四侧镜像，`child` 读指定子层标度；子层不在时那条轴不画并报 `guideChildMisses`      |                            |
 | plot 裁剪：marks 节点共享一份 `ClipPath`，`clip` 可整图或按子层关，`SvgRenderer` 同 id 只写一份 defs |                            |
 
 实测（M3 Max / Node 22 / happy-dom，`pnpm bench`）：

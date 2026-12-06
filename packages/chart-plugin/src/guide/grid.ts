@@ -1,3 +1,4 @@
+import {guideScales} from './scales';
 import {guideTicks} from './ticks';
 
 import type {GuideContext, GuideNodeSpec, TickOptions} from './types';
@@ -13,6 +14,8 @@ export interface GridGuideOptions {
   readonly id?: string;
   /** `'y'` 画横向网格（对应 y 标度），`'x'` 画纵向；默认 `'y'` */
   readonly axis?: 'x' | 'y';
+  /** 读哪个 mark 子层的标度，缺省图级；双轴图里右轴的网格要指向右轴那个子层 */
+  readonly child?: string;
   readonly tick?: TickOptions;
   readonly stroke?: string;
   readonly lineWidth?: number;
@@ -27,7 +30,7 @@ export function buildGrid(options: GridGuideOptions, ctx: GuideContext, prefix: 
   if (options.hidden) return [];
   const {coord, plot} = ctx;
   const axis = options.axis ?? 'y';
-  const scale = ctx.scales[axis];
+  const scale = guideScales(ctx, options.child)[axis];
   if (!scale) return [];
 
   const extent = axis === 'x' ? plot.width : plot.height;

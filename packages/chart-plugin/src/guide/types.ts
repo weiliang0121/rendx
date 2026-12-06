@@ -62,7 +62,15 @@ export interface GuideNodeSpec {
 export interface GuideContext {
   readonly coord: Coord;
   readonly plot: PlotRect;
+  /** 图级标度，即第一个子层的视角；不给 `child` 的 guide 读这一份 */
   readonly scales: Readonly<Record<string, Scale>>;
+  /**
+   * 按子层 id 取那个子层的标度（双轴图的另一半）。
+   *
+   * 返回 `undefined` 表示图里没有这个子层——那条 guide 应当**什么都不产出**，
+   * 而不是退回图级标度：画在右边却显示左边量纲，比不画更容易被当成对的。
+   */
+  readonly scalesFor?: (child: string) => Readonly<Record<string, Scale>> | undefined;
   /** 设备像素比，只参与「标签上限」的推算，不影响任何坐标 */
   readonly dpr?: number;
 }

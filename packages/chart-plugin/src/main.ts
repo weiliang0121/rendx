@@ -7,11 +7,12 @@ export {cartesian, polar, polarRadiusRange} from './coord';
 export {formatNumber, formatSI, formatTime} from './format';
 export {timeInterval, timeTickInterval, timeTicks, UNIT_DURATION} from './time';
 export {declareTextSize, declareTextWidth, estimateTextWidth} from './text';
-export {axisSize, buildAxis, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideTicks, inferTickCount} from './guide';
+export {axisSize, buildAxis, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideScales, guideTicks, inferTickCount} from './guide';
 export type {
   AxisGuideOptions,
   AxisLabelOptions,
   AxisLineOptions,
+  AxisSide,
   AxisTickLineOptions,
   AxisTitleOptions,
   GridGuideOptions,

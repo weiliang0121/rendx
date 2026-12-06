@@ -1,6 +1,6 @@
 // 组合图：柱读 v 看左轴、线读 rate 看右轴
 import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
 
 const WIDTH = 640;
 const HEIGHT = 300;
@@ -10,8 +10,13 @@ const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', 
 const VALUES = [42, 68, 35, 88, 54, 72, 61, 95, 48, 77, 66, 83];
 const rows = MONTHS.map((m, i) => ({m, v: VALUES[i], rate: 12 + (i % 4) * 9 + i * 1.5}));
 
-// 右边留得更宽：右轴刻度要地方放
-const plot = {x: 44, y: 20, width: WIDTH - 108, height: HEIGHT - 64};
+// 右边留 56px 给右轴：库不分配 gutter，plot 矩形是你给的，放不下就会画到画布外面
+const plot = {x: 48, y: 16, width: WIDTH - 104, height: HEIGHT - 72};
+
+// 两个量级差很大，所以各给一个域：销售额 [0, 100]、占比 [0, 60]
+const leftY = linearScale({domain: [0, 100], range: [plot.height, 0]});
+const rightY = linearScale({domain: [0, 60], range: [plot.height, 0]});
+
 const app = new App({width: WIDTH, height: HEIGHT});
 app.mount(container);
 
@@ -26,7 +31,7 @@ const chart = chartPlugin({
     // 图级 x：两个子层共用同一份，只算一次
     x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.25})},
     // 图级 y：给柱用，也顺带定义了左轴
-    y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [plot.height, 0]})},
+    y: {field: 'v', baseline: 0, scale: leftY},
   },
   coord: cartesian(plot),
   children: [
@@ -35,29 +40,19 @@ const chart = chartPlugin({
       type: 'line',
       id: 'rate',
       // 只有这个子层覆盖 y：x 没声明，所以还是图级那一份，两条图才对得齐
-      channels: {y: {field: 'rate', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [plot.height, 0]})}},
+      channels: {y: {field: 'rate', baseline: 0, scale: rightY}},
     },
+  ],
+  guides: [
+    // 网格读图级的 y（左轴那一份），落在 marks 之下
+    {type: 'grid', axis: 'y', tick: {interval: 25}},
+    {type: 'axis', axis: 'x', size: 28, tick: {maxLabels: 12}},
+    {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
+    // 右轴的刻度来自 rate 子层自己的标度：child 指向它，而不是图级那份
+    {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: '#2f6f5e'}, title: {text: '占比'}},
   ],
 });
 app.use(chart);
-
-function text(content, x, y, size = 11, fill = '#56606d') {
-  const node = Node.create('text', {fill, fontSize: size, fontFamily: 'system-ui, sans-serif', textAnchor: 'middle', dominantBaseline: 'middle'});
-  node.shape.from(content, x, y);
-  app.scene.add(node);
-}
-
-// 两个轴各取各的标度：域不同，所以同一个数值在左右两边的 y 位置也不同
-const left = chart.scalesOf('bar').y;
-const right = chart.scalesOf('rate').y;
-for (const value of [0, 25, 50, 75, 100]) {
-  text(String(value), plot.x - 12, plot.y + left.map(value), 10, '#98a2b3');
-}
-for (const value of [0, 10, 20, 30]) {
-  const y = plot.y + right.map(value);
-  if (y < 0 || y > plot.y + plot.height) continue;
-  text(String(value), plot.x + plot.width + 22, y, 10, '#7b9ee8');
-}
 
 app.render();
 

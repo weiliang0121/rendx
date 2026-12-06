@@ -187,6 +187,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #guideLayers: Partial<Record<GuideLayerName, Layer | null>> = {};
   /** guide 节点按 id 复用：中途插一条 guide 不会让后面全部重建 */
   #guideNodes = new Map<string, {node: Node; layer: Layer; kind: GuideGeometry['kind']}>();
+  /** 上一次 render 里 guide 写明了、图上却不存在的子层 id；只报告，不改画法 */
+  #guideChildMisses = new Set<string>();
   #guides: readonly GuideSpec[] = [];
   #registry = new Map<string, AnyMarkDefinition<T>>();
   /**
@@ -572,12 +574,46 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return out;
   }
 
+  /**
+   * 上一次 `render()` 里，guide 的 `child` 写了但图上没有这个子层。
+   *
+   * 这种 guide 一个节点也不产出（不拿别的子层顶替），所以这里把它报出来——
+   * 否则“轴突然不见了”只能靠肉眼查。
+   */
+  get guideChildMisses(): readonly string[] {
+    return [...this.#guideChildMisses];
+  }
+
+  /**
+   * guide 按 `child` 取标度的入口。
+   *
+   * 同一个子层只解析一次：双轴图的左轴与网格往往指向同一个子层，没必要各算一份。
+   * 子层不存在时返回 `undefined`（而不是图级标度）——`guideScales` 拿到后会产出空表，
+   * 那条轴就不画，同时被记进 `guideChildMisses`。
+   */
+  #guideScalesFor() {
+    const cache = new Map<string, Readonly<Record<string, Scale>>>();
+    return (child: string): Readonly<Record<string, Scale>> | undefined => {
+      const hit = cache.get(child);
+      if (hit) return hit;
+      const found = this.#child(child);
+      if (!found) {
+        this.#guideChildMisses.add(child);
+        return undefined;
+      }
+      const scales = this.#resolveOf(found).scales;
+      cache.set(child, scales);
+      return scales;
+    };
+  }
+
   /** 按当前标度重算 guides；节点按 id 复用，消失的才销毁 */
   #renderGuides() {
     const coord = this.#coord;
     if (!coord) return;
 
-    const wanted = this.#guides.length === 0 ? [] : buildGuides(this.#guides, {coord, plot: coord.plot, scales: this.#resolve().scales, dpr: defaultDpr()});
+    this.#guideChildMisses.clear();
+    const wanted = this.#guides.length === 0 ? [] : buildGuides(this.#guides, {coord, plot: coord.plot, scales: this.#resolve().scales, scalesFor: this.#guideScalesFor(), dpr: defaultDpr()});
     const seen = new Set<string>();
 
     for (const spec of wanted) {

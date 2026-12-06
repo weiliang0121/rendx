@@ -6,7 +6,7 @@ import {bandScale, buildGuides, cartesian, chartPlugin, CHART_LAYERS, defaultMax
 import {installMockCanvas} from './helpers/canvas';
 
 import type {Layer, Node} from 'rendx-engine';
-import type {GuideSpec, GuideTextGeometry, PlotRect, Scale} from '../src/main';
+import type {GuideContext, GuideLineGeometry, GuideSpec, GuideTextGeometry, PlotRect, Scale} from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -325,5 +325,154 @@ describe('guide / 插件集成', () => {
     // 600px 轴、24px 最小间距 → 上限 25，500 根柱子也只画 25 个标签
     expect(labels).toBeLessThanOrEqual(25);
     expect(labels).toBeGreaterThan(0);
+  });
+});
+
+describe('guide / 双轴：child 与 side', () => {
+  const ctx = (extra: Partial<GuideContext> = {}): GuideContext => ({
+    coord: cartesian(PLOT),
+    plot: PLOT,
+    scales: {y: linearY([0, 100]), x: linearScale({domain: [0, 100], range: [0, PLOT.width]})},
+    ...extra,
+  });
+
+  const lineOf = (specs: ReturnType<typeof buildGuides>, id: string) => specOf(specs, id).geometry as GuideLineGeometry;
+
+  it('y 轴 side=right：轴线贴 plot 右边，刻度朝外，标签左对齐', () => {
+    const specs = buildGuides([{type: 'axis', axis: 'y', side: 'right', size: 40, tick: {values: [0, 50, 100]}, title: {text: '量', fontSize: 12}}], ctx());
+
+    // 轴线、刻度线、标签全朝外：一个 dir 同时管这三样，镜像不会只镜一半
+    expect(lineOf(specs, 'axis-y-right:line')).toEqual({kind: 'line', x1: 600, y1: 0, x2: 600, y2: 200});
+    expect(lineOf(specs, 'axis-y-right:tick:0')).toEqual({kind: 'line', x1: 600, y1: 200, x2: 604, y2: 200});
+    const label = textOf(specs, 'axis-y-right:label:0');
+    expect([label.x, label.y]).toEqual([610, 200]);
+    // 右轴的标签必须左对齐：否则文字会从轴上往左长、盖住图
+    expect(specOf(specs, 'axis-y-right:label:0').attrs.textAnchor).toBe('start');
+    // 标题在轴带外缘，仍然顺时针读：阅读方向不该因为换到右侧就翻过来
+    expect([textOf(specs, 'axis-y-right:title').x, textOf(specs, 'axis-y-right:title').rotate]).toEqual([634, -90]);
+  });
+
+  it('x 轴 side=top：轴线贴 plot 上边，刻度朝上，标签压在锚点上方', () => {
+    const specs = buildGuides([{type: 'axis', axis: 'x', side: 'top', size: 32, tick: {values: [0, 100]}, title: {text: '月份', fontSize: 12}}], ctx());
+
+    expect(lineOf(specs, 'axis-x-top:line')).toEqual({kind: 'line', x1: 0, y1: 0, x2: 600, y2: 0});
+    expect(lineOf(specs, 'axis-x-top:tick:0')).toEqual({kind: 'line', x1: 0, y1: 0, x2: 0, y2: -4});
+    const label = textOf(specs, 'axis-x-top:label:0');
+    expect([label.x, label.y]).toEqual([0, -10]);
+    // 上边的字不能沿 hanging（那会往下挂、盖住轴线），要用 alphabetic（'auto'）
+    expect(specOf(specs, 'axis-x-top:label:0').attrs.dominantBaseline).toBe('auto');
+    expect(textOf(specs, 'axis-x-top:title').y).toBe(-26);
+  });
+
+  it('child 决定读哪一套标度：同一个值在两条轴上落到不同位置', () => {
+    const rate = {y: linearScale({domain: [0, 10], range: [PLOT.height, 0]})};
+    const specs = buildGuides(
+      [
+        {type: 'axis', axis: 'y', tick: {values: [0, 5, 10]}},
+        {type: 'axis', axis: 'y', side: 'right', child: 'rate', tick: {values: [0, 5, 10]}},
+      ],
+      ctx({scalesFor: id => (id === 'rate' ? rate : undefined)}),
+    );
+
+    // 图级 y 的域是 [0, 100]：5 只走到 5%
+    expect(textOf(specs, 'axis-y:label:1').y).toBeCloseTo(190, 10);
+    // rate 子层的 y 域是 [0, 10]：同一个 5 走到中间
+    expect(textOf(specs, 'axis-y-right:label:1').y).toBeCloseTo(100, 10);
+    // 文字一模一样、位置不同 —— 差别只来自标度，不来自格式化
+    expect([textOf(specs, 'axis-y:label:1').text, textOf(specs, 'axis-y-right:label:1').text]).toEqual(['5', '5']);
+  });
+
+  it('child 指向不存在的子层：一个节点都不画，也不退回图级标度', () => {
+    expect(buildGuides([{type: 'axis', axis: 'y', child: 'nope'}], ctx())).toEqual([]);
+    expect(buildGuides([{type: 'grid', axis: 'y', child: 'nope'}], ctx())).toEqual([]);
+    // 没写 child 的照旧读图级
+    expect(buildGuides([{type: 'axis', axis: 'y'}], ctx()).length).toBeGreaterThan(0);
+  });
+
+  it('网格也能指向子层：横线的位置跟着那份标度走', () => {
+    const rate = {y: linearScale({domain: [0, 10], range: [PLOT.height, 0]})};
+    const specs = buildGuides([{type: 'grid', axis: 'y', child: 'rate', tick: {values: [5]}}], ctx({scalesFor: () => rate}));
+    expect(lineOf(specs, 'grid:line:0')).toEqual({kind: 'line', x1: 0, y1: 100, x2: 600, y2: 100});
+  });
+});
+
+describe('guide / 双轴集成', () => {
+  interface Row {
+    m: string;
+    v: number;
+  }
+
+  const rows: Row[] = ['1月', '2月', '3月'].map((m, i) => ({m, v: (i + 1) * 10}));
+
+  function mount() {
+    const app = new App({width: 700, height: 300});
+    const chart = chartPlugin<Row>({
+      data: rows,
+      key: row => row.m,
+      channels: {
+        x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, PLOT.width]})},
+        // 两个子层用两个给定域：同一批数值在左右两侧落在不同高度
+        y: {field: 'v', scale: linearScale({domain: [0, 30], range: [PLOT.height, 0]})},
+      },
+      coord: cartesian(PLOT),
+      children: [
+        {type: 'bar', id: 'bar'},
+        {type: 'line', id: 'rate', channels: {y: {field: 'v', scale: linearScale({domain: [0, 40], range: [PLOT.height, 0]})}}},
+      ],
+      guides: [
+        {type: 'axis', axis: 'y', side: 'left', tick: {interval: 10}},
+        {type: 'axis', axis: 'y', side: 'right', child: 'rate', tick: {interval: 10}},
+      ],
+    });
+    app.use(chart);
+    return {app, chart};
+  }
+
+  const countOf = (chart: ReturnType<typeof mount>['chart'], prefix: string) => [...chart.guideNodes.keys()].filter(id => id.startsWith(prefix)).length;
+
+  it('两条 y 轴各读各的子层：左轴 4 个刻度、右轴 5 个', () => {
+    const {chart} = mount();
+    // 左轴域 [0, 30] → 0/10/20/30；右轴域 [0, 40] → 多一个 40
+    expect(countOf(chart, 'axis-y-left:label:')).toBe(4);
+    expect(countOf(chart, 'axis-y-right:label:')).toBe(5);
+    expect(chart.guideChildMisses).toEqual([]);
+  });
+
+  it('子层被摘掉后那条轴消失，并把 id 报出来（不拿左轴的数值顶替）', () => {
+    const {chart} = mount();
+    chart.removeMark('rate');
+    chart.render();
+
+    const ids = [...chart.guideNodes.keys()];
+    expect(ids.some(id => id.startsWith('axis-y-right'))).toBe(false);
+    expect(ids.some(id => id.startsWith('axis-y-left'))).toBe(true);
+    expect(chart.guideChildMisses).toEqual(['rate']);
+  });
+
+  it('x 轴不属于任何子层：写不写 child 都读同一份标度', () => {
+    const app = new App({width: 700, height: 300});
+    const chart = chartPlugin<Row>({
+      data: rows,
+      key: row => row.m,
+      channels: {
+        x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, PLOT.width]})},
+        y: {field: 'v', scale: linearScale({domain: [0, 30], range: [PLOT.height, 0]})},
+      },
+      coord: cartesian(PLOT),
+      children: [
+        {type: 'bar', id: 'bar'},
+        {type: 'line', id: 'rate', channels: {y: {field: 'v', scale: linearScale({domain: [0, 40], range: [PLOT.height, 0]})}}},
+      ],
+      guides: [
+        {type: 'axis', axis: 'x'},
+        {type: 'axis', axis: 'x', side: 'top', child: 'rate'},
+      ],
+    });
+    app.use(chart);
+
+    // 子层没声明 x，所以两份标度是同一个实例：上下两条轴的刻度必然对齐
+    expect(chart.scalesOf('bar').x).toBe(chart.scalesOf('rate').x);
+    expect(countOf(chart, 'axis-x-top:label:')).toBe(countOf(chart, 'axis-x:label:'));
+    expect(chart.guideChildMisses).toEqual([]);
   });
 });
