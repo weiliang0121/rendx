@@ -200,6 +200,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #children: MarkChild<T>[] = [];
   #seriesChannel = 'series';
   #maxParked: number | undefined;
+  /**
+   * 节点 → 属于第几个子层。插入位置靠它算。
+   *
+   * 不解析节点名前缀：子层重名时会加 `#2`，而且解析字符串比查表慢。
+   */
+  #rank = new Map<Node, number>();
 
   #data: readonly T[] = [];
   #keyFn: (datum: T, index: number) => Key = (_datum, index) => index;
@@ -541,14 +547,15 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 窗口与行顺序属于整张图，不属于子层：所有 mark 看同一段数据
     const visible = this.#visibleKeys(this.#resolve().scales);
 
-    for (const child of this.#children) {
+    // 顺序即 z 序：按声明顺序画，晚进的节点也插回自己那一段（见 #insertPoint）
+    this.#children.forEach((child, order) => {
       const def = this.#registry.get(child.type);
-      if (!def) continue;
+      if (!def) return;
       const resolved = this.#resolveOf(child);
       const ctx: MarkContext = {coord, scales: resolved.scales, encoding: this.#encodingOf(child), baselines: resolved.baselines};
-      if (def.series) this.#renderSeries(layer, child, def as SeriesMarkDefinition<T>, ctx, visible);
-      else this.#renderRows(layer, child, def as MarkDefinition<T>, ctx, visible);
-    }
+      if (def.series) this.#renderSeries(layer, child, order, def as SeriesMarkDefinition<T>, ctx, visible);
+      else this.#renderRows(layer, child, order, def as MarkDefinition<T>, ctx, visible);
+    });
 
     // guides 依赖标度与 plot：marks 算完再来一遍，刻度位置和柱子必然是同一套映射
     this.#renderGuides();
@@ -674,8 +681,26 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#guideNodes.delete(id);
   }
 
+  /**
+   * 这个子层的节点该插进层上的哪个位置。
+   *
+   * 层的绘制顺序就是 `children` 的顺序，所以第 i 个子层的节点必须落在
+   * 「i 之前的子层节点之后、i 之后的子层节点之前」。从末尾往前走，跳过上层子层的节点即可——
+   * 典型的柱 + 线只有一个节点要跳过，代价与「上层子层已有多少节点」成正比，与节点总数无关。
+   */
+  #insertPoint(layer: Layer, order: number): number {
+    if (this.#children.length === 1) return layer.children.length;
+    let at = layer.children.length;
+    while (at > 0) {
+      const rank = this.#rank.get(layer.children[at - 1] as Node);
+      if (rank === undefined || rank <= order) break;
+      at -= 1;
+    }
+    return at;
+  }
+
   /** 逐行 mark：一行一个节点 */
-  #renderRows(layer: Layer, child: MarkChild<T>, def: MarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
+  #renderRows(layer: Layer, child: MarkChild<T>, order: number, def: MarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
     // 同一个子层从系列切回逐行：先按它自己的旧定义把系列节点清掉
     if (child.kind === 'series') this.#clearSeriesOf(child);
     // 换了 mark 定义，旧节点属于别的定义，必须用它自己的 destroy 清掉
@@ -689,6 +714,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#reap(child.rows.nodes, join.remove, def);
     this.#park(join.park, child.rows.nodes);
 
+    // 游标一次性算好：池里回来的节点也按这个位置往后排，不会被追加到上层子层之上
+    let at = this.#insertPoint(layer, order);
+
     for (const key of join.keys) {
       const datum = this.#rows.get(key) as T;
       const index = this.#indexOf.get(key) ?? 0;
@@ -699,9 +727,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         node.setName(`mark-${child.id}-${String(key)}`);
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.rows.nodes.set(key, node);
+        this.#rank.set(node, order);
       }
       // 池里回来的节点没有父节点，重新挂上去；已经在层上的不要再 add（会重复入 children）
-      if (!node.parent) layer.add(node);
+      if (!node.parent) layer.add(node, at++);
       const row: MarkRow<T> = {key, datum, index, values: this.#valuesOf(datum, index, merged)};
       def.update(node, row, ctx);
       this.#attachClip(node, child.spec.clip);
@@ -709,7 +738,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /** 系列 mark：一个系列一个节点，一次拿到整组行 */
-  #renderSeries(layer: Layer, child: MarkChild<T>, def: SeriesMarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
+  #renderSeries(layer: Layer, child: MarkChild<T>, order: number, def: SeriesMarkDefinition<T>, ctx: MarkContext, visible: readonly Key[]) {
     this.#clearRowsOf(child);
     if (child.seriesDef !== def) this.#clearSeriesOf(child);
     child.seriesDef = def;
@@ -721,6 +750,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#reap(child.series.nodes, join.remove, def);
     this.#park(join.park, child.series.nodes);
 
+    let at = this.#insertPoint(layer, order);
+
     for (const key of join.keys) {
       let node = child.series.nodes.get(key);
       if (!node) {
@@ -728,8 +759,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         node.setName(`series-${child.id}-${String(key)}`);
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.series.nodes.set(key, node);
+        this.#rank.set(node, order);
       }
-      if (!node.parent) layer.add(node);
+      if (!node.parent) layer.add(node, at++);
       def.update(node, groups.get(key) as MarkRow<T>[], ctx);
       this.#attachClip(node, child.spec.clip);
     }
@@ -791,6 +823,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       def?.destroy?.(node);
       nodes.push(node);
       map.delete(key);
+      this.#rank.delete(node);
     }
     this.#detach(nodes);
   }
@@ -841,7 +874,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #clearRowsOf(child: MarkChild<T>) {
     const def = child.nodeDef;
     const nodes = [...child.rows.nodes.values()];
-    for (const node of nodes) def?.destroy?.(node);
+    for (const node of nodes) {
+      def?.destroy?.(node);
+      this.#rank.delete(node);
+    }
     child.rows.nodes.clear();
     this.#detach(nodes);
     child.rows.join.reset();
@@ -858,7 +894,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
     const def = child.seriesDef;
     const nodes = [...child.series.nodes.values()];
-    for (const node of nodes) def?.destroy?.(node);
+    for (const node of nodes) {
+      def?.destroy?.(node);
+      this.#rank.delete(node);
+    }
     child.series.nodes.clear();
     this.#detach(nodes);
     child.series.join.reset();
@@ -899,6 +938,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();
+    this.#rank.clear();
     this.#marksLayer = null;
   }
 

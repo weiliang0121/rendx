@@ -1,9 +1,12 @@
 // 组合图：柱读 v 看左轴、线读 rate 看右轴
 import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
+import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, linearScale} from 'rendx-chart-plugin';
 
 const WIDTH = 640;
 const HEIGHT = 300;
+
+// 线和右轴同一支颜色：一眼看出「这条线读的是右边那把尺」，而不是和柱子混成一色
+const ACCENT = '#d9480f';
 
 // ── 数据：12 个月，两个量级差很大的指标 ──
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
@@ -34,10 +37,13 @@ const chart = chartPlugin({
     y: {field: 'v', baseline: 0, scale: leftY},
   },
   coord: cartesian(plot),
+  // 线的颜色由 mark 定义给：内置 line 是默认蓝，这里注册一个换色的同类
+  marks: [{...createLineMark({stroke: ACCENT, lineWidth: 2}), type: 'trend'}],
   children: [
+    // 顺序即 z 序：柱在下、线在上。运行中新增的行也会插回自己那一段，不会盖到线上面
     {type: 'bar', id: 'bar'},
     {
-      type: 'line',
+      type: 'trend',
       id: 'rate',
       // 只有这个子层覆盖 y：x 没声明，所以还是图级那一份，两条图才对得齐
       channels: {y: {field: 'rate', baseline: 0, scale: rightY}},
@@ -49,7 +55,7 @@ const chart = chartPlugin({
     {type: 'axis', axis: 'x', size: 28, tick: {maxLabels: 12}},
     {type: 'axis', axis: 'y', side: 'left', size: 40, tick: {interval: 25}, title: {text: '销售额'}},
     // 右轴的刻度来自 rate 子层自己的标度：child 指向它，而不是图级那份
-    {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: '#2f6f5e'}, title: {text: '占比'}},
+    {type: 'axis', axis: 'y', side: 'right', child: 'rate', size: 40, tick: {interval: 20}, label: {fill: ACCENT}, title: {text: '占比', fill: ACCENT}},
   ],
 });
 app.use(chart);

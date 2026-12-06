@@ -39,3 +39,6 @@ coverage/
 
 # 本地规划/草稿，不进版本库
 .local/
+
+# playground 的本地预览产物（--outDir dist-preview）
+playground/dist-preview/

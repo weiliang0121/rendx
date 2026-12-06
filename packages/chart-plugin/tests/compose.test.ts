@@ -216,6 +216,58 @@ describe('chart-plugin / mark 组合', () => {
     expect(queue.indexOf(chart.nodesOf('bar').get('k1') as Node)).toBeLessThan(queue.indexOf(chart.nodesOf('point').get('k1') as Node));
   });
 
+  it('数据增删后仍然按声明顺序分组：晚进的柱不会盖到点上面', () => {
+    const {chart, layer} = composeChart(rows(3), {
+      children: [
+        {type: 'bar', id: 'bar'},
+        {type: 'point', id: 'point'},
+      ],
+    });
+
+    // 新增一行：这根柱是新节点，之前会被追加到末尾，压到所有 point 之上
+    chart.setData(rows(4));
+    chart.render();
+
+    const queue = layer.getQueue();
+    const barNew = chart.nodesOf('bar').get('k3') as Node;
+    expect(queue.indexOf(barNew)).toBeLessThan(queue.indexOf(chart.nodesOf('point').get('k0') as Node));
+    // 两个子层各自连续：先全部 bar，再全部 point
+    expect(queue.map(node => (node.name.startsWith('mark-bar-') ? 0 : 1))).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  });
+
+  it('删到只剩一行再长回来，顺序仍然不串', () => {
+    const {chart, layer} = composeChart(rows(3), {
+      children: [
+        {type: 'bar', id: 'bar'},
+        {type: 'point', id: 'point'},
+      ],
+    });
+
+    chart.setData(rows(1));
+    chart.render();
+    chart.setData(rows(3));
+    chart.render();
+
+    const ranks = layer.getQueue().map(node => (node.name.startsWith('mark-bar-') ? 0 : 1));
+    expect(ranks).toEqual([...ranks].sort());
+  });
+
+  it('插入位置按子层算：夹在中间的子层晚进也留在中间', () => {
+    const {chart, layer} = composeChart(rows(2), {
+      children: [
+        {type: 'bar', id: 'bottom'},
+        {type: 'point', id: 'middle'},
+        {type: 'bar', id: 'top'},
+      ],
+    });
+
+    chart.setData(rows(3));
+    chart.render();
+
+    const ranks = layer.getQueue().map(node => (node.name.startsWith('mark-bottom-') ? 0 : node.name.startsWith('mark-middle-') ? 1 : 2));
+    expect(ranks).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2]);
+  });
+
   it('不带 id 的 getter 仍取第一个子层：单 mark 的旧代码不用改', () => {
     const {chart} = composeChart(rows(5), {
       children: [

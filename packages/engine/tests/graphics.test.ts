@@ -56,6 +56,25 @@ describe('Graphics - 场景图核心', () => {
       expect(parent.children.length).toBe(0);
     });
 
+    it('add(child, index) 插到指定位置，越界按追加处理', () => {
+      const parent = new Graphics();
+      const [a, b, c] = [new Graphics(), new Graphics(), new Graphics()];
+      parent.add(a);
+      parent.add(b);
+      parent.add(c);
+      const d = new Graphics();
+      parent.add(d, 1);
+      expect(parent.children).toEqual([a, d, b, c]);
+
+      const e = new Graphics();
+      parent.add(e, 99);
+      expect(parent.children[parent.children.length - 1]).toBe(e);
+
+      const f = new Graphics();
+      parent.add(f, -1);
+      expect(parent.children[parent.children.length - 1]).toBe(f);
+    });
+
     it('unshift() 插到首位', () => {
       const parent = new Graphics();
       const c1 = new Graphics();

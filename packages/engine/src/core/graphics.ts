@@ -166,12 +166,19 @@ export class Graphics extends EventTarget {
 
   /**
    * 添加子节点。若 child 已有 parent 会先移除。
+   *
+   * `index` 给「同一条层里还要维持分组顺序」的调用方用：绘制顺序就是 `children` 的顺序，
+   * 晚到的节点必须插回自己那一段，一律追加到末尾会让它压到本该在它上面的东西之上。
+   * 越界或负数按追加处理（不抛错：算错位置时画错顺序比抛错更难查，所以越界是明确的“放最上层”）。
+   *
    * @param child - 要添加的场景图节点
+   * @param index - 插入位置，缺省追加到末尾
    */
-  add(child: Graphics) {
+  add(child: Graphics, index?: number) {
     if (child.parent) child.parent.remove(child);
     child.parent = this;
-    this.children.push(child);
+    if (index === undefined || index < 0 || index >= this.children.length) this.children.push(child);
+    else this.children.splice(index, 0, child);
     if (this.#nameMap.has(child.name)) throw new Error(`The name "${child.name}" is already used.`);
     if (child.name) this.#nameMap.set(child.name, child);
     this.#inheritState(child);
