@@ -8,6 +8,7 @@ import composeCode from './charts/compose.js?raw';
 import guidesCode from './charts/guides.js?raw';
 import lineCode from './charts/line.js?raw';
 import pointCode from './charts/point.js?raw';
+import reflowCode from './charts/reflow.js?raw';
 import transitionCode from './charts/transition.js?raw';
 
 import type {Example} from '../../shared/src/example/types';
@@ -169,6 +170,22 @@ export const chartExamples: readonly Example[] = [
       '时长、缓动、stagger 全是给定值；动画由 App.onFrame 逐帧推进，测试用 app.advance(t) 推到确定位置，不依赖真实耗时。',
     ],
     code: transitionCode,
+  },
+  {
+    id: 'reflow',
+    title: '长度变化',
+    subtitle: 'Reflow',
+    group: '过渡与动画',
+    summary: '同一份数据、同一组过渡参数，三块面板只差 reflow / exitOnReflow：冻结瞬移 / 跟随补间 / 摘除不淡出。',
+    notes: [
+      '长度一变，band 的带宽和 y 的上界会一起变：这就是「重排」与「值变化」叠在一起的时刻，也是柱子会自己乱跳的地方。',
+      'A 冻结（默认）：几何当场重排；离场的柱子留在旧位置淡出，于是一根旧柱会横跨在两根新柱之间。',
+      'B 跟随（reflow: follow）：几何从旧标度插到新标度，时长取 update.duration；起步帧仍是上一帧画面，收尾精确落在新布局上。',
+      'C 摘除（exitOnReflow: remove）：几何照样瞬移，但离场的柱子立刻摘掉——没有幽灵柱，代价是没有渐隐。',
+      '两个选项正交：follow 与 remove 也能组合，这里只摆了三种便于对照。三块面板各是一个 App，参数除这两项外完全一致。',
+      '插的仍是**映射**不是几何：mark 每帧重算，所以柱宽、基线、堆叠、缺值判定一起走，换 bar / box 也一样生效。',
+    ],
+    code: reflowCode,
   },
 ];
 

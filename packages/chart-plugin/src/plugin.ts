@@ -11,6 +11,7 @@ import {indexByValue, windowIndices} from './channel/window';
 import type {JoinResult, SortedIndex, WindowRange} from './channel';
 import {buildGuides} from './guide';
 import {builtinMarks} from './mark';
+import {lerpScales} from './scale/lerp';
 import {scaleResolution} from './scale/resolution';
 import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
 import type {GuideGeometry, GuideLayerName, GuideNodeSpec, GuideSpec} from './guide';
@@ -34,6 +35,21 @@ let clipSeq = 0;
 function defaultDpr(): number {
   const value = (globalThis as {devicePixelRatio?: number}).devicePixelRatio;
   return typeof value === 'number' && value > 0 ? value : 1;
+}
+
+/**
+ * 标度指纹：域 / 区间 / 带宽任一变了，几何就会重排。
+ *
+ * 不拿「数据长度」当判据：值变大把域顶开同样会重排，而只改颜色、只换标签不该触发任何东西。
+ * 也不逐字段比较：类别标度的 `domain` 是 key 列表，比长度会漏掉「换成另一组同长的 key」。
+ */
+function scaleSignature(scales: Readonly<Record<string, Scale>>): string {
+  const parts: string[] = [];
+  for (const name of Object.keys(scales).sort()) {
+    const scale = scales[name];
+    parts.push(`${name}=${scale.range[0]},${scale.range[1]}|${scale.bandwidth?.() ?? ''}|${JSON.stringify(scale.domain)}`);
+  }
+  return parts.join(';');
 }
 
 /**
@@ -108,6 +124,12 @@ interface MarkChild<T> {
   readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
   /** 每个 key 上一次真正画出去的值：数据变了，过渡从这里出发 */
   readonly values: Map<Key, Record<string, unknown>>;
+  /** 上一次 render 用的标度：重排插值从这里出发 */
+  lastScales: Record<string, Scale> | null;
+  /** 上一次 render 的标度指纹；空串表示还没画过 */
+  lastSignature: string;
+  /** 这一帧的标度与上一次不同（域 / 带宽 / 区间变了） */
+  layoutChanged: boolean;
   /** 建这批节点时用的是哪个定义；销毁必须用同一个 */
   nodeDef: MarkDefinition<T> | null;
   seriesDef: SeriesMarkDefinition<T> | null;
@@ -162,6 +184,21 @@ export interface ChartTransitionOptions {
   readonly update?: ChartUpdateStep;
   /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
   readonly stagger?: number;
+  /**
+   * 标度变了（域 / 带宽 / 区间）导致几何要重排时怎么办，默认 `'freeze'`：直接跳到新布局。
+   *
+   * `'follow'` 把每个节点的**映射**从旧标度插到新标度，时长取 `update.duration`：
+   * 柱子在移动、变宽变窄的同时继续画着自己的值。插的仍是标度不是几何，mark 每帧重算，
+   * 所以柱宽、基线、堆叠、缺值判定一起走；`update.duration` 为 0 时它什么也不做。
+   */
+  readonly reflow?: 'freeze' | 'follow';
+  /**
+   * 重排那一帧离场的节点怎么收场，默认 `'fade'`：留在**旧位置**淡出。
+   *
+   * 代价是那根柱会横跨在两根新柱之间。`'remove'` 直接摘掉：没有幽灵柱，但少了渐隐。
+   * 它和 `reflow` 是两个方向，可以任意组合。
+   */
+  readonly exitOnReflow?: 'fade' | 'remove';
 }
 
 /** 一条过渡记录：一个节点在某段时间里把 `opacity` 从 `from` 走到 `to` */
@@ -199,6 +236,12 @@ interface UpdateTween<T> {
   readonly to: Record<string, unknown>;
   /** 真正要插值的通道名：两边都是有限数值、且确实变了 */
   readonly fields: readonly string[];
+  /**
+   * 重排插值：这一帧用「旧标度 → 新标度」的混合标度喂给 mark。
+   *
+   * 和 `fields` 无关——`fields` 管值、这里管映射，两者可以一空一非空。
+   */
+  readonly layout: {from: Readonly<Record<string, Scale>>; to: Readonly<Record<string, Scale>>} | null;
   /** 首帧用帧时间戳确定；-1 表示还没开始 */
   start: number;
   readonly duration: number;
@@ -830,6 +873,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     child.kind = 'rows';
 
     const merged = this.#mergeFor(child);
+    // 标度一变就是重排：先记下这一帧与上一帧的差别，下面按 reflow / exitOnReflow 处置
+    const signature = this.#noteScales(child, ctx.scales);
     // 淡出还没画完就同 key 回来：先把节点抢回来，身份不变
     this.#resurrect(child, visible);
     const join = child.rows.join.compare(visible, key => this.#rows.has(key));
@@ -865,10 +910,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       if (!node.parent) layer.add(node, at++);
       const target = this.#valuesOf(datum, index, merged);
       // 新节点没有「上一次的值」：直接画目标值，出现这件事交给 enter 淡入
-      const values = this.#startUpdate(child, key, node, target, ctx, def, datum, index, created);
-      def.update(node, {key, datum, index, values}, ctx);
+      const next = this.#startUpdate(child, key, node, target, ctx, def, datum, index, created);
+      def.update(node, {key, datum, index, values: next.values}, next.ctx);
       this.#attachClip(node, child.spec.clip);
     }
+    // 指纹在整轮画完之后才落账：重排插值要拿「上一次」当起点
+    child.lastScales = ctx.scales;
+    child.lastSignature = signature;
   }
 
   /** 系列 mark：一个系列一个节点，一次拿到整组行 */
@@ -877,6 +925,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (child.seriesDef !== def) this.#clearSeriesOf(child);
     child.seriesDef = def;
     child.kind = 'series';
+    // 系列 mark 不参与重排插值（路径是 d 字符串），但离场策略同样看「这一帧标度变没变」
+    const signature = this.#noteScales(child, ctx.scales);
 
     const groups = this.#groupRows(child, visible);
     this.#resurrect(child, [...groups.keys()]);
@@ -904,6 +954,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       def.update(node, groups.get(key) as MarkRow<T>[], ctx);
       this.#attachClip(node, child.spec.clip);
     }
+    child.lastScales = ctx.scales;
+    child.lastSignature = signature;
   }
 
   /**
@@ -975,7 +1027,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
     if (leaving.length === 0) return;
 
-    if ((this.#transition?.exit?.duration ?? 0) <= 0) {
+    // 重排那一帧可以不要淡出：留在旧位置的幽灵柱会横跨两根新柱
+    const instant = child.layoutChanged && this.#transition?.exitOnReflow === 'remove';
+    if (instant || (this.#transition?.exit?.duration ?? 0) <= 0) {
       const nodes: Node[] = [];
       for (const {node} of leaving) {
         if (mode === 'remove') {
@@ -1152,7 +1206,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         const b = tween.to[name] as number;
         values[name] = a + (b - a) * eased;
       }
-      tween.def.update(node, {key: tween.key, datum: tween.datum, index: tween.index, values}, tween.ctx);
+      // 重排插值每帧换一份混合标度：几何仍由 mark 重算，柱宽 / 基线 / 缺值判定一起走
+      const ctx = tween.layout ? {...tween.ctx, scales: lerpScales(tween.layout.from, tween.layout.to, eased)} : tween.ctx;
+      tween.def.update(node, {key: tween.key, datum: tween.datum, index: tween.index, values}, ctx);
       // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
       tween.child.values.set(tween.key, values);
       if (t >= 1) this.#updateTweens.delete(node);
@@ -1162,16 +1218,28 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /**
+   * 记下这一帧的标度指纹，并判断「几何要不要重排」。
+   *
+   * 只置标志，不落账：指纹要等整轮画完才写成「上一次」，
+   * 否则本轮里几个节点先后取起点时会拿到自己。
+   */
+  #noteScales(child: MarkChild<T>, scales: Readonly<Record<string, Scale>>): string {
+    const signature = scaleSignature(scales);
+    child.layoutChanged = child.lastSignature !== '' && signature !== child.lastSignature;
+    return signature;
+  }
+
+  /**
    * 数据变化：同一个 key 的通道值从「上次画的」走到「这次的」。
    *
-   * 插的是值不是几何，所以不需要任何 mark 声明「哪些属性可插值」。
-   * 返回这一帧该画的值——起步帧等于上一帧的值，否则会先闪一下新高度。
+   * 插的是值与映射，都不是几何，所以不需要任何 mark 声明「哪些属性可插值」。
+   * 返回这一帧该画的值**和上下文**——起步帧等于上一帧的画面，否则会先闪一下新高度 / 新位置。
    */
-  #startUpdate(child: MarkChild<T>, key: Key, node: Node, target: Record<string, unknown>, ctx: MarkContext, def: MarkDefinition<T>, datum: T, index: number, fresh: boolean): Record<string, unknown> {
+  #startUpdate(child: MarkChild<T>, key: Key, node: Node, target: Record<string, unknown>, ctx: MarkContext, def: MarkDefinition<T>, datum: T, index: number, fresh: boolean): {values: Record<string, unknown>; ctx: MarkContext} {
     // 新节点没有「上一次」：记住这次的值，下一次变化才有起点可插
     if (fresh) {
       child.values.set(key, target);
-      return target;
+      return {values: target, ctx};
     }
     const prev = child.values.get(key);
     child.values.set(key, target);
@@ -1179,19 +1247,22 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#updateTweens.delete(node);
 
     const step = this.#transition?.update;
-    if (!prev || !step || step.duration <= 0) return target;
+    const duration = step?.duration ?? 0;
+    // 标度变了但值没变，几何照样会跳：`follow` 用同一段时长把映射从旧标度插到新标度
+    const layout = duration > 0 && this.#transition?.reflow === 'follow' && child.layoutChanged && child.lastScales ? {from: child.lastScales, to: ctx.scales} : null;
+    if (duration <= 0) return {values: target, ctx};
 
     const fields: string[] = [];
     for (const name of Object.keys(target)) {
-      const a = prev[name];
+      const a = prev?.[name];
       const b = target[name];
       // 只插值两边都是有限数值、且确实变了的通道：月份这类字符串没有中间态
       if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) fields.push(name);
     }
-    if (fields.length === 0) return target;
+    if (fields.length === 0 && !layout) return {values: target, ctx};
 
     const from = {...target};
-    for (const name of fields) from[name] = prev[name];
+    for (const name of fields) from[name] = prev?.[name];
     this.#updateTweens.set(node, {
       child,
       key,
@@ -1203,12 +1274,14 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       from,
       to: target,
       fields,
+      layout,
       start: -1,
-      duration: step.duration,
+      duration,
       // 缺省 inOutCubic：起步和收尾都慢，中间快，视觉上不会「一顿一冲」
-      ease: easeMap[step.easing ?? 'inOutCubic'] ?? easeMap.linear,
+      ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
     });
-    return from;
+    // 起步帧也走混合标度（t = 0 就是旧标度）：否则第一帧先跳到新布局，再插回旧位置
+    return {values: from, ctx: layout ? {...ctx, scales: lerpScales(layout.from, layout.to, 0)} : ctx};
   }
 
   /** 丢掉某些 key 上还挂着的值与过渡：出场后回来从目标值开始，不从上次的值补间 */
@@ -1220,9 +1293,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     for (const key of [...child.values.keys()]) if (stale(key)) child.values.delete(key);
   }
 
-  /** 有过渡就请求一帧。未挂载的 App 没有帧循环，交给调用方 `advance` */
+  /**
+   * 请引擎画一帧。未挂载的 App 没有帧循环，交给调用方 `advance`。
+   *
+   * 不只是有过渡时才请：几何改完画布得跟着变。否则调用方只写了
+   * `chart.setData(x).render()` 时，画面上还留着上一帧的像素。
+   */
   #kick() {
-    if (this.#fades.size === 0 && this.#updateTweens.size === 0) return;
     if (this.#app?.mounted) this.#app.requestRender();
   }
 
@@ -1338,6 +1415,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
       exiting: new Map(),
       values: new Map(),
+      lastScales: null,
+      lastSignature: '',
+      layoutChanged: false,
       nodeDef: null,
       seriesDef: null,
       merged: null,
