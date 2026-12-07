@@ -1,5 +1,52 @@
 # @weiliang0121/rendx-graph-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- [`40baefb`](https://github.com/weiliang0121/rendx/commit/40baefb0d3ddd2004e557981a72326e8decf76d6) - `register()` 接受任意数据类型的元素定义，不再需要 `as never`
+
+  `ElementDef` 是 `NodeDef<NodeBase> | EdgeDef<EdgeBase>`，而 `render` 的 data 参数在逆变位置，
+  所以 `createNode<CardData>(...)` 的返回值**不能**赋给 `register(name, def: ElementDef)`——
+  strictFunctionTypes 下这是个真实的类型错误，之前只能在调用处写 `graph.register('card', Card as never)`。
+
+  新增导出 `AnyElementDef = NodeDef<any> | EdgeDef<any>`，`register()` 与内部的类型表都改用它：
+  注册表本来就是「按名字查、数据由调用方给」的异构容器，类型在入口处已经丢掉。
+  `ElementDef` 保留原义，想表达「默认数据类型」时仍然用它。这是宽化，调用方无需改动。
+
+### Patch Changes
+
+- [`0d99cdf`](https://github.com/weiliang0121/rendx/commit/0d99cdf1632b0b43b49e18cf7e09b26dac2bab6f) - `GraphPlugin` 补上 `clear()`：`app.clear()` 之后仍能继续 `add()`
+
+  `__graph_nodes__` / `__graph_edges__` 两个分组也住在 `default` 层，`App.clear()` 会把它们
+  连同别的内容一起摘掉。此前 graph 没有 `clear()`，元素表还留着、分组却已离层，于是之后每一次
+  `graph.add()` 都往一个不在画上的分组里塞节点：不报错、不显示、`find()` 也查不到。
+
+  - 新增 `clear()`：逐元素 `dispose`、清空元素表与依赖追踪，再重建两个分组挂回场景；
+    `register()` 的类型定义保留（render fn 属于应用层）
+  - `clear()` 与 `deserialize()` 共用 `#resetGroups()`：按名字摘掉场上同名的分组再建新的。
+    `restoreFromJSON()` 会把分组当普通节点反序列化出来，那条路本来就在做同一件事
+  - 事件：清掉内容时发一次不带参数的 `graph:removed`，与 `batch()` 收尾一致；
+    空图重复清空不发
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40), [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-engine@0.6.0
+
 ## 0.2.0
 
 ### Minor Changes

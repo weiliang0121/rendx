@@ -1,5 +1,44 @@
 # @vis/canvas
 
+## 0.2.0
+
+### Minor Changes
+
+- [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568) - feat(canvas): 复用 Path2D；透明度与 SVG 对齐；裁剪 / 渐变表按帧回收
+
+  ## 行为变化（升级前请核对）
+  - **`opacity` 与 `fillOpacity` / `strokeOpacity` 现在相乘**，与 SVG 的语义一致。之前是「有 `fillOpacity` 就用它，否则用 `opacity`」，同一份属性在两个后端上深浅不一样。同时写了两者的节点在 Canvas 上会比以前更淡。
+  - `image()` 现在吃 `opacity`（之前沿用上一次绘制留下的 `globalAlpha`）。
+
+  ## 新增
+  - `path(d, source?)`：给了 `source`（`{path2d(): Path2D}`）就用它缓存的 `Path2D`，不再每帧解析路径字符串。真实 Chromium 里 5k 路径节点整帧从 6.8ms 降到 4.1ms。
+  - 裁剪路径的 `Path2D` 解析一次后复用，同一个 id 换了路径才重建。5k 节点共用一个裁剪框时整帧从 9.9ms 降到 5.2ms。
+
+  ## 修复
+  - 裁剪与渐变的 id 表只登记不回收，会随出现过的 id 无限增长。现在连续两帧没人登记的 id 会被删掉。
+
+### Patch Changes
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-core@0.2.0
+  - @weiliang0121/rendx-dom@0.1.2
+  - @weiliang0121/rendx-gradient@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes

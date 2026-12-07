@@ -1,5 +1,33 @@
 # @dye/core
 
+## 0.2.0
+
+### Minor Changes
+
+- [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568) - feat(core): `IGraphicsRenderer.path()` 可带 Path2D 来源，新增可选的 `flush()`
+
+  - `path(path, source?)`：`source` 是 `PathSource`（`{path2d(): Path2D}`）。持有路径的一方自己缓存、自己失效，Canvas 后端直接取，不必每帧把字符串重新解析。SVG 后端忽略它。
+  - `flush?()`：一帧画完时调用。保留模式的后端在这里回收上一帧多出来的元素；立即模式的后端不需要实现。
+
+  两处都是可选的，现有的自定义渲染器不需要改。
+
+### Patch Changes
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
 ## 0.1.1
 
 ### Patch Changes

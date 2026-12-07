@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.3.1
+
+### Patch Changes
+
+- [`ff53ea3`](https://github.com/weiliang0121/rendx/commit/ff53ea34bd4065232c1b43eef5b884ff2d234616) - 修好 `connectable: true` 模式的重复边检测
+
+  判重里「两端都没有端口信息」用的是 `!data` 判断，而 `Graphics.data` 默认就是 `{}`——
+  `!{}` 恒为假，那条分支从来没进去过。结果是：节点级连接（`connectable: true`）连两次会
+  建出两条相同的边，而 PortResolver 模式反而正常——文档里写的「节点 ID 相同即为重复」只
+  在后一种模式下成立。
+
+  改为和 `#buildEdgeData` 用同一条判据：`data` 是**非空对象**才算有端口信息。空 `{}` 与
+  没有 `data` 现在是同一件事（都是「没有端口」），节点 ID 相同即判为重复；两端都带端口时
+  仍逐个比较端口 data。
+
+  纯引擎模式（无 graph-plugin）不受影响：那条路本来就不做重复检测。
+
+- [`40baefb`](https://github.com/weiliang0121/rendx/commit/40baefb0d3ddd2004e557981a72326e8decf76d6) - `edgeType` 允许显式传 `null`
+
+  内部一直是 `edgeType: string | null`（`options.edgeType ?? null`），但公开的选项类型只写了
+  `string`，于是「这里就是不要边类型」只能靠省略这个键来表达，写 `null` 会过不了类型检查。
+  类型跟着内部实际语义走：`edgeType?: string | null`。行为没变。
+
+- [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40) - 预览线离层后会自愈；新增 `clear()` 响应 `app.clear()`
+
+  预览线是常驻节点，但只在 `install()` 时挂一次，之后只改 shape 与 `display`。层被别人清空
+  （`app.clear()`，或同层插件重建自己的节点）之后它就成了一个离层节点：手在动、屏幕上什么都没有，
+  也不报错。现在每次显示前先确认它还在层上，不在就挂回去（必要时重建）。
+
+  `clear()` 顺手丢掉纯引擎模式的连接记录——那些线挂在场景层上，端点指向的元素已经不在场景里了，
+  留着只会是一条指向空处的线。
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40), [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-engine@0.6.0
+  - @weiliang0121/rendx-core@0.2.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,125 @@
 # @vis/engine
 
+## 0.6.0
+
+### Minor Changes
+
+- [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40) - feat(engine): `Plugin.clear` 生命周期、`Scene.viewMatrix` 只读 getter，修掉重名失败后的半挂节点
+
+  - **新增 `Plugin.clear?()`**：`app.clear()` 清完全部层之后逐个调用。层里的节点已经被摘掉，
+    插件持有的常驻节点（选框 / 提示框 / 预览线这类池化对象）引用随之失效；不通知的话，
+    插件会继续往一个离层的组里加东西——不报错，也永远画不出来。
+    `app.dispose()` 不再经过 `clear()`：插件马上就要被释放，没必要先重建一遍。
+  - **新增 `Scene.viewMatrix`**：只读副本，是 App 在 `mount()` / `resize()` 时按 renderer 的
+    `viewport` 写进 `setMatrix()` 的那一层。`viewport` 不是默认值时 1 个场景单位对应多个像素，
+    按屏幕像素表达位移的代码要先用它除回场景单位。
+  - **修 `add()` / `unshift()` 重名抛错**：名字检查从「插入之后」提到「插入之前」。此前抛错会留下
+    一个已挂上、却没进名称索引的节点——调用方以为没加成，画面上却多了一个，`find(name)` 又仍指向旧节点。
+
+- [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617) - feat(engine): 新增解除裁剪与子节点插入位置；导出与命中行为对齐
+
+  ## 新增
+  - `Attributes.unclip()`：与 `clip()` 配对。裁剪是「节点额外带一份引用」，解除时必须把引用与 `values.clipPath` 一起清掉；只删值会留下悬空字段，下一帧被别的路径认领。
+  - `Graphics.add(child, index)`：可指定插入位置。绘制顺序就是 `children` 顺序，晚到的节点插回自己那一段；越界或负数按追加处理（算错位置时，「放最上层」比抛错更好查）。
+
+  ## 行为变化（升级前请核对）
+  - `App.toCanvas()` 只支持 canvas 后端。遇到 SVG 后端的层直接抛错并指出层名——SVG 是矢量 DOM，同步合成需要先把它光栅化，静默返回一张缺层的图更难查。
+  - `App.toJSON()` 不再包含插件的层。这些层是插件状态的投影，由各插件的 `serialize()` 负责重建；存进快照会在恢复时与插件重建的内容重叠，并把插件持有的层换掉。
+  - view 矩阵只挂在 `Scene` 上：`App` 把事件层的 `viewMatrix` 写进 `scene.setMatrix()`，所有非独立变换层共享它。`Scene` 覆写 `setMatrix()` / `updateMatrix()` 时清掉逆矩阵缓存，所以逐层再设一次不再必要。
+  - `Node.hit()` 跳过不可见节点（`renderable()` 为假，即 `visible` 或 `display` 为 false）。`visible=false` 的语义就是「没画出来」，能命中一个看不见的东西只会让调用方困惑。
+
+- [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568) - feat(engine): 可见性改为沿父链求值；修复删节点后的残影与 stopPropagation 失效
+
+  ## 破坏性变更（升级前请核对）
+  - **可见性不再由父级「推」给子级。** `visible` / `display` / `pointerEvents` 现在是 getter，读到的是沿父链求出来的有效值。
+    - `setVisible(v)` / `setPointerEvents(v)` 接受 `null`，表示回到「跟随父级」。
+    - `setVisible` / `setDisplay` / `setPointerEvents` 的第二个参数 `bySelf` 删除。
+    - `autoVisible` / `autoDisplay` / `autoPointerEvents` 三个字段删除。
+    - `display` 是与关系：父级 `display=false` 时，子级自己设成 `true` 也不参与渲染（以前设过 `autoDisplay=false` 的子级可以逃出去）。
+    - 新增 `ownVisible` / `ownDisplay` / `ownPointerEvents`，读自己这一层的值。
+  - **`renderer` 配置只收工厂函数。** `App({renderer: instance})` 现在会抛错，改成 `renderer: size => new MyRenderer(size)`。一个 App 有多个层，共用一个后端实例时后画的层会清掉先画的。
+  - **`imageLoader.onChange` 删除**，改用 `imageLoader.subscribe(fn)`（返回取消函数）。
+  - **`SimulatedEvent.stopPropagation()` 不再把 `bubbles` 置为 false。** 传播是否被叫停读 `propagationStopped`；`bubbles` 只表示这类事件本身冒不冒泡。
+  - **`Node.create()` 的类型名收窄为 `ShapeType`。** 传任意 `string` 不再通过编译；类型名来自运行时数据时先断言成 `ShapeType`。
+  - **`restoreFromJSON()` 保留层对象。** 名字与层级对得上的层只换内容，不再整层删了重建。
+  - **快照版本不认识时抛错**（`deserialize` / `restoreFromJSON` / `App.fromJSON`）。
+
+  ## 修复
+  - 从层上摘掉节点后，如果下一帧之前发生过命中检测（一次 `pointermove` 就够），这次删除不会重绘，画面上留着已经不存在的节点。原因是 `getQueue()` 被命中与绘制共用，取队列时清了层的 `dirty`；现在队列缓存有自己的过期标记。
+  - 监听器里调 `stopPropagation()` 无效：每个节点拿到的是事件副本，停掉的只是副本。现在传播状态在副本之间共享，捕获阶段叫停后目标与冒泡阶段也不再触发。
+  - 页面上有多个 App 时，图片加载完成只有最后创建的那个重绘；App 销毁后回调仍然挂着。
+  - 节点从隐藏的组移到可见的组后仍然不可见。
+  - 圆弧、扇形与非线性插值曲线（`natural` / `cardinal` / `catmull-rom` 等）的包围盒比实际图形小，导致图形还看得见就被视口裁剪丢掉、或点在图形上却判成没点中。
+  - `App` 构造时不再直接持有传进来的配置对象，`resize()` 不会改到调用方手里那一份。
+
+  ## 新增
+  - 命中检测先用缓存的世界包围盒预筛（含描边余量），5k 路径节点下单次命中从约 4.6ms 降到约 0.07ms。视口裁剪共用这份缓存。
+  - `Node.inViewport(width, height)`、`Graphics.worldMatrixVersion`。
+  - `Node<S>` 带形状类型：`Node.create('circle').shape` 是 `CircleShape`，`from()` 的参数在编译期检查。导出 `ShapeMap` / `ShapeType`。
+  - 序列化：`pointerEvents` 进快照；`rectBuffer` 可以存取；`data` / `attrs` / 点集深拷贝进出；存不下来的造型被跳过时 `console.warn` 一次。导出 `RENDX_JSON_VERSION`、`assertJSONVersion`、`deserializeLayerInto`。
+  - `imageLoader.failed(src)` / `delete(src)`；加载失败会报一句并放掉等待的回调。
+  - 绘制路径时把 Shape 作为 `PathSource` 交给后端，Canvas 后端复用缓存的 `Path2D`。
+
+- [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98) - refactor(engine): 删掉零调用的便利方法与死兜底
+
+  这些方法在全仓（含测试、playground、bench、文档）零调用，也不在文档的变换一节里，
+  留着只是让「哪个才是设置变换」这个问题多六个可选答案：
+
+  - `Graphics.is(name)`：`name` 本来就是可选字段，判断类型用 `shapeType` / `type`；
+    同一类的 `equals(target)` 有内部调用，保留
+  - `Graphics.translateX` / `translateY` / `rotateZ` / `scaleX` / `scaleY` / `scaleXY`：
+    都是「在当前值上累加」的变体。真正被用的增量入口只有 `translateXY`（zoom 拖拽平移），
+    保留它；其余六个从未被调用过，也没有文档
+
+### Patch Changes
+
+- [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03) - `BoundingBox.fromPoints()` 的端点顺序不再影响结果
+
+  它接受的是「两个对角点」，但实现直接算 `x2 - x1`，传进来的点若是反序就得到负宽高。
+  负宽度下 `right < x`，而 `containsPoint` 判的是 `x <= px <= right`，于是这样的盒子
+  永远不包含任何点——从右往左画的线（`LineShape.from(10, 20, -5, 40)`）命中不到，
+  包围盒裁剪也会把它当空盒丢掉。
+
+  现在按 min/max 归一化，宽高恒为非负。已按 min/max 显式传参的调用方（弧、扇形、
+  曲线、多边形、面积）结果不变。
+
+- [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03) - 三处「失败被当成别的错误」的修正
+
+  - `rendx-dom` 删掉静态字体表兜底：`getTextBoundingBoxByStatic()` 与 `fonts/` 下三张表
+    只有键名、没有字形数据，任何真实文本走进去都只能抛错。`getTextBoundingBox()` 现在在
+    没有 `OffscreenCanvas` 的环境（Node / SSR）直接返回 `null`；`omitText()` / `splitText()`
+    量不出宽度就原样返回，不截断也不折行。
+  - `createSVGGradient()`：渐变 DSL 里颜色写成 `'#000'`，解析时把引号一起留进了
+    `stop-color`。带引号的值浏览器当无效色，DSL 写法的渐变每个色标都退回默认黑。
+    现在去掉首尾单引号。
+  - `ClipBoxTransform.interpolate()`：没调过 `box()` 时 `#generatePath()` 会提前返回，
+    紧接着却去读还空着的内部 Path，抛 `Cannot read properties of null`。现在没有包围盒就直接返回。
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568)]:
+  - @weiliang0121/rendx-bounding@0.2.0
+  - @weiliang0121/rendx-canvas@0.2.0
+  - @weiliang0121/rendx-core@0.2.0
+  - @weiliang0121/rendx-ease@0.1.2
+  - @weiliang0121/rendx-interpolate@0.1.2
+  - @weiliang0121/rendx-path@0.2.1
+  - @weiliang0121/rendx-shape@0.1.3
+  - @weiliang0121/rendx-svg@0.2.0
+
 ## 0.5.0
 
 ### Minor Changes

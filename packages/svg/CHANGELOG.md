@@ -1,5 +1,51 @@
 # @vis/svg
 
+## 0.2.0
+
+### Minor Changes
+
+- [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617) - feat(svg): 渲染 `clipPath` 定义
+
+  - `SvgRenderer.clipPath()` 写出 `<clipPath><path>` 并挂进 `defs`，与 canvas 后端的 `ctx.clip()` 对齐，同一份场景在两种后端下裁出同样的范围。
+  - 按 id 去重：`draw()` 是逐节点调过来的，N 个节点共用一个裁剪框时只留一份定义；否则 defs 会随节点数线性膨胀，而 `url(#id)` 只认第一个。
+  - `#setup`（清空 defs）时同步重置去重表，否则第二帧起不再写裁剪定义。
+
+- [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568) - feat(svg): 改为保留模式，跨帧复用 DOM
+
+  之前每帧 `clear()` 都把整棵 DOM 清空重建。现在 `clear()` 只把复用游标拨回开头，绘制时按顺序认领上一帧的元素（标签对得上就复用、只写变了的属性），画完由 `flush()` 摘掉多余的。场景没变的一帧不产生任何 DOM 写入；真实 Chromium 里 2k 矩形整帧从 7.1ms 降到 1.7ms（只算脚本侧）。
+
+  ## 行为变化（升级前请核对）
+  - **`clear()` 之后 DOM 不会立刻变空。** 一帧是 `clear()` → 绘制 → `flush()`。引擎会调 `flush()`；单独使用 `SvgRenderer` 时，`clear()` 排的微任务会兜底收尾，需要同步看到结果就自己调 `flush()`。
+  - 元素身份跨帧保留：外部拿着的元素引用在下一帧可能已经是另一个节点的图形。
+
+  ## 新增
+  - `flush()`。
+  - 渐变定义按 id 去重并跨帧保留（之前同一个渐变被 N 个节点引用就写 N 份）；签名变了才重建。
+  - 裁剪定义跨帧保留，路径变了只改那一个 `d`。
+  - 上一帧有、这一帧没有的属性会被摘掉。
+
+### Patch Changes
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-core@0.2.0
+  - @weiliang0121/rendx-dom@0.1.2
+  - @weiliang0121/rendx-gradient@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes

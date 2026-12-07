@@ -1,6 +1,6 @@
 {
   "name": "@weiliang0121/rendx-connect-plugin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Connect interaction plugin for Rendx engine — interactive edge creation",
   "license": "MIT",
   "author": "wei.liang (https://github.com/weiliang0121)",
