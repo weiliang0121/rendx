@@ -45,7 +45,6 @@ export function createPointMark<T = Record<string, unknown>>(options: PointMarkO
       }
       if (!node.visible) node.setVisible(true);
       (node.shape as CircleShape).from(point[0], point[1], radiusOf(row.values, ctx, sizeChannel, r));
-      node.setDirty(true);
     },
   };
 }

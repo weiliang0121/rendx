@@ -44,9 +44,8 @@ const valueLabel = {
       return;
     }
     if (!node.visible) node.setVisible(true);
+    // 几何走 shape.from()：它自己标脏（needUpdate），重绘和包围盒都跟得上，不必再 node.setDirty
     node.shape.from(`${row.values.y}h`, point[0], point[1] - 8);
-    // 几何变了要自己标脏：渲染队列按 dirty 重建
-    node.setDirty(true);
   },
 };
 

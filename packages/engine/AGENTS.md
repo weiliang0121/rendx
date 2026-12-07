@@ -95,7 +95,7 @@ export * from './interaction'; // InteractionManager, PluginRegistration, TraitP
 - `ShapeCommand = 'text' | 'circle' | 'rect' | 'line' | 'path' | 'image' | ''`
 - `command` — 渲染命令类型，对应 Renderer 的 DRAW_MAP
 - `boundingBox: BoundingBox` — 形状包围盒
-- `from(...args)` — 子类覆盖，设置形状参数
+- `from(...args)` — 子类覆盖，设置形状参数。**必须自己置 `needUpdate`**（`if (this.autoNeedUpdate) this.needUpdate = true`）：`build()` 只靠它决定要不要重算路径与包围盒
 - `build()` → `box()` → 计算包围盒
 - `path()` → SVG 路径字符串 / `path2d()` → Path2D（缓存）
 - `getProps(keys)` — 序列化用

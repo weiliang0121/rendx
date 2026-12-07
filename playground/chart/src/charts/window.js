@@ -61,7 +61,6 @@ const say = start => {
   const range = chart.windowRange;
   const built = range ? range.end - range.start : 0;
   caption.shape.from(`窗口 [${start}, ${start + SPAN}) · 建了 ${built} 行节点 / 共 ${TOTAL} 行`, PLOT.x, HEIGHT - 12);
-  caption.setDirty(true);
 };
 say(0);
 

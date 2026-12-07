@@ -155,7 +155,6 @@ export function createViolinMark<T = Record<string, unknown>>(options: ViolinMar
       segments.push('Z');
 
       (node.shape as PathShape).from(segments.join(''));
-      node.setDirty(true);
     },
   };
 }

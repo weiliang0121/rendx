@@ -42,7 +42,6 @@ export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOpt
       if (!node.visible) node.setVisible(true);
       shape.options(curve);
       shape.from(upper, lower);
-      node.setDirty(true);
     },
   };
 }

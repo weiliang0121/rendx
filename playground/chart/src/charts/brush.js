@@ -53,7 +53,6 @@ const chart = chartPlugin({
       const count = selection.keys.length;
       const text = range === null ? `选中 ${count} 行` : `选中 ${count} 行 · 区间 ${formatNumber(range[0], {precision: 1, trim: true})} – ${formatNumber(range[1], {precision: 1, trim: true})}`;
       status.shape.from(text, plot.x, 14);
-      status.setDirty(true);
       app.render();
     },
   },
@@ -64,7 +63,6 @@ app.use(chart);
 app.scene.on('pointerdown', () => {
   chart.clearBrush();
   status.shape.from('拖动框选一段区间（拖得比 4px 短算点击，不算刷选）', plot.x, 14);
-  status.setDirty(true);
   app.render();
 });
 

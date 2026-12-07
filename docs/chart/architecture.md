@@ -768,6 +768,8 @@ marks 节点上（逐节点 `attrs.clip`），一旦挪到层上，轴上的文�
 
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
 
+**改几何不靠 `node.setDirty()`。** `dirty` 与 `shape.needUpdate` 在引擎里是两件事：前者决定层要不要重排渲染队列，后者决定路径与包围盒要不要重算。形状的 `from()` / `options()` 自己置 `needUpdate`，`Node.sign()` 又把它和 `attrs.needUpdate` 一起汇总进层的 `sign()`——所以 mark、guide、tooltip、刷选框改完参数就能重绘，chart 侧不再补 `setDirty`。反过来才是坑：绕过 `from()` 直接写 `shape.x = …`，画面会重画而包围盒停在第一组参数，裁剪、`getWorldBBox()`、渐变区域读的都是它。
+
 ## 双后端：同一份场景跑两遍
 
 `canvas` 与 `svg` 两套渲染器的**输入是同一批数字**（引擎逐节点调 `rect` / `path` / `text`…），

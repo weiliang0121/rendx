@@ -1535,7 +1535,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     tip.box.display = true;
     tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
     (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
-    tip.box.setDirty(true);
 
     for (let i = 0; i < tip.lines.length; i += 1) {
       const node = tip.lines[i];
@@ -1547,7 +1546,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       node.display = true;
       node.attrs.from({fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
       (node.shape as TextShape).from(line.text, line.x, line.y);
-      node.setDirty(true);
     }
 
     const crosshair = tip.crosshair;
@@ -1557,7 +1555,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const shape = crosshair.shape as LineShape;
       if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
       else shape.from(plot.x, hit.snap[1], plot.x + plot.width, hit.snap[1]);
-      crosshair.setDirty(true);
     }
 
     this.#kick();
@@ -1613,7 +1610,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
     if (node.parent !== layer) layer.add(node);
     (node.shape as RectShape).from(box.x, box.y, box.width, box.height);
-    node.setDirty(true);
     this.#kick();
   }
 
@@ -1833,8 +1829,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // `attrs.from` 是整份替换，淡入淡出中的 guide 要把当前不透明度补回去
     const fade = this.#guideFades.get(node);
     if (fade) node.attrs.set('opacity', fade.value);
-    // `RectShape.from` 不标脏，几何变了必须自己刷一次
-    node.setDirty(true);
   }
 
   #dropGuide(id: string) {

@@ -97,7 +97,6 @@ export function createErrorMark<T = Record<string, unknown>>(options: ErrorMarkO
       segments.push(`M${capEnd0[0]},${capEnd0[1]}L${capEnd1[0]},${capEnd1[1]}`);
 
       (node.shape as PathShape).from(segments.join(''));
-      node.setDirty(true);
     },
   };
 }

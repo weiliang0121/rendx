@@ -264,7 +264,6 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
       }
 
       (node.shape as PathShape).from(d);
-      node.setDirty(true);
     },
   };
 }

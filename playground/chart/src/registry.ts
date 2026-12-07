@@ -434,7 +434,7 @@ export const chartExamples: readonly Example[] = [
     notes: [
       'mark 的契约只有三件事：create 建节点、update 写属性与几何、destroy 收尾。数据从哪来、什么时候重算仍归 chart——所以它自动吃到了 join、节点池、裁剪与过渡。',
       '两条通道各过一次标度（project），再把标度空间的点交给坐标（toScreen）：mark 不自己读字段、也不自己缩放，换字段名不用改 mark。',
-      '几何变了要 node.setDirty(true)，缺值要 node.setVisible(false)。少写一个不会报错：前者画面不动，后者会让缺值停在旧位置上冒充读数。',
+      '几何走 shape.from()（或 options()）：形状自己标脏，重绘与包围盒都跟得上。缺值要 node.setVisible(false)：少写这一个不会报错，缺值会停在旧位置上冒充读数。',
       '类型注册错（拼错、或用了内置的八个之外的名字却没注册）**不会报错**，那个子层就什么都不画：页面上是一片空白，控制台却是干净的。先 register 再写 children。',
       '标签子层写了 clip: false：柱顶那行字本来就压在 plot 边缘，裁一半就不像标签了。',
       'guide 是纯函数：位置全来自 ctx（标度 + 坐标 + plot），没有一处读 DOM 尺寸，所以同一份输入永远得到同样的坐标。',

@@ -67,9 +67,8 @@ export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptio
       }
 
       if (!node.visible) node.setVisible(true);
+      // 几何交给 `from()`：形状自己标脏（`needUpdate`），重绘与包围盒都由它带起来
       (node.shape as RectShape).from(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
-      // 几何变了要自己标脏：layer 的渲染队列按 dirty 重建
-      node.setDirty(true);
     },
   };
 }

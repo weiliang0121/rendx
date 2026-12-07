@@ -79,7 +79,6 @@ const caption = Node.create('text', {
 });
 const say = text => {
   caption.shape.from(text, WIDTH / 2, HEIGHT - 14);
-  caption.setDirty(true);
 };
 say(SCENES[0].note);
 app.scene.add(caption);

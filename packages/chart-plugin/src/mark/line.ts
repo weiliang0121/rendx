@@ -52,7 +52,6 @@ export function createLineMark<T = Record<string, unknown>>(options: LineMarkOpt
       // 闭合交给 shape：它对每一段自己补 Z，不需要在这里把首点再 push 一遍
       shape.options(curve, closed && segments.every(segment => segment.length > 2));
       shape.from(segments);
-      node.setDirty(true);
     },
   };
 }

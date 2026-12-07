@@ -173,7 +173,6 @@ export function createBoxMark<T = Record<string, unknown>>(options: BoxMarkOptio
       }
 
       (node.shape as PathShape).from(segments.join(''));
-      node.setDirty(true);
     },
   };
 }
