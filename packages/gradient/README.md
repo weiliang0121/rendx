@@ -1,41 +1,39 @@
 # @weiliang0121/rendx-gradient
 
-渐变解析与生成：一份渐变描述同时产出 Canvas 的 `CanvasGradient` 和 SVG 的 `<linearGradient>`。
+将渐变配置转换为 CanvasGradient 或 SVG 渐变元素。
 
 ## 安装
 
 ```bash
-npm install @weiliang0121/rendx-gradient
+npm install @weiliang0121/rendx-gradient @weiliang0121/rendx-core
 ```
 
 ## 用法
 
-```typescript
-import {createCanvasGradient, createSVGGradient} from '@weiliang0121/rendx-gradient';
+```ts
+import {createSVGGradient} from '@weiliang0121/rendx-gradient';
+import type {GradientOptions} from '@weiliang0121/rendx-core';
 
-const options = {
+const options: GradientOptions = {
+  id: 'neutral',
   type: 'linear',
-  direction: [0, 0, 1, 0], // 左 → 右
+  direction: [0, 0, 1, 0],
   stops: [
-    {offset: 0, color: '#f5f5f5'},
-    {offset: 1, color: '#171717'},
+    [0, '#f5f5f5'],
+    [1, '#171717'],
   ],
 };
-
-createCanvasGradient(ctx, options);
-createSVGGradient(options);
+const gradient = createSVGGradient(options);
 ```
 
-## 导出
+## 参考
 
-createCanvasGradient、createSVGGradient
+常用入口为 `createCanvasGradient`、`createSVGGradient`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/packages/gradient.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/gradient)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/gradient/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/packages/gradient.html>
-- 包级 API 与架构说明：[`packages/gradient/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/gradient/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/gradient>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

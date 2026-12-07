@@ -1,3 +1,3 @@
-# Rendx - 2D 可视化渲染引擎
+# Rendx 仓库协作说明
 
-> 完整文档见根目录 `AGENTS.md`，各包详细 API 见 `packages/*/AGENTS.md`。
+开始修改前阅读[根维护指南](../AGENTS.md)和目标包的 `AGENTS.md`。面向使用者的说明位于 [README](../README.md) 与 [文档入口](../docs/index.md)。

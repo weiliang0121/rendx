@@ -1,33 +1,40 @@
 # @weiliang0121/rendx-drag-plugin
 
-节点拖拽：命中判定、约束与吸附，拖完把位移交回持有者。
+为 Rendx 节点添加拖拽，并支持位置约束与多选联动。
 
 ## 安装
 
 ```bash
-npm install @weiliang0121/rendx-drag-plugin
+npm install @weiliang0121/rendx-drag-plugin @weiliang0121/rendx-engine
 ```
 
 ## 用法
 
-```typescript
+在浏览器页面中添加 `<div id="container"></div>`。
+
+```ts
+import {App, Node} from '@weiliang0121/rendx-engine';
 import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
-// constraint 是 {axis: 'x' | 'y'} 这类声明；坐标吸附用 applyConstraint / snapToGrid 在
-// 自己的 applyPosition 里算（它们是纯函数，收的是增量）
+const app = new App({width: 800, height: 600});
+app.mount(document.getElementById('container')!);
+
+const node = Node.create('rect', {fill: '#2563eb'});
+node.shape.from(80, 80, 140, 72);
+app.scene.add(node);
+app.render();
+
 app.use(dragPlugin({constraint: {axis: 'x'}, threshold: 3}));
 ```
 
-## 导出
+## 参考
 
-DragPlugin、applyConstraint、clampToBounds、constrainDelta、dragPlugin、snapToGrid
+常用入口为 `dragPlugin`、`applyConstraint`、`snapToGrid`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/guide/plugins/drag.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/drag-plugin)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/drag-plugin/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/plugins/drag.html>
-- 包级 API 与架构说明：[`packages/drag-plugin/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/drag-plugin/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/drag-plugin>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

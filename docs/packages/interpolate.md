@@ -2,7 +2,7 @@
 
 插值器集合，支持数值、颜色、向量、矩阵等多种数据类型的平滑过渡。
 
-## 标量插值
+## 数值与归一化
 
 ```typescript
 import {lerp, normalize} from '@weiliang0121/rendx-interpolate';
@@ -14,7 +14,7 @@ const n = normalize(0, 100); // (x) => 0..1
 ## 颜色插值
 
 ```typescript
-import {interpolateColor, interpolateColors} from '@weiliang0121/rendx-interpolate';
+import {interpolateColor} from '@weiliang0121/rendx-interpolate';
 
 const colorFn = interpolateColor('#ff0000', '#0000ff');
 colorFn(0.5); // 中间色
@@ -32,4 +32,4 @@ colorFn(0.5); // 中间色
 
 ## 通用
 
-`interpolateValue(a, b)` — 自动分派到 `lerp` 或 `interpolateColor`。
+`interpolateValue(a, b)` 根据值类型选择插值实现。

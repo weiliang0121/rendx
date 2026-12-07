@@ -1,46 +1,46 @@
 # @weiliang0121/rendx-chart-plugin
 
-图表层：数据 → 标度 → 坐标系 → mark。8 种内置 mark、4 种 guide，直角与极坐标，过渡、分面、窗口、逻辑命中。
+将结构化数据映射为 Rendx 图表，支持标度、坐标系、标记、轴、分面与交互。
 
 ## 安装
 
 ```bash
-npm install @weiliang0121/rendx-chart-plugin
+npm install @weiliang0121/rendx-chart-plugin @weiliang0121/rendx-engine
 ```
 
 ## 用法
 
-```typescript
+在浏览器页面中添加 `<div id="container"></div>`。
+
+```ts
 import {App} from '@weiliang0121/rendx-engine';
-import {barMark, bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
+import {bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 const app = new App({width: 480, height: 320});
 app.mount(document.getElementById('container')!);
 
 const chart = chartPlugin({
   data: [{month: '一月', value: 12}],
-  encoding: {x: 'month', y: 'value'},
-  scales: {
-    x: bandScale({domain: ['一月'], range: [0, 300]}),
-    y: linearScale({domain: [0, 20], range: [100, 0]}),
+  channels: {
+    x: {field: 'month', scale: bandScale({domain: ['一月'], range: [0, 300]})},
+    y: {field: 'value', scale: linearScale({domain: [0, 20], range: [100, 0]})},
   },
   coord: cartesian({x: 20, y: 10, width: 300, height: 100}),
-  marks: [barMark], // barMark 已经是可用的 mark 实例；要改样式用 createBarMark({...})
+  markType: 'bar',
 });
 
 app.use(chart);
+app.render();
 ```
 
-## 导出
+## 参考
 
-CHART_LAYERS、ChartPlugin、DEFAULT_BOX_CHANNELS、DEFAULT_ERROR_CHANNELS、DEFAULT_MARK_COLOR、DEFAULT_OUTLINE_COLOR、DEFAULT_VIOLIN_CHANNELS、Join、SERIES_PALETTE、UNIT_DURATION、arcMark、areaMark、areaSegments、axisSize、bandScale、barMark、baselineOf、boxDomain、boxMark、boxStats、boxValueChannels、brushBox、brushSelection、buildAxis、buildCustom、buildGrid、buildGuides、buildLegend、builtinMarks、cartesian、channelDomain、channelType、channelValue、chartPlugin、containsPoint、continuousScale、createArcMark、createAreaMark、createBarMark、createBoxMark、createErrorMark、createLineMark、createPointMark、createViolinMark、declareTextSize、declareTextWidth、defaultMaxLabels、defaultSeries、defaultTooltipLines、domainKeys、domainRange、errorMark、errorStats、estimateTextWidth、formatNumber、formatSI、formatTime、getPalette、groupBox、groupError 等 102 个
+常用入口为 `chartPlugin`、`bandScale`、`linearScale`、`cartesian`、`polar`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/chart/getting-started.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/chart-plugin/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/chart/architecture.html>
-- 包级 API 与架构说明：[`packages/chart-plugin/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/chart-plugin/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

@@ -1,8 +1,8 @@
-# Scene & Node
+# 场景图
 
 ## Scene
 
-场景根节点（type=1），管理多个 Layer。
+`Scene` 持有渲染层，提供跨层队列和命中查询。
 
 ### 层管理
 
@@ -14,7 +14,7 @@
 
 ### 节点操作
 
-`add(child)` 默认添加到 `default` 层。它只接一个参数：第二个 `index` 会被丢掉（落进 default 层尾部），要按位置插入得直接调 `layer.add(child, index)`。
+`scene.add(child)` 追加到 `default` 层。使用 `layer.add(child, index)` 在指定位置插入。
 
 ### 交互
 
@@ -31,7 +31,7 @@
 
 ## Node
 
-叶子节点（type=3），场景图中的可渲染单元。
+`Node` 是叶子绘制单元，持有形状和视觉属性。
 
 ### 工厂方法
 
@@ -52,11 +52,11 @@ node.shape.from(100, 200, 50); // cx, cy, r
 
 ### 命中检测
 
-`hit(point)` — 先把场景坐标换算回节点本地坐标，再交给形状判定。`circle` / `rect` / `image` 用解析式，`text` 用包围盒；`path` / `line` 的包围盒结果会被 OffscreenCanvas 的 `isPointInPath` / `isPointInStroke` 覆盖（按 `fill` / `stroke` 判断），环境里没有 `OffscreenCanvas` 时这两类恒不命中。`visible=false` 或 `pointerEvents=false` 的节点不参与命中。
+`hit(point)` — 先把输入的画布局部坐标通过逆世界矩阵换算到节点本地坐标，再交给形状判定。`circle` / `rect` / `image` 用解析式，`text` 用包围盒；`path` / `line` 的命中在粗筛之后使用 OffscreenCanvas 的 `isPointInPath` / `isPointInStroke` 覆盖（按 `fill` / `stroke` 判断），环境里没有 `OffscreenCanvas` 时这两类恒不命中。`visible=false` 或 `pointerEvents=false` 的节点不参与命中。
 
 ## Group
 
-分组容器（type=2），使用方式：
+`Group` 让子节点共享父级变换与可继承状态。
 
 ```typescript
 import {Group, Node} from '@weiliang0121/rendx-engine';
@@ -73,7 +73,7 @@ app.scene.add(group);
 
 ## Layer
 
-分层渲染节点（type=4），继承 Group。
+`Layer` 继承 `Group`，持有渲染器并独立更新。
 
 | 属性/方法      | 说明                          |
 | -------------- | ----------------------------- |

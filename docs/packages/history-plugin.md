@@ -2,19 +2,9 @@
 
 基于场景快照的撤销/重做（Undo/Redo）插件。通过 `push()` 保存当前场景状态，`undo()` / `redo()` 在快照间切换。
 
-## 安装
+安装示例和使用顺序见[插件指南](/guide/plugins/history)。
 
-```typescript
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
-
-const app = new App({width: 800, height: 600});
-app.mount(container);
-
-const history = historyPlugin({maxSteps: 100});
-app.use(history);
-```
-
-## 配置
+## 选项
 
 ```typescript
 interface HistoryPluginOptions {
@@ -37,31 +27,6 @@ interface HistoryPluginOptions {
 | `reset()`   | method             | 清空所有历史记录         |
 | `dispose()` | method             | 重置并清除引用           |
 
-## 使用示例
+## 栈与清理
 
-```typescript
-// 用户操作前保存快照
-history.push();
-// ... 用户执行操作
-
-// 撤销 / 重做
-history.undo();
-history.redo();
-
-// 快捷键绑定
-document.addEventListener('keydown', e => {
-  if (e.metaKey && e.key === 'z') {
-    e.shiftKey ? history.redo() : history.undo();
-  }
-});
-
-// 查询状态
-console.log(history.canUndo, history.undoCount);
-```
-
-## 注意事项
-
-- `push()` 应在用户操作**之前**调用，保存操作前的状态作为撤销点
-- 基于 `app.toJSON()` / `app.restoreFromJSON()` 的整体场景快照
-- 大场景时内存占用较高（非增量记录）
-- `push()` 后清空重做栈（新操作分支覆盖旧历史）
+`push()` 保存操作前快照并清空重做栈。调用 `undo()` 或 `redo()` 时，插件通过 `app.restoreFromJSON()` 恢复目标快照，并将调用前的场景移到另一条栈。快照较大时可按场景需要降低 `maxSteps`。使用 `reset()` 可清空两条栈。

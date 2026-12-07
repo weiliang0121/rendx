@@ -32,7 +32,7 @@ type GF = (...args: any[]) => any;
 
 角度与弧度互换是 `r2d` / `d2r`，还有 `normalizeRadian`、`calcCenter`、`inRange`，以及返回钳位函数的 `clamper`。
 
-刻度相关的是 `ticks`、`tickStep`、`tickIncrement`、`nice`、`niceForce`。`ticks` 生成刻度数组，`nice` 把区间扩到整齐的边界。这些是图表的零件，Rendx 没有把它们组装成图表。
+刻度相关的是 `ticks`、`tickStep`、`tickIncrement`、`nice`、`niceForce`。`ticks` 生成刻度数组，`nice` 把区间扩到整齐的边界。图表插件在连续和时间标度的配置之上使用刻度工具。
 
 ## 对象与函数
 
@@ -44,12 +44,8 @@ type GF = (...args: any[]) => any;
 
 `IGraphicsRenderer` 是所有后端的共同接口：`el`、`getSize()`、`resize()`、`clear()`、`save()` / `restore()`、`translate` / `rotate` / `scale`、`setTransform`、`setAttributes`、`rect` / `line` / `circle` / `text` / `path` / `image`、`clipPath`、`gradient`、`dispose`。`path(d, source?)` 的第二个参数是可选的 `PathSource`（能给出缓存好的 `Path2D`），可选的 `flush()` 在一帧画完时调用。
 
-引擎只通过这个接口绘制，所以自定义后端不需要改引擎：实现它，传给 `new App({renderer})` 即可。`rendx-canvas` 与 `rendx-svg` 是两个现成实现。
+引擎只通过这个接口绘制，所以自定义后端不需要改引擎：实现该接口后，将构造工厂传给 `new App({renderer: size => new MyRenderer(size)})`。`rendx-canvas` 与 `rendx-svg` 是两个现成实现。
 
-## 依赖与边界
+## 相关包
 
-没有依赖。被 `rendx-bounding`、`rendx-path`、`rendx-shape`、`rendx-canvas`、`rendx-svg` 和 `rendx-engine` 使用。
-
-没有颜色解析（颜色字符串原样交给 Canvas 或 SVG）、没有矩阵运算、没有日期格式化、没有 DOM 查询。工具函数面向框架内部编写，不承诺长期稳定的公开 API。
-
-相关包：[rendx-bounding](./bounding)、[rendx-path](./path)、[rendx-canvas](./canvas)。
+路径与包围盒见[Path](./path)和[Bounding](./bounding)，矩阵插值见[Interpolate](./interpolate)。后端实现见 [Canvas](./canvas) 与 [SVG](./svg)。

@@ -1,6 +1,6 @@
 # rendx-canvas
 
-Canvas2D 渲染器实现，实现 `IGraphicsRenderer` 接口。
+Canvas 2D 渲染器实现，实现 `IGraphicsRenderer` 接口。
 
 ## CanvasRenderer
 
@@ -29,5 +29,5 @@ document.body.appendChild(renderer.el);
 | `setTransform(a,b,c,d,e,f)`                  | 设置变换矩阵 |
 | `setAttributes(attrs)`                       | 设置视觉属性 |
 | `rect / circle / line / text / path / image` | 绘制命令     |
-| `clipPath(d)`                                | 裁剪路径     |
+| `clipPath({id, path})`                       | 裁剪路径     |
 | `gradient(options)`                          | 渐变填充     |

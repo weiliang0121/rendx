@@ -22,9 +22,7 @@ const box = getTextBoundingBox({fontSize: 14, fontFamily: 'sans-serif'}, 'Hello 
 // BoundingBox，或 null
 ```
 
-只有一条路：`OffscreenCanvas` + `measureText()`。**没有静态字体表兜底**，环境不支持时返回 `null`——
-本包不内置任何字体宽度数据，量不出来就明说量不出来。`omitText` / `splitText` 碰到 `null` 会原样
-返回文本，不截断也不折行。
+`getTextBoundingBox()` 使用 `OffscreenCanvas` 的 `measureText()`。环境无法提供测量时返回 `null`，此时 `omitText()` 保留原文，`splitText()` 返回包含原文的单元素数组。
 
 ## 文本处理
 

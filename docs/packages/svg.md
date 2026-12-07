@@ -15,7 +15,7 @@ API 与 `CanvasRenderer` 对称：
 | `setTransform(a,b,c,d,e,f)`                  | 设置变换                                       |
 | `setAttributes(attrs)`                       | 设置样式属性                                   |
 | `rect / circle / line / text / path / image` | 绘制                                           |
-| `clipPath(d)`                                | 裁剪                                           |
+| `clipPath({id, path})`                       | 裁剪                                           |
 | `gradient(options)`                          | 渐变                                           |
 | `clear()`                                    | 开始新的一帧（不清 DOM，上一帧的元素留着复用） |
 | `flush()`                                    | 一帧画完：摘掉没用到的元素与定义               |

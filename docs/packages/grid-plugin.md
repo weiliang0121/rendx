@@ -2,17 +2,9 @@
 
 点阵网格背景插件，在画布下方叠加独立 Canvas 绘制等间距圆点网格，常用于编辑器对齐参考。
 
-## 安装
+安装示例和使用顺序见[插件指南](/guide/plugins/grid)。
 
-```typescript
-import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
-
-const app = new App({width: 800, height: 600});
-app.mount(container);
-app.use(gridPlugin({spacing: 20, color: '#ccc'}));
-```
-
-## 配置
+## 选项
 
 ```typescript
 interface GridPluginOptions {
@@ -36,21 +28,4 @@ interface GridPluginOptions {
 | `update(options)` | 更新配置并重绘         |
 | `dispose()`       | 移除 Canvas 元素       |
 
-## 使用示例
-
-```typescript
-const grid = app.getPlugin('grid');
-
-// 动态更新
-grid.update({spacing: 40, color: '#ddd'});
-
-// 窗口 resize
-grid.resize(newWidth, newHeight);
-```
-
-## 注意事项
-
-- App 必须先 `mount()` 再 `use(gridPlugin())`
-- 独立 Canvas 元素，不参与 rendx 渲染管线
-- 支持 HiDPI（devicePixelRatio）
-- `pointerEvents: 'none'`，不拦截用户交互
+背景画布独立于场景矩阵，支持 DPR，并通过 `pointer-events: none` 让交互穿过背景。挂载容器后安装插件。

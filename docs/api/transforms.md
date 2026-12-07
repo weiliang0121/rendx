@@ -1,8 +1,6 @@
-# Transforms（动画）
+# 动画
 
-## 概述
-
-Rendx 的动画系统通过 Transform 类族实现。每个 Transform 是一个状态机，驱动基于时间的插值。
+Transform 将几何或属性从当前值插值到目标值，由 App 的帧循环推进。
 
 ## 状态机
 
@@ -33,7 +31,7 @@ start → waiting →[elapsed ≥ delay]→ running →[elapsed > delay + durati
 
 几何变换动画（translate / rotate / scale）。每帧由 `Graphics.tick` 把插值结果写回节点的 translate/rotate/scale。
 
-`useTransform()` 返回的是 Graphics 本身，动画实例在 `graphics.transform`：配置得走后者。直接链在节点上会调用到 `Graphics.translate()` 等立即生效的方法（起终点一起被改掉，等于不会动画）。
+`useTransform()` 返回的是 Graphics 本身，动画实例在 `graphics.transform`：配置得走后者。调用节点上的 `translate()`、`rotate()` 和 `scale()` 会立即设置变换。
 
 ```typescript
 const node = Node.create('circle', {fill: '#ff6600'});
@@ -49,7 +47,7 @@ node
   .repeat(true);
 
 app.scene.add(node);
-app.requestRender(); // 动画期间每帧都有层变脏，rAF 链会自己续下去
+app.requestRender(); // 请求浏览器帧推进动画
 ```
 
 ## AttributeTransform
@@ -91,7 +89,7 @@ node.attrs
   .easing('outCubic');
 ```
 
-## 专用动画
+## 弧线与扇形动画
 
 | 类                | 用途                 |
 | ----------------- | -------------------- |
@@ -106,4 +104,4 @@ node.attrs
 
 `linear`, `inQuad/outQuad/inOutQuad`, `inCubic/outCubic/inOutCubic`, `inQuart/outQuart/inOutQuart`, `inQuint/outQuint/inOutQuint`, `inSine/outSine/inOutSine`, `inExp/outExp/inOutExp`, `inCirc/outCirc/inOutCirc`, `inBack/outBack/inOutBack`, `inElastic/outElastic/inOutElastic`, `inBounce/outBounce/inOutBounce`
 
-键名是「方向前缀 + 曲线名」。写成 `easeInQuad`、`cubicInOut`、`elasticOut`、`sineInOut` 这类都查不到，`easing()` 会静默回退到 `linear`（不报错）。
+传给 `easing()` 的键使用方向前缀，例如 `inQuad`。未知名称回退到 `linear`。

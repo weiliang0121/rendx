@@ -2,22 +2,9 @@
 
 选框交互插件 — 提供节点选中、悬停高亮、框选（marquee）和光标管理。
 
-## 安装
+安装示例和使用顺序见[插件指南](/guide/plugins/selection)。
 
-```typescript
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-
-const app = new App({width: 800, height: 600});
-app.mount(container);
-app.use(
-  selectionPlugin({
-    enableHover: true,
-    enableMarquee: true,
-  }),
-);
-```
-
-## 配置
+## 选项
 
 ```typescript
 interface SelectionPluginOptions {
@@ -52,6 +39,7 @@ interface SelectionPluginOptions {
 | `getHovering()`    | 获取当前悬停节点         |
 | `select(targets)`  | 编程式设置选中列表       |
 | `clearSelection()` | 清空所有选中             |
+| `refreshOverlay()` | 按当前目标重新计算覆盖层 |
 
 ## 事件
 
@@ -65,7 +53,7 @@ app.bus.on('selection:hover-change', e => {
 });
 ```
 
-## State
+## 插件状态
 
 | Key                  | 类型               | 说明         |
 | -------------------- | ------------------ | ------------ |
@@ -81,53 +69,9 @@ app.bus.on('selection:hover-change', e => {
 | 框选拖拽中     | `crosshair` |
 | 框选结束       | 重置        |
 
-## 自定义 Overlay
+## 委托与自定义覆盖层
 
-```typescript
-app.use(
-  selectionPlugin({
-    renderOverlay: (target, type) => {
-      // 通过 graph element 角色判断是否为边
-      const el = graph.get(target.name);
-      if (el?.role === 'edge') {
-        const overlay = Node.create('path', {
-          stroke: '#1890ff',
-          strokeWidth: type === 'selection' ? 6 : 4,
-          fill: 'none',
-          opacity: 0.4,
-        });
-        overlay.shape.from(target.children[0].shape.d);
-        return overlay;
-      }
-      return null;
-    },
-  }),
-);
-```
-
-自定义节点由调用方创建，因此**不进池**：本次返回了就挂上，下次不再返回就摘掉。
-默认矩形则相反：池化到历史最大数量，多出来的只是 `display = false`（拖动时每帧都刷新覆盖层，不能建了又拆）。
-这条约定对所有插件的辅助层一致，见 `docs/guide/overlay-nodes.md`。
-
-## 命中委托
-
-```typescript
-app.use(
-  selectionPlugin({
-    hitDelegate: target => {
-      let node = target;
-      while (node && node.type !== 4) {
-        // 跳过端口（由 connect-plugin 处理）
-        if (node.data?.role === 'port') return null;
-        // 通过 graph element name 匹配
-        if (node.name && graph.has(node.name)) return node;
-        node = node.parent;
-      }
-      return null;
-    },
-  }),
-);
-```
+`hitDelegate(target)` 可返回逻辑目标或 `null`。例子见[图编辑器教程](/guide/interactive-editor#选择并拖拽卡片)。自定义覆盖层可接收该目标和 `'selection'` 或 `'hover'`，并返回一个节点。`null` 表示使用默认矩形。覆盖层节点的复用与释放见[覆盖层指南](/guide/overlay-nodes)。
 
 ## 样式配置
 

@@ -1,4 +1,4 @@
-# Plugin（插件系统）
+# 插件接口
 
 ## 接口
 
@@ -52,6 +52,7 @@ App 在 `use()` 时自动创建/复用所需图层。
 
 ```typescript
 import {App} from '@weiliang0121/rendx-engine';
+import type {Plugin} from '@weiliang0121/rendx-engine';
 
 const myPlugin: Plugin = {
   name: 'my-plugin',
@@ -73,19 +74,19 @@ app.use(myPlugin);
 const p = app.getPlugin('my-plugin');
 ```
 
-## 内置插件
+## 可用插件
 
-| 插件      | 包                                                     | 说明                                   |
-| --------- | ------------------------------------------------------ | -------------------------------------- |
-| Graph     | [`rendx-graph-plugin`](/packages/graph-plugin)         | 图元素管理（Node/Edge CRUD、依赖追踪） |
-| Selection | [`rendx-selection-plugin`](/packages/selection-plugin) | 选框交互（点选/多选/框选/悬停高亮）    |
-| Drag      | [`rendx-drag-plugin`](/packages/drag-plugin)           | 拖拽交互（约束/多选联动/插件软感知）   |
-| Connect   | [`rendx-connect-plugin`](/packages/connect-plugin)     | 连线交互（端口吸附/预览线/双模式）     |
-| Grid      | [`rendx-grid-plugin`](/packages/grid-plugin)           | 网格背景                               |
-| History   | [`rendx-history-plugin`](/packages/history-plugin)     | 撤销/重做                              |
-| Minimap   | [`rendx-minimap-plugin`](/packages/minimap-plugin)     | 缩略图导航                             |
-| Zoom      | [`rendx-zoom-plugin`](/packages/zoom-plugin)           | 缩放与平移（滚轮缩放/触控板/空格拖拽） |
-| Chart     | [`rendx-chart-plugin`](/chart/architecture)            | 图表层（8 种内置 mark、直角/极坐标等） |
+| 插件      | 包                                                     | 说明                                           |
+| --------- | ------------------------------------------------------ | ---------------------------------------------- |
+| Graph     | [`rendx-graph-plugin`](/packages/graph-plugin)         | 图元素管理（Node/Edge CRUD、依赖追踪）         |
+| Selection | [`rendx-selection-plugin`](/packages/selection-plugin) | 选框交互（点选/多选/框选/悬停高亮）            |
+| Drag      | [`rendx-drag-plugin`](/packages/drag-plugin)           | 拖拽交互（约束/多选联动/插件软感知）           |
+| Connect   | [`rendx-connect-plugin`](/packages/connect-plugin)     | 连线交互（端口吸附/预览线/双模式）             |
+| Grid      | [`rendx-grid-plugin`](/packages/grid-plugin)           | 网格背景                                       |
+| History   | [`rendx-history-plugin`](/packages/history-plugin)     | 撤销/重做                                      |
+| Minimap   | [`rendx-minimap-plugin`](/packages/minimap-plugin)     | 缩略图导航                                     |
+| Zoom      | [`rendx-zoom-plugin`](/packages/zoom-plugin)           | 缩放与平移（滚轮缩放/触控板/空格拖拽）         |
+| Chart     | [`rendx-chart-plugin`](/chart/architecture)            | 图表层（标度、坐标系、mark、guide 与数据交互） |
 
 各插件的完整 API 文档请查阅对应的[包参考](/packages/graph-plugin)页面；图表插件见[图表层](/chart/architecture)。
 
@@ -94,8 +95,8 @@ const p = app.getPlugin('my-plugin');
 插件通过 `app.bus`（EventEmitter）事件总线实现松耦合通信：
 
 ```typescript
-// 发布信号
-app.bus.emit('drag:start', {targets, origin});
+// 发布应用自定义事件
+app.bus.emit('editor:ready');
 
 // 订阅信号
 app.bus.on('drag:end', e => {
@@ -113,10 +114,12 @@ app.setState('drag:dragging', true);
 const selected = app.getState<Graphics[]>('selection:selected');
 ```
 
-## 注意事项
+## 生命周期与错误
 
-- 同名插件不会重复注册
-- `resize` 会在 `app.resize()` 时自动调用
-- `clear` 会在 `app.clear()` 清完所有层之后自动调用：层里的节点已经没了，插件手里那些常驻节点（选框 / 提示框 / 预览线这类池化对象）引用随之失效，应在这里丢掉它们，下次按需重建。不写的后果是继续往一个离层的组里加东西——不报错，也永远画不出来
-- 层里的节点还包括插件自己建的分组：`graph` 的 `__graph_nodes__` / `__graph_edges__` 也在 `default` 层，所以它在 `clear` 里会把两个分组重新挂回去。之后 `graph.add()` 能直接用，`graph:removed` 只发一次、不带参数（与 `batch()` 收尾一致）。哪些插件实现了 `clear`、各自清到什么程度，见[插件的作用边界](/guide/plugins/)。
-- `dispose` 会在 `app.dispose()` 时自动调用（不经过 `clear`：插件马上就要被释放，没必要先重建一遍）
+- `use()` 按插件名去重。状态键冲突会抛错，声明的层在调用 `install()` 前获取。
+- `resize()` 更新各层尺寸后通知插件。`clear()` 清完层后通知插件，插件可重建分组或丢弃临时节点引用。
+- `dispose()` 清层后释放插件，随后清理总线、帧回调、状态和交互管理器。由插件自行撤销外部监听。
+- `getState()` 读取未声明键时返回 `undefined`。`setState()` 写入已声明键后立即可读，`state:<key>` 在微任务中按键批量通知。写入未声明键抛错。
+- App 根据 `Plugin.layers` 确定快照中需跳过的图层。自定义保存与恢复由 `serialize()` 和 `deserialize()` 负责。
+
+协作模式见[插件总览](/guide/plugins/)，指针锁见 [InteractionManager](./interaction)。

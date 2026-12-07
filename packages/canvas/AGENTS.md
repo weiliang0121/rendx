@@ -1,106 +1,29 @@
-# rendx-canvas
+# rendx-canvas 维护指南
 
-## 概述
+将引擎绘图命令写入 Canvas 2D 上下文。
 
-Canvas2D 渲染器实现，实现 `IGraphicsRenderer` 接口。
+## 源码地图
 
-## 依赖
+| 入口                                   | 职责                                       |
+| -------------------------------------- | ------------------------------------------ |
+| [`renderer.ts`](./src/renderer.ts)     | 位图尺寸、状态栈、变换、路径、渐变和裁剪。 |
+| [`attributes.ts`](./src/attributes.ts) | Rendx 属性到 Canvas 状态的映射。           |
 
-Layer 3 — `rendx-gradient`, `rendx-dom`, `rendx-core`
+## 修改约束
 
-## 导出
+- 尺寸与输入坐标使用 CSS 像素，位图乘以 DPR。重置和 resize 后核对位图及上下文变换。
+- 描边宽度使用 strokeWidth。整体透明度与填充或描边透明度相乘，渲染命令之间通过状态栈隔离。
+- 有路径来源时复用其 Path2D；裁剪缓存须以当前路径内容为准。
 
-```typescript
-// main.ts
-export * from './renderer'; // CanvasRenderer
-// attributes.ts 不直接从 main 导出，由 renderer 内部使用
-```
+## 验证
 
-## CanvasRenderer 类
+从仓库根目录运行 `pnpm test packages/canvas/tests`。 涉及真实渲染行为时运行 `pnpm test:pixel`。
 
-实现 `IGraphicsRenderer` 接口，通过 `CanvasRenderingContext2D` 渲染。
+| 测试                                                                                           | 覆盖内容                       |
+| ---------------------------------------------------------------------------------------------- | ------------------------------ |
+| [`attributes.test.ts`](./tests/attributes.test.ts)、[`canvas.test.ts`](./tests/canvas.test.ts) | 属性和低层绘制 API。           |
+| [`pixel/regressions.pixel.test.ts`](../../pixel/regressions.pixel.test.ts)                     | 真实后端的透明度、渐变和裁剪。 |
 
-### 构造函数
+## 公开文档
 
-```typescript
-new CanvasRenderer(size?: Size) // 默认 300×150
-```
-
-- 自动处理 `devicePixelRatio` 缩放（高分屏支持）
-- 创建 `<canvas>` 元素（通过 `rendx-dom` 的 `createCanvasEl`）
-
-### 生命周期方法
-
-| 方法           | 说明                                 |
-| -------------- | ------------------------------------ |
-| `el`           | getter，返回 `HTMLCanvasElement`     |
-| `getSize()`    | 返回逻辑尺寸                         |
-| `resize(size)` | 更新尺寸，重算 devicePixelRatio 缩放 |
-| `dispose()`    | 移除 DOM 元素                        |
-| `clear()`      | `clearRect` 清空画布                 |
-
-### 状态管理
-
-| 方法                        | 说明                                |
-| --------------------------- | ----------------------------------- |
-| `save()`                    | `ctx.save()`                        |
-| `restore()`                 | `ctx.restore()`                     |
-| `setTransform(a,b,c,d,e,f)` | `ctx.transform()` 设置 2x3 仿射矩阵 |
-| `setAttributes(attrs)`      | 缓存属性对象，后续绘制时使用        |
-
-### 变换方法
-
-| 方法                | 说明 |
-| ------------------- | ---- |
-| `translate(tx, ty)` | 平移 |
-| `rotate(radian)`    | 旋转 |
-| `scale(sx, sy)`     | 缩放 |
-
-### 绘制方法
-
-| 方法                    | 实现方式                                                            |
-| ----------------------- | ------------------------------------------------------------------- |
-| `rect(x,y,w,h)`         | `beginPath → ctx.rect → closePath → fillAndStroke`                  |
-| `circle(x,y,r)`         | `beginPath → ctx.arc(2π) → closePath → fillAndStroke`               |
-| `line(x1,y1,x2,y2)`     | `beginPath → moveTo/lineTo → fillAndStroke`（**不** closePath）     |
-| `text(str,x,y)`         | `fillText/strokeText`（通过 font 样式设置）                         |
-| `path(d, source?)`      | 有 `source` 用它缓存的 `Path2D`，否则 `new Path2D(d)` → fill/stroke |
-| `image(source,x,y,w,h)` | `ctx.drawImage`（仅 CanvasImageSource，字符串跳过）                 |
-| `clipPath(clipPath)`    | 按 id 登记；`Path2D` 解析一次后复用，同 id 换了路径才重建           |
-| `gradient(options)`     | 调用 `rendx-gradient` 的 `createCanvasGradient`                     |
-
-裁剪与渐变按帧回收：`clear()` 推进帧号，连续两帧没人登记的 id 从表里删掉（留一帧余量，
-因为引用它的节点可能排在登记它的节点前面画）。之前只登记不回收，表会随出现过的 id 无限增长。
-
-## attributes.ts — 属性处理
-
-内部模块，处理 Canvas 属性映射：
-
-**导出函数**：
-
-- `fillAndStrokeTarget(ctx, target, gradients, attrs)` — 统一执行填充和描边
-- `clip(ctx, clipPaths, attrs)` — 应用裁剪路径
-
-**支持的属性**：
-
-| 属性                                        | Canvas 映射                                                                            |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `fill` / `stroke`                           | `fillStyle` / `strokeStyle`（支持渐变 `url(#id)` 引用）                                |
-| `opacity` / `fillOpacity` / `strokeOpacity` | `globalAlpha = opacity × fillOpacity`（描边同理；与 SVG 语义一致，图片只吃 `opacity`） |
-| `strokeWidth`                               | `lineWidth`                                                                            |
-| `strokeLinecap`                             | `lineCap`                                                                              |
-| `strokeLinejoin`                            | `lineJoin`                                                                             |
-| `strokeMiterlimit`                          | `miterLimit`                                                                           |
-| `strokeDasharray`                           | `setLineDash()`                                                                        |
-| `strokeDashoffset`                          | `lineDashOffset`                                                                       |
-| `globalCompositeOperation`                  | `globalCompositeOperation`                                                             |
-| `fontFamily/fontSize/fontStyle/fontWeight`  | `ctx.font`（通过 `rendx-dom` 的 `convertFontOptionsToCSS`）                            |
-| `textAnchor`                                | `textAlign`（start→left, middle→center, end→right）                                    |
-| `dominantBaseline`                          | `textBaseline`（auto→alphabetic, middle→middle, hanging→hanging 等）                   |
-
-## 设计要点
-
-- fill/stroke 值为 `none` 或 `undefined` 时跳过绘制
-- 渐变和裁剪路径通过 `Map<id, ...>` 按 ID 缓存
-- 字体样式有单值缓存，避免重复 CSS 生成
-- 属性使用 SVG 命名风格，内部转换为 Canvas API
+[安装与示例](./README.md) · [公开参考](../../docs/packages/canvas.md) · [版本记录](./CHANGELOG.md)

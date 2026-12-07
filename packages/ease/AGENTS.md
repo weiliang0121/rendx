@@ -1,58 +1,26 @@
-# rendx-ease
+# rendx-ease 维护指南
 
-## 概述
+提供归一化时间到进度的缓动函数。
 
-缓动（easing）函数集合，为动画系统提供非线性时间映射。
+## 源码地图
 
-## 依赖层级
+| 入口                       | 职责                             |
+| -------------------------- | -------------------------------- |
+| [`ease.ts`](./src/ease.ts) | 缓动函数、幂函数工厂和名称查找。 |
 
-Layer 0（零依赖）
+## 修改约束
 
-## 文件结构
+- 具名函数使用 quadIn 等后缀形式；easeMap 与 easing(name) 使用 inQuad 等前缀形式。
+- ease(name) 对未知键返回 linear；部分过冲或弹性曲线允许超出 0–1。
 
-- `ease.ts` — 单文件包含所有缓动函数、类型和注册表
+## 验证
 
-## 核心 API
+从仓库根目录运行 `pnpm test packages/ease/tests`。
 
-### 类型
+| 测试                                   | 覆盖内容                     |
+| -------------------------------------- | ---------------------------- |
+| [`ease.test.ts`](./tests/ease.test.ts) | 端点、查找、工厂及曲线行为。 |
 
-- `Ease = (t: number) => number` — 缓动函数签名
+## 公开文档
 
-### 缓动函数
-
-所有函数签名为 `Ease`，输入输出均在 `[0, 1]` 范围。
-
-| 类别    | In          | Out          | InOut          |
-| ------- | ----------- | ------------ | -------------- |
-| Linear  | `linear`    | —            | —              |
-| Quad    | `quadIn`    | `quadOut`    | `quadInOut`    |
-| Cubic   | `cubicIn`   | `cubicOut`   | `cubicInOut`   |
-| Quart   | `quartIn`   | `quartOut`   | `quartInOut`   |
-| Quint   | `quintIn`   | `quintOut`   | `quintInOut`   |
-| Sine    | `sineIn`    | `sineOut`    | `sineInOut`    |
-| Exp     | `expIn`     | `expOut`     | `expInOut`     |
-| Circ    | `circIn`    | `circOut`    | `circInOut`    |
-| Back    | `backIn`    | `backOut`    | `backInOut`    |
-| Elastic | `elasticIn` | `elasticOut` | `elasticInOut` |
-| Bounce  | `bounceIn`  | `bounceOut`  | `bounceInOut`  |
-
-### 工厂函数
-
-- `polyIn(n)` / `polyOut(n)` / `polyInOut(n)` — 可配置指数的多项式缓动
-
-### 注册表
-
-- `easeMap: Record<string, Ease>` — 按名称查找
-- `ease(name): Ease` — 名称到函数，找不到返回 `linear`
-
-### 命名规范
-
-- 函数名：`{family}{Direction}`，如 `cubicIn`、`bounceOut`
-- Map key：`linear`、`in{Family}`、`out{Family}`、`inOut{Family}`，如 `inCubic`、`outBounce`
-- 特化函数（quad/cubic/quart/quint）内联运算，不调用 polyIn
-
-## 设计要点
-
-- Quad/Cubic/Quart/Quint 为内联特化，避免通过 polyIn 函数调用
-- 所有 Math 方法解构到模块顶层常量，减少属性查找
-- 无中间对象分配
+[安装与示例](./README.md) · [公开参考](../../docs/packages/ease.md) · [版本记录](./CHANGELOG.md)

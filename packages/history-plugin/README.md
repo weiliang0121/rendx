@@ -1,36 +1,46 @@
 # @weiliang0121/rendx-history-plugin
 
-撤销 / 重做：接管 `toJSON` / `restoreFromJSON`，按操作记录快照栈。
+通过场景快照实现撤销和重做，由宿主选择快照时机。
 
 ## 安装
 
 ```bash
-npm install @weiliang0121/rendx-history-plugin
+npm install @weiliang0121/rendx-history-plugin @weiliang0121/rendx-engine
 ```
 
 ## 用法
 
-```typescript
+在浏览器页面中添加 `<div id="container"></div>`。
+
+```ts
+import {App, Node} from '@weiliang0121/rendx-engine';
 import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+
+const app = new App({width: 800, height: 600});
+app.mount(document.getElementById('container')!);
+
+const node = Node.create('rect', {fill: '#2563eb'});
+node.shape.from(80, 80, 140, 72);
+app.scene.add(node);
+app.render();
 
 const history = historyPlugin({maxSteps: 50});
 app.use(history);
 
-history.push(); // 记一条快照（通常在改动之前调）
-history.undo(); // 有东西可退时返回 true
-history.redo();
+history.push(); // 在修改场景之前保存快照
+node.translate(160, 0);
+app.render();
+history.undo();
 ```
 
-## 导出
+## 参考
 
-historyPlugin
+常用入口为 `historyPlugin`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/packages/history-plugin.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/history-plugin)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/history-plugin/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/packages/history-plugin.html>
-- 包级 API 与架构说明：[`packages/history-plugin/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/history-plugin/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/history-plugin>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

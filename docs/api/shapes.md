@@ -1,27 +1,27 @@
-# Shapes
+# 形状与视觉属性
 
-Rendx 内置 14 种形状，全部通过 `Node.create(type, attrs)` 创建。
+使用 `Node.create(type, attrs)` 创建节点，再通过 `node.shape.from()` 传入几何。需要曲线类型、圆角或符号样式时调用 `shape.options()`。
 
 ## 形状一览
 
-| 类型         | from() 参数                  | 说明                 |
-| ------------ | ---------------------------- | -------------------- |
-| `text`       | `(text, x, y)`               | 文本                 |
-| `circle`     | `(cx, cy, r)`                | 圆形                 |
-| `rect`       | `(x, y, width, height)`      | 矩形                 |
-| `line`       | `(x1, y1, x2, y2)`           | 线段                 |
-| `image`      | `(src, x, y, width, height)` | 图片                 |
-| `path`       | 自由路径                     | 自定义路径           |
-| `curve`      | 曲线数据                     | 曲线                 |
-| `area`       | 面积数据                     | 面积图               |
-| `polygon`    | 多边形数据                   | 多边形               |
-| `sector`     | 扇形参数                     | 扇形                 |
-| `arc`        | 弧线参数                     | 弧线                 |
-| `symbol`     | 符号参数                     | 符号标记             |
-| `round`      | 圆角矩形参数                 | 圆角矩形             |
-| `rectBuffer` | 批量矩形                     | 批量矩形（性能优化） |
+| 类型         | from() 参数                                                      | 说明                 |
+| ------------ | ---------------------------------------------------------------- | -------------------- |
+| `text`       | `(text, x, y)`                                                   | 文本                 |
+| `circle`     | `(cx, cy, r)`                                                    | 圆形                 |
+| `rect`       | `(x, y, width, height)`                                          | 矩形                 |
+| `line`       | `(x1, y1, x2, y2)`                                               | 线段                 |
+| `image`      | `(src, x, y, width, height)`                                     | 图片                 |
+| `path`       | `(d)`                                                            | 自定义路径           |
+| `curve`      | `(segments)`                                                     | 曲线                 |
+| `area`       | `(upperSegments, lowerSegments)`                                 | 面积图               |
+| `polygon`    | `(points)`                                                       | 多边形               |
+| `sector`     | `(r, startAngle, endAngle, innerRadius, outerRadius, padAngle?)` | 扇形                 |
+| `arc`        | `(r, startAngle, endAngle, radius)`                              | 弧线                 |
+| `symbol`     | `(r)`                                                            | 符号标记             |
+| `round`      | `(x, y, width, height)`                                          | 圆角矩形             |
+| `rectBuffer` | `(buffer: Float32Array)`                                         | 批量矩形（性能优化） |
 
-`text` 的 `from()` 第一个参数是文本本身（序列化映射 `text: ['text', 'x', 'y']` 同序）。
+`text` 的 `from()` 第一个参数是文本本身。曲线与面积的分段使用 `[number, number][][]`；矩形缓冲区每四项为 x、y、宽和高。极坐标角度使用弧度。
 
 ## 使用示例
 

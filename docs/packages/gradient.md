@@ -1,19 +1,20 @@
 # rendx-gradient
 
-渐变效果的解析与创建，支持 Canvas 和 SVG 两种输出。
+将渐变描述转换为 Canvas 2D 或 SVG 渐变。配置类型为 `GradientOptions`，由 `@weiliang0121/rendx-core` 导出。
 
-## DSL 格式
+## 结构化配置
 
-```
-线性渐变: l(id, [x0,y0,x1,y1], [[offset,color]...])
-径向渐变: r(id, [cx,cy,r0,cx,cy,r1], [[offset,color]...])
-```
+| 字段        | 说明                                                                       |
+| ----------- | -------------------------------------------------------------------------- |
+| `id`        | 渐变标识，SVG 可通过 id 引用                                               |
+| `type`      | `'linear'` 或 `'radial'`                                                   |
+| `direction` | 线性渐变为 `[x0, y0, x1, y1]`，径向为两圆的 `[cx0, cy0, r0, cx1, cy1, r1]` |
+| `stops`     | `[offset, color][]`                                                        |
+| `region`    | 可选的 `[x, y, width, height]`，用于将归一化方向映射到区域                 |
 
-## API
+## 创建渐变
 
-| 函数                                 | 说明                 |
-| ------------------------------------ | -------------------- |
-| `createCanvasGradient(ctx, options)` | 创建 Canvas 渐变对象 |
-| `createSVGGradient(options)`         | 创建 SVG 渐变元素    |
+- `createCanvasGradient(ctx, options)` 返回 `CanvasGradient` 或 `undefined`。
+- `createSVGGradient(options)` 返回 SVG 渐变元素。
 
-内部使用 LRU 缓存（最大 32 条）。
+两个入口都接受配置对象或渐变 DSL 字符串。例如线性渐变可写成 `l(g1, [0,0,1,0], [[0,'#000'],[1,'#fff']])`。需要小数色标时使用结构化配置。

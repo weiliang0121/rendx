@@ -1,10 +1,10 @@
-# Zoom Plugin（画布缩放平移）
+# Zoom：缩放与平移
 
 **包名**：`rendx-zoom-plugin` · [包参考](/packages/zoom-plugin)
 
 提供滚轮缩放、触控板 pinch、空格+拖拽平移、鼠标中键平移和编程式缩放控制。
 
-## 实现原理
+## 视图坐标
 
 通过操作 Scene 的 `scale()` 和 `translate()` 控制视口变换。缩放围绕鼠标位置（焦点缩放），数学公式：
 
@@ -63,10 +63,10 @@ zoom.isPanning(); // 是否正在平移
 | ------------- | --------------- | ------------------- |
 | `zoom:change` | `{ zoom, pan }` | 每次缩放/平移变化时 |
 
-## 边界与状态
+## 输入边界
 
 - **上下限对所有入口生效**：`setZoom` / `zoomBy` / `zoomIn` / `zoomOut` / 滚轮 / pinch / `fitView` 都会被 `minZoom`、`maxZoom` 夹住。`fitView` 另有一条自己的上限：内容比视口小时最多回到 1 倍，不放大。
-- **变化小于 0.001 视为没变**：不重绘、不发事件。所以缩放到边界后继续滚，画面完全静止，不会「停在边界还缓慢漂移」。
+- **变化小于 0.001 视为没变**：不重绘、不发事件。到达边界后继续滚动不会改变缩放。
 - **空格与中键平移独占指针**：`pointerdown` 会 `stopPropagation()` 并 `preventDefault()`，同一次按下不再传给拖拽 / 框选插件；`pointermove` / `pointerup` 挂在 `window` 上，鼠标拖出容器也能继续，松手或松开空格都会收尾。
 - **空格只在画布场景里生效**：焦点在 `INPUT` / `TEXTAREA` / `SELECT` 时让给输入框；长按产生的 `repeat` 事件忽略。
 - **`dispose()` 会收尾**：拆掉全部监听，并把平移状态与光标归位——否则 `isPanning()` 会永远停在 `true`。

@@ -2,10 +2,15 @@
 
 2D 几何形状生成器集合。每个形状函数接收 `Path` 实例和配置选项，将 SVG 路径命令写入 Path。
 
-## 工厂
+## 创建路径几何
 
 ```typescript
-createShape(path, type, options);
+import {Path} from '@weiliang0121/rendx-path';
+import {createShape} from '@weiliang0121/rendx-shape';
+
+const path = new Path();
+createShape(path, 'circle', {cx: 40, cy: 40, r: 24});
+const d = path.toString();
 ```
 
 ## 基础几何
@@ -20,7 +25,7 @@ createShape(path, type, options);
 
 `createArc`, `createSector`, `createSectorRounded`, `createRing`
 
-## 数据可视化
+## 折线、面积与统计图形
 
 `createLine`, `createSegmentLine`, `createArea`, `createSegmentArea`, `createBoxX`, `createBoxY`
 

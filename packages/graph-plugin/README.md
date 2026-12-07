@@ -1,39 +1,50 @@
 # @weiliang0121/rendx-graph-plugin
 
-图元素管理：节点/边 CRUD、类型注册、依赖追踪、按名字查元素、序列化。
+注册节点与边的类型，管理图元素、依赖更新与序列化。
 
 ## 安装
 
 ```bash
-npm install @weiliang0121/rendx-graph-plugin
+npm install @weiliang0121/rendx-graph-plugin @weiliang0121/rendx-engine
 ```
 
 ## 用法
 
-```typescript
-import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+在浏览器页面中添加 `<div id="container"></div>`。
 
-// createNode 收的是 render 函数（第二参数是这一行的数据，第三是图查询）
-const Card = createNode<{title: string}>((ctx, data) => {
-  // 把节点放进 ctx.group；返回的 Group 由 graph-plugin 负责挂载/回收
+```ts
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import type {NodeBase} from '@weiliang0121/rendx-graph-plugin';
+
+const app = new App({width: 800, height: 600});
+app.mount(document.getElementById('container')!);
+
+interface CardData extends NodeBase {
+  title: string;
+}
+
+const card = createNode<CardData>((ctx, data) => {
+  const text = Node.create('text', {fill: '#172554', fontSize: 16});
+  text.shape.from(data.title, 0, 16);
+  ctx.group.add(text);
 });
 
 const graph = graphPlugin();
 app.use(graph);
-graph.register('card', Card); // 任意数据类型的定义都能注册，不必 as never
-graph.add('card', {id: 'c1', x: 0, y: 0, title: 'A'});
+graph.register('card', card);
+graph.add('card', {id: 'c1', x: 24, y: 32, title: 'A'});
+app.render();
 ```
 
-## 导出
+## 参考
 
-ElementImpl、GraphPlugin、createEdge、createNode、graphPlugin
+常用入口为 `graphPlugin`、`createNode`、`createEdge`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/packages/graph-plugin.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/graph-plugin)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/graph-plugin/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/packages/graph-plugin.html>
-- 包级 API 与架构说明：[`packages/graph-plugin/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/graph-plugin/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/graph-plugin>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

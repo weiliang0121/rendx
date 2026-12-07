@@ -1,6 +1,6 @@
 # @weiliang0121/rendx-dom
 
-DOM / SVG 元素操作，以及不需要真实字体的文本尺寸估算。渲染器背后那一层。
+创建和设置 DOM/SVG 元素，并估算、截断或测量文本。
 
 ## 安装
 
@@ -10,7 +10,7 @@ npm install @weiliang0121/rendx-dom
 
 ## 用法
 
-```typescript
+```ts
 import {createSvgEl, setAttrs, setStyles} from '@weiliang0121/rendx-dom';
 
 const circle = createSvgEl('circle');
@@ -18,16 +18,14 @@ setAttrs(circle, {cx: 50, cy: 50, r: 20, fill: '#0a0a0a'});
 setStyles(circle, {'pointer-events': 'none'});
 ```
 
-## 导出
+## 参考
 
-camelToKebab、checkDocument、convertFontOptionsToCSS、convertSVGAttrs、createCanvasEl、createSvgEl、getSize、getSvgElByTag、getTextBoundingBox、getTextBoundingBoxByCanvas、omitText、setAttrs、setSVGAttrs、setStyles、splitText
+常用入口为 `createSvgEl`、`setAttrs`、`setStyles`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/packages/dom.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/dom)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/dom/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/packages/dom.html>
-- 包级 API 与架构说明：[`packages/dom/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/dom/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/dom>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

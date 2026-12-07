@@ -1,31 +1,31 @@
 import {defineConfig} from 'vitepress';
 
-// 侧栏分组在多个入口复用：指南、参考和性能页看到的是同一套结构。
 const readingGroup = {
-  text: '起点',
+  text: '引擎入门',
   items: [
-    {text: '为什么是 Rendx', link: '/guide/why-rendx'},
-    {text: '教程：从一次拖拽开始', link: '/guide/getting-started'},
-    {text: '核心概念：一次操作的路径', link: '/guide/concepts'},
+    {text: '快速开始', link: '/guide/getting-started'},
+    {text: '场景图、坐标与帧', link: '/guide/concepts'},
+    {text: '适用场景', link: '/guide/why-rendx'},
   ],
 };
 const pluginGroup = {
-  text: '插件',
+  text: '交互图编辑器',
   items: [
-    {text: '插件的作用边界', link: '/guide/plugins/'},
-    {text: '覆盖层节点：复用与显隐', link: '/guide/overlay-nodes'},
+    {text: '插件总览', link: '/guide/plugins/'},
+    {text: '构建交互图编辑器', link: '/guide/interactive-editor'},
     {text: 'Graph：元素与依赖', link: '/guide/plugins/graph'},
     {text: 'Selection：选中与框选', link: '/guide/plugins/selection'},
     {text: 'Drag：移动与约束', link: '/guide/plugins/drag'},
     {text: 'Connect：端口连线', link: '/guide/plugins/connect'},
     {text: 'Grid：点阵背景', link: '/guide/plugins/grid'},
     {text: 'History：快照撤销', link: '/guide/plugins/history'},
-    {text: 'Minimap：缩略导航', link: '/guide/plugins/minimap'},
+    {text: 'Minimap：场景缩略图', link: '/guide/plugins/minimap'},
     {text: 'Zoom：缩放与平移', link: '/guide/plugins/zoom'},
+    {text: '覆盖层节点的复用', link: '/guide/overlay-nodes'},
   ],
 };
 const engineeringGroup = {
-  text: '工程',
+  text: '开发与维护',
   items: [
     {text: '本地开发', link: '/guide/development'},
     {text: '性能基准', link: '/benchmarks'},
@@ -42,6 +42,7 @@ const exampleGroup = {
 const apiGroup = {
   text: 'API 参考',
   items: [
+    {text: '参考索引', link: '/reference'},
     {text: 'App', link: '/api/engine'},
     {text: 'Scene、Layer 与 Node', link: '/api/scene'},
     {text: 'Shapes', link: '/api/shapes'},
@@ -82,11 +83,13 @@ const pluginPackagesGroup = {
   ],
 };
 const chartGroup = {
-  text: '图表层',
+  text: '图表',
   items: [
-    {text: '架构与接口', link: '/chart/architecture'},
+    {text: '快速开始', link: '/chart/getting-started'},
+    {text: '图表配置', link: '/chart/configuration'},
     {text: '自定义 mark 与 guide', link: '/chart/custom'},
-    {text: '插件边界矩阵', link: '/chart/boundaries'},
+    {text: '图表架构', link: '/chart/architecture'},
+    {text: '插件协作与持久化', link: '/chart/boundaries'},
     {text: '色卡与配色', link: '/chart/palette'},
   ],
 };
@@ -96,7 +99,7 @@ const base = (process.env.RENDX_DOCS_BASE ?? '/rendx/').replace(/\/?$/, '/');
 
 export default defineConfig({
   title: 'Rendx',
-  description: 'Canvas 2D 场景图引擎：可组合的节点、渲染与交互。',
+  description: '面向浏览器的 2D 场景图引擎，支持 Canvas 2D、SVG、图编辑器插件与交互式图表。',
   lang: 'zh-CN',
   appearance: 'dark',
   base,
@@ -105,22 +108,23 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      {text: '为什么是 Rendx', link: '/guide/why-rendx'},
-      {text: '教程', link: '/guide/getting-started'},
-      {text: '插件', link: '/guide/plugins/'},
-      {text: '参考', link: '/api/engine'},
+      {text: '指南', link: '/guide/getting-started'},
+      {text: '图编辑器', link: '/guide/interactive-editor'},
+      {text: '图表', link: '/chart/getting-started'},
+      {text: '参考', link: '/reference'},
       {
         text: '示例',
         items: [
           {text: 'Playground', link: '/playground'},
           {text: '图编辑器', link: '/graph-editor'},
-          {text: '性能基准', link: '/benchmarks'},
         ],
       },
+      {text: '开发', link: '/guide/development'},
     ],
 
     sidebar: {
       '/guide/': [readingGroup, pluginGroup, engineeringGroup],
+      '/reference': [apiGroup, packagesGroup, pluginPackagesGroup],
       '/api/': [apiGroup],
       '/packages/': [packagesGroup, pluginPackagesGroup],
       '/chart/': [chartGroup, engineeringGroup],

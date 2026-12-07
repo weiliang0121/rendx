@@ -1,6 +1,6 @@
 # @weiliang0121/rendx-svg
 
-SVG 渲染器：实现同一套 `IGraphicsRenderer`，输出真实 DOM，便于导出与调试。
+实现 Rendx 的 SVG 渲染后端，跨帧复用 SVG 元素。
 
 ## 安装
 
@@ -10,24 +10,24 @@ npm install @weiliang0121/rendx-svg
 
 ## 用法
 
-```typescript
+```ts
 import {SvgRenderer} from '@weiliang0121/rendx-svg';
 
 const renderer = new SvgRenderer({width: 800, height: 600});
 renderer.setAttributes({fill: '#171717'});
 renderer.circle(50, 60, 25);
+renderer.flush();
+document.body.appendChild(renderer.el);
 ```
 
-## 导出
+## 参考
 
-SvgRenderer
+常用入口为 `SvgRenderer`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/packages/svg.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/svg)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/svg/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/packages/svg.html>
-- 包级 API 与架构说明：[`packages/svg/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/svg/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/svg>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)

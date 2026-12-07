@@ -1,22 +1,20 @@
-# Events（事件系统）
+# 事件
 
-## 概述
-
-Rendx 模拟 DOM 事件流的三阶段模型：Capture → Target → Bubble。
+Rendx 将原生指针事件转换为场景图事件，并沿命中目标的祖先链派发捕获、目标和冒泡阶段。
 
 ## 事件类型
 
-| 事件           | 触发方式            |
-| -------------- | ------------------- |
-| `click`        | 原生事件直传        |
-| `pointerdown`  | 原生事件直传        |
-| `pointerup`    | 原生事件直传        |
-| `pointermove`  | 原生事件直传        |
-| `pointerenter` | dispatcher 模拟合成 |
-| `pointerleave` | dispatcher 模拟合成 |
-| `pointerover`  | dispatcher 模拟合成 |
-| `pointerout`   | dispatcher 模拟合成 |
-| `wheel`        | 原生事件直传        |
+| 事件           | 触发方式       |
+| -------------- | -------------- |
+| `click`        | 从原生事件派发 |
+| `pointerdown`  | 从原生事件派发 |
+| `pointerup`    | 从原生事件派发 |
+| `pointermove`  | 从原生事件派发 |
+| `pointerenter` | 从指针移动合成 |
+| `pointerleave` | 从指针移动合成 |
+| `pointerover`  | 从指针移动合成 |
+| `pointerout`   | 从指针移动合成 |
+| `wheel`        | 从原生事件派发 |
 
 ## 使用方式
 
@@ -60,22 +58,24 @@ node.on('pointerleave', () => {
 
 ## SimulatedEvent
 
-引擎事件对象：
+事件提供目标、坐标和原生事件。
 
-| 属性                | 类型       | 说明         |
-| ------------------- | ---------- | ------------ |
-| `type`              | `string`   | 事件类型     |
-| `target`            | `Graphics` | 目标节点     |
-| `currentTarget`     | `Graphics` | 当前处理节点 |
-| `offsetX / offsetY` | `number`   | 画布坐标     |
-| `worldX / worldY`   | `number`   | 场景坐标     |
+| 属性                | 类型       | 说明                   |
+| ------------------- | ---------- | ---------------------- |
+| `type`              | `string`   | 事件类型               |
+| `target`            | `Graphics` | 目标节点               |
+| `currentTarget`     | `Graphics` | 当前处理节点           |
+| `nativeEvent`       | `Event`    | 派发所对应的浏览器事件 |
+| `bubbles`           | `boolean`  | 是否进入冒泡阶段       |
+| `offsetX / offsetY` | `number`   | 画布坐标               |
+| `worldX / worldY`   | `number`   | 场景坐标               |
 
 | 方法                 | 说明                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------ |
-| `composedPath()`     | target → root 路径（缓存）                                                                 |
+| `composedPath()`     | 返回从目标到根节点的路径                                                                   |
 | `stopPropagation()`  | 停止传播：本节点其余监听器照常执行，之后的节点不再收到（捕获阶段叫停，目标与冒泡也不触发） |
 | `propagationStopped` | 传播是否已被叫停                                                                           |
-| `copy()`             | 浅拷贝                                                                                     |
+| `copy()`             | 复制事件公开字段，共享传播状态                                                             |
 
 ## EventTarget
 
@@ -83,7 +83,7 @@ node.on('pointerleave', () => {
 
 - `on(type, fn, options?)` — 监听事件（`options` 支持 `once` / `capture`）
 - `off(event, listener, options?)` — 移除监听。capture 监听在 emitter 里存成 `capture-<type>`，移除时必须同样带上 `{capture: true}`，否则名字对不上、静默失败
-- `eventTypes()` — 返回已注册事件类型（`capture-` 前缀会被去掉）
+- `eventTypes()` — 返回已注册事件类型（事件名采用公开名称）
 
 ## 特性开关
 
@@ -96,5 +96,4 @@ app.observer.feats = {move: true, click: true, wheel: false}; // 不监听滚轮
 `move → pointermove`、`click → pointerdown/pointerup/click`、`wheel → wheel`；
 `pointerenter` / `leave` / `over` / `out` 由 dispatcher 从 `pointermove` 合成，没有单独的开关。
 
-**要在 `mount()` 之前设**：`bindEvents()` 是幂等的，挂载之后再改 `feats` 不会补绑或解绑，
-原生监听器只在第一次 `mount()` 时按当时的配置注册一次。
+在 `mount()` 前设置特性。原生事件在绑定时按配置注册；已绑定时可用 `observer.unbindEvents()` 和 `observer.bindEvents()` 重新注册。

@@ -1,6 +1,6 @@
 # rendx-curve
 
-曲线插值算法集合，将离散数据点平滑地连接为路径。
+将离散数据点通过直线、阶梯、样条等方式连接成路径。各曲线函数向调用方提供的 Path 追加命令。
 
 ## 类型
 
@@ -25,8 +25,16 @@ type Curve = (path: Path, points: [number, number][], start?: boolean) => void;
 | `cardinal(tension)` | Cardinal 样条    |
 | `catmullRom(alpha)` | Catmull-Rom 样条 |
 
-## 注册表
+## 按名称选择曲线
 
 ```typescript
 import {curveMap} from '@weiliang0121/rendx-curve';
+import {Path} from '@weiliang0121/rendx-path';
+
+const path = new Path();
+curveMap.natural(path, [
+  [0, 0],
+  [24, 40],
+  [48, 16],
+]);
 ```

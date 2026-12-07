@@ -1,104 +1,22 @@
-# 覆盖层节点：复用与显隐
+# 覆盖层节点的复用
 
-辅助层（不进数据域的那几层）里有一批节点：提示框、十字准线、刷选框、框选矩形、悬停框、连线预览线。
-它们全都遵循同一条约定，插件的对外行为也按这条约定解释。
+框选、悬停、刷选与连线预览需要频繁更新临时图形。覆盖层的节点生命周期取决于节点所有者和同一时刻需要的数量。
 
-**一句话：节点建一次就留在层上，显隐只切 `display`；数量会变的按需扩池，多余的隐藏；对外 getter 只回答「现在画面上有没有」。**
+## 默认节点
 
-## 为什么不是「用完就摘层」
+| 场景                         | 策略                                                |
+| ---------------------------- | --------------------------------------------------- |
+| 单个预览、刷选框或框选矩形   | 首次需要时挂载，后续通过 `setDisplay()` 控制显隐    |
+| 多个选中框或 tooltip 文本    | 按需扩充节点池，隐藏本次未使用的节点                |
+| 用户返回的 Selection overlay | 按本次返回的节点集合挂载和移除                      |
+| 自定义 chart guide           | 返回 `GuideNodeSpec[]` 描述，图表按 id 管理实际节点 |
 
-摘层（`layer.remove(node)`）看着更干净，但会带来两个问题：
+隐藏使用 `display: false`，此时节点及其后代退出 tick、更新、绘制和命中。再次显示时用 `shape.from()` 更新几何。
 
-1. **高频创建**。`selection` 的覆盖层在拖动时是**每帧**刷新的（`drag-plugin` 每个 `pointermove` 都调
-   `refreshOverlay()`），多选十个节点就是每帧十次建节点 + 十次摘节点。刷选框、预览线则是每次手势一次，
-   量小但同样是白给。
-2. **判据会分裂**。离层的节点 `parent` 变成 `null`，`display` 却仍是 `true`。任何「拿节点、看 `display`
-   决定要不要用」的外部代码，在摘层式实现上会得到**反的答案**。这正是 `chart.brushNode` 早先的毛病：
-   `clearBrush()` 之后它仍返回那个已经不在层上的节点。
+## 公开状态与生命周期
 
-而摘层**什么都不省**：引擎的 `setDisplay(false)` 自己会 `setDirty(true)` 触发层重绘；
-`Graphics.sign()` 对 `display === false` 的节点直接返回 `false`，`update()` / `tick()` 也早退，
-所以常驻的隐藏节点只多一次队列遍历，不参与绘制、不参与命中（`hit()` 用 `renderable()`）。
+`chart.tooltipNodes` 返回正在显示的节点，隐藏时为 `[]`。`chart.brushNode` 返回显示中的刷选框或 `null`。`chart.brushSelection` 保存已选出的行和范围，低于阈值的手势保留已有选择。
 
-## 三条约定
+`app.clear()` 会摘除覆盖层里的节点。插件通过 `clear()` 丢弃失效引用，再按需重建。`restoreFromJSON()` 保留插件声明层；多个插件共享一层时，恢复插件只处理自己拥有的节点。
 
-### 1. 单例节点：建一次，常驻，切 `display`
-
-适用于「同时最多一个」的辅助节点：`chart` 的提示框与刷选框、`connect` 的预览线、`selection` 的框选矩形。
-
-```ts
-// 创建时挂上，之后不再 add / remove
-layer.add(node);
-node.setDisplay(false);
-
-// 显示
-node.setDisplay(true);
-node.shape.from(x, y, width, height);
-
-// 收起
-node.setDisplay(false);
-```
-
-### 2. 数量会变的：池化到历史最大，多余的隐藏
-
-`selection` 的选中框（选中几个就画几个）、`chart` 提示的行文本都属于这一类。
-池按需增长：要第 n 个就取 `pool[n]`，没有才建；这一帧用不到的 `setDisplay(false)`。
-选中数从 10 降到 2，组里仍有 10 个矩形，但只有 2 个是显示着的。
-
-`chart` 的提示文本也是如此：行数变少时多余的那几条隐藏，而不是删掉重建。
-
-### 3. 调用方造的自定义节点：不池化，按需挂/摘
-
-`selection` 的 `renderOverlay` 返回的节点、`chart` 的 `custom` guide 返回的节点，所有权在调用方：
-每次刷新都可能是新对象。这类节点只做「本次用到了就挂、没用到就摘」，不进池——
-把它们池化等于替调用方管理生命周期，而它下一帧可能返回完全不同的东西。
-
-### 4. 层被清空之后：`Plugin.clear` 里重建
-
-池子里的节点毕竟还是普通节点，会跟着整层一起没。两个入口不一样：
-
-- `app.clear()`：清完全部层之后逐个调 `plugin.clear?.()`。插件在这里丢掉手里的引用、重建容器；
-  `connect` 的预览线更「偷懒」——不预先重建，下次要显示时发现不在层上再挂回去。
-- `app.restoreFromJSON()`：**不拆**插件层，所以插件层里的节点仍在，走 `deserialize()`。
-  反序列化时只摘**自己**的节点，不能 `removeChildren()`——`selection` 层同时住着
-  `connect` 的预览线，整层清掉会把别人的常驻节点一起删掉，而对方不一定会重建。
-
-## 对外 getter 的口径
-
-**getter 回答「现在画着什么」，不回答「池里存了几个」。**
-
-| 读法                        | 含义                                             |
-| --------------------------- | ------------------------------------------------ |
-| `chart.tooltipNodes`        | 正在显示的提示节点；收起后是 `[]`                |
-| `chart.brushNode`           | 正在显示的刷选框；收起后是 `null`                |
-| `chart.brushSelection`      | 上一次刷选**选出了哪些行**，与框画着没有是两件事 |
-| `app.getLayer('selection')` | 组里的子节点包含池，判断显隐看 `display`         |
-
-要拿池本身（做调试、量性能），就去层里遍历，不要指望 getter。
-
-## 各插件现状
-
-| 位置                  | 节点                     | 机制                                             |
-| --------------------- | ------------------------ | ------------------------------------------------ |
-| `chart` `interaction` | 提示盒子 / 准线 / 行文本 | 常驻 + `display`；行文本按需扩池                 |
-| `chart` `interaction` | 刷选框                   | 常驻 + `display`，样式每次绘制取当前配置         |
-| `selection`           | 框选矩形（marquee）      | 常驻 + `display`                                 |
-| `selection`           | 选中框 / 悬停框          | 默认矩形池 + `display`；自定义 overlay 按需挂/摘 |
-| `connect`             | 连线预览线               | 常驻 + `display`                                 |
-
-`graph-plugin` 的元素节点不在此列：它们是数据模型的一部分，由 `graph.add` / `graph.remove` 管生命周期。
-
-## 一个已修掉的行为反例
-
-刷选过一次之后，再在画布上按住拖 2px 松手（没过阈值）：这不成立的手势**不该**把上一次的框抹掉。
-旧实现里 `brushTo()` 和 `clearBrush()` 共用同一条「摘层」路径，于是选择结果还在、框却没了。
-现在未过阈值的拖动直接返回，不碰已有的框；框与 `brushSelection` 一起留着。
-
-## 用测试钉住
-
-每条约定都有用例，覆盖的是「同一性 + 显隐 + getter」，而不是「跑一遍不抛」：
-
-- 连续刷新 N 次后，组里仍是**同一个节点对象**（数量不变、身份不变）；
-- 收起后 `display === false` 且 `parent` 仍是那一层；
-- 外部 getter 在收起后是 `null` / `[]`，再亮起来时还是原来那个节点；
-- 池不缓存第一帧的样式：改了配置再画，`attrs` 跟着变。
+相关测试位于 `packages/selection-plugin/tests/selection-plugin.test.ts`、`packages/chart-plugin/tests/interaction.test.ts` 和 `packages/connect-plugin/tests/connect-plugin.test.ts`。

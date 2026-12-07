@@ -1,6 +1,6 @@
 # @weiliang0121/rendx-engine
 
-场景图引擎：Scene / Layer / Group / Node、脏标记、世界矩阵、事件流、动画、插件协议。
+组织 2D 场景图、Canvas 2D 与 SVG 渲染、指针事件、动画及插件。
 
 ## 安装
 
@@ -10,7 +10,9 @@ npm install @weiliang0121/rendx-engine
 
 ## 用法
 
-```typescript
+在浏览器页面中添加 `<div id="container"></div>`。
+
+```ts
 import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 800, height: 600});
@@ -20,20 +22,17 @@ const rect = Node.create('rect', {fill: '#0066ff'});
 rect.shape.from(100, 100, 200, 150);
 app.scene.add(rect);
 
-app.render(); // 静态一帧
-app.advance(16); // 推进时钟，返回这一帧有没有变
+app.render();
 ```
 
-## 导出
+## 参考
 
-App、ArcShape、ArcTransform、AreaShape、AttributeTransform、Attributes、BaseTransform、CircleShape、ClipBoxTransform、CurveShape、EventDispatcher、EventObserver、EventTarget、Graphics、GraphicsTransform、Group、ImageShape、InteractionManager、Layer、LineShape、Node、PathShape、PolygonShape、RENDX_JSON_VERSION、RectShape、Renderer、RoundShape、Scene、Scheduler、SectorShape、SectorTransform、Shape、SimulatedEvent、SymbolShape、TextShape、assertJSONVersion、createShape、deserialize、deserializeLayerInto、imageLoader、isHit、serialize、serializeLayer、setCanvasRenderingContext2StrokeAttrs
+常用入口为 `App`、`Node`、`Group`、`Layer`、`Scene`。
 
-## 文档
+- [使用文档](https://weiliang0121.github.io/rendx/guide/getting-started.html)
+- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/engine)
+- [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/engine/CHANGELOG.md)
 
-- 在线文档：<https://weiliang0121.github.io/rendx/api/engine.html>
-- 包级 API 与架构说明：[`packages/engine/AGENTS.md`](https://github.com/weiliang0121/rendx/blob/main/packages/engine/AGENTS.md)
-- 源码：<https://github.com/weiliang0121/rendx/tree/main/packages/engine>
+## 许可证
 
-## License
-
-MIT © wei.liang
+[MIT](./LICENSE)
