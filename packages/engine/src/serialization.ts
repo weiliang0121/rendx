@@ -5,6 +5,7 @@ import {Layer} from './scene/layer';
 
 import type {AO, GradientOptions, ClipPath} from 'rendx-core';
 import type {RendererConfig} from './renderers/renderer';
+import type {ShapeType} from './shapes';
 
 // ========================
 // JSON Schema Types
@@ -32,8 +33,11 @@ export interface GraphicsJSON {
   name?: string;
   className?: string;
   z?: number;
+  /** 显式设置过的可见性；缺省 = 跟随父级 */
   visible?: boolean;
   display?: boolean;
+  /** 显式设置过的 pointerEvents；缺省 = 跟随父级 */
+  pointerEvents?: boolean;
   translate?: [number, number];
   rotate?: number;
   scale?: [number, number];
@@ -73,6 +77,7 @@ const SHAPE_FROM_KEYS: Record<string, string[]> = {
   arc: ['r', 'startAngle', 'endAngle', 'radius'],
   symbol: ['r'],
   round: ['x', 'y', 'width', 'height'],
+  rectBuffer: ['buffer'],
   image: ['src', 'x', 'y', 'width', 'height'],
 };
 
@@ -86,6 +91,39 @@ const SHAPE_OPTIONS_KEYS: Record<string, string[]> = {
   round: ['rx', 'ry'],
 };
 
+/** 当前快照格式版本。读到别的版本直接报错：照着旧规矩去解一份新格式，只会得到一张悄悄画错的图 */
+export const RENDX_JSON_VERSION = 1;
+
+/**
+ * 深拷贝快照里的值：普通对象与数组逐层拷，类型化数组拷成新的，其余（函数、类实例）按引用留着。
+ *
+ * 快照必须和活的场景彻底断开——`data`、`attrs`、曲线的点集都是可变对象，浅拷贝的话
+ * 「拍完快照再改节点」会连快照一起改，撤销回去的就不是当时的状态了。反过来恢复时也一样：
+ * 同一份 JSON 可能被恢复两次，节点不能直接拿 JSON 里的对象当自己的。
+ */
+function cloneValue<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(cloneValue) as T;
+  if (ArrayBuffer.isView(value)) return (value as unknown as {slice(): unknown}).slice() as T;
+  if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const out: AO = {};
+      for (const key of Object.keys(value)) out[key] = cloneValue((value as AO)[key]);
+      return out as T;
+    }
+  }
+  return value;
+}
+
+const warned = new Set<string>();
+
+/** 同一种造型只报一次：一万个节点报一万行等于没报 */
+function warnOnce(key: string, message: string) {
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.warn(`[rendx-engine] ${message}`);
+}
+
 // ========================
 // Serialization
 // ========================
@@ -95,8 +133,11 @@ function serializeGraphicsProps(g: Graphics): GraphicsJSON {
   if (g.name) json.name = g.name;
   if (g.className) json.className = g.className;
   if (g.z !== 0) json.z = g.z;
-  if (!g.visible) json.visible = false;
-  if (!g.display) json.display = false;
+  // 存的是「自己这一层」的值，不是沿父链求出来的有效值：
+  // 存有效值会把「跟随父级」固化成显式覆盖，恢复后父级再显示，子级却还藏着
+  if (g.ownVisible !== null) json.visible = g.ownVisible;
+  if (!g.ownDisplay) json.display = false;
+  if (g.ownPointerEvents !== null) json.pointerEvents = g.ownPointerEvents;
 
   const [tx, ty] = g._translate;
   if (tx !== 0 || ty !== 0) json.translate = [tx, ty];
@@ -104,18 +145,22 @@ function serializeGraphicsProps(g: Graphics): GraphicsJSON {
   const [sx, sy] = g._scale;
   if (sx !== 1 || sy !== 1) json.scale = [sx, sy];
 
-  if (Object.keys(g.data).length > 0) json.data = {...g.data};
+  if (Object.keys(g.data).length > 0) json.data = cloneValue(g.data);
   return json;
 }
 
 function serializeNode(node: Node): NodeJSON | null {
   const shapeType = node.shapeType;
-  if (!shapeType || shapeType === 'rectBuffer') return null;
+  const fromKeys = shapeType ? SHAPE_FROM_KEYS[shapeType] : undefined;
+  if (!fromKeys) {
+    // 不在注册表里的造型（手工 `new Node(shape, attrs)` 的自定义 Shape）存不下来。
+    // 跳过是唯一能做的，但必须出声：否则撤销一次图形就消失，而且没有任何报错。
+    warnOnce(`serialize:${shapeType}`, `toJSON() 跳过了造型为 "${shapeType || '(未命名)'}" 的节点：它不在序列化注册表里，快照恢复后这些节点不会回来。`);
+    return null;
+  }
 
-  const fromKeys = SHAPE_FROM_KEYS[shapeType];
-  if (!fromKeys) return null;
-
-  const args = node.shape.getProps(fromKeys);
+  // 类型化数组进 JSON 会变成 {"0":…,"1":…}：存成普通数组，恢复时再转回去
+  const args = node.shape.getProps(fromKeys).map(v => (ArrayBuffer.isView(v) ? Array.from(v as unknown as ArrayLike<number>) : cloneValue(v)));
 
   const json: NodeJSON = {
     type: 'node',
@@ -129,21 +174,21 @@ function serializeNode(node: Node): NodeJSON | null {
   if (optKeys) {
     const opts = node.shape.getProps(optKeys);
     if (opts.some(v => v !== undefined)) {
-      json.options = opts;
+      json.options = cloneValue(opts);
     }
   }
 
   // Attributes
   const attrKeys = Object.keys(node.attrs.values);
   if (attrKeys.length > 0) {
-    json.attrs = {...node.attrs.values};
+    json.attrs = cloneValue(node.attrs.values);
   }
 
   // Gradient
   if (node.attrs.gradientOptions) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const {id, ...rest} = node.attrs.gradientOptions;
-    json.gradient = {...rest} as GradientOptions;
+    json.gradient = cloneValue(rest) as GradientOptions;
   }
 
   // ClipPath
@@ -202,7 +247,7 @@ export function serialize(layers: Layer[], width: number, height: number): Rendx
   }
 
   return {
-    version: 1,
+    version: RENDX_JSON_VERSION,
     width,
     height,
     layers: layerJSONs,
@@ -217,19 +262,23 @@ function deserializeGraphicsProps(g: Graphics, json: GraphicsJSON) {
   if (json.name) g.setName(json.name);
   if (json.className) g.setClassName(json.className);
   if (json.z !== undefined) g.setZ(json.z);
-  if (json.visible === false) g.setVisible(false);
+  if (json.visible !== undefined) g.setVisible(json.visible);
   if (json.display === false) g.setDisplay(false);
+  if (json.pointerEvents !== undefined) g.setPointerEvents(json.pointerEvents);
   if (json.translate) g.translate(json.translate[0], json.translate[1]);
   if (json.rotate !== undefined) g.rotate(json.rotate);
   if (json.scale) g.scale(json.scale[0], json.scale[1]);
-  if (json.data) g.data = {...json.data};
+  if (json.data) g.data = cloneValue(json.data);
 }
 
 function deserializeNode(json: NodeJSON): Node {
-  const node = Node.create(json.shapeType, json.attrs ?? {});
-  node.shape.from(...json.args);
-  if (json.options) node.shape.options(...json.options);
-  if (json.gradient) node.attrs.gradient({...json.gradient});
+  // 类型名来自数据，编译期收不窄：按基类 Shape 的宽签名调用，名字不对由 createShape 在运行时报错
+  const node: Node = Node.create(json.shapeType as ShapeType, cloneValue(json.attrs ?? {}));
+  const args = cloneValue(json.args);
+  if (json.shapeType === 'rectBuffer') node.shape.from(new Float32Array(args[0] as number[]));
+  else node.shape.from(...args);
+  if (json.options) node.shape.options(...cloneValue(json.options));
+  if (json.gradient) node.attrs.gradient(cloneValue(json.gradient));
   if (json.clipPath) node.attrs.clip({...json.clipPath});
   deserializeGraphicsProps(node, json);
   return node;
@@ -249,15 +298,34 @@ function deserializeGroup(json: GroupJSON): Group {
   return group;
 }
 
+/** 版本不认识就报错，不猜 */
+export function assertJSONVersion(json: RendxJSON) {
+  if (json?.version !== RENDX_JSON_VERSION) {
+    throw new Error(`不认识的快照版本：${String(json?.version)}（当前只支持 version ${RENDX_JSON_VERSION}）。`);
+  }
+}
+
+/**
+ * 把一层的快照内容装进一个**已有的** Layer（先清空它的子节点）。
+ *
+ * `restoreFromJSON()` 用它就地恢复：层对象与它的画布都留着，只换内容。
+ * 外面拿着的 `app.getLayer('default')` 引用在撤销之后仍然是画面上那一层。
+ */
+export function deserializeLayerInto(layer: Layer, json: LayerJSON) {
+  layer.removeChildren();
+  layer.culling = json.culling !== false;
+  for (const child of json.children) {
+    layer.add(deserializeChild(child));
+  }
+}
+
 /** 从 JSON 反序列化，创建层和节点（不包含 App 实例） */
 export function deserialize(json: RendxJSON, cfg: Partial<RendererConfig>): Layer[] {
+  assertJSONVersion(json);
   const layers: Layer[] = [];
   for (const layerJSON of json.layers) {
     const layer = new Layer(layerJSON.name, layerJSON.index, cfg);
-    if (layerJSON.culling === false) layer.culling = false;
-    for (const child of layerJSON.children) {
-      layer.add(deserializeChild(child));
-    }
+    deserializeLayerInto(layer, layerJSON);
     layers.push(layer);
   }
   return layers;

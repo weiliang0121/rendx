@@ -75,7 +75,16 @@ interface GroupJSON extends GraphicsJSON {
 }
 ```
 
-`args` 的顺序跟形状的 `from()` 一致（`text` 是 `['text', 'x', 'y']`，尺寸参数都在这个数组里，不是单独的字段）。`rectBuffer` 节点和事件层不进快照；插件声明过的层也不进，它们的内容由插件自己的 `serialize()` 重建。
+`args` 的顺序跟形状的 `from()` 一致（`text` 是 `['text', 'x', 'y']`，尺寸参数都在这个数组里，不是单独的字段）。事件层不进快照；插件声明过的层也不进，它们的内容由插件自己的 `serialize()` 重建。
+
+几条要知道的规矩：
+
+- **快照与场景互不共享对象。** `data`、`attrs`、曲线的点集都是深拷贝进出的：拍完快照再改节点，快照不变；同一份 JSON 可以恢复多次。
+- **存的是自己这一层的状态。** `visible` / `pointerEvents` 只在显式设置过时才写出（缺省 = 跟随父级），`display: false` 照写。
+- **`rectBuffer` 的缓冲区存成普通数组**，恢复时转回 `Float32Array`。
+- **存不下来的节点会报一句。** 不在注册表里的造型（手工 `new Node(shape, attrs)` 的自定义 Shape）被跳过时 `console.warn` 一次（同一种只报一次）。
+- **版本不认识直接抛错。** `version` 不是当前支持的值时，`deserialize()` / `restoreFromJSON()` / `App.fromJSON()` 都会抛。
+- **`restoreFromJSON()` 保留层对象。** 名字与层级对得上的层只换内容，`app.getLayer()` 拿到的还是同一个对象。节点是新建的：事件监听器和进行中的动画不在 JSON 里，恢复后需要重新绑定。
 
 ## API
 

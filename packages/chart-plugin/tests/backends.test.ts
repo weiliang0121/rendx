@@ -20,9 +20,7 @@ import type {BackendNode} from './helpers/backends';
  * 逐节点比几何、矩阵、fill / stroke / strokeWidth / alpha / 字体 / 裁剪，
  * 再用一张 SVG 属性白名单挡住「写了个不存在的属性」。
  *
- * 注意：场景里的图表代码走 `../src`，而 engine / canvas / SVG 三个包走的是 **dist**
- * （`rendx-engine` 的入口就是 `dist/main.cjs`）。改那三个包的 `src` 后要先 `pnpm build`，
- * 否则这里比的是上一次构建出来的实现——整个测试套都是这个性质，不是这一组独有。
+ * 这里比的是「两边收到的指令」；「两边画出来的像素」由 `pixel/` 下的真实浏览器用例把关。
  */
 
 const EPS = 1e-9;

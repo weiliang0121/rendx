@@ -59,4 +59,4 @@ zoom:change — { zoom: number, pan: [number, number] }
 ## 测试
 
 `tests/zoom-plugin.test.ts`：37 条，按「装载 / 编程式缩放 / 滚轮（两种 ctrlZoom）/ 空格平移 / 中键平移 / fitView」分组。
-跨包测试读的是 `dist`，测试本包源码时直接 import `../src/main`；改 `src` 后 playground 需要重新 build。
+跨包测试读的是源码（vitest 把 `rendx-*` 解析到各包的 `src/main.ts`），测试本包时直接 import `../src/main`。

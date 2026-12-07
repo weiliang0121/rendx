@@ -79,11 +79,15 @@ describe('SimulatedEvent', () => {
     expect(p1).toEqual([child, root]);
   });
 
-  it('stopPropagation() 阻止冒泡', () => {
+  it('stopPropagation() 叫停传播，副本看得到（它与「这类事件不冒泡」是两回事）', () => {
     const evt = makeEvent('click', new Graphics());
+    const copy = evt.copy();
+    expect(evt.propagationStopped).toBe(false);
+
+    copy.stopPropagation();
+
+    expect(evt.propagationStopped).toBe(true);
     expect(evt.bubbles).toBe(true);
-    evt.stopPropagation();
-    expect(evt.bubbles).toBe(false);
   });
 
   it('copy() 共享 path 引用', () => {
@@ -139,11 +143,39 @@ describe('EventDispatcher - 事件流', () => {
     root.on('click', () => calls.push('root'));
 
     const evt = new SimulatedEvent('click', child, new Event('click'));
-    evt.stopPropagation(); // 阻止冒泡
     dispatcher.flow(evt);
 
-    expect(calls).toContain('child');
-    expect(calls).not.toContain('root');
+    // 监听器里叫停：自己照常收到，父级不再收到
+    expect(calls).toEqual(['child']);
+  });
+
+  it('捕获阶段叫停：目标与冒泡都不再触发', () => {
+    const {root, child} = setupTree();
+    const dispatcher = new EventDispatcher();
+    child.setDispatcher(dispatcher);
+
+    const calls: string[] = [];
+    root.on('click', (e: SimulatedEvent) => (calls.push('root-capture'), e.stopPropagation()), {capture: true});
+    child.on('click', () => calls.push('child'));
+    root.on('click', () => calls.push('root-bubble'));
+
+    dispatcher.flow(new SimulatedEvent('click', child, new Event('click')));
+
+    expect(calls).toEqual(['root-capture']);
+  });
+
+  it('同一个节点上的其余监听器不受 stopPropagation 影响', () => {
+    const {child} = setupTree();
+    const dispatcher = new EventDispatcher();
+    child.setDispatcher(dispatcher);
+
+    const calls: string[] = [];
+    child.on('click', (e: SimulatedEvent) => (calls.push('first'), e.stopPropagation()));
+    child.on('click', () => calls.push('second'));
+
+    dispatcher.flow(new SimulatedEvent('click', child, new Event('click')));
+
+    expect(calls).toEqual(['first', 'second']);
   });
 
   it('pointermove 触发模拟 enter/over 事件', () => {

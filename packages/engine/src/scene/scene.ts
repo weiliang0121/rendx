@@ -11,6 +11,8 @@ import type {Layer} from './layer';
 export class Scene extends Graphics {
   type: number = 1;
   #queue: Node[] = [];
+  /** 队列缓存是否过期（与 `dirty` 分开，理由见 `Layer`） */
+  #queueStale = true;
   #invertWorldMatrix: mat2d | null = null;
   /** 最近一次 `setMatrix()` 写入的视口矩阵（App 在 mount / resize 时写入） */
   #viewMatrix: Mat2d = [1, 0, 0, 1, 0, 0];
@@ -59,9 +61,14 @@ export class Scene extends Graphics {
     return this;
   }
 
-  /** 收集所有可渲染节点（type=3），按 ez 排序，带脏标记缓存 */
+  override setDirty(dirty: boolean) {
+    if (dirty) this.#queueStale = true;
+    return super.setDirty(dirty);
+  }
+
+  /** 收集所有可渲染节点（type=3），按 ez 排序，带缓存 */
   getQueue(): Node[] {
-    if (this.dirty) {
+    if (this.#queueStale) {
       const queue: Node[] = [];
       // 如果有分层，从各层收集
       if (this.layers.length > 0) {
@@ -76,8 +83,7 @@ export class Scene extends Graphics {
         });
       }
       queue.sort((a, b) => a.ez - b.ez);
-      // 只清自身缓存标记，不向下传播（避免清除子层的渲染脏标记）
-      this.dirty = false;
+      this.#queueStale = false;
       this.#queue = queue;
     }
     return this.#queue;

@@ -58,16 +58,19 @@ new CanvasRenderer(size?: Size) // 默认 300×150
 
 ### 绘制方法
 
-| 方法                    | 实现方式                                                        |
-| ----------------------- | --------------------------------------------------------------- |
-| `rect(x,y,w,h)`         | `beginPath → ctx.rect → closePath → fillAndStroke`              |
-| `circle(x,y,r)`         | `beginPath → ctx.arc(2π) → closePath → fillAndStroke`           |
-| `line(x1,y1,x2,y2)`     | `beginPath → moveTo/lineTo → fillAndStroke`（**不** closePath） |
-| `text(str,x,y)`         | `fillText/strokeText`（通过 font 样式设置）                     |
-| `path(d)`               | `new Path2D(d) → fill/stroke`                                   |
-| `image(source,x,y,w,h)` | `ctx.drawImage`（仅 CanvasImageSource，字符串跳过）             |
-| `clipPath(clipPath)`    | `ctx.clip(new Path2D(path))`                                    |
-| `gradient(options)`     | 调用 `rendx-gradient` 的 `createCanvasGradient`                 |
+| 方法                    | 实现方式                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `rect(x,y,w,h)`         | `beginPath → ctx.rect → closePath → fillAndStroke`                  |
+| `circle(x,y,r)`         | `beginPath → ctx.arc(2π) → closePath → fillAndStroke`               |
+| `line(x1,y1,x2,y2)`     | `beginPath → moveTo/lineTo → fillAndStroke`（**不** closePath）     |
+| `text(str,x,y)`         | `fillText/strokeText`（通过 font 样式设置）                         |
+| `path(d, source?)`      | 有 `source` 用它缓存的 `Path2D`，否则 `new Path2D(d)` → fill/stroke |
+| `image(source,x,y,w,h)` | `ctx.drawImage`（仅 CanvasImageSource，字符串跳过）                 |
+| `clipPath(clipPath)`    | 按 id 登记；`Path2D` 解析一次后复用，同 id 换了路径才重建           |
+| `gradient(options)`     | 调用 `rendx-gradient` 的 `createCanvasGradient`                     |
+
+裁剪与渐变按帧回收：`clear()` 推进帧号，连续两帧没人登记的 id 从表里删掉（留一帧余量，
+因为引用它的节点可能排在登记它的节点前面画）。之前只登记不回收，表会随出现过的 id 无限增长。
 
 ## attributes.ts — 属性处理
 
@@ -80,20 +83,20 @@ new CanvasRenderer(size?: Size) // 默认 300×150
 
 **支持的属性**：
 
-| 属性                                        | Canvas 映射                                                          |
-| ------------------------------------------- | -------------------------------------------------------------------- |
-| `fill` / `stroke`                           | `fillStyle` / `strokeStyle`（支持渐变 `url(#id)` 引用）              |
-| `opacity` / `fillOpacity` / `strokeOpacity` | `globalAlpha`                                                        |
-| `strokeWidth`                               | `lineWidth`                                                          |
-| `strokeLinecap`                             | `lineCap`                                                            |
-| `strokeLinejoin`                            | `lineJoin`                                                           |
-| `strokeMiterlimit`                          | `miterLimit`                                                         |
-| `strokeDasharray`                           | `setLineDash()`                                                      |
-| `strokeDashoffset`                          | `lineDashOffset`                                                     |
-| `globalCompositeOperation`                  | `globalCompositeOperation`                                           |
-| `fontFamily/fontSize/fontStyle/fontWeight`  | `ctx.font`（通过 `rendx-dom` 的 `convertFontOptionsToCSS`）          |
-| `textAnchor`                                | `textAlign`（start→left, middle→center, end→right）                  |
-| `dominantBaseline`                          | `textBaseline`（auto→alphabetic, middle→middle, hanging→hanging 等） |
+| 属性                                        | Canvas 映射                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `fill` / `stroke`                           | `fillStyle` / `strokeStyle`（支持渐变 `url(#id)` 引用）                                |
+| `opacity` / `fillOpacity` / `strokeOpacity` | `globalAlpha = opacity × fillOpacity`（描边同理；与 SVG 语义一致，图片只吃 `opacity`） |
+| `strokeWidth`                               | `lineWidth`                                                                            |
+| `strokeLinecap`                             | `lineCap`                                                                              |
+| `strokeLinejoin`                            | `lineJoin`                                                                             |
+| `strokeMiterlimit`                          | `miterLimit`                                                                           |
+| `strokeDasharray`                           | `setLineDash()`                                                                        |
+| `strokeDashoffset`                          | `lineDashOffset`                                                                       |
+| `globalCompositeOperation`                  | `globalCompositeOperation`                                                             |
+| `fontFamily/fontSize/fontStyle/fontWeight`  | `ctx.font`（通过 `rendx-dom` 的 `convertFontOptionsToCSS`）                            |
+| `textAnchor`                                | `textAlign`（start→left, middle→center, end→right）                                    |
+| `dominantBaseline`                          | `textBaseline`（auto→alphabetic, middle→middle, hanging→hanging 等）                   |
 
 ## 设计要点
 

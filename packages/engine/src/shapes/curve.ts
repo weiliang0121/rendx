@@ -1,9 +1,8 @@
-import {BoundingBox} from 'rendx-bounding';
 import {createShape} from 'rendx-shape';
-import {extent} from 'rendx-core';
 import {Path} from 'rendx-path';
 
 import {Shape} from '../core';
+import {boxOfCurve} from './extent';
 
 import type {Point} from 'rendx-core';
 
@@ -42,10 +41,7 @@ export class CurveShape extends Shape {
   }
 
   box() {
-    const segments = this.segments.flat();
-    const [x0, x1] = extent(segments.map(([x]) => x));
-    const [y0, y1] = extent(segments.map(([, y]) => y));
-    this.boundingBox = BoundingBox.fromPoints(x0, y0, x1, y1);
+    this.boundingBox = boxOfCurve(this.segments.flat(), this.curve, this.d);
     return this.boundingBox;
   }
 }

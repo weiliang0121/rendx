@@ -29,6 +29,7 @@ const engineeringGroup = {
   items: [
     {text: '本地开发', link: '/guide/development'},
     {text: '性能基准', link: '/benchmarks'},
+    {text: '路线图', link: '/roadmap'},
   ],
 };
 const exampleGroup = {
@@ -124,6 +125,7 @@ export default defineConfig({
       '/packages/': [packagesGroup, pluginPackagesGroup],
       '/chart/': [chartGroup, engineeringGroup],
       '/benchmarks': [engineeringGroup],
+      '/roadmap': [engineeringGroup],
       '/playground': [exampleGroup, engineeringGroup],
       '/graph-editor': [exampleGroup, engineeringGroup],
     },

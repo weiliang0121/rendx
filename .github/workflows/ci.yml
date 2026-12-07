@@ -46,11 +46,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # 根 tsc：源码 + 每个包的 tests + bench + playground 的 vite 配置，一处不漏。
-      # 必须放在 build 之后：测试与 playground 引用的是各包 dist 里的 .d.ts
+      # 根 tsc：源码 + 每个包的 tests + bench + pixel + playground 的 vite 配置，一处不漏。
+      # 跨包引用解析到源码（tsconfig.typecheck.json 的 paths），不依赖 build 的产物
       - name: Typecheck (sources, tests, bench)
         run: pnpm typecheck
 
+      # 这一条看的是各包 dist 里的 .d.ts（playground 按包名消费），所以要在 build 之后
       - name: Typecheck playground
         run: pnpm --filter rendx-playground typecheck
 
@@ -60,6 +61,17 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # 像素测试：真实 Chromium 里画出来再取点比颜色。单元测试的渲染器是 mock 的，
+      # 「调了 draw」和「画得对」是两件事——透明度、残影、包围盒这类问题只有这一步拦得住。
+      # 只在一档 Node 上跑：被测的是浏览器里的行为，与 Node 版本无关。
+      - name: Install Chromium
+        if: matrix.node-version == 22
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Pixel tests (real browser)
+        if: matrix.node-version == 22
+        run: pnpm test:pixel
 
       # 覆盖率只在 Node 22 上跑一次：三档矩阵算同一个数没意义，而且 v8 计数与 Node 版本无关到能影响结果的程度
       - name: Coverage (all packages)

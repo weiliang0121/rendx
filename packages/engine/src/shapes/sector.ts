@@ -1,9 +1,9 @@
-import {BoundingBox} from 'rendx-bounding';
 import {createShape} from 'rendx-shape';
 import {Path} from 'rendx-path';
 
 import {Shape} from '../core';
 import {SectorTransform} from '../transforms';
+import {arcExtremes, boxOfPoints} from './extent';
 
 import type {Point} from 'rendx-core';
 
@@ -59,25 +59,10 @@ export class SectorShape extends Shape {
 
   box() {
     const {r, startAngle, endAngle, innerRadius, outerRadius} = this;
-    const points: Point[] = [];
-    const r0 = innerRadius * r;
-    const r1 = outerRadius * r;
-    points.push([0, 0]);
-    points.push([r1 * Math.cos(startAngle), r1 * Math.sin(startAngle)]);
-    points.push([r1 * Math.cos(endAngle), r1 * Math.sin(endAngle)]);
-    points.push([r0 * Math.cos(startAngle), r0 * Math.sin(startAngle)]);
-    points.push([r0 * Math.cos(endAngle), r0 * Math.sin(endAngle)]);
-    if (startAngle <= Math.PI && endAngle >= Math.PI) points.push([-r1, 0]);
-    if (startAngle <= 0 && endAngle >= 0) points.push([r1, 0]);
-    if (startAngle <= 1.5 * Math.PI && endAngle >= 1.5 * Math.PI) points.push([0, -r1]);
-    if (startAngle <= 0.5 * Math.PI && endAngle >= 0.5 * Math.PI) points.push([0, r1]);
-    const X = points.map(([x]) => x);
-    const Y = points.map(([, y]) => y);
-    const x0 = Math.min(...X);
-    const x1 = Math.max(...X);
-    const y0 = Math.min(...Y);
-    const y1 = Math.max(...Y);
-    this.boundingBox = BoundingBox.fromPoints(x0, y0, x1, y1);
+    const points: Point[] = [[0, 0]];
+    arcExtremes(outerRadius * r, startAngle, endAngle, points);
+    arcExtremes(innerRadius * r, startAngle, endAngle, points);
+    this.boundingBox = boxOfPoints(points);
     return this.boundingBox;
   }
 

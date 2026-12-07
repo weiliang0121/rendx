@@ -43,7 +43,7 @@ const Link = createEdge<LinkData>((ctx, data) => {
 });
 
 function setup(nodeCount: number, hubEdges: number) {
-  const app = new App({width: 1920, height: 1080, renderer: new NullRenderer() as never});
+  const app = new App({width: 1920, height: 1080, renderer: () => new NullRenderer() as never});
   const graph = graphPlugin();
   app.use(graph);
   graph.register('box', Box);

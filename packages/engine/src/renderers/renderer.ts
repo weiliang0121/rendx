@@ -14,10 +14,19 @@ import type {RectShape} from '../shapes/rect';
 import type {LineShape} from '../shapes/line';
 import type {ImageShape} from '../shapes/image';
 
+/** 自定义渲染后端的工厂：每个层调一次，各拿各的实例 */
+export type RendererFactory = (size: Size) => IGraphicsRenderer;
+
 export interface RendererConfig {
   width: number;
   height: number;
-  renderer?: 'svg' | 'canvas' | IGraphicsRenderer;
+  /**
+   * 渲染后端：内置的 `'canvas'` / `'svg'`，或一个工厂函数。
+   *
+   * 只收工厂、不收实例：一个 App 有多个层（至少 `default` 与事件层），每层都要自己的后端。
+   * 传实例的话所有层共用同一个元素，后画的层一 `clear()` 就把先画的清掉了。
+   */
+  renderer?: 'svg' | 'canvas' | RendererFactory;
   viewport?: [number, number, number, number];
 }
 
@@ -46,7 +55,9 @@ const drawLine: DrawFn = (r, n) => {
   r.line(x1, y1, x2, y2);
 };
 const drawPath: DrawFn = (r, n) => {
-  r.path(n.shape.path());
+  // 把 Shape 一并交出去：它缓存着这条路径的 Path2D（命中检测用的同一份），
+  // Canvas 后端直接取，不必每帧把字符串重新解析一遍
+  r.path(n.shape.path(), n.shape);
 };
 const drawImage: DrawFn = (r, n) => {
   const {source, x, y, width, height} = n.shape as ImageShape;
@@ -76,7 +87,10 @@ export class Renderer {
 
   #createRenderer(): IGraphicsRenderer {
     const {width, height, renderer} = this.cfg;
-    if (renderer && typeof renderer === 'object') return renderer;
+    if (typeof renderer === 'function') return renderer({width, height});
+    if (renderer && typeof renderer === 'object') {
+      throw new Error('`renderer` 不接受渲染器实例：每个层都需要自己的后端，请传工厂函数，例如 `renderer: size => new MyRenderer(size)`。');
+    }
     return renderer === 'svg' ? new SvgRenderer({width, height}) : new CanvasRenderer({width, height});
   }
 
@@ -123,10 +137,13 @@ export class Renderer {
       if (draw) draw(r, node);
       r.restore();
     }
+    r.flush?.();
   }
 
+  /** 清空这一层的画面（保留模式的后端要 flush 才真的清掉） */
   clear() {
     this.#renderer.clear();
+    this.#renderer.flush?.();
   }
 
   dispose() {

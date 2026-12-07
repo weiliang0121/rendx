@@ -42,7 +42,7 @@ type GF = (...args: any[]) => any;
 
 ## 渲染器接口
 
-`IGraphicsRenderer` 是所有后端的共同接口：`el`、`getSize()`、`resize()`、`clear()`、`save()` / `restore()`、`translate` / `rotate` / `scale`、`setTransform`、`setAttributes`、`rect` / `line` / `circle` / `text` / `path` / `image`、`clipPath`、`gradient`、`dispose`。
+`IGraphicsRenderer` 是所有后端的共同接口：`el`、`getSize()`、`resize()`、`clear()`、`save()` / `restore()`、`translate` / `rotate` / `scale`、`setTransform`、`setAttributes`、`rect` / `line` / `circle` / `text` / `path` / `image`、`clipPath`、`gradient`、`dispose`。`path(d, source?)` 的第二个参数是可选的 `PathSource`（能给出缓存好的 `Path2D`），可选的 `flush()` 在一帧画完时调用。
 
 引擎只通过这个接口绘制，所以自定义后端不需要改引擎：实现它，传给 `new App({renderer})` 即可。`rendx-canvas` 与 `rendx-svg` 是两个现成实现。
 

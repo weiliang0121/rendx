@@ -217,6 +217,34 @@ describe('resize', () => {
   });
 });
 
+describe('取队列不影响重画', () => {
+  it('从层上直接摘掉节点后来一次 pick()，下一帧照样重画', () => {
+    const {app, draws} = makeApp();
+    const a = addRect(app.scene, 'a');
+    addRect(app.scene, 'b');
+    app.render();
+    draws.length = 0;
+
+    app.getLayer('default')!.remove(a);
+    app.scene.pick([10, 10]);
+    app.render();
+
+    expect(draws).toEqual(['default']);
+    expect(app.getLayer('default')!.getQueue()).toHaveLength(1);
+  });
+
+  it('getQueue() 本身不清 dirty', () => {
+    const {app} = makeApp();
+    addRect(app.scene);
+    const layer = app.getLayer('default')!;
+    expect(layer.dirty).toBe(true);
+
+    layer.getQueue();
+
+    expect(layer.dirty).toBe(true);
+  });
+});
+
 describe('渲染队列', () => {
   it('运行时 setZ() 会让队列重排', () => {
     const {app} = makeApp();

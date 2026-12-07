@@ -250,8 +250,8 @@ describe('填充与描边的属性映射', () => {
     expect(rec.ctx.globalCompositeOperation).toBe('multiply');
   });
 
-  it('fillOpacity 优先于 opacity，都没有时回到 1', () => {
-    renderer.setAttributes({fill: '#000', fillOpacity: 0.25, opacity: 0.9});
+  it('opacity 与 fillOpacity 相乘（与 SVG 同一套语义），都没有时回到 1', () => {
+    renderer.setAttributes({fill: '#000', fillOpacity: 0.5, opacity: 0.5});
     renderer.rect(0, 0, 1, 1);
     expect(rec.ctx.globalAlpha).toBe(0.25);
 
@@ -262,6 +262,70 @@ describe('填充与描边的属性映射', () => {
     renderer.setAttributes({fill: '#000'});
     renderer.rect(0, 0, 1, 1);
     expect(rec.ctx.globalAlpha).toBe(1);
+  });
+
+  it('图片也吃整体透明度', () => {
+    renderer.setAttributes({opacity: 0.3});
+    renderer.image(document.createElement('canvas'), 0, 0, 1, 1);
+    expect(rec.ctx.globalAlpha).toBe(0.3);
+  });
+});
+
+describe('路径与裁剪的 Path2D 复用', () => {
+  it('给了来源就用它缓存的 Path2D，不再解析字符串', () => {
+    const cached = new Path2DStub('M0 0');
+    const source = {path2d: vi.fn(() => cached as unknown as Path2D)};
+    renderer.setAttributes({fill: '#000'});
+
+    renderer.path('M0 0', source);
+
+    expect(source.path2d).toHaveBeenCalledTimes(1);
+    expect(rec.ctx.fill).toHaveBeenCalledWith(cached);
+  });
+
+  it('共用的裁剪只解析一次；同一个 id 换了路径才重建', () => {
+    const draw = (path: string) => {
+      renderer.clear();
+      renderer.clipPath({id: 'plot', path});
+      renderer.setAttributes({fill: '#000', clipPath: 'url(#plot)'});
+      renderer.rect(0, 0, 1, 1);
+      renderer.rect(0, 0, 1, 1);
+    };
+
+    draw('M0 0H10V10Z');
+    draw('M0 0H10V10Z');
+    const sameAcrossFrames = rec.ctx.clip.mock.calls.map(c => c[0]);
+    expect(new Set(sameAcrossFrames).size).toBe(1);
+
+    draw('M0 0H20V20Z');
+    const last = rec.ctx.clip.mock.calls.at(-1)![0] as Path2DStub;
+    expect(last).not.toBe(sameAcrossFrames[0]);
+    expect(last.path).toBe('M0 0H20V20Z');
+  });
+
+  it('连续两帧没人登记的裁剪 / 渐变被回收，不再生效', () => {
+    renderer.clipPath({id: 'gone', path: 'M0 0H10V10Z'});
+    renderer.gradient({id: 'gone-g', type: 'linear', direction: [0, 0, 1, 0], stops: [[0, '#000']]});
+    renderer.clear();
+    renderer.clear();
+
+    renderer.setAttributes({fill: '#abc'});
+    renderer.rect(0, 0, 1, 1);
+    renderer.setAttributes({fill: 'url(#gone-g)', clipPath: 'url(#gone)'});
+    renderer.rect(0, 0, 1, 1);
+
+    expect(rec.ctx.clip).not.toHaveBeenCalled();
+    expect(rec.ctx.fillStyle).toBe('#abc');
+  });
+
+  it('留一帧余量：上一帧登记过的定义，这一帧先画引用它的节点也找得到', () => {
+    renderer.clipPath({id: 'late', path: 'M0 0H10V10Z'});
+    renderer.clear();
+
+    renderer.setAttributes({fill: '#000', clipPath: 'url(#late)'});
+    renderer.rect(0, 0, 1, 1);
+
+    expect(rec.ctx.clip).toHaveBeenCalledTimes(1);
   });
 });
 

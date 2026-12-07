@@ -162,16 +162,186 @@ describe('App：rAF 链', () => {
   });
 });
 
-describe('App：图片加载完成后自动续帧', () => {
-  it('imageLoader.onChange 指向 requestRender', () => {
-    const app = makeApp();
-    const spy = vi.spyOn(app, 'requestRender');
+describe('App：自定义渲染后端', () => {
+  it('每个层各拿各的后端实例，不共用同一个元素', () => {
+    const made: {el: HTMLCanvasElement}[] = [];
+    const factory = () => {
+      const backend = {el: document.createElement('canvas'), resize() {}, dispose() {}, clear() {}};
+      made.push(backend);
+      return backend as never;
+    };
+    const app = new App({width: 100, height: 100, renderer: factory, layers: ['top']});
 
-    imageLoader.onChange?.();
-
-    expect(spy).toHaveBeenCalled();
+    const els = app.scene.layers.map(l => l.renderer.el);
+    expect(new Set(els).size).toBe(els.length);
+    expect(made).toHaveLength(app.scene.layers.length);
 
     app.dispose();
+  });
+
+  it('resize 不改调用方传进来的配置对象', () => {
+    const cfg = {width: 100, height: 100};
+    const app = new App(cfg);
+    app.resize(300, 200);
+
+    expect(cfg).toEqual({width: 100, height: 100});
+    expect(app.cfg.width).toBe(300);
+
+    app.dispose();
+  });
+});
+
+describe('App：图片加载完成后自动续帧', () => {
+  /** 用假的 Image 触发一次「加载完成」 */
+  function loadOne() {
+    const created: {onload: (() => void) | null}[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        crossOrigin = '';
+        src = '';
+        constructor() {
+          created.push(this);
+        }
+      },
+    );
+    imageLoader.load('probe-' + Math.random());
+    created[created.length - 1].onload!();
+    vi.unstubAllGlobals();
+  }
+
+  it('页面上有两个 App 时，图片加载完两个都重画', () => {
+    const first = makeApp();
+    const second = makeApp();
+    const a = vi.spyOn(first, 'requestRender').mockImplementation(() => {});
+    const b = vi.spyOn(second, 'requestRender').mockImplementation(() => {});
+
+    loadOne();
+
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(1);
+
+    first.dispose();
+    second.dispose();
+  });
+
+  it('dispose 之后不再收到通知', () => {
+    const app = makeApp();
+    const spy = vi.spyOn(app, 'requestRender').mockImplementation(() => {});
+    app.dispose();
+
+    loadOne();
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('App：restoreFromJSON 的层对账', () => {
+  const emptyLayer = (name: string, index: number) => ({name, index, children: []});
+
+  it('快照里没有的用户层被移除；多出来的层新建并插进容器（事件层之前）', () => {
+    const host = document.createElement('div');
+    const app = new App({width: 100, height: 60, layers: ['extra']});
+    app.mount(host);
+    const kept = app.getLayer('default');
+
+    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('added', 3)]});
+
+    expect(app.getLayer('extra')).toBeUndefined();
+    expect(app.getLayer('default')).toBe(kept);
+    const added = app.getLayer('added')!;
+    expect(added.layerIndex).toBe(3);
+    const eventEl = app.getLayer('__event__')!.renderer.el;
+    const order = Array.from(app.container!.children);
+    expect(order).toContain(added.renderer.el);
+    expect(order.indexOf(added.renderer.el)).toBeLessThan(order.indexOf(eventEl));
+
+    app.dispose();
+  });
+
+  it('同名但层级变了的层按快照重建', () => {
+    const app = new App({width: 100, height: 60, layers: ['extra']});
+    const before = app.getLayer('extra');
+
+    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('extra', 7)]});
+
+    expect(app.getLayer('extra')).not.toBe(before);
+    expect(app.getLayer('extra')!.layerIndex).toBe(7);
+
+    app.dispose();
+  });
+
+  it('快照里出现插件声明的层名时不碰它：那一层归插件管', () => {
+    const app = makeApp();
+    app.use({name: 'p', layers: [{name: 'p:overlay', zIndex: 5}], install: () => {}});
+    const layer = app.getLayer('p:overlay')!;
+    const pooled = Node.create('rect');
+    layer.add(pooled);
+
+    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('p:overlay', 5)]});
+
+    expect(app.getLayer('p:overlay')).toBe(layer);
+    expect(layer.children).toEqual([pooled]);
+
+    app.dispose();
+  });
+});
+
+describe('imageLoader：失败与丢弃', () => {
+  function stubImage() {
+    const created: {onload: (() => void) | null; onerror: (() => void) | null}[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        crossOrigin = '';
+        src = '';
+        constructor() {
+          created.push(this);
+        }
+      },
+    );
+    return created;
+  }
+
+  it('加载失败：报一句、记成 failed、放掉等的人；同一个地址不重复请求', () => {
+    const created = stubImage();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ready = vi.fn();
+    const src = 'broken-' + Math.random();
+
+    imageLoader.load(src, ready);
+    created[0].onerror!();
+
+    expect(imageLoader.failed(src)).toBe(true);
+    expect(imageLoader.has(src)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(src);
+
+    imageLoader.load(src, ready);
+    expect(created).toHaveLength(1);
+    expect(ready).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+    warn.mockRestore();
+  });
+
+  it('delete 之后同一个地址会重新请求（失败的地址靠它重试）', () => {
+    const created = stubImage();
+    const src = 'retry-' + Math.random();
+    expect(imageLoader.failed(src)).toBe(false);
+
+    imageLoader.load(src);
+    expect(imageLoader.delete(src)).toBe(true);
+    imageLoader.load(src);
+
+    expect(created).toHaveLength(2);
+    expect(imageLoader.delete('never-loaded')).toBe(false);
+
+    vi.unstubAllGlobals();
   });
 });
 

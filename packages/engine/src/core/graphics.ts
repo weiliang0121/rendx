@@ -25,13 +25,76 @@ export class Graphics extends EventTarget {
 
   z: number = 0;
 
-  visible: boolean = true;
-  display: boolean = true;
-  pointerEvents: boolean = true;
-  // 决定是否收到父级的影响
-  autoVisible: boolean = true;
-  autoDisplay: boolean = true;
-  autoPointerEvents: boolean = true;
+  /**
+   * 三个可继承状态的「自己这一层」的值。对外读到的 `visible` / `display` / `pointerEvents`
+   * 是沿父链**求**出来的有效值，不是父级写进来的副本：
+   *
+   * - `visible` / `pointerEvents`：`null` = 跟随父级；写了布尔值就是显式覆盖
+   *   （与 CSS 的 `visibility` / `pointer-events` 同一套规矩，子级可以在隐藏的父级下单独显示）
+   * - `display`：任何一级为 `false`，整棵子树都不参与渲染（CSS 的 `display: none`，子级覆盖不了）
+   *
+   * 之前是父级把值「推」给子级再配三个 `autoX` 标记：节点换父级后带着旧父级的值走，
+   * 显式设置过一次就再也回不到「跟随」。求值没有副本，也就没有同步问题。
+   */
+  // 这三个故意不用 `#` 私有字段：构建目标是 ES2020，`#x` 会被降级成 WeakMap 查找，
+  // 而它们在每个节点、每一帧的遍历里都要读（renderable / sign / tick / update）。
+  private _visible: boolean | null = null;
+  private _display: boolean = true;
+  private _pointerEvents: boolean | null = null;
+
+  /** 有效可见性（沿父链求值）。赋值等同 `setVisible()` */
+  get visible(): boolean {
+    if (this._visible !== null) return this._visible;
+    for (let g = this.parent; g; g = g.parent) {
+      if (g._visible !== null) return g._visible;
+    }
+    return true;
+  }
+
+  set visible(visible: boolean) {
+    this.setVisible(visible);
+  }
+
+  /** 有效 display：自己与所有祖先都为 true 才是 true。赋值等同 `setDisplay()` */
+  get display(): boolean {
+    if (!this._display) return false;
+    for (let g = this.parent; g; g = g.parent) {
+      if (!g._display) return false;
+    }
+    return true;
+  }
+
+  set display(display: boolean) {
+    this.setDisplay(display);
+  }
+
+  /** 有效 pointerEvents（沿父链求值）。赋值等同 `setPointerEvents()` */
+  get pointerEvents(): boolean {
+    if (this._pointerEvents !== null) return this._pointerEvents;
+    for (let g = this.parent; g; g = g.parent) {
+      if (g._pointerEvents !== null) return g._pointerEvents;
+    }
+    return true;
+  }
+
+  set pointerEvents(pointerEvents: boolean) {
+    this.setPointerEvents(pointerEvents);
+  }
+
+  /** 自己这一层显式设置的可见性；`null` = 跟随父级（序列化存的是它，不是有效值） */
+  get ownVisible(): boolean | null {
+    return this._visible;
+  }
+
+  /** 自己这一层的 display（不看祖先）。自顶向下的遍历用它：祖先已经在上一层判过了 */
+  get ownDisplay(): boolean {
+    return this._display;
+  }
+
+  /** 自己这一层显式设置的 pointerEvents；`null` = 跟随父级 */
+  get ownPointerEvents(): boolean | null {
+    return this._pointerEvents;
+  }
 
   autoNeedUpdate: boolean = true;
   autoWorldMatrixNeedUpdate: boolean = true;
@@ -75,6 +138,12 @@ export class Graphics extends EventTarget {
   worldMatrix: mat2d = mat2d.create();
 
   /**
+   * worldMatrix 每被改写一次就加一。依赖 worldMatrix 的缓存（节点的世界包围盒）拿它判断过没过期：
+   * 比一个整数，不必把矩阵的六个数读出来逐个比。
+   */
+  worldMatrixVersion: number = 0;
+
+  /**
    * `setMatrix()` 写入的基准矩阵。TRS 在它之上叠加，见 `#updateMat2d()`。
    * 用途：视口映射这类「不是靠 translate/rotate/scale 表达」的变换。
    */
@@ -116,41 +185,26 @@ export class Graphics extends EventTarget {
     return this.#classlist.includes(className);
   }
 
-  setVisible(visible: boolean, bySelf: boolean = true) {
-    if (!bySelf && !this.autoVisible) return this;
-    this.visible = visible;
-    if (bySelf) this.autoVisible = false;
-    if (this.children.length) {
-      for (let i = 0; i < this.children.length; i++) {
-        this.children[i].setVisible(visible, false);
-      }
-    }
+  /**
+   * 设置可见性。`null` 表示回到「跟随父级」。
+   * 不可见的节点不画、也点不中，但仍然参与 tick / update（与 `display` 的区别）。
+   */
+  setVisible(visible: boolean | null) {
+    this._visible = visible;
     this.setDirty(true);
     return this;
   }
 
-  setDisplay(display: boolean, bySelf: boolean = true) {
-    if (!bySelf && !this.autoDisplay) return this;
-    this.display = display;
-    if (bySelf) this.autoDisplay = false;
-    if (this.children.length) {
-      for (let i = 0; i < this.children.length; i++) {
-        this.children[i].setDisplay(display, false);
-      }
-    }
+  /** 设置 display。`false` 时整棵子树不 tick、不 update、不画、不参与命中 */
+  setDisplay(display: boolean) {
+    this._display = display;
     this.setDirty(true);
     return this;
   }
 
-  setPointerEvents(pointerEvents: boolean, bySelf: boolean = true) {
-    if (!bySelf && !this.autoPointerEvents) return this;
-    this.pointerEvents = pointerEvents;
-    if (bySelf) this.autoPointerEvents = false;
-    if (this.children.length) {
-      for (let i = 0; i < this.children.length; i++) {
-        this.children[i].setPointerEvents(pointerEvents, false);
-      }
-    }
+  /** 设置是否响应指针。`null` 表示回到「跟随父级」 */
+  setPointerEvents(pointerEvents: boolean | null) {
+    this._pointerEvents = pointerEvents;
     return this;
   }
 
@@ -164,23 +218,6 @@ export class Graphics extends EventTarget {
   #removeFromNameMap(g: Graphics) {
     // 同名只可能指向一个节点，但仍要比一次身份：改名时旧名字可能已经被别的节点占用
     if (this.#nameMap.get(g.name) === g) this.#nameMap.delete(g.name);
-  }
-
-  /**
-   * 将父节点的可继承状态（visible / display / pointerEvents）传播给新增子节点。
-   * 模拟 DOM 中 CSS 继承属性的行为：
-   * - 父级 pointer-events: none → 子级默认继承 none，除非子级显式覆盖
-   * - 父级 visibility: hidden → 同上
-   * - 父级 display: none → 整棵子树不渲染
-   *
-   * 使用 bySelf=false 调用，尊重子节点的 autoX 标记：
-   * - autoX=true（默认）→ 接受父级值
-   * - autoX=false（子节点显式设置过）→ 保持自身值不变
-   */
-  #inheritState(child: Graphics) {
-    if (!this.visible) child.setVisible(false, false);
-    if (!this.display) child.setDisplay(false, false);
-    if (!this.pointerEvents) child.setPointerEvents(false, false);
   }
 
   /**
@@ -202,7 +239,6 @@ export class Graphics extends EventTarget {
     if (index === undefined || index < 0 || index >= this.children.length) this.children.push(child);
     else this.children.splice(index, 0, child);
     if (child.name) this.#nameMap.set(child.name, child);
-    this.#inheritState(child);
     // 换了父节点 = 换了一条变换链，之前算出来的 worldMatrix 对新父级不成立
     child.worldMatrixNeedUpdate = true;
     this.setDirty(true);
@@ -216,7 +252,6 @@ export class Graphics extends EventTarget {
     this.children.unshift(child);
     // 与 add() 同一条规矩：进来就登记进名称索引（之前这里只删不登记，unshift 之后 find() 永远拿不到）
     if (child.name) this.#nameMap.set(child.name, child);
-    this.#inheritState(child);
     child.worldMatrixNeedUpdate = true;
     this.setDirty(true);
     return this;
@@ -351,6 +386,7 @@ export class Graphics extends EventTarget {
 
   setWorldMatrix(matrix: Mat2d, needUpdate: boolean = true) {
     this.worldMatrix = mat2d.fromValues(...matrix);
+    this.worldMatrixVersion += 1;
     this.worldMatrixNeedUpdate = needUpdate;
     return this;
   }
@@ -408,14 +444,21 @@ export class Graphics extends EventTarget {
     return this;
   }
 
+  /** 这个节点现在会不会被画出来：有效 display 与有效 visible 同时为 true（一趟父链走完） */
   renderable() {
-    return this.visible && this.display;
+    if (!this._display) return false;
+    let visible = this._visible;
+    for (let g = this.parent; g; g = g.parent) {
+      if (!g._display) return false;
+      if (visible === null) visible = g._visible;
+    }
+    return visible ?? true;
   }
 
   /** 检查是否需要重绘（自身或子树有脏标记/更新标记） */
   sign(): boolean {
     if (this.dirty) return true;
-    if (!this.display) return false;
+    if (!this._display) return false;
     if (this.needUpdate || this.worldMatrixNeedUpdate) return true;
     for (let i = 0; i < this.children.length; i++) if (this.children[i].sign()) return true;
     return false;
@@ -440,6 +483,7 @@ export class Graphics extends EventTarget {
     } else {
       mat2d.copy(this.worldMatrix, this.matrix);
     }
+    this.worldMatrixVersion += 1;
     this.worldMatrixNeedUpdate = false;
   }
 
@@ -464,7 +508,7 @@ export class Graphics extends EventTarget {
   }
 
   tick(time: number) {
-    if (!this.display) return;
+    if (!this._display) return;
     if (this.transform) {
       this.transform.interpolate(time);
       if (this.transform.status === 'running' || this.transform.status === 'last') {
@@ -481,7 +525,7 @@ export class Graphics extends EventTarget {
   }
 
   update() {
-    if (!this.display) return;
+    if (!this._display) return;
 
     const needUpdateWorldMatrix = this.needUpdate || this.worldMatrixNeedUpdate;
 

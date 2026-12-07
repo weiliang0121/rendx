@@ -244,17 +244,17 @@ graph-plugin   ──registerTraitProvider()      ──→ drag/selection/conne
 
 ### 命名
 
-- 包名：`rendx-<name>`，全小写；核心与渲染包不带连字符（`rendx-engine`、`rendx-canvas`），插件包统一加 `-plugin` 后缀（`rendx-drag-plugin`、`rendx-chart-plugin`）
+- 包名：`@weiliang0121/rendx-<name>`，全小写（npm 上都在 `@weiliang0121` scope 下；文档正文里简称 `rendx-<name>`，import 与安装命令必须写全名）；核心与渲染包不带连字符（`rendx-engine`、`rendx-canvas`），插件包统一加 `-plugin` 后缀（`rendx-drag-plugin`、`rendx-chart-plugin`）
 - 类名：PascalCase（`BoundingBox`、`CircleShape`）
 - 函数名：camelCase（`createCircle`、`interpolateColor`）
 - 工厂函数：`create` 前缀（`createShape`、`createLine`）
-- 私有字段：ES2022 `#` 语法（`#translate`、`#path`）
+- 私有字段：ES2022 `#` 语法（`#translate`、`#path`）。例外：每节点每帧都要读的热字段用 TS `private _x`——构建目标是 ES2020，`#x` 会被降级成 WeakMap 查找
 - 常量：UPPER_SNAKE_CASE（`POINTERENTER`、`DEFAULT_SIZE`）
 
 ### 模块组织
 
 - 每个包入口为 `src/main.ts`，通过 `export * from './xxx'` 聚合导出
-- 依赖使用 `rendx-` scope 前缀引用同仓库包
+- 依赖用完整包名 `@weiliang0121/rendx-<name>` 引用同仓库包（`workspace:^`）
 - 外部类型导入使用 `import type` 语法
 - 不使用 default export
 
@@ -270,7 +270,7 @@ graph-plugin   ──registerTraitProvider()      ──→ drag/selection/conne
 
 - 入口: `src/main.ts`
 - 输出: `dist/main.js`（ESM）、`dist/main.cjs`（CJS）、`dist/main.d.ts`（类型）
-- 外部依赖: 所有 `rendx-*` 包在 tsup 中标记为 external
+- 外部依赖: 所有 `@weiliang0121/rendx-*` 包在 tsup 中标记为 external
 
 ## 常用命令
 
@@ -281,16 +281,24 @@ pnpm typecheck            # 根 tsc：packages 源码 + 每个包的 tests + ben
 pnpm lint                 # ESLint 检查
 pnpm format               # Prettier 格式化
 pnpm format:check         # 格式检查（CI 也跑）
-pnpm test                 # 运行测试
+pnpm test                 # 运行测试（happy-dom，渲染器 mock）
+pnpm test:pixel           # 像素测试（真实 Chromium：Canvas 与 SVG 两个后端）
+pnpm bench:real           # 真实后端基准（Chromium：整帧 / 命中）
 pnpm test:coverage        # 覆盖率（所有包的源码，不只 engine）
 pnpm coverage:packages    # 上一步之后：按包列覆盖率，最薄弱的排最前
 pnpm changeset            # 创建变更集
 pnpm changeset version    # 更新版本号
+pnpm release:check        # 发布前检查：打 tarball，在仓库外装一遍、ESM / CJS 各引一遍
 ```
 
-**顺序有要求**：测试读的是 `rendx-engine` 的 `dist`，改了 engine 源码必须先
-`pnpm --filter rendx-engine build`；`pnpm typecheck` 同样依赖先 build（它看的是各包的 `.d.ts`）。
-CI 的顺序是 build → lint → typecheck → format:check → test → coverage。
+**测试、基准与类型检查都读源码**：`vitest.config.ts` / `vitest.bench.config.ts` / `tsconfig.typecheck.json`
+把 `rendx-*` 解析到 `packages/<name>/src/main.ts`，改完直接跑，不需要先 build。
+只有 `pnpm --filter rendx-playground typecheck` 和发布看的是 `dist`。
+CI 的顺序是 build → lint → typecheck → format:check → test → test:pixel → coverage。
+
+**两层测试**：`pnpm test` 跑在 happy-dom 里，渲染器是 mock 的，测的是「调没调、什么时候调」；
+`pnpm test:pixel` 跑在真实 Chromium 里（`pixel/*.pixel.test.ts`），断言位图上某个点的颜色，测的是「画得对不对」。
+改渲染后端、包围盒、命中、可见性这类东西，两层都要过。首次运行先 `pnpm exec playwright install chromium --only-shell`。
 
 ## 关键类型
 

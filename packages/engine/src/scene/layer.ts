@@ -30,6 +30,12 @@ export class Layer extends Group {
 
   #queue: Node[] = [];
   #culledQueue: Node[] = [];
+  /**
+   * 渲染队列缓存是否过期。它和 `dirty` 是两件事：`dirty` 问的是「这一层要不要重画」，
+   * 这个问的是「队列要不要重新收集」。两者以前共用 `dirty`，`pick()` 取队列时顺手把它清了，
+   * 结果是「摘掉节点 → 一次 pointermove → 这一帧不重画」，画面上留着已经不存在的节点。
+   */
+  #queueStale = true;
 
   constructor(name: string, index: number, cfg: Partial<RendererConfig>, isEventLayer = false) {
     super();
@@ -55,16 +61,24 @@ export class Layer extends Group {
     }
   }
 
-  /** 获取当前层的渲染队列（仅 type=3 的 Node） */
+  /** 子树里任何结构 / 层级 / 可见性变化都会冒泡到这里：队列缓存跟着过期 */
+  override setDirty(dirty: boolean) {
+    if (dirty) this.#queueStale = true;
+    return super.setDirty(dirty);
+  }
+
+  /**
+   * 获取当前层的渲染队列（仅 type=3 的 Node）。
+   * 只读缓存、不碰 `dirty`：命中检测、小地图、缩放适配都会来取，它们不该影响重画。
+   */
   getQueue(): Node[] {
-    if (this.dirty) {
+    if (this.#queueStale) {
       const queue: Node[] = [];
       this.traverse((node: Graphics) => {
         if (node.type === 3) queue.push(node as Node);
       });
       queue.sort((a, b) => a.ez - b.ez);
-      // 只清自身缓存标记，不向下传播（避免 pick() 调用时清除子节点的渲染脏标记）
-      this.dirty = false;
+      this.#queueStale = false;
       this.#queue = queue;
     }
     return this.#queue;
@@ -81,70 +95,21 @@ export class Layer extends Group {
     if (this.isEventLayer) return;
     this.update();
     const queue = this.getQueue();
-    // draw 完成后清除整棵子树的脏标记（pick 调用 getQueue 不会清除）
     this.setDirty(false);
     this.renderer.draw(this.culling ? this.#cullViewport(queue) : queue);
   }
 
   /**
-   * 视口裁剪：过滤掉 worldBBox 完全在画布外的节点，减少 draw call。
-   * 没有有效 boundingBox 的节点（如 Text）不会被剔除。
+   * 视口裁剪：过滤掉世界包围盒完全在画布外的节点，减少 draw call。
+   * 包围盒由节点自己缓存（含描边余量）；没有可用包围盒的节点（如未测量的 Text）不会被剔除。
    */
   #cullViewport(queue: Node[]): Node[] {
     const {width, height} = this.renderer.cfg;
     const culled = this.#culledQueue;
     culled.length = 0;
-
     for (let i = 0; i < queue.length; i++) {
       const node = queue[i];
-      const bb = node.shape.boundingBox;
-
-      // 无有效包围盒的节点无法裁剪，保留
-      if (!bb || bb.empty) {
-        culled.push(node);
-        continue;
-      }
-
-      const m = node.worldMatrix;
-      const x0 = bb.x,
-        y0 = bb.y,
-        x1 = bb.right,
-        y1 = bb.bottom;
-
-      // 通过 worldMatrix 变换四角点，计算世界空间 AABB
-      let wx: number, wy: number;
-      let minX: number, maxX: number, minY: number, maxY: number;
-
-      wx = m[0] * x0 + m[2] * y0 + m[4];
-      wy = m[1] * x0 + m[3] * y0 + m[5];
-      minX = maxX = wx;
-      minY = maxY = wy;
-
-      wx = m[0] * x1 + m[2] * y0 + m[4];
-      wy = m[1] * x1 + m[3] * y0 + m[5];
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy;
-      if (wy > maxY) maxY = wy;
-
-      wx = m[0] * x1 + m[2] * y1 + m[4];
-      wy = m[1] * x1 + m[3] * y1 + m[5];
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy;
-      if (wy > maxY) maxY = wy;
-
-      wx = m[0] * x0 + m[2] * y1 + m[4];
-      wy = m[1] * x0 + m[3] * y1 + m[5];
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy;
-      if (wy > maxY) maxY = wy;
-
-      // AABB 与视口 [0, 0, width, height] 相交则保留
-      if (maxX > 0 && minX < width && maxY > 0 && minY < height) {
-        culled.push(node);
-      }
+      if (node.inViewport(width, height)) culled.push(node);
     }
     return culled;
   }
@@ -156,6 +121,7 @@ export class Layer extends Group {
   override clear() {
     super.clear();
     this.#queue = [];
+    this.#queueStale = true;
     this.renderer.clear();
   }
 

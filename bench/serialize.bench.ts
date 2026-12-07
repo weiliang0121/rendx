@@ -10,7 +10,7 @@ import {App, Node} from 'rendx-engine';
 import {NullRenderer} from './null-renderer';
 
 function build(count: number) {
-  const app = new App({width: 1920, height: 1080, renderer: new NullRenderer() as never});
+  const app = new App({width: 1920, height: 1080, renderer: () => new NullRenderer() as never});
   const layer = app.getLayer('default')!;
   for (let i = 0; i < count; i++) {
     const node = Node.create('rect', {fill: '#4c8dff', stroke: '#1f3b73'});

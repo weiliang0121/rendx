@@ -5,7 +5,7 @@ import {Layer} from './scene/layer';
 import {EventObserver} from './events';
 import {Scheduler} from './scheduler';
 import {InteractionManager} from './interaction';
-import {serialize, deserialize} from './serialization';
+import {serialize, deserialize, deserializeLayerInto, assertJSONVersion} from './serialization';
 import {imageLoader} from './core/image-loader';
 
 import type {Mat2d} from 'rendx-core';
@@ -92,6 +92,7 @@ export class App {
   #state = new Map<string, unknown>();
   #stateMeta = new Map<string, StateMeta>();
   #scheduler: Scheduler;
+  #unsubscribeImages: () => void;
 
   /** 挂载容器（供插件访问） */
   get container(): HTMLDivElement | null {
@@ -107,7 +108,8 @@ export class App {
    * @param cfg - 引擎配置（width/height/layers/autoResize 等）
    */
   constructor(cfg: Partial<AppConfig> = {}) {
-    this.cfg = cfg as AppConfig;
+    // 拷一份：resize() 会改 width / height，不该改到调用方手里那个对象上
+    this.cfg = {...cfg} as AppConfig;
     this.scene = new Scene();
 
     // 调度器：batch state 通知到微任务
@@ -136,7 +138,7 @@ export class App {
     this.observer = new EventObserver(this.scene, this.#eventLayer.renderer);
 
     // 图片加载完成时自动重启渲染循环
-    imageLoader.onChange = () => this.requestRender();
+    this.#unsubscribeImages = imageLoader.subscribe(() => this.requestRender());
   }
 
   /**
@@ -513,6 +515,7 @@ export class App {
     this.#stateMeta.clear();
     this.#scheduler.clear();
     this.interaction.dispose();
+    this.#unsubscribeImages();
 
     if (this.#resizeObserver) {
       this.#resizeObserver.disconnect();
@@ -614,17 +617,34 @@ export class App {
   /**
    * 将 JSON 快照恢复到当前 App 实例（就地替换所有渲染层内容）。
    * 与静态 fromJSON 不同，此方法不创建新 App，保留挂载状态和插件。
+   *
+   * 层对象会保留（见下），**节点是新建的**：快照里只有几何、属性与 `data`，
+   * 事件监听器和进行中的动画存不进 JSON，恢复之后需要重新绑定。
    */
   restoreFromJSON(json: RendxJSON) {
-    // 收集需要移除的渲染层名称（跳过事件层与插件自己的层）
-    const names = this.scene.layers.filter(l => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName)).map(l => l.layerName);
-    for (const name of names) {
-      this.scene.removeLayer(name);
+    assertJSONVersion(json);
+
+    // 就地恢复：名字与层级都对得上的层留着（层对象、画布元素都不换），只换内容。
+    // 整层删了重建的话，外面拿着的 `getLayer()` 引用全部指向一张已经不在页面上的画布。
+    const incoming = new Map(json.layers.map(l => [l.name, l]));
+    const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName);
+
+    for (const layer of this.scene.layers.filter(isUserLayer)) {
+      const target = incoming.get(layer.layerName);
+      if (target && target.index === layer.layerIndex) continue;
+      this.scene.removeLayer(layer.layerName);
     }
 
-    // 反序列化新层并注册
-    const layers = deserialize(json, this.cfg);
-    for (const layer of layers) {
+    for (const layerJSON of json.layers) {
+      // 插件声明的层由插件自己重建（`toJSON()` 本来也不会写出它们）
+      if (this.#pluginLayerNames.has(layerJSON.name)) continue;
+      const existing = this.scene.getLayer(layerJSON.name);
+      if (existing) {
+        deserializeLayerInto(existing, layerJSON);
+        continue;
+      }
+      const layer = new Layer(layerJSON.name, layerJSON.index, this.cfg);
+      deserializeLayerInto(layer, layerJSON);
       this.scene.registerLayer(layer);
       if (this.#mounted && this.#container) {
         this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);

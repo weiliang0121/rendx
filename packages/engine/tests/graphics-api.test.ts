@@ -43,7 +43,7 @@ describe('Graphics：重命名与名称索引', () => {
 });
 
 describe('Graphics：显隐的向下传播', () => {
-  it('父节点设隐藏时子节点一起隐藏（bySelf=false）', () => {
+  it('父节点设隐藏时子节点一起隐藏', () => {
     const parent = new Group();
     const child = Node.create('rect');
     parent.add(child);
@@ -53,13 +53,13 @@ describe('Graphics：显隐的向下传播', () => {
     expect(child.visible).toBe(false);
   });
 
-  it('子节点自己关过（autoVisible=false）之后，父节点不再覆盖它', () => {
+  it('子节点自己关过之后，父节点再显示也不覆盖它', () => {
     const parent = new Group();
     const child = Node.create('rect');
     parent.add(child);
-    child.setVisible(false); // 自己关：autoVisible 变 false
+    child.setVisible(false);
 
-    parent.setVisible(true, false);
+    parent.setVisible(true);
 
     expect(child.visible).toBe(false);
   });

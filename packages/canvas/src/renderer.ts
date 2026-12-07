@@ -2,7 +2,7 @@ import {setAttrs, setStyles, createCanvasEl} from 'rendx-dom';
 
 import {fillAndStrokeTarget, clip} from './attributes';
 
-import type {IGraphicsRenderer, ClipPath, GradientOptions, AO, GF, Size} from 'rendx-core';
+import type {IGraphicsRenderer, ClipPath, GradientOptions, PathSource, AO, GF, Size} from 'rendx-core';
 
 import type {Gradients, ClipPaths} from './attributes';
 
@@ -17,6 +17,16 @@ export class CanvasRenderer implements IGraphicsRenderer {
   #attributes: AO = {};
   #clipPaths: ClipPaths = new Map();
   #gradients: Gradients = new Map();
+  /**
+   * 帧序号，以及每个 id 最后一次被登记是在哪一帧。
+   *
+   * 裁剪与渐变是逐节点登记进来的。只登记不回收的话，两张表会随「出现过的 id」无限增长——
+   * 节点删了，它那份定义还留着。这里按帧回收：连续两帧都没人登记的 id 就丢掉
+   * （留一帧余量，是因为引用它的节点可能排在登记它的节点前面画）。
+   */
+  #frame = 0;
+  #clipSeen = new Map<string, number>();
+  #gradientSeen = new Map<string, number>();
 
   constructor(size: Size = DEFAULT_SIZE) {
     const {width, height} = size;
@@ -61,6 +71,19 @@ export class CanvasRenderer implements IGraphicsRenderer {
   clear(): void {
     const {width, height} = this.#actualSize;
     this.#ctx.clearRect(0, 0, width, height);
+    this.#frame += 1;
+    this.#prune(this.#clipSeen, this.#clipPaths);
+    this.#prune(this.#gradientSeen, this.#gradients);
+  }
+
+  #prune(seen: Map<string, number>, table: Map<string, unknown>) {
+    if (seen.size === 0) return;
+    const oldest = this.#frame - 2;
+    for (const [id, frame] of seen) {
+      if (frame > oldest) continue;
+      seen.delete(id);
+      table.delete(id);
+    }
   }
 
   save(): void {
@@ -123,22 +146,30 @@ export class CanvasRenderer implements IGraphicsRenderer {
     fillAndStrokeTarget(this.#ctx, {text, x, y}, this.#gradients, this.#attributes);
   }
 
-  path(path: string): void {
+  path(path: string, source?: PathSource): void {
     clip(this.#ctx, this.#clipPaths, this.#attributes);
-    fillAndStrokeTarget(this.#ctx, {path: new Path2D(path)}, this.#gradients, this.#attributes);
+    // 有来源就用它缓存的 Path2D：同一条路径不必每帧重新解析
+    fillAndStrokeTarget(this.#ctx, {path: source ? source.path2d() : new Path2D(path)}, this.#gradients, this.#attributes);
   }
 
   image(source: CanvasImageSource | string, x: number, y: number, width: number, height: number): void {
     if (typeof source === 'string') return;
     clip(this.#ctx, this.#clipPaths, this.#attributes);
+    // 图片没有 fill / stroke，但整体透明度照样要吃（SVG 的 <image> 就是这样）
+    this.#ctx.globalAlpha = Number(this.#attributes.opacity ?? 1);
     this.#ctx.drawImage(source, x, y, width, height);
   }
 
   clipPath(clipPath: ClipPath): void {
-    this.#clipPaths.set(clipPath.id, clipPath);
+    const {id, path} = clipPath;
+    this.#clipSeen.set(id, this.#frame);
+    const entry = this.#clipPaths.get(id);
+    // 路径没变就留着已经解析好的 Path2D；同一个 id 换了路径（图表改了绘图区）才重建
+    if (!entry || entry.path !== path) this.#clipPaths.set(id, {path, path2d: null});
   }
 
   gradient(options: GradientOptions): void {
+    this.#gradientSeen.set(options.id, this.#frame);
     this.#gradients.set(options.id, options);
   }
 }

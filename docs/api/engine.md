@@ -19,14 +19,14 @@ const app = new App({
 
 继承 `RendererConfig`，额外配置：
 
-| 属性         | 类型                                     | 说明                                                             |
-| ------------ | ---------------------------------------- | ---------------------------------------------------------------- |
-| `width`      | `number`                                 | 画布宽度（默认 800）                                             |
-| `height`     | `number`                                 | 画布高度（默认 600）                                             |
-| `renderer`   | `'canvas' \| 'svg' \| IGraphicsRenderer` | 渲染后端（默认 `'canvas'`），也可传入自定义实现                  |
-| `viewport`   | `[number, number, number, number]`       | 逻辑视口 `[x, y, w, h]`，默认铺满画布（挂在 Scene 上，只乘一次） |
-| `layers`     | `string[]`                               | 额外渲染层名称                                                   |
-| `autoResize` | `boolean`                                | 监听容器尺寸变化自动 resize                                      |
+| 属性         | 类型                                               | 说明                                                                |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------------------- |
+| `width`      | `number`                                           | 画布宽度（默认 800）                                                |
+| `height`     | `number`                                           | 画布高度（默认 600）                                                |
+| `renderer`   | `'canvas' \| 'svg' \| (size) => IGraphicsRenderer` | 渲染后端（默认 `'canvas'`）；自定义后端传**工厂函数**，每个层调一次 |
+| `viewport`   | `[number, number, number, number]`                 | 逻辑视口 `[x, y, w, h]`，默认铺满画布（挂在 Scene 上，只乘一次）    |
+| `layers`     | `string[]`                                         | 额外渲染层名称                                                      |
+| `autoResize` | `boolean`                                          | 监听容器尺寸变化自动 resize                                         |
 
 ### 切换渲染后端
 
@@ -37,8 +37,8 @@ const app = new App({width: 800, height: 600});
 // SVG：每一层是一个 <svg>，绘制结果是真实 DOM 元素
 const svgApp = new App({width: 800, height: 600, renderer: 'svg'});
 
-// 自定义后端：实现 IGraphicsRenderer 后直接传入
-const customApp = new App({width: 800, height: 600, renderer: myRenderer});
+// 自定义后端：传工厂，不传实例——一个 App 有多个层，每层都要自己的后端
+const customApp = new App({width: 800, height: 600, renderer: size => new MyRenderer(size)});
 ```
 
 ## 生命周期

@@ -4,6 +4,8 @@ import {BoundingBox} from 'rendx-bounding';
 import {Graphics, Shape, Attributes} from '../core';
 import {createShape} from '../shapes';
 
+import type {ShapeMap, ShapeType} from '../shapes';
+
 import {isHit} from '../core/canvas-hit';
 
 import type {AO, Point} from 'rendx-core';
@@ -20,16 +22,35 @@ import type {AO, Point} from 'rendx-core';
  * scene.add(node);
  * ```
  */
-export class Node extends Graphics {
+export class Node<S extends Shape = Shape> extends Graphics {
   type: number = 3;
 
   /** Shape 注册类型名（如 'rect', 'circle' 等），序列化时使用 */
   shapeType: string = '';
 
-  shape: Shape;
+  shape: S;
   attrs: Attributes;
 
   #invertWorldMatrix: mat2d | null = null;
+
+  /**
+   * 世界空间的保守包围盒（min / max 四个数）：本地包围盒按描边留出余量后，
+   * 经 worldMatrix 变换得到。视口裁剪与命中预筛共用这一份，只在矩阵 / 形状 / 描边变了才重算
+   * （以前裁剪每帧给每个节点重新变换四个角，命中检测则完全没有预筛）。
+   *
+   * 与 `getWorldBBox()` 不同：那个是几何本身的盒子（给选框这类视觉对齐用），这个故意偏大。
+   *
+   * 这几个字段每个节点每帧都要读，所以是普通的数字字段：不用 `#`（ES2020 目标下是 WeakMap 查找），
+   * 也不用类型化数组（它的数据在对象之外，一万个节点就是一万次额外的缓存未命中）。
+   */
+  private _minX = 0;
+  private _minY = 0;
+  private _maxX = 0;
+  private _maxY = 0;
+  private _boundsValid = false;
+  /** 算出包围盒时的输入：worldMatrix 的版本号与本地包围盒对象，用来判断要不要重算 */
+  private _boundsVersion = -1;
+  private _boundsBox: BoundingBox | null = null;
 
   /**
    * 创建指定类型的节点（推荐使用此工厂方法而非直接 new）
@@ -38,25 +59,30 @@ export class Node extends Graphics {
    * `text` `circle` `rect` `line` `path` `curve` `area` `polygon`
    * `sector` `arc` `symbol` `round` `rectBuffer` `image`
    *
+   * 返回的节点带着具体的形状类型：`Node.create('circle').shape` 是 `CircleShape`，
+   * `shape.from(cx, cy, r)` 少传、多传、传错类型都过不了编译；形状名拼错同理。
+   * 类型名来自运行时数据（反序列化、配置）时，先收窄成 `ShapeType` 再传进来。
+   *
    * @param type - 形状类型名（注册表键，大小写敏感）
    * @param values - 视觉属性（fill/stroke/opacity/fontSize 等）
    */
-  static create(type: string, values: AO = {}) {
+  static create<K extends ShapeType>(type: K, values: AO = {}): Node<ShapeMap[K]> {
     const shape = createShape(type);
     const attrs = new Attributes().from(values);
-    const node = new Node(shape, attrs);
+    // 泛型索引 `ShapeMap[K]` 在这里收不窄到 Shape 的约束，工厂内部转一次；对外的返回类型是准的
+    const node = new Node(shape as Shape, attrs) as unknown as Node<ShapeMap[K]>;
     node.shapeType = type;
     return node;
   }
 
-  constructor(shape: Shape, attrs: Attributes) {
+  constructor(shape: S, attrs: Attributes) {
     super();
     this.shape = shape;
     this.attrs = attrs;
   }
 
   tick(time: number) {
-    if (!this.display) return;
+    if (!this.ownDisplay) return;
     this.shape.tick(time);
     this.attrs.tick(time);
     super.tick(time);
@@ -65,10 +91,70 @@ export class Node extends Graphics {
   update() {
     super.update();
     this.shape.setAttrs(this.attrs.values);
+    // 形状或属性（描边宽度）这一帧变过，世界包围盒就得重算——标记在 build / update 里会被清掉，先记下来
+    const changed = this.shape.needUpdate || this.attrs.needUpdate;
     this.shape.build();
     this.attrs.setBox(this.shape.boundingBox);
     this.attrs.update();
     this.#invertWorldMatrix = null;
+    this._refreshBounds(changed);
+  }
+
+  /**
+   * 描边向包围盒外凸出的最大距离（本地单位）。
+   * 圆角 / 斜角连接与方头线帽不超过 √2 × 半宽；路径的斜接尖角最多到 miterLimit × 半宽。
+   */
+  private _strokePad(): number {
+    const {stroke, strokeWidth, strokeLinejoin, strokeMiterlimit} = this.attrs.values;
+    if (!stroke || stroke === 'none') return 0;
+    const half = (typeof strokeWidth === 'number' ? strokeWidth : 1) / 2;
+    const mitered = this.shape.command === 'path' && strokeLinejoin !== 'round' && strokeLinejoin !== 'bevel';
+    const limit = typeof strokeMiterlimit === 'number' ? strokeMiterlimit : 10;
+    return half * (mitered ? Math.max(Math.SQRT2, limit) : Math.SQRT2);
+  }
+
+  private _refreshBounds(changed: boolean) {
+    const bb = this.shape.boundingBox;
+    // 快路径：形状、属性、矩阵都没变，上一次算的还作数（绝大多数节点、绝大多数帧走这里）
+    if (!changed && bb === this._boundsBox && this._boundsVersion === this.worldMatrixVersion) return;
+
+    this._boundsVersion = this.worldMatrixVersion;
+    this._boundsBox = bb;
+    // 没有可用的包围盒（未测量的文本、水平 / 垂直的线……）：不裁剪、不预筛，按老路走
+    if (!bb || bb.empty || !Number.isFinite(bb.width + bb.height + bb.x + bb.y)) {
+      this._boundsValid = false;
+      return;
+    }
+
+    const pad = this._strokePad();
+    const m = this.worldMatrix;
+    const x0 = bb.x - pad;
+    const y0 = bb.y - pad;
+    const x1 = bb.right + pad;
+    const y1 = bb.bottom + pad;
+    // 四个角变换后的范围：x 方向是 m0·x + m2·y + m4，两项各取极值即可（y 同理）
+    const ax = m[0] * x0;
+    const bx = m[0] * x1;
+    const cx = m[2] * y0;
+    const dx = m[2] * y1;
+    const ay = m[1] * x0;
+    const by = m[1] * x1;
+    const cy = m[3] * y0;
+    const dy = m[3] * y1;
+    this._minX = Math.min(ax, bx) + Math.min(cx, dx) + m[4];
+    this._minY = Math.min(ay, by) + Math.min(cy, dy) + m[5];
+    this._maxX = Math.max(ax, bx) + Math.max(cx, dx) + m[4];
+    this._maxY = Math.max(ay, by) + Math.max(cy, dy) + m[5];
+    this._boundsValid = true;
+  }
+
+  /**
+   * 是否可能落在 `[0, width] × [0, height]` 的视口里（视口裁剪用）。
+   * 没有可用包围盒的节点一律算「在」——宁可多画，不能漏画。
+   */
+  inViewport(width: number, height: number): boolean {
+    if (!this._boundsValid) return true;
+    return this._maxX > 0 && this._minX < width && this._maxY > 0 && this._minY < height;
   }
 
   sign() {
@@ -134,6 +220,12 @@ export class Node extends Graphics {
    */
   hit(point: Point) {
     if (!this.renderable() || !this.pointerEvents) return;
+    // 预筛：点不在世界包围盒里就不可能命中，省掉求逆、坐标变换和 isPointInPath
+    if (this._boundsValid) {
+      const x = point[0];
+      const y = point[1];
+      if (x < this._minX || x > this._maxX || y < this._minY || y > this._maxY) return;
+    }
     if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
     const local = vec2.transformMat2d(vec2.create(), vec2.fromValues(...point), this.#invertWorldMatrix!) as Point;
     let flag = this.shape.hit(local);

@@ -37,11 +37,12 @@ export class EventDispatcher {
   capture(event: SimulatedEvent) {
     event.eventPhase = 1;
     const path = event.composedPath();
-    for (let i = path.length - 1; i >= 0; i--) this.exec(event, path[i]);
+    for (let i = path.length - 1; i >= 0 && !event.propagationStopped; i--) this.exec(event, path[i]);
   }
 
   target(event: SimulatedEvent) {
     event.eventPhase = 2;
+    if (event.propagationStopped) return;
     this.exec(event, event.target);
   }
 
@@ -49,7 +50,7 @@ export class EventDispatcher {
     event.eventPhase = 3;
     if (!event.bubbles) return;
     const path = event.composedPath();
-    for (let i = 0; i < path.length; i++) this.exec(event, path[i]);
+    for (let i = 0; i < path.length && !event.propagationStopped; i++) this.exec(event, path[i]);
   }
 
   flow(event: SimulatedEvent) {
@@ -71,7 +72,7 @@ export class EventDispatcher {
     if (event.type !== 'pointermove') return;
     const {target, nativeEvent} = event;
     const evt = new SimulatedEvent('pointerenter', target, nativeEvent);
-    evt.stopPropagation();
+    evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
     evt.truth = false;
     this.flow(evt);
   }
@@ -82,7 +83,7 @@ export class EventDispatcher {
     const {target: hit} = event;
     if (last && !hit.equals(last)) {
       const evt = new SimulatedEvent('pointerleave', last, event.nativeEvent);
-      evt.stopPropagation();
+      evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
       evt.truth = false;
       this.flow(evt);
     }

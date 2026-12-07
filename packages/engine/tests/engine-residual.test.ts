@@ -421,7 +421,7 @@ describe('imageLoader：加载完成的三个副作用', () => {
 
     imageLoader.clear();
     const onChange = vi.fn();
-    imageLoader.onChange = onChange;
+    const unsubscribe = imageLoader.subscribe(onChange);
     const ready = vi.fn();
 
     const src = 'probe-' + Math.random();
@@ -441,7 +441,7 @@ describe('imageLoader：加载完成的三个副作用', () => {
     imageLoader.load(src, late);
     expect(late).not.toHaveBeenCalled();
 
-    imageLoader.onChange = null;
+    unsubscribe();
     imageLoader.clear();
   });
 });

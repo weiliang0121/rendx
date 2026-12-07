@@ -247,7 +247,9 @@ describe('SvgRenderer', () => {
       const clip = {id: 'shared', path: 'M0 0 L100 0 L100 100 Z'};
       renderer.clipPath(clip);
       renderer.clear();
+      renderer.flush();
       expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(0);
+      renderer.clear();
       // 路径变了之后重写的是新路径，而不是被第一帧的去重表挡住
       clip.path = 'M0 0 L50 0 L50 50 Z';
       renderer.clipPath(clip);

@@ -23,7 +23,7 @@ pnpm install
 pnpm build
 ```
 
-`pnpm build` 由 turbo 调度，构建 21 个包、`docs` 与 `playground`（共 23 个任务），产物在 `packages/*/dist`。单元测试里有一部分用例通过包名跨包引用（例如插件包 `import {App} from 'rendx-engine'`），基准则整体消费 `dist`，所以改完源码要跑 test 或 bench 时，先构建一次。
+`pnpm build` 由 turbo 调度，构建 21 个包、`docs` 与 `playground`（共 23 个任务），产物在 `packages/*/dist`。跑测试、基准、类型检查都**不需要**先构建：它们把 `rendx-*` 解析到各包的源码入口（见下）。构建只在发布和 `rendx-playground` 的类型检查时用到。
 
 ## 常用命令
 
@@ -37,15 +37,26 @@ pnpm build
 | `pnpm test:coverage`                 | 覆盖率（v8，统计所有包的 `src`，纯重导出文件不计）                                                                                      |
 | `pnpm coverage:packages`             | 上一步之后：按包汇总，最薄弱的排最前（`--min <n>` 可当阈值用）                                                                          |
 | `pnpm bench`                         | 性能基准，详见[性能基准](/benchmarks)                                                                                                   |
-| `pnpm bench:build`                   | 先构建再跑基准                                                                                                                          |
+| `pnpm bench:real`                    | 真实后端基准（Chromium 里的整帧与命中）                                                                                                 |
+| `pnpm test:pixel`                    | 像素测试（真实 Chromium）                                                                                                               |
 | `pnpm lint` / `pnpm lint:fix`        | ESLint                                                                                                                                  |
 | `pnpm format` / `pnpm format:check`  | Prettier                                                                                                                                |
 | `pnpm changeset`                     | 记录一条待发布变更                                                                                                                      |
 
-改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。顺序不能反：各包的入口都是 `dist`
-（`rendx-engine` 的 `main` 就是 `dist/main.cjs`），跨包测试读到的是上一次构建的产物——
-改了 `src` 不 build 直接跑测试，测的是旧实现，而且不会报错。
-只有 playground 不需要 build：它的 `vite.config.ts` 把 alias 指向 `packages/<name>/src/main.ts`，刷新就生效。文档站也没有 alias 配置，页面本身不消费 `rendx-*`（首页示意图是主题里用原生 Canvas 画的），所以同样不依赖构建产物。
+改完一处，最小自检是 `pnpm lint && pnpm typecheck && pnpm test`；动了渲染后端、包围盒、命中或可见性，再加 `pnpm test:pixel`。
+
+`vitest.config.ts`、`vitest.bench.config.ts`、`tsconfig.typecheck.json` 和 playground 的 `vite.config.ts` 用的是同一张 alias 表（`scripts/vite-aliases.ts`）：`rendx-*` 一律指向 `packages/<name>/src/main.ts`。改了 `src` 直接跑，测到的就是刚改的代码。以前跨包测试读的是 `dist`，不 build 就跑会测到旧实现，而且不报错。
+
+### 两层测试
+
+| 命令              | 环境          | 渲染器 | 测什么                                                   |
+| ----------------- | ------------- | ------ | -------------------------------------------------------- |
+| `pnpm test`       | happy-dom     | mock   | 编排：调没调、什么时候调、状态对不对                     |
+| `pnpm test:pixel` | 真实 Chromium | 真实   | 结果：位图上某个点是不是该有的颜色（Canvas 与 SVG 都跑） |
+
+happy-dom 没有 Canvas 上下文，所以单元测试只能断言「调用了 `draw`」。透明度算错、删掉的节点留在画面上、包围盒比图形小——这些都不报错，只有真的画出来看才知道。像素测试在 `pixel/*.pixel.test.ts`，写法是取点比颜色而不是整图比对（字体与抗锯齿随平台变，整图 golden 换台机器就红）。
+
+首次运行先装浏览器：`pnpm exec playwright install chromium --only-shell`。
 
 ## 目录结构
 
@@ -75,8 +86,8 @@ pnpm --filter rendx-docs preview  # 预览构建产物
 ## 性能基准
 
 ```bash
-pnpm bench        # 假定 dist 已是最新
-pnpm bench:build  # 构建 + 基准，一条命令
+pnpm bench        # 空后端：引擎自身开销（happy-dom）
+pnpm bench:real   # 真实后端：Chromium 里的整帧与命中
 ```
 
 基准用独立的 `vitest.bench.config.ts`，不会混进 `pnpm test`。渲染类用例通过 `App({renderer})` 注入 `NullRenderer`，量的是引擎自身开销（矩阵、裁剪、命令派发），不含光栅化。跑法和新增用例的写法见[性能基准](/benchmarks)。
@@ -85,17 +96,38 @@ pnpm bench:build  # 构建 + 基准，一条命令
 
 仓库有三条 workflow（`.github/workflows/`）：
 
-| 工作流  | 触发                | 做什么                                                                                                                                                           |
-| ------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI      | push / PR 到 `main` | Node 22 / 24 / 26 矩阵：install → build → lint → 根 typecheck → playground 类型检查 → format:check → test；Node 22 上再跑 `test:coverage` 与 `coverage:packages` |
-| Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages                                                                   |
-| Release | push 到 `main`      | changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm 并创建 GitHub Release                                                       |
+| 工作流  | 触发                | 做什么                                                                                                                                                                                |
+| ------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI      | push / PR 到 `main` | Node 22 / 24 / 26 矩阵：install → build → lint → 根 typecheck → playground 类型检查 → format:check → test；Node 22 上再跑像素测试、发布前检查、`test:coverage` 与 `coverage:packages` |
+| Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages                                                                                        |
+| Release | push 到 `main`      | 先跑 `release:check`，再交给 changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm（带 provenance）并创建 GitHub Release                               |
 
 覆盖率只在 Node 22 那一档跑：三档矩阵算同一个数没有意义。
 
 发版走 changesets：`pnpm changeset` 记录变更 → 提交并合并 → Release 工作流开版本 PR → 合并该 PR 即发布。发布用仓库密钥 `NPM_TOKEN`。
 
-`NPM_TOKEN` 必须是**能创建新包名**的 granular token（Packages and scopes 选 All packages、Read and write）。只勾了 Select packages 的 token 能发已有包的新版本，但发不了一个还没存在过的名字：npm 对此返回 `E404 Not Found - PUT https://registry.npmjs.org/<name>`，读起来像「这个包不存在」，实际是权限。2026-12 连续失败的 Release 就是这么来的 —— `rendx-chart-plugin` 首发，而 token 建于 2026-02、只勾了当时存在的那 20 个包；同一个 run 里「20 packages are already published」说明 token 本身是有效的。
+### 包名与 scope
+
+所有包发布在 `@weiliang0121` scope 下：`@weiliang0121/rendx-<name>`。import、`package.json` 的依赖、`pnpm --filter` 都要写全名；文档正文里简称 `rendx-<name>`。scope 包默认按私有包发布，所以每个包的 `publishConfig.access` 都是 `public`——漏了这一项 npm 会直接拒绝。
+
+0.5 及更早的版本是以不带 scope 的 `rendx-*` 发布的。那批包留在 registry 上不再更新，需要维护者手工标一次弃用（要 npm 登录，CI 不做这件事）：
+
+```bash
+for name in engine canvas svg shape path bounding ease curve interpolate core gradient dom \
+  graph-plugin selection-plugin drag-plugin connect-plugin history-plugin grid-plugin minimap-plugin zoom-plugin; do
+  npm deprecate "rendx-$name" "已迁移到 @weiliang0121/rendx-$name"
+done
+```
+
+### 发布前检查
+
+`pnpm release:check` 先构建，再把每个公开包 `pnpm pack` 成真正的 tarball，检查入口文件、依赖声明（`workspace:` 已换成版本号、内部依赖带 scope 且版本对得上、产物里的每个 import 都声明过），最后在仓库外的临时目录里把 21 个 tarball 一起装上，ESM 与 CJS 各引入一遍。它不碰 registry 上的任何东西。
+
+测试读的是源码，所以「源码对、发出去的包不对」这一类问题——`files` 漏了产物、`exports` 指向没打进去的文件、依赖写成了不存在的包名——测试一条都拦不住。这一步在 CI 和 Release 工作流里都会跑。
+
+### NPM_TOKEN
+
+`NPM_TOKEN` 必须是**能创建新包名**的 granular token（Packages and scopes 选 All packages、Read and write，或者至少对 `@weiliang0121` scope 有读写权限）。迁到 scope 之后 21 个包名在 registry 上全是新的，首发全部依赖这一条。只勾了 Select packages 的 token 能发已有包的新版本，但发不了一个还没存在过的名字：npm 对此返回 `E404 Not Found - PUT https://registry.npmjs.org/<name>`，读起来像「这个包不存在」，实际是权限。2026-12 连续失败的 Release 就是这么来的 —— `rendx-chart-plugin` 首发，而 token 建于 2026-02、只勾了当时存在的那 20 个包；同一个 run 里「20 packages are already published」说明 token 本身是有效的。
 
 两条与版本号有关的经验：
 

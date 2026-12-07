@@ -23,9 +23,24 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.6.1))
+      '@vitest/browser-playwright':
+        specifier: 5.1.2
+        version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
-        version: 5.1.2(vitest@5.1.2)
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      'rendx-chart-plugin':
+        specifier: workspace:^
+        version: link:packages/chart-plugin
+      'rendx-core':
+        specifier: workspace:^
+        version: link:packages/core
+      'rendx-engine':
+        specifier: workspace:^
+        version: link:packages/engine
+      'rendx-graph-plugin':
+        specifier: workspace:^
+        version: link:packages/graph-plugin
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.6.1)
@@ -38,21 +53,12 @@ importers:
       lint-staged:
         specifier: ^17.6.3
         version: 17.6.3
+      playwright:
+        specifier: ^1.65.2
+        version: 1.65.2
       prettier:
         specifier: ^3.10.2
         version: 3.10.2
-      rendx-chart-plugin:
-        specifier: workspace:^
-        version: link:packages/chart-plugin
-      rendx-core:
-        specifier: workspace:^
-        version: link:packages/core
-      rendx-engine:
-        specifier: workspace:^
-        version: link:packages/engine
-      rendx-graph-plugin:
-        specifier: workspace:^
-        version: link:packages/graph-plugin
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(jiti@2.6.1)(postcss@8.5.34)(typescript@6.0.3)(yaml@2.9.1)
@@ -67,7 +73,7 @@ importers:
         version: 8.74.0(eslint@10.16.0(jiti@2.6.1))(typescript@6.0.3)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@25.2.3)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+        version: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
 
   docs:
     devDependencies:
@@ -82,45 +88,45 @@ importers:
 
   packages/canvas:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-dom:
+      'rendx-dom':
         specifier: workspace:^
         version: link:../dom
-      rendx-gradient:
+      'rendx-gradient':
         specifier: workspace:^
         version: link:../gradient
     devDependencies:
-      rendx-path:
+      'rendx-path':
         specifier: workspace:^
         version: link:../path
-      rendx-shape:
+      'rendx-shape':
         specifier: workspace:^
         version: link:../shape
 
   packages/chart-plugin:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-ease:
+      'rendx-ease':
         specifier: workspace:^
         version: link:../ease
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/connect-plugin:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
     devDependencies:
-      rendx-graph-plugin:
+      'rendx-graph-plugin':
         specifier: workspace:^
         version: link:../graph-plugin
 
@@ -128,25 +134,25 @@ importers:
 
   packages/curve:
     dependencies:
-      rendx-path:
+      'rendx-path':
         specifier: workspace:^
         version: link:../path
 
   packages/dom:
     dependencies:
-      rendx-bounding:
+      'rendx-bounding':
         specifier: workspace:^
         version: link:../bounding
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
 
   packages/drag-plugin:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
@@ -154,83 +160,83 @@ importers:
 
   packages/engine:
     dependencies:
+      'rendx-bounding':
+        specifier: workspace:^
+        version: link:../bounding
+      'rendx-canvas':
+        specifier: workspace:^
+        version: link:../canvas
+      'rendx-core':
+        specifier: workspace:^
+        version: link:../core
+      'rendx-ease':
+        specifier: workspace:^
+        version: link:../ease
+      'rendx-interpolate':
+        specifier: workspace:^
+        version: link:../interpolate
+      'rendx-path':
+        specifier: workspace:^
+        version: link:../path
+      'rendx-shape':
+        specifier: workspace:^
+        version: link:../shape
+      'rendx-svg':
+        specifier: workspace:^
+        version: link:../svg
       eventemitter3:
         specifier: ^5.0.4
         version: 5.0.4
       gl-matrix:
         specifier: ^3.4.4
         version: 3.4.4
-      rendx-bounding:
-        specifier: workspace:^
-        version: link:../bounding
-      rendx-canvas:
-        specifier: workspace:^
-        version: link:../canvas
-      rendx-core:
-        specifier: workspace:^
-        version: link:../core
-      rendx-ease:
-        specifier: workspace:^
-        version: link:../ease
-      rendx-interpolate:
-        specifier: workspace:^
-        version: link:../interpolate
-      rendx-path:
-        specifier: workspace:^
-        version: link:../path
-      rendx-shape:
-        specifier: workspace:^
-        version: link:../shape
-      rendx-svg:
-        specifier: workspace:^
-        version: link:../svg
 
   packages/gradient:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-dom:
+      'rendx-dom':
         specifier: workspace:^
         version: link:../dom
 
   packages/graph-plugin:
     dependencies:
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
     devDependencies:
-      rendx-canvas:
+      'rendx-canvas':
         specifier: workspace:^
         version: link:../canvas
-      rendx-svg:
+      'rendx-svg':
         specifier: workspace:^
         version: link:../svg
 
   packages/grid-plugin:
     dependencies:
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/history-plugin:
     dependencies:
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/interpolate:
     dependencies:
+      'rendx-core':
+        specifier: workspace:^
+        version: link:../core
       gl-matrix:
         specifier: ^3.4.4
         version: 3.4.4
-      rendx-core:
-        specifier: workspace:^
-        version: link:../core
 
   packages/minimap-plugin:
     dependencies:
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
@@ -238,89 +244,89 @@ importers:
 
   packages/selection-plugin:
     dependencies:
-      rendx-bounding:
+      'rendx-bounding':
         specifier: workspace:^
         version: link:../bounding
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/shape:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-curve:
+      'rendx-curve':
         specifier: workspace:^
         version: link:../curve
-      rendx-path:
+      'rendx-path':
         specifier: workspace:^
         version: link:../path
 
   packages/svg:
     dependencies:
-      rendx-core:
+      'rendx-core':
         specifier: workspace:^
         version: link:../core
-      rendx-dom:
+      'rendx-dom':
         specifier: workspace:^
         version: link:../dom
-      rendx-gradient:
+      'rendx-gradient':
         specifier: workspace:^
         version: link:../gradient
     devDependencies:
-      rendx-path:
+      'rendx-path':
         specifier: workspace:^
         version: link:../path
-      rendx-shape:
+      'rendx-shape':
         specifier: workspace:^
         version: link:../shape
 
   packages/zoom-plugin:
     dependencies:
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   playground:
     dependencies:
-      rendx-chart-plugin:
+      'rendx-chart-plugin':
         specifier: workspace:^
         version: link:../packages/chart-plugin
-      rendx-connect-plugin:
+      'rendx-connect-plugin':
         specifier: workspace:^
         version: link:../packages/connect-plugin
-      rendx-curve:
+      'rendx-curve':
         specifier: workspace:^
         version: link:../packages/curve
-      rendx-drag-plugin:
+      'rendx-drag-plugin':
         specifier: workspace:^
         version: link:../packages/drag-plugin
-      rendx-engine:
+      'rendx-engine':
         specifier: workspace:^
         version: link:../packages/engine
-      rendx-graph-plugin:
+      'rendx-graph-plugin':
         specifier: workspace:^
         version: link:../packages/graph-plugin
-      rendx-grid-plugin:
+      'rendx-grid-plugin':
         specifier: workspace:^
         version: link:../packages/grid-plugin
-      rendx-history-plugin:
+      'rendx-history-plugin':
         specifier: workspace:^
         version: link:../packages/history-plugin
-      rendx-minimap-plugin:
+      'rendx-minimap-plugin':
         specifier: workspace:^
         version: link:../packages/minimap-plugin
-      rendx-path:
+      'rendx-path':
         specifier: workspace:^
         version: link:../packages/path
-      rendx-selection-plugin:
+      'rendx-selection-plugin':
         specifier: workspace:^
         version: link:../packages/selection-plugin
-      rendx-zoom-plugin:
+      'rendx-zoom-plugin':
         specifier: workspace:^
         version: link:../packages/zoom-plugin
     devDependencies:
@@ -440,6 +446,9 @@ packages:
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
+
+  '@blazediff/core@1.10.0':
+    resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -1038,6 +1047,9 @@ packages:
     resolution: {integrity: sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A==}
     engines: {node: '>=22.13'}
 
+  '@polka/url@1.0.0-next.29':
+    resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
+
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1471,6 +1483,17 @@ packages:
       vite: ^5.0.0 || ^6.0.0
       vue: ^3.2.25
 
+  '@vitest/browser-playwright@5.1.2':
+    resolution: {integrity: sha512-fwkxsv+FGONg0liOTRJ0zEvxf0phquLCshOM3Ufg3o/zAvb/5bN3GPT0Y/pcx6V3+skbDF7FZu++yaOChFQIjA==}
+    peerDependencies:
+      playwright: '*'
+      vitest: 5.1.2
+
+  '@vitest/browser@5.1.2':
+    resolution: {integrity: sha512-UvTlIB4osaz0vknd6wLEs8EOC2HVQ2XdzN8FFzXQTHfOpzEjWYMHtSYQpLstJkipMrr+XoqJyys44J9TgFNiXA==}
+    peerDependencies:
+      vitest: 5.1.2
+
   '@vitest/coverage-v8@5.1.2':
     resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
     peerDependencies:
@@ -1499,8 +1522,19 @@ packages:
       vite:
         optional: true
 
+  '@vitest/pretty-format@5.1.2':
+    resolution: {integrity: sha512-aaeiHM63x1qrqbna6ojDhSc4IVZ7oTLPlpeqkkt2YwHTMo/uM6FhcCJiCeW75yFgn9i6yrUcIdZSRFv0YjqxTg==}
+
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
+
+  '@vitest/ui@5.1.2':
+    resolution: {integrity: sha512-BLWlcNBuk8vb8RyJYU3ccizWsCRjB5vcuIKMSLK46ClZOR0d1z6PyyfmJ6bJHgWdJSDHTUjCIncni0Tlp2bkhw==}
+    peerDependencies:
+      vitest: 5.1.2
+
+  '@vitest/utils@5.1.2':
+    resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
   '@vscode/diff@0.0.2-145':
     resolution: {integrity: sha512-atPcmNrAU4B8OsbrmqYlHbZREt//m8z52o400YA8uuvq3Be5wnmIhLoLqhMum7Jv7kRC0FE+m3WAUbaZF681wg==}
@@ -1721,6 +1755,9 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
+  convert-source-map@2.0.0:
+    resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
   copy-anything@4.0.5:
     resolution: {integrity: sha512-7Vv6asjS4gMOuILabD3l739tsaxFQmC+a7pLZm02zyvs8p977bL3zEgq3yDk5rn9B0PbYgIv++jmHcuUab4RhA==}
     engines: {node: '>=18'}
@@ -1895,6 +1932,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   file-entry-cache@11.1.5:
     resolution: {integrity: sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==}
@@ -2214,6 +2254,10 @@ packages:
   monaco-editor@0.58.0:
     resolution: {integrity: sha512-Lj5hlfT4zdM5GSG9VxTHslWnwibGBvO6d9Mq/+9zmb1CkTZnib4+uAZUKl1zg+tMHRgY2OGax6hHKZNBtldR1g==}
 
+  mrmime@2.0.1:
+    resolution: {integrity: sha512-Y3wQdFg2Va6etvQ5I82yUhGdsKrcYox6p7FfL1LbK2J4V01F9TGlepTIhnK24t7koZibmg82KGglhA1XK5IsLQ==}
+    engines: {node: '>=10'}
+
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
@@ -2299,6 +2343,20 @@ packages:
 
   pkg-types@1.3.1:
     resolution: {integrity: sha512-/Jm5M4RvtBFVkKWRu2BLUTNP8/M2a+UwuAX+ae4770q1qVGtfjG+WTCupoZixokjmHiry8uI+dlY8KXYV5HVVQ==}
+
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  pngjs@7.0.0:
+    resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
+    engines: {node: '>=14.19.0'}
 
   postcss-load-config@6.0.1:
     resolution: {integrity: sha512-oPtTM4oerL+UXmx+93ytZVN82RrlY/wPUV8IeDxFrzIjXOLF1pN+EmKPLbubvKHT2HC20xXsCAH2Z+CKV6Oz/g==}
@@ -2411,6 +2469,10 @@ packages:
   shiki@2.5.0:
     resolution: {integrity: sha512-mI//trrsaiCIPsja5CNfsyNOqgAZUb6VpJA+340toL42UpzQlXpwRV9nch69X6gaUxrr9kaOOa6e3y3uAkGFxQ==}
 
+  sirv@3.0.2:
+    resolution: {integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==}
+    engines: {node: '>=18'}
+
   sisteransi@2.0.1:
     resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
     engines: {node: '>=20'}
@@ -2494,6 +2556,10 @@ packages:
   tinyrainbow@3.2.0:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
+
+  totalist@3.0.1:
+    resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
+    engines: {node: '>=6'}
 
   tree-kill@1.2.2:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
@@ -2913,6 +2979,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.17
 
   '@bcoe/v8-coverage@1.0.2': {}
+
+  '@blazediff/core@1.10.0': {}
 
   '@cacheable/memory@2.2.0':
     dependencies:
@@ -3442,6 +3510,8 @@ snapshots:
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
+  '@polka/url@1.0.0-next.29': {}
+
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true
 
@@ -3787,7 +3857,38 @@ snapshots:
       vite: 5.4.21(@types/node@25.2.3)(lightningcss@1.33.0)
       vue: 3.5.47(typescript@6.0.3)
 
-  '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
+  '@vitest/browser-playwright@5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)':
+    dependencies:
+      '@vitest/browser': 5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+      playwright: 1.65.2
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - bufferutil
+      - msw
+      - utf-8-validate
+      - vite
+
+  '@vitest/browser@5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)':
+    dependencies:
+      '@blazediff/core': 1.10.0
+      '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+      '@vitest/ui': 5.1.2(vitest@5.1.2)
+      '@vitest/utils': 5.1.2
+      magic-string: 1.4.5
+      pngjs: 7.0.0
+      sirv: 3.0.2
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - msw
+      - utf-8-validate
+      - vite
+
+  '@vitest/coverage-v8@5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
       '@vitest/istanbul-lib-coverage': 2.1.1
@@ -3797,7 +3898,9 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@25.2.3)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+    optionalDependencies:
+      '@vitest/browser': 5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -3814,7 +3917,27 @@ snapshots:
     optionalDependencies:
       vite: 8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1)
 
+  '@vitest/pretty-format@5.1.2':
+    dependencies:
+      tinyrainbow: 3.2.0
+
   '@vitest/spy@5.1.2': {}
+
+  '@vitest/ui@5.1.2(vitest@5.1.2)':
+    dependencies:
+      '@vitest/utils': 5.1.2
+      fflate: 0.8.4
+      flatted: 3.6.1
+      pathe: 2.0.3
+      sirv: 3.0.2
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
+
+  '@vitest/utils@5.1.2':
+    dependencies:
+      '@vitest/pretty-format': 5.1.2
+      convert-source-map: 2.0.0
+      tinyrainbow: 3.2.0
 
   '@vscode/diff@0.0.2-145': {}
 
@@ -4042,6 +4165,8 @@ snapshots:
       '@simple-libs/stream-utils': 2.0.0
       argue-cli: 3.2.1
 
+  convert-source-map@2.0.0: {}
+
   copy-anything@4.0.5:
     dependencies:
       is-what: 5.5.0
@@ -4259,6 +4384,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   file-entry-cache@11.1.5:
     dependencies:
@@ -4556,6 +4683,8 @@ snapshots:
       dompurify: 3.4.17
       marked: 14.0.0
 
+  mrmime@2.0.1: {}
+
   ms@2.1.3: {}
 
   mz@2.7.0:
@@ -4632,6 +4761,14 @@ snapshots:
       confbox: 0.1.8
       mlly: 1.8.0
       pathe: 2.0.3
+
+  playwright-core@1.65.2: {}
+
+  playwright@1.65.2:
+    dependencies:
+      playwright-core: 1.65.2
+
+  pngjs@7.0.0: {}
 
   postcss-load-config@6.0.1(jiti@2.6.1)(postcss@8.5.34)(yaml@2.9.1):
     dependencies:
@@ -4760,6 +4897,12 @@ snapshots:
       '@shikijs/vscode-textmate': 10.0.2
       '@types/hast': 3.0.4
 
+  sirv@3.0.2:
+    dependencies:
+      '@polka/url': 1.0.0-next.29
+      mrmime: 2.0.1
+      totalist: 3.0.1
+
   sisteransi@2.0.1: {}
 
   source-map-js@1.2.1: {}
@@ -4835,6 +4978,8 @@ snapshots:
       picomatch: 4.0.7
 
   tinyrainbow@3.2.0: {}
+
+  totalist@3.0.1: {}
 
   tree-kill@1.2.2: {}
 
@@ -5017,7 +5162,7 @@ snapshots:
       - typescript
       - universal-cookie
 
-  vitest@5.1.2(@types/node@25.2.3)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
@@ -5035,7 +5180,9 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 25.2.3
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
+      '@vitest/browser-playwright': 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      '@vitest/ui': 5.1.2(vitest@5.1.2)
       happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw

@@ -70,11 +70,12 @@ node.on('pointerleave', () => {
 | `offsetX / offsetY` | `number`   | 画布坐标     |
 | `worldX / worldY`   | `number`   | 场景坐标     |
 
-| 方法                | 说明                       |
-| ------------------- | -------------------------- |
-| `composedPath()`    | target → root 路径（缓存） |
-| `stopPropagation()` | 阻止冒泡                   |
-| `copy()`            | 浅拷贝                     |
+| 方法                 | 说明                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `composedPath()`     | target → root 路径（缓存）                                                                 |
+| `stopPropagation()`  | 停止传播：本节点其余监听器照常执行，之后的节点不再收到（捕获阶段叫停，目标与冒泡也不触发） |
+| `propagationStopped` | 传播是否已被叫停                                                                           |
+| `copy()`             | 浅拷贝                                                                                     |
 
 ## EventTarget
 

@@ -90,8 +90,7 @@ chartPlugin({data, key, channels, coord, markType, guides});
 `invalidation`（改几何后包围盒与重绘）、`backends`（canvas 录 draw 调用 vs SVG 读属性，逐节点比对）、
 `extend`（自定义 mark / guide）、`palette`、`warnings`（配置问题的提示：报什么 / 报几次 / 怎么关）。
 
-跨包测试读的是 `dist`（`rendx-engine` 的入口是 `dist/main.cjs`）：改 `packages/engine/src` 后必须
-`pnpm --filter rendx-engine build` 才生效；改本包 `src` 后 playground 也要重新 build。
+跨包测试读的是源码（vitest 把 `rendx-*` 解析到各包的 `src/main.ts`）：改了 `packages/engine/src` 直接跑就生效。
 
 ## 文档
 

@@ -3,10 +3,16 @@ import {convertFontOptionsToCSS} from 'rendx-dom';
 import {createCanvasGradient} from 'rendx-gradient';
 
 import type {FontOptions} from 'rendx-dom';
-import type {ClipPath, GradientOptions, AO} from 'rendx-core';
+import type {GradientOptions, AO} from 'rendx-core';
 
 export type Gradients = Map<string, GradientOptions>;
-export type ClipPaths = Map<string, ClipPath>;
+
+/** 一条已登记的裁剪路径，连同它解析好的 `Path2D`（按需建、路径字符串变了才重建） */
+export interface ClipEntry {
+  path: string;
+  path2d: Path2D | null;
+}
+export type ClipPaths = Map<string, ClipEntry>;
 
 export interface FillOrStrokeTarget {
   path?: Path2D;
@@ -53,13 +59,17 @@ const setStyle = (ctx: CanvasRenderingContext2D, style: string, gradients: Gradi
 };
 
 /**
- * 设置全局透明度
+ * 设置全局透明度：`opacity` 与 `fillOpacity` / `strokeOpacity` **相乘**。
+ *
+ * 这是 SVG 的语义（元素的 opacity 作用在整体上，fill-opacity 只作用在填充上，两者叠加）。
+ * 之前写成「有 fillOpacity 就用它、否则用 opacity」，同一份属性在两个后端上画出来深浅不一样。
+ *
  * @param ctx CanvasRenderingContext2D 上下文
  * @param fillOrStrokeOpacity 填充或描边透明度
  * @param opacity 全局透明度
  */
 const setGlobalAlpha = (ctx: CanvasRenderingContext2D, fillOrStrokeOpacity: number | undefined, opacity: number | undefined): void => {
-  ctx.globalAlpha = fillOrStrokeOpacity ?? opacity ?? 1;
+  ctx.globalAlpha = Number(fillOrStrokeOpacity ?? 1) * Number(opacity ?? 1);
 };
 
 /**
@@ -208,5 +218,8 @@ export const clip = (ctx: CanvasRenderingContext2D, clipPaths: ClipPaths, attrs:
   // 一次 get 就够：先 has 再 get 会写成「拿到了还可能没有」，那是永远不成立的分支
   const id = getRef(clipPath);
   const target = id ? clipPaths.get(id) : undefined;
-  if (target) ctx.clip(new Path2D(target.path));
+  if (!target) return;
+  // 同一份裁剪常被一整层节点共用（图表的绘图区）：解析一次，之后每个节点、每一帧都复用
+  if (!target.path2d) target.path2d = new Path2D(target.path);
+  ctx.clip(target.path2d);
 };

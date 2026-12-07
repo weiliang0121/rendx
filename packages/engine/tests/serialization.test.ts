@@ -168,7 +168,7 @@ describe('Serialization - 序列化', () => {
     });
 
     it('curve with options', () => {
-      const segments = [
+      const segments: [number, number][][] = [
         [
           [0, 0],
           [10, 20],
@@ -249,13 +249,13 @@ describe('Serialization - 序列化', () => {
     });
 
     it('area with options', () => {
-      const upper = [
+      const upper: [number, number][][] = [
         [
           [0, 0],
           [100, 0],
         ],
       ];
-      const lower = [
+      const lower: [number, number][][] = [
         [
           [0, 50],
           [100, 50],

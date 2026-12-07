@@ -346,15 +346,127 @@ describe('序列化：一整个来回', () => {
     app.dispose();
   });
 
-  it('rectBuffer 与未知形状不进快照（它们的几何没法用参数复原）', () => {
+  it('rectBuffer 能经过 JSON 字符串来回：缓冲区存成普通数组，恢复回 Float32Array', () => {
     const app = makeApp();
     const layer = app.scene.getLayer('default')!;
-    layer.add(SceneNode.create('rectBuffer', {fill: 'red'}));
-    layer.add(SceneNode.create('rect', {fill: 'blue'}));
+    const node = SceneNode.create('rectBuffer', {fill: 'red'});
+    node.shape.from(new Float32Array([0, 0, 10, 10, 20, 20, 5, 5]));
+    layer.add(node);
+
+    const json = JSON.parse(JSON.stringify(app.toJSON()));
+    const re = deserialize(json, {})[0].children[0] as unknown as SceneNode;
+
+    expect(re.shapeType).toBe('rectBuffer');
+    const buffer = (re.shape as unknown as {buffer: Float32Array}).buffer;
+    expect(buffer).toBeInstanceOf(Float32Array);
+    expect(Array.from(buffer)).toEqual([0, 0, 10, 10, 20, 20, 5, 5]);
+
+    app.dispose();
+  });
+
+  it('不在注册表里的造型被跳过时会报一句（同一种只报一次）', () => {
+    const app = makeApp();
+    const layer = app.scene.getLayer('default')!;
+    const custom = () => {
+      const node = SceneNode.create('rect', {fill: 'red'});
+      node.shapeType = 'my-custom-shape';
+      return node;
+    };
+    layer.add(custom());
+    layer.add(custom());
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const json = app.toJSON();
 
-    expect(json.layers[0].children).toHaveLength(1);
+    expect(json.layers[0].children).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('my-custom-shape');
+
+    warn.mockRestore();
+    app.dispose();
+  });
+
+  it('快照与活的场景互不共享可变对象：拍完再改节点，快照不变；恢复出来的节点改了，JSON 也不变', () => {
+    const app = makeApp();
+    const layer = app.scene.getLayer('default')!;
+    const node = SceneNode.create('curve', {stroke: 'red'});
+    const segments: [number, number][][] = [
+      [
+        [0, 0],
+        [10, 10],
+      ],
+    ];
+    node.shape.from(segments);
+    node.data = {nested: {k: 1}};
+    layer.add(node);
+
+    const json = app.toJSON();
+    node.data.nested.k = 2;
+    segments[0][0][0] = 99;
+    node.attrs.set('stroke', 'blue');
+
+    const saved = json.layers[0].children[0] as unknown as {data: {nested: {k: number}}; args: [number, number][][][]; attrs: {stroke: string}};
+    expect(saved.data.nested.k).toBe(1);
+    expect(saved.args[0][0][0][0]).toBe(0);
+    expect(saved.attrs.stroke).toBe('red');
+
+    const re = deserialize(json, {})[0].children[0] as unknown as SceneNode;
+    re.data.nested.k = 3;
+    re.attrs.set('stroke', 'green');
+    expect(saved.data.nested.k).toBe(1);
+    expect(saved.attrs.stroke).toBe('red');
+
+    app.dispose();
+  });
+
+  it('pointerEvents 进快照；可见性存的是自己这一层的值，不是继承来的', () => {
+    const app = makeApp();
+    const layer = app.scene.getLayer('default')!;
+    const group = new Group();
+    group.setVisible(false);
+    const child = SceneNode.create('rect', {fill: 'red'});
+    child.setPointerEvents(false);
+    group.add(child);
+    layer.add(group);
+
+    const json = app.toJSON();
+    const savedGroup = json.layers[0].children[0] as unknown as {visible?: boolean; children: {visible?: boolean; pointerEvents?: boolean}[]};
+    expect(savedGroup.visible).toBe(false);
+    expect(savedGroup.children[0].visible).toBeUndefined();
+    expect(savedGroup.children[0].pointerEvents).toBe(false);
+
+    const reGroup = deserialize(json, {})[0].children[0];
+    const reChild = reGroup.children[0];
+    expect(reChild.pointerEvents).toBe(false);
+    expect(reChild.visible).toBe(false);
+    reGroup.setVisible(true);
+    expect(reChild.visible).toBe(true);
+
+    app.dispose();
+  });
+
+  it('不认识的版本直接报错', () => {
+    const app = makeApp();
+    const json = {...app.toJSON(), version: 99} as never;
+
+    expect(() => deserialize(json, {})).toThrow('99');
+    expect(() => app.restoreFromJSON(json)).toThrow('99');
+
+    app.dispose();
+  });
+
+  it('restoreFromJSON 就地恢复：层对象不换，内容换成快照里的', () => {
+    const app = makeApp();
+    const layer = app.scene.getLayer('default')!;
+    layer.add(SceneNode.create('rect', {fill: 'red'}));
+    const json = app.toJSON();
+    layer.add(SceneNode.create('rect', {fill: 'blue'}));
+
+    app.restoreFromJSON(json);
+
+    expect(app.scene.getLayer('default')).toBe(layer);
+    expect(layer.children).toHaveLength(1);
+    expect(layer.getQueue()).toHaveLength(1);
 
     app.dispose();
   });

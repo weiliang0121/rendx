@@ -17,6 +17,13 @@ export class SimulatedEvent {
 
   #path: Graphics[] | null = null;
 
+  /**
+   * 传播是否已被叫停。派发时每个节点拿到的是一份副本（`currentTarget` 各不相同），
+   * 所以这个状态必须是副本之间**共享**的对象——写在副本自己的字段上，
+   * 监听器里的 `stopPropagation()` 停掉的只是它手里那一份，父级照样收到事件。
+   */
+  #flow = {stopped: false};
+
   constructor(type: string, target: Graphics, nativeEvent: Event) {
     this.type = type;
     this.target = target;
@@ -28,8 +35,17 @@ export class SimulatedEvent {
     return `capture-${this.type}`;
   }
 
+  /** 传播是否已被某个监听器叫停 */
+  get propagationStopped() {
+    return this.#flow.stopped;
+  }
+
+  /**
+   * 停止传播：当前节点上的其余监听器照常执行，之后的节点（捕获、目标、冒泡三段里
+   * 排在后面的）不再收到。与「这类事件本来就不冒泡」（`bubbles = false`）是两回事。
+   */
   stopPropagation() {
-    this.bubbles = false;
+    this.#flow.stopped = true;
   }
 
   /** 返回从 target 到 root 的路径（缓存） */
@@ -49,6 +65,7 @@ export class SimulatedEvent {
     event.worldX = this.worldX;
     event.worldY = this.worldY;
     event.#path = this.#path;
+    event.#flow = this.#flow;
     return event;
   }
 }

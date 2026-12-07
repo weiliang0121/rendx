@@ -70,7 +70,14 @@ export * from './interaction'; // InteractionManager, InteractionRegistration, T
 
 **标识**：`setName`, `setClassName`, `addClassName`, `hasClassName`, `equals(target)`
 
-**可见性**：`setVisible(v, bySelf?)`, `setDisplay(d, bySelf?)`, `setPointerEvents(pe, bySelf?)` — 支持父级继承控制（`autoVisible`/`autoDisplay`/`autoPointerEvents`）
+**可见性**：`setVisible(v | null)`, `setDisplay(d)`, `setPointerEvents(pe | null)`。读到的 `visible` / `display` / `pointerEvents` 是**沿父链求出来的有效值**，不是父级写进来的副本：
+
+- `visible` / `pointerEvents`：`null` = 跟随父级；布尔值 = 显式覆盖（与 CSS `visibility` / `pointer-events` 一致，子级可在隐藏的父级下单独显示）
+- `display`：任何一级为 `false`，整棵子树不 tick / update / 画 / 命中（子级覆盖不了）
+- `ownVisible` / `ownDisplay` / `ownPointerEvents`：自己这一层的值（序列化存的是它）
+- `renderable()`：有效 display 与有效 visible 同时为 true
+
+节点换父级后自动跟新父级走——没有副本，也就没有同步问题。这三个字段是 TS `private`（不是 `#`）：构建目标 ES2020 下 `#x` 是 WeakMap 查找，而它们在每节点每帧的遍历里都要读。
 
 **变换**：
 
@@ -122,8 +129,10 @@ export * from './interaction'; // InteractionManager, InteractionRegistration, T
 
 #### image-loader (`core/image-loader.ts`)
 
-- `imageLoader` — 单例 ImageLoader，异步加载和缓存图片
-- `load(src)` / `get(src)` / `has(src)` / `clear()`
+- `imageLoader` — 进程级单例 ImageLoader，异步加载和缓存图片（缓存按地址共享）
+- `load(src)` / `get(src)` / `has(src)` / `failed(src)` / `delete(src)` / `clear()`
+- `subscribe(fn)` — 订阅「有图片加载完成」，返回取消函数。一对多：每个 App 各订一份（构造时订、`dispose()` 时退），页面上有多个 App 时各自重画
+- 加载失败会 `console.warn` 一次并放掉等待的回调；失败的条目留在缓存里（同一个坏地址不重复请求），要重试先 `delete(src)`
 
 ### scene/ — 场景层级
 
@@ -149,17 +158,19 @@ export * from './interaction'; // InteractionManager, InteractionRegistration, T
 - `renderer: Renderer` — 独立渲染器
 - `isEventLayer` — 是否为事件层（不渲染）
 - `culling` — 是否启用视口裁剪（默认 true）
-- `getQueue()` — 本层渲染队列（type=3 节点，按 ez 排序）
+- `getQueue()` — 本层渲染队列（type=3 节点，按 ez 排序）。缓存是否过期由独立的标记管，**不读也不清 `dirty`**：命中检测、小地图、缩放适配都会来取队列，它们不该影响重画
 - `sign()` — 是否需要重绘（事件层始终 false）
-- `draw()` — `update() → getQueue() → 视口裁剪 → renderer.draw()`
+- `draw()` — `update() → getQueue() → 视口裁剪（`node.inViewport()`）→ renderer.draw()`
 - `resize(size)` — 更新渲染器尺寸
 
 #### Node (`scene/node.ts`, type=3)
 
 叶子节点，持有 Shape + Attributes。
 
-- `Node.create(command, attrs?)` — 静态工厂方法
-- `hit(point)` — 命中检测
+- `Node.create(type, attrs?)` — 静态工厂方法。`type` 是 `ShapeType`（`keyof ShapeMap`），返回 `Node<ShapeMap[type]>`：形状名拼错、`shape.from()` 参数个数或类型不对都过不了编译。类型名来自运行时数据时先收窄成 `ShapeType`
+- `hit(point)` — 命中检测。先用缓存的世界包围盒预筛（点不在盒内直接返回），再求逆、做精确判断
+- `inViewport(width, height)` — 视口裁剪用；没有可用包围盒的节点一律算「在」
+- 世界包围盒缓存：本地包围盒按描边留余量后经 worldMatrix 变换，只在形状 / 属性 / `worldMatrixVersion` 变了才重算。与 `getWorldBBox()`（几何本身的盒子，给视觉对齐用）不是一回事
 
 #### Group (`scene/group.ts`, type=2)
 
@@ -224,7 +235,9 @@ export * from './interaction'; // InteractionManager, InteractionRegistration, T
 引擎事件对象：`type`, `target`, `currentTarget`, `offsetX/Y`, `worldX/Y`
 
 - `composedPath()` — target → root 路径（缓存）
-- `stopPropagation()` — 阻止冒泡
+- `stopPropagation()` — 停止传播：当前节点的其余监听器照常执行，之后的节点（捕获 / 目标 / 冒泡三段里排在后面的）不再收到。状态在派发副本之间共享，所以在监听器里调是生效的
+- `propagationStopped` — 传播是否已被叫停
+- `bubbles` — 这类事件本身冒不冒泡（enter / leave 为 false），与 `stopPropagation()` 是两回事
 - `copy()` — 浅拷贝
 
 #### EventDispatcher (`events/dispatcher.ts`)
@@ -249,7 +262,8 @@ DOM → SimulatedEvent 桥接。3 组原生事件（去重绑定）：
 
 **Renderer** 类 (`renderers/renderer.ts`)：
 
-- `constructor(cfg)` — 创建 IGraphicsRenderer（Canvas/SVG/自定义注入），计算 viewMatrix
+- `constructor(cfg)` — 创建 IGraphicsRenderer，计算 viewMatrix。`cfg.renderer` 是 `'canvas'` / `'svg'` 或**工厂函数** `(size) => IGraphicsRenderer`；传实例会抛错（每个层都要自己的后端，共用一个只会互相清掉）
+- `draw(queue)` — 逐节点派发，路径类节点把 Shape 作为 `PathSource` 一并交给后端（复用缓存的 `Path2D`）；画完调 `flush?.()`
 - `viewMatrix` — 视口变换矩阵
 - `position(point)` — clientX/Y → 画布局部坐标
 - `resize(size)` — 更新尺寸并重算 viewMatrix
@@ -261,26 +275,26 @@ DOM → SimulatedEvent 桥接。3 组原生事件（去重绑定）：
 
 **App** 类：
 
-| 方法                          | 说明                                                                               |
-| ----------------------------- | ---------------------------------------------------------------------------------- |
-| `constructor(cfg: AppConfig)` | 创建 Scene + 事件层 + 默认层 + EventObserver                                       |
-| `mount(container)`            | 挂载 DOM、堆叠各层 Canvas、绑定事件                                                |
-| `render()`                    | 同步渲染一帧（仅重绘脏层）                                                         |
-| `requestRender()`             | rAF 异步渲染循环                                                                   |
-| `resize(w, h)`                | 更新所有层、容器和视口矩阵，标脏并请求重绘                                         |
-| `setCursor(cursor)`           | 设置容器鼠标光标样式（CSS cursor 值）                                              |
-| `resetCursor()`               | 重置鼠标光标为默认值                                                               |
-| `addLayer(name, index)`       | 动态添加渲染层                                                                     |
-| `getLayer(name)`              | 获取层                                                                             |
-| `use(plugin)`                 | 注册插件（同名不重复）                                                             |
-| `getPlugin(name)`             | 获取已注册插件                                                                     |
-| `toCanvas()`                  | 合成所有渲染层到单个 Canvas（仅 canvas 后端；按位图尺寸导出，含 devicePixelRatio） |
-| `toJSON()`                    | 序列化场景图为 RendxJSON（跳过插件声明过的层）                                     |
-| `App.fromJSON(json, cfg?)`    | 静态工厂：从 JSON 创建 App                                                         |
-| `restoreFromJSON(json)`       | 就地恢复场景（保留挂载和插件；不拆插件层）                                         |
-| `container` / `mounted`       | getter                                                                             |
-| `clear()`                     | 清空各层，然后逐个调 `plugin.clear?.()`（层里的节点没了，插件手里的池要重置）      |
-| `dispose()`                   | 清理和销毁（不经过 `clear`：插件马上就释放，没必要先重建 ）                        |
+| 方法                          | 说明                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `constructor(cfg: AppConfig)` | 创建 Scene + 事件层 + 默认层 + EventObserver                                                                                                     |
+| `mount(container)`            | 挂载 DOM、堆叠各层 Canvas、绑定事件                                                                                                              |
+| `render()`                    | 同步渲染一帧（仅重绘脏层）                                                                                                                       |
+| `requestRender()`             | rAF 异步渲染循环                                                                                                                                 |
+| `resize(w, h)`                | 更新所有层、容器和视口矩阵，标脏并请求重绘                                                                                                       |
+| `setCursor(cursor)`           | 设置容器鼠标光标样式（CSS cursor 值）                                                                                                            |
+| `resetCursor()`               | 重置鼠标光标为默认值                                                                                                                             |
+| `addLayer(name, index)`       | 动态添加渲染层                                                                                                                                   |
+| `getLayer(name)`              | 获取层                                                                                                                                           |
+| `use(plugin)`                 | 注册插件（同名不重复）                                                                                                                           |
+| `getPlugin(name)`             | 获取已注册插件                                                                                                                                   |
+| `toCanvas()`                  | 合成所有渲染层到单个 Canvas（仅 canvas 后端；按位图尺寸导出，含 devicePixelRatio）                                                               |
+| `toJSON()`                    | 序列化场景图为 RendxJSON（跳过插件声明过的层）                                                                                                   |
+| `App.fromJSON(json, cfg?)`    | 静态工厂：从 JSON 创建 App                                                                                                                       |
+| `restoreFromJSON(json)`       | 就地恢复场景（保留挂载和插件；不拆插件层）。名字与层级对得上的层**对象保留**、只换内容；节点是新建的，监听器与动画需重新绑定；版本不认识直接抛错 |
+| `container` / `mounted`       | getter                                                                                                                                           |
+| `clear()`                     | 清空各层，然后逐个调 `plugin.clear?.()`（层里的节点没了，插件手里的池要重置）                                                                    |
+| `dispose()`                   | 清理和销毁（不经过 `clear`：插件马上就释放，没必要先重建 ）                                                                                      |
 
 **AppConfig** 扩展 `RendererConfig`，新增 `layers?: string[]` 和 `autoResize?: boolean`。
 

@@ -18,6 +18,8 @@ next:
 pnpm add rendx-engine
 ```
 
+所有包都在 `@weiliang0121` scope 下（`@weiliang0121/rendx-<name>`），文档正文里简称 `rendx-<name>`；import 与安装命令要写全名。
+
 如果要从仓库源码构建，Node 需要 22.18 以上、pnpm 10 以上，具体命令见[本地开发](./development)。
 
 ## 第一帧

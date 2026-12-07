@@ -1,0 +1,12 @@
+{
+  // `pnpm typecheck` 专用：跨包引用解析到源码入口（与 vitest / playground 的 alias 同一条规矩），
+  // 类型检查因此不依赖先 build 出各包的 .d.ts。
+  // 不写进根 tsconfig.json：各包的 tsconfig 都 extends 它，tsup 生成 .d.ts 时会顺着 paths
+  // 把别的包的类型内联进产物。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "rendx-*": ["./packages/*/src/main.ts"]
+    }
+  }
+}

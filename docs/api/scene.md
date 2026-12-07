@@ -99,7 +99,18 @@ app.scene.add(group);
 
 ### 可见性
 
-`setVisible(v, bySelf?)`, `setDisplay(d, bySelf?)`, `setPointerEvents(pe, bySelf?)`
+`setVisible(v | null)`, `setDisplay(d)`, `setPointerEvents(pe | null)`
+
+读到的 `visible` / `display` / `pointerEvents` 是沿父链**求**出来的有效值：
+
+| 状态            | 规则                                                                           |
+| --------------- | ------------------------------------------------------------------------------ |
+| `visible`       | `null`（默认）跟随父级；布尔值是显式覆盖——子级可以在隐藏的父级下单独显示       |
+| `pointerEvents` | 同上                                                                           |
+| `display`       | 任何一级为 `false`，整棵子树都不参与 tick / update / 绘制 / 命中，子级覆盖不了 |
+
+`setVisible(null)` / `setPointerEvents(null)` 回到「跟随父级」。节点换了父级就跟新父级走。
+`ownVisible` / `ownDisplay` / `ownPointerEvents` 读的是自己这一层的值。
 
 ### 变换
 

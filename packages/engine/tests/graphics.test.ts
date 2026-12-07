@@ -288,13 +288,74 @@ describe('Graphics - 场景图核心', () => {
       expect(child.display).toBe(false);
     });
 
-    it('autoDisplay=false 阻止传播', () => {
+    it('display 是与关系：父级关了，子级自己设 true 也不算显示', () => {
       const root = new Graphics();
       const child = new Graphics();
-      child.autoDisplay = false;
+      child.setDisplay(true);
       root.add(child);
       root.setDisplay(false);
-      expect(child.display).toBe(true);
+      expect(child.display).toBe(false);
+      expect(child.ownDisplay).toBe(true);
+      expect(child.renderable()).toBe(false);
+    });
+
+    it('换了父级就跟新父级走：从隐藏的组移到可见的组，重新可见', () => {
+      const hidden = new Graphics();
+      hidden.setVisible(false);
+      hidden.setPointerEvents(false);
+      const shown = new Graphics();
+      const child = new Graphics();
+
+      hidden.add(child);
+      expect(child.visible).toBe(false);
+      expect(child.pointerEvents).toBe(false);
+
+      shown.add(child);
+      expect(child.visible).toBe(true);
+      expect(child.pointerEvents).toBe(true);
+      expect(child.renderable()).toBe(true);
+    });
+
+    it('直接赋值等同调用 setter：标脏、可被子级继承', () => {
+      const parent = new Graphics();
+      const child = new Graphics();
+      parent.add(child);
+      parent.setDirty(false);
+
+      parent.visible = false;
+      parent.pointerEvents = false;
+      expect(parent.dirty).toBe(true);
+      expect(child.visible).toBe(false);
+      expect(child.pointerEvents).toBe(false);
+      expect(parent.ownPointerEvents).toBe(false);
+      expect(child.ownPointerEvents).toBeNull();
+
+      parent.display = false;
+      expect(child.display).toBe(false);
+    });
+
+    it('setVisible(null) 回到跟随父级', () => {
+      const parent = new Graphics();
+      const child = new Graphics();
+      parent.add(child);
+      child.setVisible(false);
+      expect(child.ownVisible).toBe(false);
+
+      child.setVisible(null);
+
+      expect(child.ownVisible).toBeNull();
+      expect(child.visible).toBe(true);
+      parent.setVisible(false);
+      expect(child.visible).toBe(false);
+    });
+
+    it('子级显式 visible=true 可以在隐藏的父级下单独显示（与 CSS visibility 一致）', () => {
+      const parent = new Graphics();
+      const child = new Graphics();
+      parent.add(child);
+      parent.setVisible(false);
+      child.setVisible(true);
+      expect(child.renderable()).toBe(true);
     });
 
     // ── add() 时继承父级状态（模拟 DOM CSS 继承） ──

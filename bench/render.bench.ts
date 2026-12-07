@@ -14,8 +14,7 @@ import {NullRenderer} from './null-renderer';
 import type {Layer} from 'rendx-engine';
 
 function build(count: number, spread = 1) {
-  const backend = new NullRenderer();
-  const app = new App({width: 1920, height: 1080, renderer: backend as never});
+  const app = new App({width: 1920, height: 1080, renderer: () => new NullRenderer() as never});
   const layer = app.getLayer('default')!;
   for (let i = 0; i < count; i++) {
     const node = Node.create('rect', {fill: '#4c8dff', stroke: '#1f3b73', opacity: 0.9});

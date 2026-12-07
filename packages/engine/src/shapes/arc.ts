@@ -1,10 +1,9 @@
-import {BoundingBox} from 'rendx-bounding';
 import {createShape} from 'rendx-shape';
-import {extent} from 'rendx-core';
 import {Path} from 'rendx-path';
 
 import {Shape} from '../core';
 import {ArcTransform} from '../transforms';
+import {arcExtremes, boxOfPoints} from './extent';
 
 import type {Point} from 'rendx-core';
 
@@ -49,16 +48,8 @@ export class ArcShape extends Shape {
   box() {
     const {r, startAngle, endAngle, radius} = this;
     const points: Point[] = [];
-    const r1 = r * radius;
-    const midAngle = (startAngle + endAngle) / 2;
-    points.push([r1 * Math.cos(startAngle), r1 * Math.sin(startAngle)]);
-    points.push([r1 * Math.cos(midAngle), r1 * Math.sin(midAngle)]);
-    points.push([r1 * Math.cos(endAngle), r1 * Math.sin(endAngle)]);
-    const X = points.map(([x]) => x);
-    const Y = points.map(([, y]) => y);
-    const [x0, x1] = extent(X);
-    const [y0, y1] = extent(Y);
-    this.boundingBox = BoundingBox.fromPoints(x0, y0, x1, y1);
+    arcExtremes(r * radius, startAngle, endAngle, points);
+    this.boundingBox = boxOfPoints(points);
     return this.boundingBox;
   }
 
