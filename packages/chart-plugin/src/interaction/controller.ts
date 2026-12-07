@@ -1,0 +1,352 @@
+import {Node} from 'rendx-engine';
+
+import {brushBox, brushSelection} from './brush';
+import {defaultTooltipLines, tooltipLayout} from './tooltip';
+
+import type {App, Layer, LineShape, RectShape, SimulatedEvent, TextShape} from 'rendx-engine';
+
+import type {BrushBox, BrushOptions, BrushSelection} from './brush';
+import type {HitQuery} from './hit';
+import type {ChartHit, TooltipOptions} from './tooltip';
+import type {HitOptions} from './hit';
+import type {FacetPanel} from '../internal/state';
+import type {PlotRect} from '../types';
+
+/**
+ * 插件交给交互控制器的那一面。
+ *
+ * 命中查询留在插件里：`hitTest` 要读数据、通道、标度、窗口，那是**数据域**的事，
+ * 而这里管的是**覆盖层**——提示盒子、十字准线、刷选框，以及指针状态机。
+ * 两边只通过这一个接口来往，所以“怎么算命中”改了不会动到“怎么画提示”。
+ */
+export interface InteractionHost<T> {
+  app(): App | null;
+  /** 覆盖层；没装就是 `null`（那时不画任何东西） */
+  overlay(): Layer | null;
+  tooltip(): TooltipOptions<T> | null;
+  brush(): BrushOptions | null;
+  hitTest(px: number, py: number, options: HitOptions): ChartHit<T> | null;
+  panelAt(px: number, py: number): FacetPanel | undefined;
+  plotAt(panel: string | null): PlotRect | null;
+  queryOf(panel: FacetPanel, options: HitOptions): HitQuery | null;
+  panels(): readonly FacetPanel[];
+  kick(): void;
+}
+
+/**
+ * 交互的三件事：悬停提示、刷选、以及它们共用的指针状态。
+ *
+ * 只有一条状态机：`pointer` 记住停在哪，`hover` 记住命中了哪一行，`brush` 记住正在拖
+ * 哪一格。三个入口（指针事件、测试直接调 `hoverAt`、`render()` 之后重算提示）都喂进
+ * 同一条状态机，所以“测试里测到的”与“浏览器里看到的”是同一段代码。
+ *
+ * 节点分工也在这里定死：提示盒子 `z = 2`、十字准线 `z = 1`、刷选框 `z = 0`，
+ * 全部 `pointerEvents = false`——覆盖层不参与命中，指针永远落到 marks 层。
+ */
+export class InteractionController<T = Record<string, unknown>> {
+  readonly #host: InteractionHost<T>;
+  #pointer: [number, number] | null = null;
+  #hover: ChartHit<T> | null = null;
+  #tip: {box: Node; crosshair: Node | null; lines: Node[]} | null = null;
+  #brushRect: Node | null = null;
+  #brush: {panel: string | null; from: [number, number]; last: [number, number]; moved: boolean} | null = null;
+  #brushSelection: BrushSelection | null = null;
+  #cleanup: (() => void)[] = [];
+
+  constructor(host: InteractionHost<T>) {
+    this.#host = host;
+  }
+
+  /** 当前悬停命中的那一行；没有就是 `null` */
+  get hover(): ChartHit<T> | null {
+    return this.#hover;
+  }
+
+  /** tooltip 的节点（盒子 / 行文本 / 十字准线）；没弹提示时是空数组 */
+  get tooltipNodes(): readonly Node[] {
+    const tip = this.#tip;
+    if (!tip) return [];
+    return [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines];
+  }
+
+  /** 刷选框的节点；没刷过就是 `null` */
+  get brushNode(): Node | null {
+    return this.#brushRect;
+  }
+
+  /** 最近一次刷选的结果；没选过就是 `null` */
+  get brushSelection(): BrushSelection | null {
+    return this.#brushSelection;
+  }
+
+  /** 挂在某个 App 上：指针事件只负责把坐标喂进状态机 */
+  bind(app: App) {
+    if (!this.#host.tooltip() && !this.#host.brush()) return;
+    const scene = app.scene;
+    const onMove = (event: SimulatedEvent) => this.handleMove(event.offsetX, event.offsetY);
+    const onDown = (event: SimulatedEvent) => this.handleDown(event);
+    const onUp = () => this.handleUp();
+    scene.on('pointermove', onMove);
+    scene.on('pointerdown', onDown);
+    this.#cleanup.push(() => scene.off('pointermove', onMove));
+    this.#cleanup.push(() => scene.off('pointerdown', onDown));
+    // 松手绑在 window：顺着拖到画布外面再松手也要收尾，与 drag-plugin 同一口径
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', onUp);
+      this.#cleanup.push(() => window.removeEventListener('pointerup', onUp));
+    }
+    const host = app.container;
+    if (host) {
+      // 指针离开画布时不会再收到 pointermove，提示会一直挂在上面，所以额外听一次
+      const onLeave = () => this.reset();
+      host.addEventListener('pointerleave', onLeave);
+      this.#cleanup.push(() => host.removeEventListener('pointerleave', onLeave));
+    }
+  }
+
+  /**
+   * 让提示出现在某个像素上；`hoverAt(null)` 收起。
+   *
+   * 指针事件与测试走同一条路径：事件处理器只负责把 `offsetX / offsetY` 喂进来，
+   * 所以“测出来什么”与“浏览器里看到什么”是同一段代码。
+   */
+  hoverAt(px: number, py: number): ChartHit<T> | null;
+  hoverAt(px: null, py?: number): null;
+  hoverAt(px: number | null, py = 0): ChartHit<T> | null {
+    const tooltip = this.#host.tooltip();
+    if (!tooltip || px === null) {
+      this.#pointer = null;
+      this.#setHover(null);
+      return null;
+    }
+    this.#pointer = [px, py];
+    const hit = this.#host.hitTest(px, py, tooltip.hit ?? {});
+    this.#setHover(hit);
+    return hit;
+  }
+
+  /** 数据或布局变了之后重算提示：否则它会停在旧值上（刷选进行中时不弹） */
+  refresh() {
+    if (!this.#pointer || !this.#host.tooltip() || this.#brush) return;
+    this.hoverAt(this.#pointer[0], this.#pointer[1]);
+  }
+
+  /** 收起提示与指针位置（指针离开画布时用） */
+  reset() {
+    this.#pointer = null;
+    this.#setHover(null);
+  }
+
+  /** 开始在某个像素刷选；`false` 表示这个位置不在 plot 里（或没配 brush / 通道被占） */
+  startBrush(px: number, py: number): boolean {
+    const options = this.#host.brush();
+    const app = this.#host.app();
+    if (!options || !app || this.#brush) return false;
+    if (app.interaction.isLockedByOther('pointer-exclusive', 'chart')) return false;
+    const panel = this.#host.panelAt(px, py);
+    if (!panel) return false;
+    // 拿不到锁就不画：另一只手（拖拽 / 框选）已经在用这条通道了
+    if (!app.interaction.acquire('pointer-exclusive', 'chart')) return false;
+    this.#brush = {panel: panel.id === '' ? null : panel.id, from: [px, py], last: [px, py], moved: false};
+    // 拖的时候先收起提示：盒子会挡住框
+    this.#pointer = null;
+    this.#setHover(null);
+    return true;
+  }
+
+  brushTo(px: number, py: number) {
+    const brush = this.#brush;
+    const options = this.#host.brush();
+    if (!brush || !options) return;
+    brush.last = [px, py];
+    const plot = this.#host.plotAt(brush.panel);
+    if (!plot) return;
+    const axes = options.axes ?? 'x';
+    const dx = Math.abs(brush.last[0] - brush.from[0]);
+    const dy = Math.abs(brush.last[1] - brush.from[1]);
+    const distance = axes === 'x' ? dx : axes === 'y' ? dy : Math.hypot(dx, dy);
+    brush.moved = brush.moved || distance > (options.threshold ?? 3);
+    this.#drawBrush(brush.moved ? brushBox(plot, brush.from, brush.last, axes) : null);
+  }
+
+  /** 松手收尾：算选中了哪些行并回调。框留在画布上，直到 `clearBrush()` */
+  endBrush(): BrushSelection | null {
+    const brush = this.#brush;
+    const app = this.#host.app();
+    if (!brush) return null;
+    this.#brush = null;
+    app?.interaction.release('pointer-exclusive', 'chart');
+    const options = this.#host.brush();
+    const plot = this.#host.plotAt(brush.panel);
+    // 没拖开（当作点击）就不算刷选，上一次的选择保持不动
+    if (!brush.moved || !options || !plot) return null;
+
+    const axes = options.axes ?? 'x';
+    const panel = this.#host.panels().find(item => (item.id === '' ? null : item.id) === brush.panel);
+    if (!panel) return null;
+    const query = this.#host.queryOf(panel, {axis: axes === 'y' ? 'y' : 'x'});
+    if (!query) return null;
+
+    const selection = brushSelection(query, brushBox(plot, brush.from, brush.last, axes), axes, brush.panel);
+    this.#brushSelection = selection;
+    options.onSelect?.(selection);
+    this.#host.kick();
+    return selection;
+  }
+
+  /** 收起刷选框与选择结果 */
+  clearBrush() {
+    this.#brushSelection = null;
+    this.#drawBrush(null);
+  }
+
+  handleMove(px: number, py: number) {
+    if (this.#brush) {
+      this.brushTo(px, py);
+      return;
+    }
+    if (this.#host.tooltip()) this.hoverAt(px, py);
+  }
+
+  handleDown(event: SimulatedEvent) {
+    const button = (event.nativeEvent as PointerEvent | undefined)?.button;
+    if (button !== undefined && button !== 0) return;
+    this.startBrush(event.offsetX, event.offsetY);
+  }
+
+  handleUp() {
+    if (!this.#brush) return;
+    this.endBrush();
+  }
+
+  /** 拆插件：提示与刷选框是本控制器建的节点，拔的时候一并摘掉，不留给层 */
+  dispose() {
+    for (const off of this.#cleanup) off();
+    this.#cleanup = [];
+    const overlay = this.#host.overlay();
+    for (const node of this.tooltipNodes) {
+      if (overlay && node.parent === overlay) overlay.remove(node);
+      node.dispose();
+    }
+    if (this.#brushRect) {
+      if (overlay && this.#brushRect.parent === overlay) overlay.remove(this.#brushRect);
+      this.#brushRect.dispose();
+      this.#brushRect = null;
+    }
+    this.#tip = null;
+    this.#hover = null;
+    this.#pointer = null;
+    this.#brush = null;
+    this.#brushSelection = null;
+  }
+
+  #setHover(hit: ChartHit<T> | null) {
+    this.#hover = hit;
+    if (!this.#host.tooltip()) return;
+    if (!hit) this.#hideTip();
+    else this.#drawTip(hit);
+  }
+
+  #hideTip() {
+    const tip = this.#tip;
+    if (!tip) return;
+    if (!tip.box.display) return;
+    tip.box.display = false;
+    if (tip.crosshair) tip.crosshair.display = false;
+    for (const line of tip.lines) line.display = false;
+    this.#host.kick();
+  }
+
+  #drawTip(hit: ChartHit<T>) {
+    const options = this.#host.tooltip();
+    const layer = this.#host.overlay();
+    if (!options || !layer) return;
+    const plot = this.#host.plotAt(hit.panel);
+    if (!plot) return;
+
+    const lines = (options.format ?? defaultTooltipLines)(hit);
+    const layout = tooltipLayout(options, plot, [hit.px, hit.py], lines);
+    const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
+
+    tip.box.display = true;
+    tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
+    (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
+
+    for (let i = 0; i < tip.lines.length; i += 1) {
+      const node = tip.lines[i];
+      const line = layout.lines[i];
+      if (!line) {
+        node.display = false;
+        continue;
+      }
+      node.display = true;
+      node.attrs.from({fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
+      (node.shape as TextShape).from(line.text, line.x, line.y);
+    }
+
+    const crosshair = tip.crosshair;
+    if (crosshair) {
+      crosshair.display = true;
+      crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1});
+      const shape = crosshair.shape as LineShape;
+      if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
+      else shape.from(plot.x, hit.snap[1], plot.x + plot.width, hit.snap[1]);
+    }
+
+    this.#host.kick();
+  }
+
+  #ensureTip(count: number, withCrosshair: boolean) {
+    const layer = this.#host.overlay() as Layer;
+    let tip = this.#tip;
+    if (!tip) {
+      const box = Node.create('rect', {});
+      box.setName('chart:tooltip');
+      box.setPointerEvents(false);
+      // 同层里的顺序靠 z：刷选框在下、准线在中、文本在上
+      box.z = 2;
+      layer.add(box);
+      tip = {box, crosshair: null, lines: []};
+      this.#tip = tip;
+    }
+    if (withCrosshair && !tip.crosshair) {
+      const crosshair = Node.create('line', {});
+      crosshair.setName('chart:crosshair');
+      crosshair.setPointerEvents(false);
+      crosshair.z = 1;
+      layer.add(crosshair);
+      tip.crosshair = crosshair;
+    }
+    while (tip.lines.length < count) {
+      const line = Node.create('text', {});
+      line.setName(`chart:tooltip:${tip.lines.length}`);
+      line.setPointerEvents(false);
+      line.z = 3;
+      layer.add(line);
+      tip.lines.push(line);
+    }
+    return tip;
+  }
+
+  #drawBrush(box: BrushBox | null) {
+    const layer = this.#host.overlay();
+    if (!layer) return;
+    if (!box) {
+      if (this.#brushRect && this.#brushRect.parent === layer) layer.remove(this.#brushRect);
+      this.#host.kick();
+      return;
+    }
+    let node = this.#brushRect;
+    if (!node) {
+      const options = this.#host.brush();
+      node = Node.create('rect', {fill: options?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: options?.stroke ?? '#5b8ff9', strokeWidth: 1});
+      node.setName('chart:brush');
+      node.setPointerEvents(false);
+      node.z = 0;
+      this.#brushRect = node;
+    }
+    if (node.parent !== layer) layer.add(node);
+    (node.shape as RectShape).from(box.x, box.y, box.width, box.height);
+    this.#host.kick();
+  }
+}

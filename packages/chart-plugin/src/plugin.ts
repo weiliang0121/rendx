@@ -1,25 +1,32 @@
-import {easeMap} from 'rendx-ease';
-import {Node} from 'rendx-engine';
-
-import type {ClipPath} from 'rendx-core';
-import type {App, Layer, Plugin, SimulatedEvent} from 'rendx-engine';
-import type {LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
+import type {App, Layer, Node, Plugin} from 'rendx-engine';
 
 import {channelDomain, channelValue, toKey, toNumber} from './channel/channel';
 import {Join} from './channel/join';
 import {indexByValue, windowIndices} from './channel/window';
 import type {JoinResult, SortedIndex, WindowRange} from './channel';
 import {cartesian} from './coord';
-import {buildGuides} from './guide';
-import {brushBox, brushSelection, containsPoint, defaultTooltipLines, logicalHit, tooltipLayout} from './interaction';
+import {GuideRenderer} from './guide/renderer';
+import {defaultDpr} from './internal/dpr';
+import {containsPoint, logicalHit} from './interaction';
+import {InteractionController} from './interaction/controller';
 import {builtinMarks} from './mark';
 import {project} from './mark';
 import {lerpScales} from './scale/lerp';
 import {scaleResolution} from './scale/resolution';
 import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
-import type {BrushBox, BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions} from './interaction';
-import type {GuideGeometry, GuideLayerName, GuideNodeSpec, GuideSpec} from './guide';
+import {TransitionEngine} from './transition/engine';
+import {samePlot, scaleSignature} from './transition/layout';
+
+import type {ClipPath} from 'rendx-core';
+
+import type {BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions} from './interaction';
+import type {GuideLayerName, GuideSpec} from './guide';
+import type {FacetPanel, MarkCell, MarkSpecEntry} from './internal/state';
+import type {ChartPluginOptions, ChartTransitionOptions, ChartWindowOptions, FacetOptions, MarkSpec} from './options';
 import type {AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, ScaleFactory, SeriesMarkDefinition} from './types';
+
+// 公开的选项面搬到 `options.ts`：子系统要读它们，而不该反过来 import 插件本体
+export type {ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec} from './options';
 
 /** 没有系列通道时，整张图算一个系列 */
 const ALL_SERIES = '__all__';
@@ -38,55 +45,6 @@ const BATCH_REMOVE = 32;
  */
 let clipSeq = 0;
 
-/** 浏览器里取设备像素比；Node / headless 退化为 1，判定不会因为环境不同而变 */
-function defaultDpr(): number {
-  const value = (globalThis as {devicePixelRatio?: number}).devicePixelRatio;
-  return typeof value === 'number' && value > 0 ? value : 1;
-}
-
-/**
- * 标度指纹：域 / 区间 / 带宽任一变了，几何就会重排。
- *
- * 不拿「数据长度」当判据：值变大把域顶开同样会重排，而只改颜色、只换标签不该触发任何东西。
- * 也不逐字段比较：类别标度的 `domain` 是 key 列表，比长度会漏掉「换成另一组同长的 key」。
- */
-function scaleSignature(scales: Readonly<Record<string, Scale>>): string {
-  const parts: string[] = [];
-  for (const name of Object.keys(scales).sort()) {
-    const scale = scales[name];
-    parts.push(`${name}=${scale.range[0]},${scale.range[1]}|${scale.bandwidth?.() ?? ''}|${JSON.stringify(scale.domain)}`);
-  }
-  return parts.join(';');
-}
-
-/**
- * 两个 plot 矩形是否相同（面板 grid 变了才需要重排）。
- *
- * 与标度指纹分开算：格 rect 由布局决定、与数据无关，两者要分别判断，
- * 否则「格数变了但标度没变」这种情况会被漏掉。
- */
-function samePlot(a: PlotRect, b: PlotRect): boolean {
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
-}
-
-/** 面板 plot 逐帧插值：格 rect 与标度走同一个进度，柱子才不会先跳位置再改宽度 */
-function lerpPlot(a: PlotRect, b: PlotRect, t: number): PlotRect {
-  if (t <= 0) return a;
-  if (t >= 1) return b;
-  return {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t};
-}
-
-/** 一批 plot 的指纹；`null` 与空表都算「没有面板布局」 */
-function plotsSignature(plots: Readonly<Record<string, PlotRect>> | null): string {
-  if (!plots) return '';
-  const parts: string[] = [];
-  for (const id of Object.keys(plots).sort()) {
-    const plot = plots[id];
-    parts.push(`${id}=${plot.x},${plot.y},${plot.width},${plot.height}`);
-  }
-  return parts.join(';');
-}
-
 /**
  * 图层名：全部低于 selection 的 zIndex 10，选中框永远压在图上。
  *
@@ -102,429 +60,11 @@ export const CHART_LAYERS = {
   overlay: 'chart:overlay',
 } as const;
 
-export interface ChartWindowOptions {
-  /** 两侧各多留几行；会画到 plot 之外，等裁剪就位才有意义，默认 0 */
-  readonly overscan?: number;
-  /** 折线 / 面积在窗口边界多带的邻点，默认 0 */
-  readonly pad?: number;
-}
-
-/**
- * 组合里的一个 mark 子层。
- *
- * 图级持有 `coord`、窗口、三个图层与 x 轴；子层只持有「用哪个 mark 类型、读哪些通道」。
- * 子层写的 `encoding` / `channels` / `scales` 覆盖图级同名项，这是做双轴的唯一入口：
- * 柱看左轴、线看右轴，就是让两个子层各自声明 `y` 的标度。
- */
-export interface MarkSpec<T = Record<string, unknown>> {
-  /** 子层标识，缺省用类型名；重名会自动加序号。节点名与公开 API 都用它定位 */
-  readonly id?: string;
-  /** mark 类型，需已注册（内置 bar / point / line / area） */
-  readonly type: string;
-  /** 只覆盖字段：通道名 → 字段名 */
-  readonly encoding?: Record<string, string>;
-  /** 覆盖通道：字段 / 类型 / 基线 / 标度 */
-  readonly channels?: Record<string, ChannelSpec<T>>;
-  /** 覆盖标度；传实例即「这个子层自己的轴」 */
-  readonly scales?: Record<string, Scale | ScaleFactory>;
-  /** 覆盖系列通道名 */
-  readonly series?: string;
-  /**
-   * 这个子层要不要裁到 plot，缺省跟随图级 `clip`。
-   *
-   * 需要关掉的情形是“墨迹本来就比数据点大”：点标记有半径、压在图边时应该整个圆都看得见，
-   * 裁一半就不像标记了。柱、线、面、箱的溢出则应该裁——那是真溢出。
-   */
-  readonly clip?: boolean;
-}
-
-/**
- * 一次重排过渡：把每个节点的映射从 `from` 标度插到 `to` 标度。
- *
- * marks 与 guides 共用同一份记录、同一个进度——否则柱子在滑、轴已经落到新位置，
- * 那几帧里刻度与柱高对不上，一张正在动的图会让人读错数。记录挂在子层上而不是每个节点上：
- * 同一子层的所有节点必然在同一帧开始、同一帧结束。
- */
-interface LayoutTransition {
-  readonly from: Record<string, Scale>;
-  readonly to: Record<string, Scale>;
-  /**
-   * 面板 plot 的插值两端（按面板 id）；`null` 表示这一轮格 rect 没变。
-   *
-   * plot 与标度分开记：格 rect 是**布局**（面板数或列数变了），标度是**映射**（域或带宽变了），
-   * 两者可以只变一个。但共用一个进度与一段时长——否则柱子在滑、格子已经在跳。
-   */
-  readonly fromPlots: Readonly<Record<string, PlotRect>> | null;
-  readonly toPlots: Readonly<Record<string, PlotRect>> | null;
-  /** 起始帧时间戳；`-1` 表示这一轮还没跑过帧，此时进度按 0 算（画旧布局） */
-  start: number;
-  readonly duration: number;
-  /** 已经套过缓动，与 mark 用的是同一个 */
-  readonly ease: (t: number) => number;
-}
-
-/**
- * 一个子层的声明：id、类型、样式与通道覆盖。与运行态分开——facet 下同一份声明会用 N 次。
- */
-interface MarkSpecEntry<T> {
-  readonly id: string;
-  type: string;
-  readonly spec: MarkSpec<T>;
-  /** 通道覆盖后的表；`null` 表示没写覆盖，直接复用图级那份 */
-  merged: {version: number; channels: Record<string, ChannelSpec<T>>} | null;
-}
-
-/**
- * 一个（子层 × 面板）的运行态。
- *
- * 没有 facet 时每个子层只有一个 cell，行为与以前完全一致；有 facet 时每个子层每格一份，
- * 各自持有 join、节点表与池——两格共用一份节点表的话，后画的那格会拿前一格的节点去改形状。
- *
- * `rows` 与 `series` 两侧互斥，由 `kind` 记录当前用的是哪一侧；切类型时先按旧侧自己的
- * 定义销毁，否则新定义会拿旧节点去做 `destroy`。
- */
-interface MarkCell<T> {
-  /** 声明的子层 id（多面板时几份 cell 共用一个） */
-  readonly childId: string;
-  /** 面板 id；没开 facet 时为 `null` */
-  readonly panel: string | null;
-  /** 运行态 id：节点名前缀与报错用；没开 facet 时就等于 childId */
-  readonly id: string;
-  readonly decl: MarkSpecEntry<T>;
-  kind: 'rows' | 'series' | null;
-  readonly rows: {join: Join<Key>; nodes: Map<Key, Node>};
-  readonly series: {join: Join<Key>; nodes: Map<Key, Node>};
-  /**
-   * 正在淡出的 key。
-   *
-   * 退出得等淡出画完才摘节点，这段时间它已经不在节点表里了（`remove` 侧），
-   * 所以必须另存一份：同 key 在淡完之前又回来时，靠它把**同一个节点**抢回来。
-   */
-  readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
-  /** 每个 key 上一次真正画出去的值：数据变了，过渡从这里出发 */
-  readonly values: Map<Key, Record<string, unknown>>;
-  /**
-   * 每个**系列**里逐行上一次真正画出去的值（行 key → 值）。
-   *
-   * 系列 mark 一个系列一个节点，`values` 那套「节点 ↔ key」的记录对不上：
-   * 一条线上有几十个点，起点得按点记。所以多一层 map，外层是系列 key。
-   */
-  readonly seriesValues: Map<Key, Map<Key, Record<string, unknown>>>;
-  /** 上一次 render 用的标度：重排插值从这里出发 */
-  lastScales: Record<string, Scale> | null;
-  /** 这一轮的重排过渡；`null` 表示几何不用插（标度没变，或没开时长，或写了 `freeze`） */
-  layout: LayoutTransition | null;
-  /** 上一次 render 的标度指纹；空串表示还没画过 */
-  lastSignature: string;
-  /** 这一帧的标度与上一次不同（域 / 带宽 / 区间变了） */
-  layoutChanged: boolean;
-  /** 建这批节点时用的是哪个定义；销毁必须用同一个 */
-  nodeDef: MarkDefinition<T> | null;
-  seriesDef: SeriesMarkDefinition<T> | null;
-  /** 这一帧该画在哪块 plot 里；facet 下每格不同 */
-  plot: PlotRect | null;
-  /** 这一帧的坐标系（由 plot 现算，facet 允许调用方换极坐标） */
-  coord: Coord | null;
-  /** 上一帧的 plot：格 rect 变没变靠它判断 */
-  lastPlot: PlotRect | null;
-  resolved: {
-    dataVersion: number;
-    configVersion: number;
-    scales: Record<string, Scale>;
-    domains: Record<string, ChannelDomain>;
-    baselines: Record<string, number>;
-  } | null;
-  /**
-   * 命中用的行表（key / index / values），按版本号失效。
-   *
-   * 表只随**数据与通道**变，与指针位置、标度、布局都无关，所以不必每次指针事件重建：
-   * 之前每次 pointermove 都要为每行新建一个 row 对象加一个 values 对象，10k 行时
-   * 这份重建占了命中端到端 1.1ms 里的 0.9ms（`pnpm bench` 的「逻辑命中」一组）。
-   */
-  hitRows: {dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow>} | null;
-}
-
-/**
- * 一个面板：`facet` 字段的一个取值对应的那一格。
- *
- * `cell` 是整格（含标题带），`plot` 是真正画图的区域（扣掉标题带）。
- * 两者都由外层 plot 均分算出来 —— 不测量、也不去问字体，标题带高度是调用方给的常量。
- */
-interface FacetPanel {
-  /** 面板 id，同时是 guide 节点 id 的前缀 */
-  readonly id: string;
-  readonly value: unknown;
-  readonly index: number;
-  /** 整格矩形 */
-  readonly cell: PlotRect;
-  /** 画图区；重排时它逐帧插值 */
-  readonly plot: PlotRect;
-  /** 标题文本；没给标题带高度时为 `null` */
-  readonly title: string | null;
-}
-
 const NO_JOIN: JoinResult<Key> = {keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: []};
 const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
 
-/** 一个方向的过渡：时长 + 缓动名（`rendx-ease` 的键） */
-export interface ChartTransitionStep {
-  /** 毫秒。`0` 等价于不动画（默认） */
-  readonly duration: number;
-  /** `rendx-ease` 里的名字，如 `outCubic`；不认识的名字退回 `linear` */
-  readonly easing?: string;
-  /** 起始不透明度，默认 0（只有 enter 用） */
-  readonly from?: number;
-  /** 结束不透明度，默认 0（只有 exit 用） */
-  readonly to?: number;
-}
-
-/** 数据变化的过渡：只插值**通道值**，几何仍由 mark 按插值后的值重算 */
-export interface ChartUpdateStep {
-  /** 毫秒。`0` 等价于不动画（默认） */
-  readonly duration: number;
-  /** `rendx-ease` 里的名字，如 `inOutCubic`；不认识的名字退回 `linear` */
-  readonly easing?: string;
-}
-
-/**
- * enter / exit 过渡。
- *
- * enter / exit 只动 `opacity`：内置 mark 都不写这个属性，所以过渡不和几何打架，
- * canvas 与 svg 也走同一条路径。`update` 不动属性，改的是喂给 mark 的通道值——
- * 几何仍是「数据 + 标度 + 坐标」的纯函数，所以柱子的新旧高度是算出来的，不是插出来的。
- */
-export interface ChartTransitionOptions {
-  readonly enter?: ChartTransitionStep;
-  readonly exit?: ChartTransitionStep;
-  /**
-   * 数据变化。插的是**值**不是几何：每帧仍走 mark 的 `update`，
-   * 所以柱子长多高依旧由「数据 + 标度 + 坐标」算出，过渡不需要知道任何 mark 的内部结构。
-   *
-   * 系列 mark（`line` / `area`）走同一条：一个节点装一整组行，所以按**行 key** 逐点插值。
-   * 新来的点直接画目标值（它没有过去，借邻居的值等于画一个这行从没有过的数），
-   * 走了的点当场离开路径——行集合本身不插，这一帧画的就是新集合。
-   */
-  readonly update?: ChartUpdateStep;
-  /** 同一批里按顺序逐个延后多少毫秒，默认 0（一起动） */
-  readonly stagger?: number;
-  /**
-   * 标度变了（域 / 带宽 / 区间）导致几何要重排时怎么办，默认 `'follow'`。
-   *
-   * `'follow'` 把每个节点的**映射**从旧标度插到新标度，时长取 `update.duration`：
-   * 柱子在移动、变宽变窄的同时继续画着自己的值。插的仍是标度不是几何，mark 每帧重算，
-   * 所以柱宽、基线、堆叠、缺值判定一起走。**轴、网格、图例一并跟**：它们是「标度 + plot」
-   * 的纯函数，用同一份混合标度重算，所以中途那几帧里刻度与柱高是对得上的。
-   *
-   * `'freeze'` 是显式关掉这件事：直接跳到新布局。`update.duration` 为 0 时两者等价。
-   */
-  readonly reflow?: 'freeze' | 'follow';
-  /**
-   * 重排那一帧离场的节点怎么收场，默认 `'fade'`：留在**旧位置**淡出。
-   *
-   * 代价是那根柱会横跨在两根新柱之间。`'remove'` 直接摘掉：没有幽灵柱，但少了渐隐。
-   * 它和 `reflow` 是两个方向，可以任意组合。
-   */
-  readonly exitOnReflow?: 'fade' | 'remove';
-}
-
-/** 一条过渡记录：一个节点在某段时间里把 `opacity` 从 `from` 走到 `to` */
-interface Fade<T> {
-  readonly node: Node;
-  readonly child: MarkCell<T>;
-  readonly key: Key;
-  readonly side: 'rows' | 'series';
-  readonly phase: 'enter' | 'exit';
-  /** 首个 step 时用帧时间戳确定；-1 表示还没开始 */
-  start: number;
-  readonly delay: number;
-  readonly duration: number;
-  readonly ease: (t: number) => number;
-  readonly from: number;
-  readonly to: number;
-  /** exit 结束后怎么收场：回池 / 销毁 */
-  readonly end: 'park' | 'remove' | null;
-  /** 销毁时要用的定义：子层的 `nodeDef` 之后可能被换掉 */
-  readonly def: AnyMarkDefinition<T> | null;
-  /** 过渡开始前这个节点原本的 opacity（内置 mark 都没有，收尾时还原） */
-  readonly restore: {had: boolean; value: unknown};
-}
-
-/** 一条数据过渡：同一个节点的通道值从 `from` 走到 `to`，几何每帧按插值结果重算 */
-interface UpdateTween<T> {
-  readonly child: MarkCell<T>;
-  readonly key: Key;
-  readonly node: Node;
-  readonly def: MarkDefinition<T>;
-  readonly ctx: MarkContext;
-  readonly datum: T;
-  readonly index: number;
-  readonly from: Record<string, unknown>;
-  readonly to: Record<string, unknown>;
-  /** 真正要插值的通道名：两边都是有限数值、且确实变了 */
-  readonly fields: readonly string[];
-  /**
-   * 重排插值：这一帧用「旧 → 新」的混合标度与混合 plot 喂给 mark。
-   *
-   * 和 `fields` 无关——`fields` 管值、这里管映射，两者可以一空一非空。
-   * 标度与 plot 分开记：域变了是标度动，面板数变了是格 rect 动，可以只动一个。
-   */
-  readonly layout: {readonly from: Readonly<Record<string, Scale>>; readonly to: Readonly<Record<string, Scale>>; readonly fromPlot: PlotRect | null; readonly toPlot: PlotRect | null} | null;
-  /** 首帧用帧时间戳确定；-1 表示还没开始 */
-  start: number;
-  readonly duration: number;
-  readonly ease: (t: number) => number;
-}
-
-/**
- * 系列 mark 的数据过渡：一个系列一条记录，里面按**行**插。
- *
- * 行 mark 的过渡一条记录对应一个节点、一个 key；系列只有一个节点却有一整组行，
- * 所以起点、终点都是「行 key → 值」的表。每帧重算出来的 rows 仍按原顺序交给 mark，
- * 几何照样是 mark 自己算的——插的还是值，不是那条 `d` 字符串。
- */
-interface SeriesUpdateTween<T> {
-  readonly child: MarkCell<T>;
-  /** 系列 key（分组字段的取值） */
-  readonly key: Key;
-  readonly node: Node;
-  readonly def: SeriesMarkDefinition<T>;
-  readonly ctx: MarkContext;
-  /** 这一帧要画的行，顺序与渲染时一致（x 升序 / 类别轴原序） */
-  readonly rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[];
-  /** 有「上一次值」的行：只装**变了的**数值通道，其余取目标值 */
-  readonly from: ReadonlyMap<Key, Record<string, unknown>>;
-  /** 目标值：每行一份，过渡期间不动 */
-  readonly to: ReadonlyMap<Key, Record<string, unknown>>;
-  /** 某个行变过的通道名并集：逐帧只比这几个 */
-  readonly fields: readonly string[];
-  /** 重排插值，与行 mark 同一个含义：标度 / 格 rect 变了就一起插 */
-  readonly layout: UpdateTween<T>['layout'];
-  /** 首帧用帧时间戳确定；-1 表示还没开始 */
-  start: number;
-  readonly duration: number;
-  readonly ease: (t: number) => number;
-}
-
-/** 一个 guide 节点的进出过渡：只动 opacity，节点仍留在原来的层上 */
-interface GuideFade {
-  readonly node: Node;
-  readonly restore: {had: boolean; value: unknown};
-  /** 首帧用帧时间戳确定；-1 表示还没开始 */
-  start: number;
-  readonly duration: number;
-  readonly from: number;
-  readonly to: number;
-  /** 当前写到节点上的值：`#applyGuide` 会整份换掉属性，之后要把它补回去 */
-  value: number;
-  readonly ease: (t: number) => number;
-  /** 淡完就摘下来销毁（退场） */
-  readonly dispose: boolean;
-}
-
-/**
- * 矩形网格（facet）：按某个字段的取值把一张图切成几格。
- *
- * 切成几列是调用方指定的下标，不是「看画布多宽能放几格」——那需要量文本，而这套东西
- * 一次也不量。列数定下来，行数就是 `ceil(面板数 / 列数)`，每格宽高由外层 plot 均分。
- */
-export interface FacetOptions<T = Record<string, unknown>> {
-  /** 分组字段；按它的取值切格，顺序是首次出现顺序（与类别域同一套口径） */
-  readonly field: string | ((datum: T, index: number) => unknown);
-  /** 列数，显式给定 */
-  readonly columns: number;
-  /** 格间距，默认 0 */
-  readonly gap?: {readonly x: number; readonly y: number};
-  /** 每格顶部留给标题的高度，默认 0（写 0 就不画标题） */
-  readonly titleHeight?: number;
-  /** 标题文本，缺省用面板值本身 */
-  readonly title?: (value: unknown, index: number) => string;
-  /** 每格的坐标系，缺省 `cartesian(plot)`；极坐标网格就写 `plot => polar({...})` */
-  readonly coord?: (plot: PlotRect) => Coord;
-  /**
-   * 标度的归属，默认 `'shared'`：全部面板共用图级标度（量的尺子一样，格与格可比）。
-   * `'free'` 每格按自己那段数据算域——形状看得清，但**格与格之间不能比大小**。
-   */
-  readonly scales?: 'shared' | 'free';
-  /**
-   * guide 怎么分，默认 `'each'`：每格都画完整的轴与网格。
-   *
-   * `'edge'` 只画外圈那几条：x 轴落在最后一行，y 轴落在第一列（`side: 'right'` 落在最后一列），
-   * 网格仍然每格都画——省地方，但读数要跨过整个网格去看边上的刻度。
-   */
-  readonly guides?: 'each' | 'edge';
-}
-
 /** 逻辑命中的查询条件；字段说明在 `HitOptions` 上 */
 export type ChartHitOptions = HitOptions;
-
-export interface ChartPluginOptions<T = Record<string, unknown>> {
-  /** 初始数据 */
-  data?: readonly T[];
-  /** 行身份，默认按数组下标；内容相同的新对象应得到同一个 key */
-  key?: (datum: T, index: number) => Key;
-  /** 通道 → 字段 + 标度（标度传工厂表示域随数据走） */
-  channels?: Record<string, ChannelSpec<T>>;
-  /** 旧写法：通道 → 字段名，等价于 `channels[name].field` */
-  encoding?: Record<string, string>;
-  /** 旧写法：通道 → 标度，等价于 `channels[name].scale` */
-  scales?: Record<string, Scale | ScaleFactory>;
-  /** 坐标系 */
-  coord?: Coord;
-  /** 额外注册的 mark 类型 */
-  marks?: AnyMarkDefinition<T>[];
-  /** 用哪个 mark 类型画，默认 'bar'；有 `children` 时作为第一个子层的缺省类型 */
-  markType?: string;
-  /**
-   * 把多个 mark 叠在同一张图上（柱 + 线、柱 + 点 …），按声明顺序绘制，后声明的压在上面。
-   *
-   * 不传时等价于 `[{type: markType}]` —— 单子层与多子层是同一套实现，没有两条代码路径。
-   * 所有子层共用一份数据、一个 `key`、一个坐标系、一个窗口；分叉的只有通道与节点表。
-   */
-  children?: MarkSpec<T>[];
-  /** 系列通道名，默认 `'series'`；数据里没有这个通道时整张图算一个系列 */
-  series?: string;
-  /** 窗口：按 x 通道的 domain 推出要建节点的数据区间；不传就是全量 */
-  window?: ChartWindowOptions | null;
-  /** 节点池容量等预算；数字留到按场景标定，这里只留机制 */
-  performance?: {maxParked?: number};
-  /**
-   * 坐标轴 / 网格 / 图例。每次 `render()` 按当时的标度重算，节点按 id 复用。
-   *
-   * 全部显式尺寸，不做文本测量：轴带 `size`、刻度线 `tickLength`、标签 `label.offset`、
-   * 图例 `itemWidth × itemHeight` 都由调用方给。同一份输入产出的坐标永远相同。
-   */
-  guides?: readonly GuideSpec[];
-  /**
-   * 是否把 marks 裁到 plot 矩形内，默认 `true`。
-   *
-   * 裁的是**溢出**：固定域之外的柱、`overscan` 多取的行、压在域边界上的异常点。
-   * `false` 时它们会画到坐标轴和图例身上。guide / 标签层永远不裁——它们本来就在 plot 之外。
-   */
-  clip?: boolean;
-  /**
-   * 进场 / 退场的过渡。不传就是旧行为：节点一出现就是全不透明，数据没了就立刻摘掉。
-   *
-   * 只改 `opacity`，且逐帧由 `App.onFrame` 推进：未挂载的 App（测试、静态导出）
-   * 不会自己动，靠调用方 `app.advance(t)` 驱动。
-   */
-  transition?: ChartTransitionOptions;
-  /**
-   * 矩形网格。不传就是一张图一块 plot，行为与以前完全一致。
-   *
-   * 这不是坐标系（`Coord` 只管一块 plot 怎么映射）：多格要各持标度、各持节点表，
-   * 属于布局层，所以放在插件上而不是塞进 coord。
-   */
-  facet?: FacetOptions<T>;
-  /**
-   * 悬停提示。不传就没有 tooltip，也不装指针监听（行为与以前完全一致）。
-   *
-   * 内容与尺寸都由调用方给定：宽度、行高、内边距是像素常量，`format` 返回字符串数组——
-   * 框架不测量文本，也不猜字段含义。
-   */
-  tooltip?: TooltipOptions<T>;
-  /** 刷选。不传就没有刷选，也不占用 `pointer-exclusive` 通道 */
-  brush?: BrushOptions;
-}
 
 /**
  * 图表插件。
@@ -555,32 +95,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #overlayLayer: Layer | null = null;
   #tooltip: TooltipOptions<T> | null = null;
   #brushOptions: BrushOptions | null = null;
-  /** 指针最近一次落在 plot 里的位置：tooltip 重算与「数据变了之后重绘提示」都靠它 */
-  #pointer: [number, number] | null = null;
-  #hover: ChartHit<T> | null = null;
-  /** tooltip 节点：一个盒子 + 若干行文本 + 可选的十字准线，按需建、之后复用 */
-  #tip: {box: Node; crosshair: Node | null; lines: Node[]} | null = null;
-  #brushRect: Node | null = null;
-  /** 进行中的拖拽；`null` 就是没在拖 */
-  #brush: {panel: string | null; from: [number, number]; last: [number, number]; moved: boolean} | null = null;
-  #brushSelection: BrushSelection | null = null;
-  /** 事件退订：install 时装上，dispose 时一并拆 */
-  #eventCleanup: (() => void)[] = [];
-  /** 每帧清一次：`(面板, 子层)` → 这一帧该用的标度，双轴图的左右两条轴各取各的 */
-  #guideScaleCache = new Map<string, Readonly<Record<string, Scale>>>();
-  /** guide 节点按 id 复用：中途插一条 guide 不会让后面全部重建 */
-  #guideNodes = new Map<string, {node: Node; layer: Layer; kind: GuideGeometry['kind']; leaving: boolean}>();
-  /** guide 节点的进出过渡：与 marks 分开记，`#fades` 那套需要子层与 key 参与 */
-  #guideFades = new Map<Node, GuideFade>();
-  /** 上一次 render 里 guide 写明了、图上却不存在的子层 id；只报告，不改画法 */
-  #guideChildMisses = new Set<string>();
   #guides: readonly GuideSpec[] = [];
-  /** 最近一帧的时钟；`-1` 表示这一轮还没跑过帧（起步帧按旧布局画） */
-  #now = -1;
-  /** 图级标度的重排：guide 里不写 `child` 的轴与网格跟着它走 */
-  #graphLayout: LayoutTransition | null = null;
-  /** 上一次 render 的图级标度，用来判断这一轮要不要重排 */
-  #lastGraphScales: Record<string, Scale> | null = null;
+  /** marks 的过渡状态机：进 / 退 / 值 / 映射共用一条时间轴 */
+  readonly #engine: TransitionEngine<T>;
+  /** guide 的节点生命周期：求值、按 id 复用、进出过渡 */
+  readonly #guideRenderer: GuideRenderer;
+  /** 提示与刷选框：覆盖层节点 + 指针状态机 */
+  readonly #interaction: InteractionController<T>;
   #registry = new Map<string, AnyMarkDefinition<T>>();
   /**
    * 组合里的子层。每个子层有自己的 join、节点表与池。
@@ -596,6 +117,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #cellIndex = new Map<string, MarkCell<T>>();
   /** facet 配置；`null` 就是一张图一块 plot */
   #facet: FacetOptions<T> | null = null;
+  /** 配置问题是否提示；见 `ChartPluginOptions.warnings` */
+  #warnings = true;
+  /** 已经报过的问题：同一个问题反复报会把别的日志淹掉 */
+  #warned = new Set<string>();
   /** 这一帧的面板（目标布局） */
   #panels: FacetPanel[] = [];
   /** 面板计算结果：与数据 / 配置版本绑定，`render()` 每帧都问它 */
@@ -631,13 +156,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #app: App | null = null;
   /** 帧回调的退订函数 */
   #offFrame: (() => void) | null = null;
-  /** 正在跑的过渡：一个节点至多一条记录 */
-  #fades = new Map<Node, Fade<T>>();
-  /** 数据过渡。按节点索引：同一个 key 在两张子层里可以重名，节点不会 */
-  #updateTweens = new Map<Node, UpdateTween<T>>();
-  /** 系列 mark 的数据过渡：一个系列一条，按行插值 */
-  #seriesTweens = new Map<Node, SeriesUpdateTween<T>>();
-
   // ── 派生状态：全部按版本号失效，避免每帧重算 ──
   #merged: Record<string, ChannelSpec<T>> = {};
   #order: Key[] = [];
@@ -668,6 +186,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (options.facet) this.#facet = options.facet;
     if (options.tooltip) this.#tooltip = options.tooltip;
     if (options.brush) this.#brushOptions = options.brush;
+    if (options.warnings !== undefined) this.#warnings = options.warnings;
     this.#mergeChannels();
     // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
     const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
@@ -677,6 +196,49 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 内置四种 mark 都注册上：`markType: 'line'` 不该要求调用方再传一次定义
     for (const def of builtinMarks) this.register(def as AnyMarkDefinition<T>);
     for (const def of options.marks ?? []) this.register(def);
+
+    // 三个子系统各自持有自己的状态；插件本体只剩编排与数据域（域 / 窗口 / 标度 / 命中）。
+    // 它们只看得到这一个面向下传的接口，拿不到插件本体，也就改不动别的东西。
+    this.#engine = new TransitionEngine<T>({
+      options: () => this.#transition,
+      cells: () => this.#cells,
+      coordFor: plot => this.#coordFor(plot),
+      detach: nodes => this.#detach(nodes),
+      forgetRank: node => {
+        this.#rank.delete(node);
+      },
+      onLayoutFrame: plotsMoved => {
+        // 格 rect 也在动：裁剪框跟着换（同一个 ClipPath 对象，改 path 即全层生效）
+        if (plotsMoved) this.#activeClip = this.#ensureClip();
+        // 轴、网格、图例按混合标度重算：那几帧里刻度与柱高必须对得上
+        this.#guideRenderer.render();
+      },
+    });
+    this.#guideRenderer = new GuideRenderer({
+      coord: () => this.#coord,
+      panels: () => this.#panels,
+      plotOf: panel => this.#plotOf(panel),
+      coordFor: plot => this.#coordFor(plot),
+      panelScales: panel => this.#guideScales(panel),
+      childScales: panel => this.#guideScalesFor(panel),
+      layer: name => this.#guideLayers[name] ?? null,
+      guides: () => this.#guides,
+      transition: () => this.#transition,
+      edge: () => this.#facet?.guides === 'edge',
+      columns: () => this.#facet?.columns ?? 1,
+    });
+    this.#interaction = new InteractionController<T>({
+      app: () => this.#app,
+      overlay: () => this.#overlayLayer,
+      tooltip: () => this.#tooltip,
+      brush: () => this.#brushOptions,
+      hitTest: (px, py, hitOptions) => this.hitTest(px, py, hitOptions),
+      panelAt: (px, py) => this.#panelAt(px, py),
+      plotAt: panel => this.#plotAt(panel),
+      queryOf: (panel, hitOptions) => this.#queryOf(panel, hitOptions),
+      panels: () => this.#panels,
+      kick: () => this.#kick(),
+    });
   }
 
   install(app: App) {
@@ -702,7 +264,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#app = app;
     // 刷选占用指针通道：同一 App 里装了 drag / selection 也要让路，优先级写在注册里
     if (this.#brushOptions) app.interaction.register('chart', {channels: ['pointer-exclusive'], priority: 25});
-    this.#bindPointer(app);
+    this.#interaction.bind(app);
     // 逐帧推进过渡：引擎在 tick 之后、绘制之前调它，改完 opacity 当帧就画出来
     this.#offFrame = app.onFrame(this.#step);
     this.render();
@@ -715,32 +277,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 而图表所有层的画布尺寸与位置相同，所以它就是 plot 用的那套 renderer 本地像素。
    * 指针离开画布时不会再收到 pointermove，提示会一直挂在上面，所以额外听一次 `pointerleave`。
    */
-  #bindPointer(app: App) {
-    if (!this.#tooltip && !this.#brushOptions) return;
-    const scene = app.scene;
-    const onMove = (event: SimulatedEvent) => this.#handleMove(event.offsetX, event.offsetY);
-    const onDown = (event: SimulatedEvent) => this.#handleDown(event);
-    const onUp = () => this.#handleUp();
-    scene.on('pointermove', onMove);
-    scene.on('pointerdown', onDown);
-    this.#eventCleanup.push(() => scene.off('pointermove', onMove));
-    this.#eventCleanup.push(() => scene.off('pointerdown', onDown));
-    // 松手绑在 window：顺着拖到画布外面再松手也要收尾，与 drag-plugin 同一口径
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pointerup', onUp);
-      this.#eventCleanup.push(() => window.removeEventListener('pointerup', onUp));
-    }
-    const host = app.container;
-    if (host) {
-      const onLeave = () => {
-        this.#pointer = null;
-        this.#setHover(null);
-      };
-      host.addEventListener('pointerleave', onLeave);
-      this.#eventCleanup.push(() => host.removeEventListener('pointerleave', onLeave));
-    }
-  }
-
   /** 注册一种 mark 类型 */
   register(def: AnyMarkDefinition<T>) {
     this.#registry.set(def.type, def);
@@ -930,12 +466,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 还在跑过渡的节点数：全淡完就回到 0，可用来判断「动画是否结束」 */
   get transitioning(): number {
-    return this.#fades.size;
+    return this.#engine.fading;
   }
 
   /** 重排过渡是否还在跑：与淡入淡出分开计，`follow` 期间为 true */
   get reflowing(): boolean {
-    return this.#graphLayout !== null || this.#cells.some(cell => cell.layout !== null);
+    return this.#engine.reflowing || this.#cells.some(cell => cell.layout !== null);
   }
 
   /** 当前存活的节点：key → 节点（含池里待命的），用于命中后的反查 */
@@ -1111,11 +647,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 某一面板这一帧的 plot：重排中返回插值结果 */
   #plotOf(panel: FacetPanel): PlotRect {
-    const layout = this.#graphLayout;
-    const from = layout?.fromPlots?.[panel.id];
-    const to = layout?.toPlots?.[panel.id];
-    if (!layout || !from || !to) return panel.plot;
-    return lerpPlot(from, to, this.#layoutProgress(layout));
+    return this.#engine.plotOf(panel.id, panel.plot);
   }
 
   /** 各面板的目标 plot；没开 facet 时是 `null`（不参与重排） */
@@ -1220,18 +752,23 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   render() {
     const layer = this.#marksLayer;
     const coord = this.#coord;
+    // 装配问题不等于「没有数据」：不提示的话画面上只有一张白纸，控制台一句都没有
+    if (!layer) this.#warn('install', '还没 install：render() 没有层可画。先 app.use(chartPlugin({...})) 再由引擎调 install。');
+    else if (!coord) this.#warn('coord', '没有 coord：整张图什么都不画。传 cartesian(plot) 或 polar({...})。');
     if (!layer || !coord) return this;
 
     this.#syncRows();
     // 面板与 cell 先对齐：多了面板就补 cell，少了就整批卸掉（各自带自己的 join 与节点表）
     this.#syncPanels();
+    // 通道配了字段却没有标度：这些值永远到不了 mark，画面上是白纸
+    this.#warnMissingScales();
     // 裁剪每帧只算一次：节点只拿这一个引用，不是一人一份路径
     this.#activeClip = this.#ensureClip();
     // 窗口与行顺序属于整张图，不属于子层：所有 mark 看同一段数据
     const visible = this.#visibleKeys(this.#resolve().scales);
 
     // 图级重排：标度指纹或面板 grid 任一变了都要插，两者共用一段时长与一个进度
-    this.#graphLayout = this.#layoutFor(this.#lastGraphScales, this.#resolve().scales, this.#lastPlots, this.#plotMap());
+    this.#engine.setGraphLayout(this.#engine.layoutFor(this.#engine.lastGraphScales, this.#resolve().scales, this.#lastPlots, this.#plotMap()));
 
     // 顺序即 z 序：按声明顺序画，晚进的节点也插回自己那一段（见 #insertPoint）
     for (const cell of this.#cells) {
@@ -1239,7 +776,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       if (!def) continue;
       const resolved = this.#resolveOf(cell);
       // 重排记录按 cell 算一次：marks 与读这一格的 guides 共用它，进度自然一致
-      cell.layout = this.#layoutFor(cell.lastScales, resolved.scales, null, null);
+      cell.layout = this.#engine.layoutFor(cell.lastScales, resolved.scales, null, null);
       const ctx: MarkContext = {coord: cell.coord as Coord, scales: resolved.scales, encoding: this.#encodingOf(cell.decl), baselines: resolved.baselines};
       const keys = this.#visibleOf(cell, visible);
       const order = this.#specs.indexOf(cell.decl);
@@ -1248,14 +785,14 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
 
     // 这一轮的标度与格 rect 到这里才算落账：下一轮拿它当重排的起点
-    this.#lastGraphScales = this.#resolve().scales;
+    this.#engine.commitGraphScales(this.#resolve().scales);
     this.#lastPlots = this.#plotMap();
 
     // guides 依赖标度与 plot：marks 算完再来一遍，刻度位置和柱子必然是同一套映射
-    this.#renderGuides();
+    this.#guideRenderer.render();
 
     // 数据或布局变了：提示按新标度重算一遍，不然它会停在旧值上（刷选进行中时不弹）
-    if (this.#pointer && this.#tooltip && !this.#brush) this.hoverAt(this.#pointer[0], this.#pointer[1]);
+    this.#interaction.refresh();
 
     // 有过渡就要有帧：挂载时靠 rAF 链推进；未挂载（测试 / 静态导出）交给调用方 advance
     this.#kick();
@@ -1264,29 +801,27 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   // ────────────────────────────────────────────
-  //  交互：逻辑命中 / tooltip / 刷选
+  //  交互：逻辑命中留在这里，提示与刷选框交给 InteractionController
   // ────────────────────────────────────────────
 
   /** 当前悬停命中的那一行；没有就是 `null` */
   get hover(): ChartHit<T> | null {
-    return this.#hover;
+    return this.#interaction.hover;
   }
 
   /** tooltip 的节点（盒子 / 行文本 / 十字准线）；没弹提示时是空数组 */
   get tooltipNodes(): readonly Node[] {
-    const tip = this.#tip;
-    if (!tip) return [];
-    return [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines];
+    return this.#interaction.tooltipNodes;
   }
 
   /** 刷选框的节点；没刷过就是 `null` */
   get brushNode(): Node | null {
-    return this.#brushRect;
+    return this.#interaction.brushNode;
   }
 
   /** 最近一次刷选的结果；没选过就是 `null` */
   get brushSelection(): BrushSelection | null {
-    return this.#brushSelection;
+    return this.#interaction.brushSelection;
   }
 
   /**
@@ -1346,78 +881,26 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   hoverAt(px: number, py: number): ChartHit<T> | null;
   hoverAt(px: null, py?: number): null;
   hoverAt(px: number | null, py = 0): ChartHit<T> | null {
-    if (!this.#tooltip || px === null) {
-      this.#pointer = null;
-      this.#setHover(null);
-      return null;
-    }
-    this.#pointer = [px, py];
-    const hit = this.hitTest(px, py, this.#tooltip.hit ?? {});
-    this.#setHover(hit);
-    return hit;
+    return px === null ? this.#interaction.hoverAt(null) : this.#interaction.hoverAt(px, py);
   }
 
   /** 开始在某个像素刷选；`false` 表示这个位置不在 plot 里（或没配 brush / 通道被占） */
   startBrush(px: number, py: number): boolean {
-    const options = this.#brushOptions;
-    const app = this.#app;
-    if (!options || !app || this.#brush) return false;
-    if (app.interaction.isLockedByOther('pointer-exclusive', 'chart')) return false;
-    const panel = this.#panelAt(px, py);
-    if (!panel) return false;
-    // 拿不到锁就不画：另一只手（拖拽 / 框选）已经在用这条通道了
-    if (!app.interaction.acquire('pointer-exclusive', 'chart')) return false;
-    this.#brush = {panel: panel.id === '' ? null : panel.id, from: [px, py], last: [px, py], moved: false};
-    // 拖的时候先收起提示：盒子会挡住框
-    this.#pointer = null;
-    this.#setHover(null);
-    return true;
+    return this.#interaction.startBrush(px, py);
   }
 
   brushTo(px: number, py: number) {
-    const brush = this.#brush;
-    const options = this.#brushOptions;
-    if (!brush || !options) return;
-    brush.last = [px, py];
-    const plot = this.#plotAt(brush.panel);
-    if (!plot) return;
-    const axes = options.axes ?? 'x';
-    const dx = Math.abs(brush.last[0] - brush.from[0]);
-    const dy = Math.abs(brush.last[1] - brush.from[1]);
-    const distance = axes === 'x' ? dx : axes === 'y' ? dy : Math.hypot(dx, dy);
-    brush.moved = brush.moved || distance > (options.threshold ?? 3);
-    this.#drawBrush(brush.moved ? brushBox(plot, brush.from, brush.last, axes) : null);
+    this.#interaction.brushTo(px, py);
   }
 
   /** 松手收尾：算选中了哪些行并回调。框留在画布上，直到 `clearBrush()` */
   endBrush(): BrushSelection | null {
-    const brush = this.#brush;
-    const app = this.#app;
-    if (!brush) return null;
-    this.#brush = null;
-    app?.interaction.release('pointer-exclusive', 'chart');
-    const options = this.#brushOptions;
-    const plot = this.#plotAt(brush.panel);
-    // 没拖开（当作点击）就不算刷选，上一次的选择保持不动
-    if (!brush.moved || !options || !plot) return null;
-
-    const axes = options.axes ?? 'x';
-    const panel = this.#panels.find(item => (item.id === '' ? null : item.id) === brush.panel);
-    if (!panel) return null;
-    const query = this.#queryOf(panel, {axis: axes === 'y' ? 'y' : 'x'});
-    if (!query) return null;
-
-    const selection = brushSelection(query, brushBox(plot, brush.from, brush.last, axes), axes, brush.panel);
-    this.#brushSelection = selection;
-    options.onSelect?.(selection);
-    this.#kick();
-    return selection;
+    return this.#interaction.endBrush();
   }
 
   /** 收起刷选框与选择结果 */
   clearBrush() {
-    this.#brushSelection = null;
-    this.#drawBrush(null);
+    this.#interaction.clearBrush();
   }
 
   /** 像素 → 面板：按格 rect 包含判定，不在任何格里就是不命中 */
@@ -1455,7 +938,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     const resolved = this.#resolveOf(cell);
     const layout = cell.layout;
-    const scales = layout ? lerpScales(layout.from, layout.to, this.#layoutProgress(layout)) : resolved.scales;
+    const scales = layout ? lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout)) : resolved.scales;
     const plot = this.#plotOf(panel);
     const cache = this.#hitRowsOf(cell);
     const visible = this.#visibleOf(cell, this.#visibleKeys(scales));
@@ -1504,134 +987,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return next;
   }
 
-  #setHover(hit: ChartHit<T> | null) {
-    this.#hover = hit;
-    if (!this.#tooltip) return;
-    if (!hit) this.#hideTip();
-    else this.#drawTip(hit);
-  }
-
-  #hideTip() {
-    const tip = this.#tip;
-    if (!tip) return;
-    if (!tip.box.display) return;
-    tip.box.display = false;
-    if (tip.crosshair) tip.crosshair.display = false;
-    for (const line of tip.lines) line.display = false;
-    this.#kick();
-  }
-
-  #drawTip(hit: ChartHit<T>) {
-    const options = this.#tooltip;
-    const layer = this.#overlayLayer;
-    if (!options || !layer) return;
-    const plot = this.#plotAt(hit.panel);
-    if (!plot) return;
-
-    const lines = (options.format ?? defaultTooltipLines)(hit);
-    const layout = tooltipLayout(options, plot, [hit.px, hit.py], lines);
-    const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
-
-    tip.box.display = true;
-    tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
-    (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
-
-    for (let i = 0; i < tip.lines.length; i += 1) {
-      const node = tip.lines[i];
-      const line = layout.lines[i];
-      if (!line) {
-        node.display = false;
-        continue;
-      }
-      node.display = true;
-      node.attrs.from({fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
-      (node.shape as TextShape).from(line.text, line.x, line.y);
-    }
-
-    const crosshair = tip.crosshair;
-    if (crosshair) {
-      crosshair.display = true;
-      crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1});
-      const shape = crosshair.shape as LineShape;
-      if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
-      else shape.from(plot.x, hit.snap[1], plot.x + plot.width, hit.snap[1]);
-    }
-
-    this.#kick();
-  }
-
-  #ensureTip(count: number, withCrosshair: boolean) {
-    const layer = this.#overlayLayer as Layer;
-    let tip = this.#tip;
-    if (!tip) {
-      const box = Node.create('rect', {});
-      box.setName('chart:tooltip');
-      box.setPointerEvents(false);
-      // 同层里的顺序靠 z：刷选框在下、准线在中、文本在上
-      box.z = 2;
-      layer.add(box);
-      tip = {box, crosshair: null, lines: []};
-      this.#tip = tip;
-    }
-    if (withCrosshair && !tip.crosshair) {
-      const crosshair = Node.create('line', {});
-      crosshair.setName('chart:crosshair');
-      crosshair.setPointerEvents(false);
-      crosshair.z = 1;
-      layer.add(crosshair);
-      tip.crosshair = crosshair;
-    }
-    while (tip.lines.length < count) {
-      const line = Node.create('text', {});
-      line.setName(`chart:tooltip:${tip.lines.length}`);
-      line.setPointerEvents(false);
-      line.z = 3;
-      layer.add(line);
-      tip.lines.push(line);
-    }
-    return tip;
-  }
-
-  #drawBrush(box: BrushBox | null) {
-    const layer = this.#overlayLayer;
-    if (!layer) return;
-    if (!box) {
-      if (this.#brushRect && this.#brushRect.parent === layer) layer.remove(this.#brushRect);
-      this.#kick();
-      return;
-    }
-    let node = this.#brushRect;
-    if (!node) {
-      node = Node.create('rect', {fill: this.#brushOptions?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: this.#brushOptions?.stroke ?? '#5b8ff9', strokeWidth: 1});
-      node.setName('chart:brush');
-      node.setPointerEvents(false);
-      node.z = 0;
-      this.#brushRect = node;
-    }
-    if (node.parent !== layer) layer.add(node);
-    (node.shape as RectShape).from(box.x, box.y, box.width, box.height);
-    this.#kick();
-  }
-
-  #handleMove(px: number, py: number) {
-    if (this.#brush) {
-      this.brushTo(px, py);
-      return;
-    }
-    if (this.#tooltip) this.hoverAt(px, py);
-  }
-
-  #handleDown(event: SimulatedEvent) {
-    const button = (event.nativeEvent as PointerEvent | undefined)?.button;
-    if (button !== undefined && button !== 0) return;
-    this.startBrush(event.offsetX, event.offsetY);
-  }
-
-  #handleUp() {
-    if (!this.#brush) return;
-    this.endBrush();
-  }
-
   /**
    * 换一套 guide。需要再调一次 `render()` 才会画出来。
    *
@@ -1645,9 +1000,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 当前挂着的 guide 节点：id → 节点，用于观察与命中反查 */
   get guideNodes(): ReadonlyMap<string, Node> {
-    const out = new Map<string, Node>();
-    for (const [id, entry] of this.#guideNodes) out.set(id, entry.node);
-    return out;
+    return this.#guideRenderer.nodes;
   }
 
   /**
@@ -1657,7 +1010,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 否则“轴突然不见了”只能靠肉眼查。
    */
   get guideChildMisses(): readonly string[] {
-    return [...this.#guideChildMisses];
+    return this.#guideRenderer.misses;
   }
 
   /**
@@ -1671,17 +1024,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #guideScalesFor(panel: FacetPanel) {
     return (child: string): Readonly<Record<string, Scale>> | undefined => {
       const found = this.#cell(child, panel.id);
-      if (!found) {
-        this.#guideChildMisses.add(child);
-        return undefined;
-      }
-      const key = `${panel.id}\u0000${child}`;
-      const hit = this.#guideScaleCache.get(key);
-      if (hit) return hit;
+      if (!found) return undefined;
       const layout = found.layout;
-      const scales = layout ? lerpScales(layout.from, layout.to, this.#layoutProgress(layout)) : this.#resolveOf(found).scales;
-      this.#guideScaleCache.set(key, scales);
-      return scales;
+      return layout ? lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout)) : this.#resolveOf(found).scales;
     };
   }
 
@@ -1696,221 +1041,28 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const cell = this.#cell(undefined, panel.id);
     if (cell) {
       const layout = cell.layout;
-      return layout ? lerpScales(layout.from, layout.to, this.#layoutProgress(layout)) : this.#resolveOf(cell).scales;
+      return layout ? lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout)) : this.#resolveOf(cell).scales;
     }
     // 一个 cell 都没有（空数据 / 没有子层）：退回图级，别让轴整条消失
-    const layout = this.#graphLayout;
-    if (layout && this.#facet?.scales !== 'free') return lerpScales(layout.from, layout.to, this.#layoutProgress(layout));
+    const layout = this.#engine.graphLayout;
+    if (layout && this.#facet?.scales !== 'free') return lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout));
     return this.#resolvePanel(panel.id === '' ? null : panel.id).scales;
   }
 
-  /** 按当前标度重算 guides；节点按 id 复用，消失的才销毁 */
-  #renderGuides() {
-    const coord = this.#coord;
-    if (!coord) return;
-
-    this.#guideChildMisses.clear();
-    this.#guideScaleCache.clear();
-    const wanted: GuideNodeSpec[] = [];
-    // 空数据时没有面板，但仍要把轴画出来：退回外层 plot，刻度由标度自己给
-    const panels = this.#panels.length === 0 ? [{id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null}] : this.#panels;
-    const edge = this.#facet?.guides === 'edge';
-    for (const panel of panels) {
-      const plot = this.#plotOf(panel);
-      const panelCoord = this.#coordFor(plot);
-      const scales = this.#guideScales(panel);
-      const scalesFor = this.#guideScalesFor(panel);
-      for (const spec of this.#guides) {
-        // 图例是整张图一份：每格都画一遍会叠在同一个位置，看起来像加粗了
-        if (spec.type === 'legend' && panel.index > 0) continue;
-        if (edge && !this.#guideOnEdge(spec, panel, panels.length)) continue;
-        for (const node of buildGuides([spec], {coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr()})) {
-          // 图例是整张图的一份，不挂面板前缀：否则某格消失时它会被当成新节点重建
-          const global = panel.id === '' || spec.type === 'legend';
-          wanted.push(global ? node : {...node, id: `${panel.id}/${node.id}`});
-        }
-      }
-      if (panel.title !== null) wanted.push(this.#guideTitle(panel, plot));
-    }
-    const seen = new Set<string>();
-
-    for (const spec of wanted) {
-      const layer = this.#guideLayers[spec.layer];
-      if (!layer) continue;
-      seen.add(spec.id);
-
-      const existing = this.#guideNodes.get(spec.id);
-      if (existing && existing.layer === layer && existing.kind === spec.geometry.kind) {
-        // 淡出还没画完、同一个 id 又要回来了：复用原节点，从当前不透明度接着淡入
-        const reviving = existing.leaving;
-        const opacity = reviving ? this.#opacityOf(existing.node) : 1;
-        existing.leaving = false;
-        if (reviving) {
-          // 取消退场：没配 enter 时节点直接回到全不透明，不会卡在半透明上
-          this.#cancelGuideFade(existing.node);
-          existing.node.setPointerEvents(true);
-        }
-        this.#applyGuide(existing.node, spec);
-        if (reviving && (this.#transition?.enter?.duration ?? 0) > 0) this.#startGuideFade(existing.node, 'enter', opacity);
-        continue;
-      }
-      if (existing) this.#dropGuide(spec.id);
-
-      const node = Node.create(spec.geometry.kind, spec.attrs);
-      node.setName(spec.id);
-      layer.add(node);
-      this.#guideNodes.set(spec.id, {node, layer, kind: spec.geometry.kind, leaving: false});
-      this.#applyGuide(node, spec);
-      this.#startGuideFade(node, 'enter');
-    }
-
-    // 不再需要的节点：配了 exit 就先淡出，淡完再摘；没配就是当场摘
-    const exitDuration = this.#transition?.exit?.duration ?? 0;
-    for (const [id, entry] of [...this.#guideNodes]) {
-      if (seen.has(id) || entry.leaving) continue;
-      if (exitDuration <= 0) {
-        this.#dropGuide(id);
-        continue;
-      }
-      entry.leaving = true;
-      this.#startGuideFade(entry.node, 'exit');
-    }
+  /**
+   * 记下这一帧的标度指纹，并判断「几何要不要重排」。
+   *
+   * 只置标志，不落账：指纹要等整轮画完才写成「上一次」，
+   * 否则本轮里几个节点先后取起点时会拿到自己。
+   */
+  #noteScales(child: MarkCell<T>, scales: Readonly<Record<string, Scale>>): string {
+    const signature = scaleSignature(scales);
+    child.layoutChanged = child.lastSignature !== '' && signature !== child.lastSignature;
+    return signature;
   }
 
   /**
-   * `guides: 'edge'` 时这条 guide 画在哪几格。
-   *
-   * 网格每格都要（否则读数没有参照），图例只一份；轴按位置分：x 轴落在最后一行，
-   * y 轴落在第一列，`side: 'right'` 的落在最后一列——右轴跟着右边缘走，不是跟着第一列。
-   */
-  #guideOnEdge(spec: GuideSpec, panel: FacetPanel, count: number): boolean {
-    if (spec.type !== 'axis') return true;
-    const columns = Math.max(1, Math.floor(this.#facet?.columns ?? 1));
-    const rows = Math.max(1, Math.ceil(count / columns));
-    if ((spec.axis ?? 'x') === 'x') return panel.index >= (rows - 1) * columns;
-    const col = panel.index % columns;
-    return (spec.side ?? 'left') === 'right' ? col === columns - 1 : col === 0;
-  }
-
-  /** 面板标题：贴在画图区正上方，水平居中；标题带高度是调用方给的，所以位置不用量 */
-  #guideTitle(panel: FacetPanel, plot: PlotRect): GuideNodeSpec {
-    return {
-      id: panel.id === '' ? 'facet:title' : `${panel.id}/facet:title`,
-      layer: 'labels',
-      attrs: {fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto'},
-      geometry: {kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6},
-    };
-  }
-
-  /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
-  #applyGuide(node: Node, spec: GuideNodeSpec) {
-    node.attrs.from(spec.attrs);
-    const g = spec.geometry;
-
-    if (g.kind === 'rect') {
-      (node.shape as RectShape).from(g.x, g.y, g.width, g.height);
-    } else if (g.kind === 'line') {
-      (node.shape as LineShape).from(g.x1, g.y1, g.x2, g.y2);
-    } else if (g.kind === 'path') {
-      (node.shape as PathShape).from(g.path);
-    } else {
-      const rotate = g.rotate ?? 0;
-      // 要旋转就把文字放到局部原点、用节点矩阵平移+旋转；否则直接用形状坐标
-      if (rotate === 0) {
-        (node.shape as TextShape).from(g.text, g.x, g.y);
-        node.translate(0, 0);
-        node.rotate(0);
-      } else {
-        (node.shape as TextShape).from(g.text, 0, 0);
-        node.translate(g.x, g.y);
-        node.rotate((rotate * Math.PI) / 180);
-      }
-    }
-    // `attrs.from` 是整份替换，淡入淡出中的 guide 要把当前不透明度补回去
-    const fade = this.#guideFades.get(node);
-    if (fade) node.attrs.set('opacity', fade.value);
-  }
-
-  #dropGuide(id: string) {
-    const entry = this.#guideNodes.get(id);
-    if (!entry) return;
-    this.#guideFades.delete(entry.node);
-    if (entry.node.parent === entry.layer) entry.layer.remove(entry.node);
-    entry.node.dispose();
-    this.#guideNodes.delete(id);
-  }
-
-  /**
-   * 起一条 guide 节点的进入 / 退出过渡。
-   *
-   * 辅助元素不是数据，但它出现的时机和柱子进场就是同一件事：新区间多出来的刻度线、
-   * 图例里多出来的条目，要跟对应的柱子一起淡进来，而不是硬闪一下。
-   * 只动 opacity，时长与缓动直接复用 `transition.enter` / `transition.exit`。
-   */
-  #startGuideFade(node: Node, phase: 'enter' | 'exit', fromOverride?: number) {
-    const step = phase === 'enter' ? this.#transition?.enter : this.#transition?.exit;
-    const duration = step?.duration ?? 0;
-    const prev = this.#guideFades.get(node);
-    const restore = prev?.restore ?? this.#snapshotOpacity(node);
-    if (prev) this.#guideFades.delete(node);
-
-    if (duration <= 0) {
-      this.#restoreOpacity(node, restore);
-      return;
-    }
-
-    const from = fromOverride ?? (phase === 'enter' ? (step?.from ?? 0) : this.#opacityOf(node));
-    const to = phase === 'enter' ? 1 : (step?.to ?? 0);
-    this.#guideFades.set(node, {
-      node,
-      restore,
-      start: -1,
-      duration,
-      from,
-      to,
-      value: from,
-      ease: easeMap[step?.easing ?? 'linear'] ?? easeMap.linear,
-      dispose: phase === 'exit',
-    });
-    this.#writeOpacity(node, from);
-    // 淡出中的辅助元素不该再被点中
-    if (phase === 'exit') node.setPointerEvents(false);
-  }
-
-  /** 取消节点上挂着的 guide 过渡（不销毁节点） */
-  #cancelGuideFade(node: Node) {
-    const fade = this.#guideFades.get(node);
-    if (!fade) return;
-    this.#guideFades.delete(node);
-    if (fade.dispose) this.#restoreOpacity(node, fade.restore);
-  }
-
-  /** 逐帧推进 guide 的进入 / 退出；返回是否还有在跑的 */
-  #stepGuideFades(time: number): boolean {
-    if (this.#guideFades.size === 0) return false;
-
-    const done: GuideFade[] = [];
-    for (const fade of this.#guideFades.values()) {
-      if (fade.start < 0) fade.start = time;
-      const raw = fade.duration > 0 ? (time - fade.start) / fade.duration : 1;
-      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-      fade.value = fade.from + (fade.to - fade.from) * fade.ease(t);
-      this.#writeOpacity(fade.node, fade.value);
-      if (t >= 1) done.push(fade);
-    }
-
-    for (const fade of done) {
-      if (this.#guideFades.get(fade.node) !== fade) continue;
-      this.#guideFades.delete(fade.node);
-      this.#restoreOpacity(fade.node, fade.restore);
-      if (!fade.dispose) continue;
-      // 淡完才摘：这几帧里它仍然挂在层上，只是透明
-      for (const [id, entry] of [...this.#guideNodes]) if (entry.node === fade.node) this.#dropGuide(id);
-    }
-
-    return this.#guideFades.size > 0;
-  }
-
+   * 这个子层的节点该插进层上的哪个位置。
   /**
    * 这个子层的节点该插进层上的哪个位置。
    *
@@ -1944,18 +1096,18 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 格 rect 变了同样要插：面板数 / 列数一变，格子重排而标度可能一模一样
     const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
     // 淡出还没画完就同 key 回来：先把节点抢回来，身份不变
-    this.#resurrect(child, visible);
+    this.#engine.resurrect(child, visible);
     const join = child.rows.join.compare(visible, key => this.#rows.has(key));
 
-    this.#exit(child, 'rows', join.remove, 'remove', def);
-    this.#exit(child, 'rows', join.park, 'park', def);
+    this.#engine.exit(child, 'rows', join.remove, 'remove', def);
+    this.#engine.exit(child, 'rows', join.park, 'park', def);
     // 这一帧还在的 key 才有「上一次的值」；出场的一律丢掉，回来时从目标值开始
     const live = new Set(join.keys);
-    this.#dropUpdatesOf(child, key => !live.has(key));
+    this.#engine.dropUpdatesOf(child, key => !live.has(key));
 
     // 游标一次性算好：池里回来的节点也按这个位置往后排，不会被追加到上层子层之上
     let at = this.#insertPoint(layer, order);
-    const stagger = this.#stagger();
+    const stagger = this.#transition?.stagger ?? 0;
     let entered = 0;
 
     for (const key of join.keys) {
@@ -1970,7 +1122,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.rows.nodes.set(key, node);
         this.#rank.set(node, order);
-        this.#startFade(child, key, node, 'rows', 'enter', entered * stagger);
+        this.#engine.startFade(child, key, node, 'rows', 'enter', entered * stagger);
         entered += 1;
         created = true;
       }
@@ -1978,7 +1130,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       if (!node.parent) layer.add(node, at++);
       const target = this.#valuesOf(datum, index, merged);
       // 新节点没有「上一次的值」：直接画目标值，出现这件事交给 enter 淡入
-      const next = this.#startUpdate(child, key, node, target, ctx, def, datum, index, created, plotMoved);
+      const next = this.#engine.startUpdate(child, key, node, target, ctx, def, datum, index, created, plotMoved);
       def.update(node, {key, datum, index, values: next.values}, next.ctx);
       this.#attachClip(node, child.decl.spec.clip);
     }
@@ -1999,17 +1151,17 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
 
     const groups = this.#groupRows(child, visible);
-    this.#resurrect(child, [...groups.keys()]);
+    this.#engine.resurrect(child, [...groups.keys()]);
     const join = child.series.join.compare([...groups.keys()], key => groups.has(key));
 
-    this.#exit(child, 'series', join.remove, 'remove', def);
-    this.#exit(child, 'series', join.park, 'park', def);
+    this.#engine.exit(child, 'series', join.remove, 'remove', def);
+    this.#engine.exit(child, 'series', join.park, 'park', def);
     // 这一帧还在的系列才有「上一次的值」：整条走了的丢掉，回来时从目标值开始
     const live = new Set(join.keys);
-    this.#dropSeriesUpdatesOf(child, key => !live.has(key));
+    this.#engine.dropSeriesUpdatesOf(child, key => !live.has(key));
 
     let at = this.#insertPoint(layer, order);
-    const stagger = this.#stagger();
+    const stagger = this.#transition?.stagger ?? 0;
     let entered = 0;
 
     for (const key of join.keys) {
@@ -2021,12 +1173,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         if (def.traits?.pickable === false) node.setPointerEvents(false);
         child.series.nodes.set(key, node);
         this.#rank.set(node, order);
-        this.#startFade(child, key, node, 'series', 'enter', entered * stagger);
+        this.#engine.startFade(child, key, node, 'series', 'enter', entered * stagger);
         entered += 1;
         created = true;
       }
       if (!node.parent) layer.add(node, at++);
-      const next = this.#startSeriesUpdate(child, key, node, groups.get(key) as MarkRow<T>[], ctx, def, created, plotMoved);
+      const next = this.#engine.startSeriesUpdate(child, key, node, groups.get(key) as MarkRow<T>[], ctx, def, created, plotMoved);
       def.update(node, next.rows, next.ctx);
       this.#attachClip(node, child.decl.spec.clip);
     }
@@ -2091,545 +1243,21 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 「来路不明」直接停下，于是新节点被追加到层末尾、压到上层子层（线）上面——
    * 那正是「子层顺序」修复之前的样子。
    */
-  #exit(child: MarkCell<T>, side: 'rows' | 'series', keys: readonly Key[], mode: 'park' | 'remove', def: AnyMarkDefinition<T> | null) {
-    if (keys.length === 0) return;
-    const table = side === 'rows' ? child.rows.nodes : child.series.nodes;
-    const leaving: {key: Key; node: Node}[] = [];
-    for (const key of keys) {
-      const node = table.get(key);
-      if (!node) continue;
-      leaving.push({key, node});
-      // 系列整条走：逐点值与还在跑的过渡一起丢掉，回来时从目标值开始
-      if (side === 'series') {
-        child.seriesValues.delete(key);
-        this.#seriesTweens.delete(node);
-      }
-      // remove 侧先离开节点表：这批数据已经没了。join 的 `has` 看的是数据，不受影响
-      if (mode === 'remove') table.delete(key);
-    }
-    if (leaving.length === 0) return;
-
-    // 重排那一帧可以不要淡出：留在旧位置的幽灵柱会横跨两根新柱
-    const instant = child.layoutChanged && this.#transition?.exitOnReflow === 'remove';
-    if (instant || (this.#transition?.exit?.duration ?? 0) <= 0) {
-      const nodes: Node[] = [];
-      for (const {node} of leaving) {
-        if (mode === 'remove') {
-          def?.destroy?.(node);
-          this.#rank.delete(node);
-        }
-        // 淡入还没画完就要走：先把 opacity 还原，别把半透明留在池里
-        this.#cancelFade(node);
-        nodes.push(node);
-      }
-      this.#detach(nodes);
-      return;
-    }
-
-    const stagger = this.#stagger();
-    leaving.forEach(({key, node}, i) => {
-      this.#startFade(child, key, node, side, 'exit', i * stagger, mode, def);
-      child.exiting.set(key, {node, side, mode});
-    });
-  }
-
-  /**
-   * 淡出还没画完，同 key 又回来了：把节点从「淡出中」抢回来，从当前不透明度淡回 1。
-   *
-   * 节点身份不变是关键——换一个节点，命中、临时引用和池里的旧节点都会错位。
-   */
-  #resurrect(child: MarkCell<T>, keys: readonly Key[]) {
-    if (child.exiting.size === 0) return;
-    for (const key of keys) {
-      const entry = child.exiting.get(key);
-      if (!entry) continue;
-      child.exiting.delete(key);
-      const fade = this.#fades.get(entry.node);
-      // 淡完了、节点也已摘下来的话没什么可抢的：走正常 enter（池里有就复用）
-      if (!fade || fade.phase !== 'exit') continue;
-      if (entry.mode === 'remove') {
-        (entry.side === 'rows' ? child.rows.nodes : child.series.nodes).set(key, entry.node);
-      }
-      // 从当前不透明度接着淡，而不是回到 `enter.from`：否则同一帧会先闪成全透明
-      this.#startFade(child, key, entry.node, entry.side, 'enter', 0, null, null, this.#opacityOf(entry.node));
-    }
-  }
-
-  /**
-   * 起一条过渡。
-   *
-   * `from` 只在「复活」时显式给：那时要从当前不透明度接着淡。
-   */
-  #startFade(child: MarkCell<T>, key: Key, node: Node, side: 'rows' | 'series', phase: 'enter' | 'exit', delay: number, end: 'park' | 'remove' | null = null, def: AnyMarkDefinition<T> | null = null, from?: number) {
-    const step = phase === 'enter' ? this.#transition?.enter : this.#transition?.exit;
-    const duration = step?.duration ?? 0;
-    const prev = this.#fades.get(node);
-    const restore = prev?.restore ?? this.#snapshotOpacity(node);
-    if (prev) this.#fades.delete(node);
-
-    if (duration <= 0) {
-      this.#restoreOpacity(node, restore);
-      return;
-    }
-
-    const start = phase === 'enter' ? (from ?? step?.from ?? 0) : this.#opacityOf(node);
-    this.#fades.set(node, {
-      node,
-      child,
-      key,
-      side,
-      phase,
-      start: -1,
-      delay: Math.max(0, delay),
-      duration,
-      ease: easeMap[step?.easing ?? 'linear'] ?? easeMap.linear,
-      from: start,
-      to: phase === 'enter' ? 1 : (step?.to ?? 0),
-      end: phase === 'exit' ? end : null,
-      def,
-      restore,
-    });
-    // 建节点那一帧就得是 `from`，否则会先以全不透明闪一下
-    if (phase === 'enter') this.#writeOpacity(node, start);
-  }
-
-  /** 取消一个节点上还挂着的过渡（不销毁节点） */
-  #cancelFade(node: Node) {
-    const fade = this.#fades.get(node);
-    if (!fade) return;
-    this.#fades.delete(node);
-    if (fade.child.exiting.get(fade.key)?.node === node) fade.child.exiting.delete(fade.key);
-    this.#restoreOpacity(node, fade.restore);
-  }
-
-  /** 一个子层某一侧正在淡出的记录：清理节点时必须一起清，否则它们会永远留在层上 */
-  #dropFadesOf(child: MarkCell<T>, side: 'rows' | 'series') {
-    for (const fade of [...this.#fades.values()]) {
-      if (fade.child !== child || fade.side !== side) continue;
-      this.#fades.delete(fade.node);
-      child.exiting.delete(fade.key);
-      this.#restoreOpacity(fade.node, fade.restore);
-      // 还在节点表里的交给 clear 去销毁；remove 侧早已离表，这里不管就没人管了
-      if (fade.end === 'remove') {
-        fade.def?.destroy?.(fade.node);
-        this.#rank.delete(fade.node);
-        this.#detach([fade.node]);
-      }
-    }
-  }
-
   /**
    * 逐帧推进过渡。
    *
    * 由 `App.onFrame` 调，帧时间戳由引擎给：测试用 `app.advance(t)` 就能把动画推到
    * 任意确定的位置，不需要 mock rAF、也不依赖真实耗时。
    * 返回 `true` 表示还有过渡在跑，rAF 链继续——即使这一帧一个属性都没变。
+   *
+   * 两条时间线各自独立（marks 与 guides），所以 `||` 不能短路：前一条在跑也照样要
+   * 推进后一条，否则 guide 的首帧会晚一帧起算。
    */
   #step = (time: number): boolean => {
-    this.#now = time;
-    const fading = this.#stepFades(time);
-    const updating = this.#stepUpdates(time);
-    const series = this.#stepSeriesUpdates(time);
-    const reflowing = this.#stepLayout(time);
-    const guideFading = this.#stepGuideFades(time);
-    return fading || updating || series || reflowing || guideFading;
+    const marks = this.#engine.step(time);
+    const guides = this.#guideRenderer.step(time);
+    return marks || guides;
   };
-
-  /**
-   * 推进重排：marks 已经在 `#stepUpdates` 里按混合标度重画过了，这里补上 guides。
-   *
-   * 每帧重算一次 guide 不是图省事：轴、网格、图例都是「标度 + plot」的纯函数，
-   * 不跟着重算的话，柱子在滑、刻度已经落在新位置，中途那几帧的刻度与柱高就对不上。
-   * 节点按 id 复用，所以重算的代价只是刻度那几个节点的一次属性写入。
-   */
-  #stepLayout(time: number): boolean {
-    const graph = this.#graphLayout;
-    let any = graph !== null;
-    let active = false;
-    if (graph) {
-      if (graph.start < 0) graph.start = time;
-      if (this.#layoutProgress(graph) < 1) active = true;
-    }
-    for (const cell of this.#cells) {
-      const layout = cell.layout;
-      if (!layout) continue;
-      any = true;
-      if (layout.start < 0) layout.start = time;
-      if (this.#layoutProgress(layout) < 1) active = true;
-    }
-    if (!any) return false;
-
-    // 格 rect 也在动：裁剪框要跟着换（同一个 ClipPath 对象，改 path 即全层生效）
-    if (graph?.fromPlots) this.#activeClip = this.#ensureClip();
-    // 收尾那一帧也算一次：t = 1 的混合标度就是新标度，与「新数据直接渲染」逐值相等
-    this.#renderGuides();
-    if (!active) {
-      this.#graphLayout = null;
-      for (const cell of this.#cells) cell.layout = null;
-    }
-    return active;
-  }
-
-  /**
-   * 重排进度（已经过缓动）。
-   *
-   * 还没跑过帧（`start < 0`）时一律返回 0：起步帧必须是上一帧的画面，
-   * 否则第一帧先跳到新布局再插回旧位置，看起来像闪了一下。
-   */
-  #layoutProgress(layout: LayoutTransition): number {
-    if (layout.start < 0 || this.#now < 0) return 0;
-    const raw = layout.duration > 0 ? (this.#now - layout.start) / layout.duration : 1;
-    const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-    return layout.ease(t);
-  }
-
-  /** 推进淡入淡出；返回是否还有在跑的 */
-  #stepFades(time: number): boolean {
-    if (this.#fades.size === 0) return false;
-
-    const done: Fade<T>[] = [];
-    for (const fade of this.#fades.values()) {
-      if (fade.start < 0) fade.start = time;
-      const raw = fade.duration > 0 ? (time - fade.start - fade.delay) / fade.duration : 1;
-      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-      this.#writeOpacity(fade.node, fade.from + (fade.to - fade.from) * fade.ease(t));
-      if (t >= 1) done.push(fade);
-    }
-
-    if (done.length > 0) {
-      const nodes: Node[] = [];
-      for (const fade of done) {
-        // 同一帧里被复活 / 重启过的旧记录不能再收一次
-        if (this.#fades.get(fade.node) !== fade) continue;
-        this.#fades.delete(fade.node);
-        if (fade.child.exiting.get(fade.key)?.node === fade.node) fade.child.exiting.delete(fade.key);
-        this.#restoreOpacity(fade.node, fade.restore);
-        if (fade.phase !== 'exit') continue;
-        if (fade.end === 'remove') {
-          fade.def?.destroy?.(fade.node);
-          this.#rank.delete(fade.node);
-        }
-        nodes.push(fade.node);
-      }
-      // 一帧里淡完的节点一次性摘：逐个 `layer.remove` 是 O(n²)
-      this.#detach(nodes);
-    }
-
-    return this.#fades.size > 0;
-  }
-
-  /**
-   * 推进数据过渡。
-   *
-   * 每帧把通道值插到当前进度，再走一遍 mark 的 `update`——几何是重算的，
-   * 所以「值变到一半」画出来的是真实的中间值，不是两段几何的加权平均。
-   */
-  #stepUpdates(time: number): boolean {
-    if (this.#updateTweens.size === 0) return false;
-
-    for (const [node, tween] of [...this.#updateTweens]) {
-      // 这一帧里被重新渲染顶掉过的记录不再推进
-      if (this.#updateTweens.get(node) !== tween) continue;
-      if (tween.start < 0) tween.start = time;
-      const raw = tween.duration > 0 ? (time - tween.start) / tween.duration : 1;
-      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-      const eased = tween.ease(t);
-      const values = {...tween.to};
-      for (const name of tween.fields) {
-        const a = tween.from[name] as number;
-        const b = tween.to[name] as number;
-        values[name] = a + (b - a) * eased;
-      }
-      // 重排插值每帧换一份混合标度与混合 plot：几何仍由 mark 重算，柱宽 / 基线 / 缺值判定一起走
-      const ctx = tween.layout ? this.#lerpContext(tween.ctx, tween.layout, eased) : tween.ctx;
-      tween.def.update(node, {key: tween.key, datum: tween.datum, index: tween.index, values}, ctx);
-      // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
-      tween.child.values.set(tween.key, values);
-      if (t >= 1) this.#updateTweens.delete(node);
-    }
-
-    return this.#updateTweens.size > 0;
-  }
-
-  /**
-   * 这一轮要不要把映射插起来。
-   *
-   * 判据是标度指纹（域 / 区间 / 带宽），不是数据长度：值顶开域同样算重排，
-   * 而只改颜色、只换标签不该触发任何东西。
-   * `reflow` 缺省就是 `'follow'`——长度一变柱子跟着滑动是默认行为，想瞬移才写 `'freeze'`。
-   */
-  #layoutFor(prev: Record<string, Scale> | null, next: Record<string, Scale>, prevPlots: Readonly<Record<string, PlotRect>> | null, nextPlots: Readonly<Record<string, PlotRect>> | null): LayoutTransition | null {
-    const step = this.#transition?.update;
-    const duration = step?.duration ?? 0;
-    if (duration <= 0 || !prev) return null;
-    if ((this.#transition?.reflow ?? 'follow') !== 'follow') return null;
-    const plotsMoved = nextPlots !== null && plotsSignature(prevPlots) !== plotsSignature(nextPlots);
-    // 标度与格 rect 都没变就不插：只改颜色、只换标签不该让任何东西动起来
-    if (scaleSignature(prev) === scaleSignature(next) && !plotsMoved) return null;
-    return {
-      from: prev,
-      to: next,
-      fromPlots: plotsMoved ? prevPlots : null,
-      toPlots: plotsMoved ? nextPlots : null,
-      start: -1,
-      duration,
-      ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
-    };
-  }
-
-  /**
-   * 记下这一帧的标度指纹，并判断「几何要不要重排」。
-   *
-   * 只置标志，不落账：指纹要等整轮画完才写成「上一次」，
-   * 否则本轮里几个节点先后取起点时会拿到自己。
-   */
-  #noteScales(child: MarkCell<T>, scales: Readonly<Record<string, Scale>>): string {
-    const signature = scaleSignature(scales);
-    child.layoutChanged = child.lastSignature !== '' && signature !== child.lastSignature;
-    return signature;
-  }
-
-  /**
-   * 这一帧要不要把映射插起来。
-   *
-   * 两段可以只动一个：域 / 带宽变了是标度动（cell 上那份记录），面板数变了是格 rect 动
-   * （图级那份记录）。两段共用时长与进度，所以柱子变宽与格子变形是同一个动作。
-   */
-  #layoutOf(cell: MarkCell<T>, plotMoved: boolean): UpdateTween<T>['layout'] {
-    const scales = cell.layout;
-    const graph = this.#graphLayout;
-    const fromPlot = plotMoved && graph?.fromPlots ? (graph.fromPlots[cell.panel ?? ''] ?? null) : null;
-    const toPlot = plotMoved && graph?.toPlots ? (graph.toPlots[cell.panel ?? ''] ?? null) : null;
-    if (!scales && !fromPlot) return null;
-    return {from: scales?.from ?? cell.lastScales ?? {}, to: scales?.to ?? cell.lastScales ?? {}, fromPlot, toPlot};
-  }
-
-  /** 按进度合成这一帧的上下文：标度与坐标系都插到 `eased` 那个位置 */
-  #lerpContext(ctx: MarkContext, layout: NonNullable<UpdateTween<T>['layout']>, eased: number): MarkContext {
-    const scales = lerpScales(layout.from, layout.to, eased);
-    const coord = layout.fromPlot && layout.toPlot ? this.#coordFor(lerpPlot(layout.fromPlot, layout.toPlot, eased)) : ctx.coord;
-    return {...ctx, coord, scales};
-  }
-
-  /**
-   * 数据变化：同一个 key 的通道值从「上次画的」走到「这次的」。
-   *
-   * 插的是值与映射，都不是几何，所以不需要任何 mark 声明「哪些属性可插值」。
-   * 返回这一帧该画的值**和上下文**——起步帧等于上一帧的画面，否则会先闪一下新高度 / 新位置。
-   */
-  #startUpdate(
-    child: MarkCell<T>,
-    key: Key,
-    node: Node,
-    target: Record<string, unknown>,
-    ctx: MarkContext,
-    def: MarkDefinition<T>,
-    datum: T,
-    index: number,
-    fresh: boolean,
-    plotMoved: boolean,
-  ): {values: Record<string, unknown>; ctx: MarkContext} {
-    // 新节点没有「上一次」：记住这次的值，下一次变化才有起点可插
-    if (fresh) {
-      child.values.set(key, target);
-      return {values: target, ctx};
-    }
-    const prev = child.values.get(key);
-    child.values.set(key, target);
-    // 上一轮还没走完：从「现在画出来的」重新出发（`prev` 每帧都被写回，就是当前值）
-    this.#updateTweens.delete(node);
-
-    const step = this.#transition?.update;
-    const duration = step?.duration ?? 0;
-    if (duration <= 0) return {values: target, ctx};
-    // 标度或格 rect 变了但值没变，几何照样会跳：`follow` 用同一段时长把映射插过去。
-    // 标度那段在 `render()` 里按 cell 算过一次（guide 读的是同一份），格 rect 那段在图级，共用一个进度
-    const layout = this.#layoutOf(child, plotMoved);
-
-    const fields: string[] = [];
-    for (const name of Object.keys(target)) {
-      const a = prev?.[name];
-      const b = target[name];
-      // 只插值两边都是有限数值、且确实变了的通道：月份这类字符串没有中间态
-      if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) fields.push(name);
-    }
-    if (fields.length === 0 && !layout) return {values: target, ctx};
-
-    const from = {...target};
-    for (const name of fields) from[name] = prev?.[name];
-    this.#updateTweens.set(node, {
-      child,
-      key,
-      node,
-      def,
-      ctx,
-      datum,
-      index,
-      from,
-      to: target,
-      fields,
-      layout,
-      start: -1,
-      duration,
-      // 缺省 inOutCubic：起步和收尾都慢，中间快，视觉上不会「一顿一冲」
-      ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
-    });
-    // 起步帧也走混合标度 / 混合 plot（t = 0 就是旧的那份）：否则第一帧先跳到新布局，再插回旧位置
-    return {values: from, ctx: layout ? this.#lerpContext(ctx, layout, 0) : ctx};
-  }
-
-  /** 丢掉某些 key 上还挂着的值与过渡：出场后回来从目标值开始，不从上次的值补间 */
-  #dropUpdatesOf(child: MarkCell<T>, stale: (key: Key) => boolean) {
-    for (const [node, tween] of [...this.#updateTweens]) {
-      if (tween.child !== child || !stale(tween.key)) continue;
-      this.#updateTweens.delete(node);
-    }
-    for (const key of [...child.values.keys()]) if (stale(key)) child.values.delete(key);
-  }
-
-  /**
-   * 丢掉某些系列的逐点值与过渡：整条线走了、或换了一整套行，旧值没有意义。
-   *
-   * 只按系列 key 判断（外层）。行级别的增删不需要在这里处理：新来的行本来就没有
-   * 「上一次值」，走了的行不在这一帧的行集合里。
-   */
-  #dropSeriesUpdatesOf(child: MarkCell<T>, stale: (key: Key) => boolean = () => true) {
-    for (const [node, tween] of [...this.#seriesTweens]) {
-      if (tween.child !== child || !stale(tween.key)) continue;
-      this.#seriesTweens.delete(node);
-    }
-    for (const key of [...child.seriesValues.keys()]) if (stale(key)) child.seriesValues.delete(key);
-  }
-
-  /**
-   * 系列 mark 的一轮数据过渡：按**行 key** 逐点取起点，落一份记录。
-   *
-   * 三条口径：
-   * - 同一个行 key 两边都有，就按通道插值——插的是值，mark 每帧照旧重算路径；
-   * - 新出现的行没有上一次值，**直接画目标值**，不借邻居的值（那会是一个这行从来没有过的数）；
-   * - 走了的行不在这一帧的行集合里，路径当场变短——和整条线走了是同一个道理。
-   *
-   * 行集合本身**不插**：这一帧画的就是新集合，长度不保留中间态（那是数据的形状，不是映射）。
-   */
-  #startSeriesUpdate(child: MarkCell<T>, key: Key, node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext, def: SeriesMarkDefinition<T>, fresh: boolean, plotMoved: boolean): {rows: readonly MarkRow<T>[]; ctx: MarkContext} {
-    const to = new Map<Key, Record<string, unknown>>();
-    for (const row of rows) to.set(row.key, row.values);
-    const prev = child.seriesValues.get(key);
-    // 每帧往这份里写「现在画到哪」，`to` 保持不动：它是目标，不能被插值改写
-    const current = new Map(to);
-    child.seriesValues.set(key, current);
-    // 上一轮还没走完：从「现在画出来的」重新出发
-    this.#seriesTweens.delete(node);
-
-    const step = this.#transition?.update;
-    const duration = step?.duration ?? 0;
-    // 新节点没有「上一次」：记住这次的值，出现这件事交给 enter 淡入
-    if (fresh || duration <= 0) return {rows, ctx};
-
-    const layout = this.#layoutOf(child, plotMoved);
-    const from = new Map<Key, Record<string, unknown>>();
-    const fields = new Set<string>();
-    for (const [rowKey, target] of to) {
-      const before = prev?.get(rowKey);
-      if (!before) continue;
-      const pick: Record<string, unknown> = {};
-      let touched = false;
-      for (const name of Object.keys(target)) {
-        const a = before[name];
-        const b = target[name];
-        // 只插两边都是有限数值、且确实变了的通道：类别没有中间态
-        if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) {
-          pick[name] = a;
-          fields.add(name);
-          touched = true;
-        }
-      }
-      if (touched) from.set(rowKey, pick);
-    }
-    if (from.size === 0 && !layout) return {rows, ctx};
-
-    const frame = rows.map(row => ({key: row.key, datum: row.datum, index: row.index}));
-    this.#seriesTweens.set(node, {
-      child,
-      key,
-      node,
-      def,
-      ctx,
-      rows: frame,
-      from,
-      to,
-      fields: [...fields],
-      layout,
-      start: -1,
-      duration,
-      ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
-    });
-    // 起步帧是上一帧的画面：有 from 的行用旧值，标度也退到旧的那份
-    return {
-      rows: this.#blendSeriesRows(frame, from, to, [...fields], 0),
-      ctx: layout ? this.#lerpContext(ctx, layout, 0) : ctx,
-    };
-  }
-
-  /**
-   * 按进度把每一行的值算出来。
-   *
-   * 没在 `from` 里的行（新来的）直接用目标值：它没有过去，插不了。
-   */
-  #blendSeriesRows(
-    rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[],
-    from: ReadonlyMap<Key, Record<string, unknown>>,
-    to: ReadonlyMap<Key, Record<string, unknown>>,
-    fields: readonly string[],
-    eased: number,
-  ): MarkRow<T>[] {
-    const out: MarkRow<T>[] = [];
-    for (const row of rows) {
-      const target = to.get(row.key) as Record<string, unknown>;
-      const before = from.get(row.key);
-      if (!before) {
-        out.push({key: row.key, datum: row.datum, index: row.index, values: target});
-        continue;
-      }
-      const values: Record<string, unknown> = {...target};
-      for (const name of fields) {
-        const a = before[name];
-        if (typeof a !== 'number') continue;
-        const b = target[name] as number;
-        values[name] = a + (b - a) * eased;
-      }
-      out.push({key: row.key, datum: row.datum, index: row.index, values});
-    }
-    return out;
-  }
-
-  /**
-   * 推进系列 mark 的数据过渡。
-   *
-   * 每帧把每个点的值插到当前进度，再把整组行交给 mark——折线 / 面积自己按标度重算路径，
-   * 所以中间帧画的是「真实中间值连成的线」，不是两条路径的加权平均。
-   */
-  #stepSeriesUpdates(time: number): boolean {
-    if (this.#seriesTweens.size === 0) return false;
-
-    for (const [node, tween] of [...this.#seriesTweens]) {
-      // 这一帧里被重新渲染顶掉过的记录不再推进
-      if (this.#seriesTweens.get(node) !== tween) continue;
-      if (tween.start < 0) tween.start = time;
-      const raw = tween.duration > 0 ? (time - tween.start) / tween.duration : 1;
-      const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-      const eased = tween.ease(t);
-      const ctx = tween.layout ? this.#lerpContext(tween.ctx, tween.layout, eased) : tween.ctx;
-      const rows = this.#blendSeriesRows(tween.rows, tween.from, tween.to, tween.fields, eased);
-      tween.def.update(node, rows, ctx);
-      // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
-      const live = tween.child.seriesValues.get(tween.key);
-      if (live) for (const row of rows) live.set(row.key, row.values);
-      if (t >= 1) this.#seriesTweens.delete(node);
-    }
-
-    return this.#seriesTweens.size > 0;
-  }
 
   /**
    * 请引擎画一帧。未挂载的 App 没有帧循环，交给调用方 `advance`。
@@ -2641,32 +1269,32 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (this.#app?.mounted) this.#app.requestRender();
   }
 
-  #stagger(): number {
-    return this.#transition?.stagger ?? 0;
+  /** 配置问题只报一次；同一个 key 反复报会把别的日志淹掉 */
+  #warn(key: string, message: string) {
+    if (!this.#warnings || this.#warned.has(key)) return;
+    this.#warned.add(key);
+    console.warn(`[rendx-chart-plugin] ${message}`);
   }
 
-  #opacityOf(node: Node): number {
-    const value = node.attrs.get('opacity');
-    return typeof value === 'number' && Number.isFinite(value) ? value : 1;
-  }
-
-  #snapshotOpacity(node: Node): {had: boolean; value: unknown} {
-    return {had: 'opacity' in node.attrs.values, value: node.attrs.values.opacity};
-  }
-
-  /** 过渡开始前的 opacity 原样还回去：内置 mark 都没有这个属性 */
-  #restoreOpacity(node: Node, restore: {had: boolean; value: unknown}) {
-    if (restore.had) {
-      node.attrs.set('opacity', restore.value);
+  /**
+   * 位置通道没有标度时提示一句。
+   *
+   * 判据是**每个子层生效的那张表**，不是图级那份：子层可以在 `channels` 里自己补上
+   * x 的标度，图级没有并不代表画不出来。只要有一个子层拿得到 x 的标度，就不算问题——
+   * 否则组合图（柱 + 线各自声明通道）会被误报。
+   */
+  #warnMissingScales() {
+    if (!this.#warnings) return;
+    const tables = this.#cells.length === 0 ? [this.#merged] : this.#cells.map(cell => this.#mergeFor(cell.decl));
+    const declared = (name: 'x' | 'y') => tables.some(table => table[name] !== undefined);
+    const mapped = (name: 'x' | 'y') => tables.some(table => table[name]?.scale !== undefined);
+    if (!declared('x') && !declared('y')) {
+      this.#warn('channels', '没有 x / y 通道：数据没有映射到画布。写 channels.x / channels.y（或 encoding + scales）。');
       return;
     }
-    if (!('opacity' in node.attrs.values)) return;
-    delete node.attrs.values.opacity;
-    node.attrs.needUpdate = true;
-  }
-
-  #writeOpacity(node: Node, value: number) {
-    node.attrs.set('opacity', value);
+    for (const name of ['x', 'y'] as const) {
+      if (declared(name) && !mapped(name)) this.#warn(`scale:${name}`, `通道 ${name} 没有标度：marks 算不出坐标。补 channels.${name}.scale（传工厂则域随数据走）。`);
+    }
   }
 
   /**
@@ -2703,8 +1331,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /** 清掉某个子层逐行 mark 的节点（含池），下次全部走 enter */
   #clearRowsOf(child: MarkCell<T>) {
     // 正在淡出的节点可能已经不在节点表里了，先按过渡表清一遍
-    this.#dropFadesOf(child, 'rows');
-    this.#dropUpdatesOf(child, () => true);
+    this.#engine.dropFadesOf(child, 'rows');
+    this.#engine.dropUpdatesOf(child, () => true);
     const def = child.nodeDef;
     const nodes = [...child.rows.nodes.values()];
     for (const node of nodes) {
@@ -2719,8 +1347,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 清掉某个子层系列 mark 的节点（含池） */
   #clearSeriesOf(child: MarkCell<T>) {
-    this.#dropFadesOf(child, 'series');
-    this.#dropSeriesUpdatesOf(child);
+    this.#engine.dropFadesOf(child, 'series');
+    this.#engine.dropSeriesUpdatesOf(child);
     if (child.series.nodes.size === 0) {
       child.series.join.reset();
       child.seriesDef = null;
@@ -2786,25 +1414,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   dispose() {
     this.#offFrame?.();
     this.#offFrame = null;
-    for (const off of this.#eventCleanup) off();
-    this.#eventCleanup = [];
+    // 提示、刷选框与事件监听都是交互控制器的：它自己拔干净，插件不代管
+    this.#interaction.dispose();
     this.#app?.interaction.release('pointer-exclusive', 'chart');
-    // 提示与刷选框是本插件建的节点：拔的时候一并摘掉，不留给层
-    const overlay = this.#overlayLayer;
-    for (const node of this.tooltipNodes) {
-      if (overlay && node.parent === overlay) overlay.remove(node);
-      node.dispose();
-    }
-    this.#tip = null;
-    if (this.#brushRect) {
-      if (overlay && this.#brushRect.parent === overlay) overlay.remove(this.#brushRect);
-      this.#brushRect.dispose();
-      this.#brushRect = null;
-    }
-    this.#hover = null;
-    this.#pointer = null;
-    this.#brush = null;
-    this.#brushSelection = null;
     this.#overlayLayer = null;
     for (const cell of this.#cells) this.#unmount(cell);
     this.#cells = [];
@@ -2814,13 +1426,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#panelCache = null;
     this.#panelResolved.clear();
     this.#lastPlots = null;
-    this.#fades.clear();
-    this.#updateTweens.clear();
-    this.#seriesTweens.clear();
-    this.#guideFades.clear();
-    this.#graphLayout = null;
-    this.#lastGraphScales = null;
-    this.#now = -1;
+    this.#engine.clear();
+    this.#guideRenderer.clear();
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();

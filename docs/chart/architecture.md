@@ -782,10 +782,41 @@ chart 再占 1–5 这五张；每张都是整幅大小，不是按内容裁过�
 `console.warn('Plugin "chart" is already registered.')`，之后什么都不装；层名也固定是 `chart:*`。
 多图 = 多个 App 各自 mount，没有多实例方案。
 
-**配置漏写是安静的。** 没有 `coord` → 不建 cell，一张空图；通道给了字段却没给 `scale` →
+**配置漏写现在会报一句。** 没有 `coord` → 不建 cell，一张空图；通道给了字段却没给 `scale` →
 节点建出来但 `visible = false`（`project()` 对 `undefined` 标度返回 `undefined`，mark 据此隐藏）。
-两种情况都不报错、不警告。这与「缺值不冒充读数」是同一条规则的延伸，代价是漏写不会自己浮出水面：
-图是空的就先查这两处，再查数据。
+两种情况都在 `render()` 时 `console.warn` 一次（`[rendx-chart-plugin]` 前缀，同一个问题只报一次，
+`warnings: false` 整体关掉）。判据是**每个子层生效的那张表**，不是图级那份：组合图常把标度写在
+子层的 `channels` 里，拿图级表判断会误报。
+
+不报的那一类依然安静：标度给了、但域算出来是空的（这个字段全是缺值）。那时不画是对的——
+那是数据的问题，不是配置的问题。
+
+## 模块划分：插件只做编排
+
+`plugin.ts` 现在只留三件事：**数据域**（域 / 窗口 / 标度 / 逻辑命中）、**编排**（每帧按顺序调谁）、
+对外 API。另外三块各一个文件，各有自己的状态：
+
+| 文件                        | 管什么                                           | 自己持有的状态                                              |
+| --------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| `transition/engine.ts`      | marks 的进 / 退、值过渡、标度重排：一条时间轴    | `fades`、`updateTweens`、`seriesTweens`、图级 `graphLayout` |
+| `guide/renderer.ts`         | guide 节点生命周期：求值 → 按 id 复用 → 进出过渡 | 节点表、guide 自己的过渡表、每帧标度缓存、`misses`          |
+| `interaction/controller.ts` | 提示与刷选框的节点，加上指针状态机               | `pointer` / `hover` / `tip` / `brush`                       |
+
+它们与插件之间只有**一个方向**的接口：`TransitionHost` / `GuideRenderHost` / `InteractionHost`。
+全是函数而不是字段快照——面板、标度、plot 每帧都在变，传值就得复制一份，而“两份状态要同步”
+正是这类拆分最容易埋下的 bug。
+
+拆的判据不是行数，而是**谁必须和谁同时改**：
+
+- 进、退、值与映射共用一条时间轴（同一子层必然同帧开始、同帧结束），拆成三个对象就得再同步一遍进度；
+- guide 的节点表与“哪些还在淡出”必须一起看，否则复用会挑到正在退场的节点；
+- 提示与刷选框共用指针状态：拖刷选时收起提示、松手后再弹，是同一个状态机的两条边。
+
+共享的形状（`MarkCell` / `FacetPanel` / `Fade` / `LayoutTransition`）在 `internal/state.ts`，
+`opacity` 的四件套（读 / 写 / 留底 / 还回去）在 `internal/node.ts`——两处过渡都用它，
+“原来没有 `opacity` 就要删键而不是写 1”这条才不会某一边漏掉。
+`options.ts` 只放公开类型、零运行代码：子系统要读 `transition.stagger`、`transition.exitOnReflow`，
+而它们不该反过来 import 插件本体（那会绕成环）。
 
 ## 双后端：同一份场景跑两遍
 
