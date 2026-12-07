@@ -4,12 +4,15 @@
 
 ## 数据管线
 
-```text
-全量数据 → 通道取值与聚合 → 标度
-                               ↓
-标度的 x 域 → 可选窗口 → 可见行和行 key → mark → 场景节点
-                               ↓
-                        标度与绘图区 → guide
+```mermaid
+flowchart TB
+accTitle: 图表的数据管线
+accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可选的 x 窗口筛选行，mark 将可见行转换为场景节点，guide 根据标度和绘图区生成。
+  Data[全量数据] --> Scale[按通道聚合域并建立标度]
+  Scale -->|可选的 x 窗口| Rows[选择可见行及行 key]
+  Rows --> Mark[mark 生成场景节点]
+  Scale --> Guide[guide 生成坐标轴和图例]
+  Plot[绘图区] --> Guide
 ```
 
 标度工厂接收聚合后的 `ChannelDomain` 和当前绘图区 `PlotRect`。标度实例保留调用方给定的域。窗口在域聚合之后筛选可见行，因此改变 x 窗口时不必重新按屏内数据缩小其他轴的域。

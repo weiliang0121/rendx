@@ -45,6 +45,7 @@ pnpm --filter rendx-playground dev
 文档站默认路径为 `/rendx/`，也可设置 `RENDX_DOCS_BASE=/` 在根路径预览。Playground 开发端口为 5174，`/basic/` 和 `/chart/` 是示例目录，独立图编辑器位于 `/basic/editor.html`。
 
 - 文档内容位于 `docs/`，导航在 `docs/.vitepress/config.ts`，构建产物在 `docs/.vitepress/dist`。
+- 正文配图使用 `mermaid` 围栏，架构图可用 `mermaid architecture`。VitePress 用 `rendx-diagram` 绘制并跟随站点主题。见 [Mermaid 配图指南](./mermaid)。
 - 示例路径和测试见 [Playground](/playground)。可优先引用已有示例源码，独立演示应提供所需的导入、容器和配置。
 - 包 README 由 `scripts/package-readmes.mjs` 生成。编辑生成模板后先构建，再运行 `pnpm readmes` 和格式检查。
 

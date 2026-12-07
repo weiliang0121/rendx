@@ -76,6 +76,10 @@ importers:
         version: 5.1.2(@types/node@25.2.3)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.2.3)(esbuild@0.28.2)(jiti@2.6.1)(yaml@2.9.1))
 
   docs:
+    dependencies:
+      '@weiliang0121/rendx-diagram':
+        specifier: workspace:^
+        version: link:../packages/diagram
     devDependencies:
       vitepress:
         specifier: ^1.6.4

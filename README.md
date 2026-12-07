@@ -31,6 +31,7 @@ app.render();
 | 绘制与更新第一个场景 | [快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md)     |
 | 构建可交互的编辑器   | [插件指南](./docs/guide/plugins/index.md) → [图编辑器教程](./docs/guide/interactive-editor.md) |
 | 绘制图表             | [图表快速开始](./docs/chart/getting-started.md) → [图表架构](./docs/chart/architecture.md)     |
+| 绘制 Mermaid 配图    | [Mermaid 配图指南](./docs/guide/mermaid.md) · [包参考](./docs/packages/diagram.md)             |
 | 查方法与默认值       | [参考索引](https://weiliang0121.github.io/rendx/reference.html)                                |
 | 运行示例             | [Playground](https://weiliang0121.github.io/rendx/playground/)                                 |
 | 修改仓库             | [本地开发](./docs/guide/development.md) · [维护约定](./AGENTS.md)                              |

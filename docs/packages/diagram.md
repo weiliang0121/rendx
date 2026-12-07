@@ -1,6 +1,6 @@
 # rendx-diagram
 
-将技术文档里的 Mermaid 图定义排版为 Rendx 场景，可在浏览器中导出独立 SVG。
+将技术文档里的 Mermaid 图定义排版为 Rendx 场景，可在浏览器中导出独立 SVG。首次使用可从 [Mermaid 配图指南](/guide/mermaid) 开始。
 
 ## 绘制一张图
 

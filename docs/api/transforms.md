@@ -4,10 +4,16 @@ Transform 将几何或属性从当前值插值到目标值，由 App 的帧循�
 
 ## 状态机
 
-`BaseTransform`（几何 / 属性 / 弧线 / 扇形）走这一条：
+几何、属性、弧线和扇形动画共用 `BaseTransform` 的状态机。达到 `delay` 后进入 `running`，超过 `delay + duration` 时写入最终值并进入 `last`。
 
-```text
-start → waiting →[elapsed ≥ delay]→ running →[elapsed > delay + duration]→ last → end
+```mermaid
+flowchart LR
+accTitle: BaseTransform 动画状态机
+accDescr: 有延迟时先等待，达到延迟后进入运行。超过延迟与持续时间之和时绘制最终值，下一次推进按 repeat 设置决定结束或重开一轮。
+  Start([start]) --> Wait[waiting] --> Run[running]
+  Start --> Run
+  Run --> Last[last] --> End([end])
+  Last -. repeat .-> Start
 ```
 
 `repeat(true)` 时 `last` 直接回 `start`（同一帧就开下一轮，rAF 链不会断），否则进 `end`，之后 `interpolate()` 直接返回。

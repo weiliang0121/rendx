@@ -6,6 +6,7 @@ const readingGroup = {
     {text: '快速开始', link: '/guide/getting-started'},
     {text: '场景图、坐标与帧', link: '/guide/concepts'},
     {text: '适用场景', link: '/guide/why-rendx'},
+    {text: 'Mermaid 配图', link: '/guide/mermaid'},
   ],
 };
 const pluginGroup = {
@@ -150,5 +151,17 @@ export default defineConfig({
   markdown: {
     theme: {light: 'github-light', dark: 'github-dark-default'},
     codeCopyButtonTitle: '复制代码',
+    config(md) {
+      const defaultFence = md.renderer.rules.fence!;
+      md.renderer.rules.fence = (tokens, index, options, env, renderer) => {
+        const token = tokens[index];
+        const info = token.info.trim();
+        if (info !== 'mermaid' && info !== 'mermaid architecture') return defaultFence(tokens, index, options, env, renderer);
+
+        const source = md.utils.escapeHtml(JSON.stringify(token.content));
+        const kind = info === 'mermaid architecture' ? ' kind="architecture"' : '';
+        return `<RendxDiagram :source="${source}"${kind} />\n`;
+      };
+    },
   },
 });

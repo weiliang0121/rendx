@@ -4,6 +4,15 @@
 
 ## 场景结构
 
+```mermaid architecture
+flowchart LR
+accTitle: 场景图的对象层级
+accDescr: App 持有 Scene，Scene 组织多个 Layer。Layer 可以持有 Group 和 Node，Group 的子节点可以继续嵌套。
+  App --> Scene --> Layer
+  Layer --> Group --> Child[子节点]
+  Layer --> Node
+```
+
 | 对象    | 职责                                       |
 | ------- | ------------------------------------------ |
 | `App`   | 管理渲染帧、挂载容器和插件                 |
@@ -27,6 +36,22 @@
 3. 渲染器使用世界矩阵，并按形状的绘制命令执行 Canvas 2D 或 SVG 绘制。
 
 `app.render()` 同步绘制脏层。`app.requestRender()` 在挂载后安排下一次浏览器帧，动画和帧回调可使循环继续。测试可调用 `app.advance(time)`，以毫秒时间戳精确推进一帧。详见 [App API](/api/engine)与[动画 API](/api/transforms)。
+
+```mermaid
+sequenceDiagram
+accTitle: 浏览器帧内的调用顺序
+accDescr: App 接到浏览器帧回调后推进场景动画，执行帧回调，更新场景矩阵，再绘制待更新的层。
+  participant Browser as 浏览器
+  participant App
+  participant Scene
+  participant Layer
+  Browser->>+App: 帧回调
+  App->>Scene: tick(time)
+  App->>App: 执行帧回调
+  App->>Scene: updateMatrix()
+  App->>Layer: 绘制待更新的层
+  App->>-Browser: 按需预约下一帧
+```
 
 ## 可见性与命中
 
