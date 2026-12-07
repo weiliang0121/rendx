@@ -1,6 +1,6 @@
 // 堆叠柱：一个类别上叠三段，段与段的边界由行上的 y0 给——柱子的「底」不是 0，而是前一段的顶
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

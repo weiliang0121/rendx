@@ -2,17 +2,17 @@
    Rendx Graph Editor — Main entry
    ══════════════════════════════════════════════ */
 
-import {App, Node, type Graphics} from 'rendx-engine';
-import {graphPlugin} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
-import {gridPlugin} from 'rendx-grid-plugin';
-import {minimapPlugin} from 'rendx-minimap-plugin';
-import {historyPlugin} from 'rendx-history-plugin';
-import {zoomPlugin} from 'rendx-zoom-plugin';
-import {Path} from 'rendx-path';
-import {bumpX} from 'rendx-curve';
+import {App, Node, type Graphics} from '@weiliang0121/rendx-engine';
+import {graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
+import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
+import {Path} from '@weiliang0121/rendx-path';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
 import {createAllNodeDefs, DEFAULT_NODE_W, DEFAULT_NODE_H, NODE_THEMES} from './nodes';
 import {createBezierEdgeDef} from './edges';

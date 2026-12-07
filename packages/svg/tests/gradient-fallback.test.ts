@@ -2,11 +2,11 @@ import {describe, it, expect, vi, beforeEach} from 'vitest';
 
 // 渐变造不出来时渲染器会不会往 defs 里塞 null —— 正常路径下 createSVGGradient
 // 总是返回元素，只有把它换成「返回空」才走得到那条分支
-vi.mock('rendx-gradient', () => ({
+vi.mock('@weiliang0121/rendx-gradient', () => ({
   createSVGGradient: vi.fn(() => undefined),
 }));
 
-import {createSVGGradient} from 'rendx-gradient';
+import {createSVGGradient} from '@weiliang0121/rendx-gradient';
 
 import {SvgRenderer} from '../src/main';
 

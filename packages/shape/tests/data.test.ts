@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Path} from 'rendx-path';
+import {Path} from '@weiliang0121/rendx-path';
 import {createArea, createBoxX, createBoxY, createLine, createSegmentArea, createSegmentLine} from '../src/main';
 
 const draw = (fn: (path: Path) => void) => {

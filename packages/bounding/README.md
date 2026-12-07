@@ -1,17 +1,17 @@
-# rendx-bounding
+# @weiliang0121/rendx-bounding
 
 包围盒：从矩形、点集构造，扩展、合并、命中，以及局部坐标与世界坐标互转。
 
 ## 安装
 
 ```bash
-npm install rendx-bounding
+npm install @weiliang0121/rendx-bounding
 ```
 
 ## 用法
 
 ```typescript
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 const box = new BoundingBox();
 box.set(10, 20, 100, 50);

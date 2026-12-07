@@ -1,5 +1,5 @@
 ---
-'rendx-chart-plugin': patch
+'@weiliang0121/rendx-chart-plugin': patch
 ---
 
 响应 `app.clear()`：丢掉已离层的节点，并按同一份 spec 重画

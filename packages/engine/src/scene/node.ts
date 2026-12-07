@@ -1,6 +1,6 @@
 import {mat2d, vec2} from 'gl-matrix';
 
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 import {Graphics, Shape, Attributes} from '../core';
 import {createShape} from '../shapes';
 
@@ -8,7 +8,7 @@ import type {ShapeMap, ShapeType} from '../shapes';
 
 import {isHit} from '../core/canvas-hit';
 
-import type {AO, Point} from 'rendx-core';
+import type {AO, Point} from '@weiliang0121/rendx-core';
 
 /**
  * 叶子节点（type=3），场景图中的可渲染单元。

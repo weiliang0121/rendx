@@ -1,6 +1,6 @@
 // 玫瑰图：角度等分、半径由值决定——同一个 arc mark，把 radius 换成 'value' 就是从饼图变成玫瑰图
-import {App, Node} from 'rendx-engine';
-import {chartPlugin, createArcMark, linearScale, polar} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {chartPlugin, createArcMark, linearScale, polar} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

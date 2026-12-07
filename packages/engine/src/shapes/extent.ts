@@ -1,8 +1,8 @@
-import {pathBBox} from 'rendx-path';
-import {extent} from 'rendx-core';
-import {BoundingBox} from 'rendx-bounding';
+import {pathBBox} from '@weiliang0121/rendx-path';
+import {extent} from '@weiliang0121/rendx-core';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 const QUARTER = Math.PI / 2;
 

@@ -1,4 +1,4 @@
-import {nice as niceDomain, ticks as linearTicks} from 'rendx-core';
+import {nice as niceDomain, ticks as linearTicks} from '@weiliang0121/rendx-core';
 
 import type {Scale} from '../types';
 

@@ -1,6 +1,6 @@
-import {setSVGAttrs, createSvgEl} from 'rendx-dom';
+import {setSVGAttrs, createSvgEl} from '@weiliang0121/rendx-dom';
 
-import type {AO, GradientType, GradientStops, GradientOptions} from 'rendx-core';
+import type {AO, GradientType, GradientStops, GradientOptions} from '@weiliang0121/rendx-core';
 
 // ── DSL 解析 ─────────────────────────────────────────
 

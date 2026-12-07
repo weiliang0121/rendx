@@ -1,5 +1,5 @@
-import {App, Node} from 'rendx-engine';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const app = new App({width: 600, height: 400});
 app.mount(container);

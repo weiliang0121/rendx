@@ -32,11 +32,14 @@
 ## 快速开始
 
 ```bash
-npm install rendx-engine
+npm install @weiliang0121/rendx-engine
 ```
 
+所有包都发布在 `@weiliang0121` scope 下，包名是 `@weiliang0121/rendx-<name>`；下文为了好读简称 `rendx-<name>`。
+早期版本曾以不带 scope 的 `rendx-*` 发布，那些包不再更新，升级时把 import 与依赖里的包名换成带 scope 的即可。
+
 ```typescript
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 800, height: 600});
 app.mount(document.getElementById('container')!);
@@ -104,10 +107,12 @@ Layer 4
 pnpm install            # 安装依赖
 pnpm build              # 构建所有包
 pnpm typecheck          # 根 tsc：源码 + 每个包的 tests + bench + playground 配置
-pnpm test               # 运行测试
+pnpm test               # 运行测试（happy-dom）
+pnpm test:pixel         # 像素测试（真实 Chromium，Canvas 与 SVG）
 pnpm test:coverage      # 覆盖率（所有包的源码，不只 engine）
 pnpm coverage:packages  # 上一步之后：按包列覆盖率，最薄弱的排最前
-pnpm bench              # 运行基准（需要先 pnpm build）
+pnpm bench              # 运行基准（空后端）
+pnpm bench:real         # 真实后端基准（Chromium）
 pnpm lint               # 代码检查
 pnpm format             # 格式化
 pnpm format:check       # 格式检查（CI 也跑；`--write` 之前先用它看差异）

@@ -1,5 +1,5 @@
 ---
-'rendx-connect-plugin': patch
+'@weiliang0121/rendx-connect-plugin': patch
 ---
 
 `edgeType` 允许显式传 `null`

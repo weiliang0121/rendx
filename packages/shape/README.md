@@ -1,18 +1,18 @@
-# rendx-shape
+# @weiliang0121/rendx-shape
 
 形状生成器：圆、矩形、线、弧、扇形、面积、多边形与一组符号。多数几何最终都是路径。
 
 ## 安装
 
 ```bash
-npm install rendx-shape
+npm install @weiliang0121/rendx-shape
 ```
 
 ## 用法
 
 ```typescript
-import {Path} from 'rendx-path';
-import {createCircle, createRect} from 'rendx-shape';
+import {Path} from '@weiliang0121/rendx-path';
+import {createCircle, createRect} from '@weiliang0121/rendx-shape';
 
 const path = new Path();
 createCircle(path, {cx: 100, cy: 100, r: 40});

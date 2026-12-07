@@ -1,9 +1,9 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {cleanup, mountApp} from './helpers';
 
-import type {App} from 'rendx-engine';
+import type {App} from '@weiliang0121/rendx-engine';
 
 afterEach(cleanup);
 

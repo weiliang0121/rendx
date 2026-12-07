@@ -1,4 +1,4 @@
-import {Group} from 'rendx-engine';
+import {Group} from '@weiliang0121/rendx-engine';
 
 import type {Element, AnyElementDef, NodeBase, EdgeBase, NodeContext, EdgeContext, GraphQuery, GraphElementTraits} from './types';
 

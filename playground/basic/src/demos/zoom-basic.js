@@ -1,5 +1,5 @@
-import {App, Node} from 'rendx-engine';
-import {zoomPlugin} from 'rendx-zoom-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const app = new App({width: 600, height: 400});
 app.mount(container);

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-import {defaultSeries, getPalette} from 'rendx-chart-plugin';
+import {defaultSeries, getPalette} from '@weiliang0121/rendx-chart-plugin';
 import {afterEach, describe, expect, it} from 'vitest';
 
 import {chartTheme} from '../src/example/chart-theme';

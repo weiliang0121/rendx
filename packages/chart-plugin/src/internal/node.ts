@@ -1,4 +1,4 @@
-import type {Node} from 'rendx-engine';
+import type {Node} from '@weiliang0121/rendx-engine';
 
 /**
  * `opacity` 的四件套：读、写、留底、还回去。

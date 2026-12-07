@@ -5,12 +5,12 @@
  */
 import {test} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
-import {createEdge, createNode, graphPlugin} from 'rendx-graph-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {createEdge, createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
 
 import {NullRenderer} from './null-renderer';
 
-import type {EdgeBase, NodeBase} from 'rendx-graph-plugin';
+import type {EdgeBase, NodeBase} from '@weiliang0121/rendx-graph-plugin';
 
 interface BoxData extends NodeBase {
   label: string;

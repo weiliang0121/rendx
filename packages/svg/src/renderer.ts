@@ -1,9 +1,9 @@
-import {createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs} from 'rendx-dom';
-import {createSVGGradient} from 'rendx-gradient';
+import {createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs} from '@weiliang0121/rendx-dom';
+import {createSVGGradient} from '@weiliang0121/rendx-gradient';
 
-import {r2d} from 'rendx-core';
+import {r2d} from '@weiliang0121/rendx-core';
 
-import type {IGraphicsRenderer, ClipPath, GradientOptions, AO, Size} from 'rendx-core';
+import type {IGraphicsRenderer, ClipPath, GradientOptions, AO, Size} from '@weiliang0121/rendx-core';
 
 const DEFAULT_SIZE: Size = {width: 300, height: 150};
 

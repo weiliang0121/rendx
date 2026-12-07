@@ -1,5 +1,5 @@
 {
-  "name": "rendx-selection-plugin",
+  "name": "@weiliang0121/rendx-selection-plugin",
   "version": "0.2.2",
   "description": "Selection and highlight plugin for Rendx engine",
   "license": "MIT",
@@ -35,9 +35,9 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-bounding": "workspace:^",
-    "rendx-core": "workspace:^",
-    "rendx-engine": "workspace:^"
+    "@weiliang0121/rendx-bounding": "workspace:^",
+    "@weiliang0121/rendx-core": "workspace:^",
+    "@weiliang0121/rendx-engine": "workspace:^"
   },
   "sideEffects": false,
   "files": [

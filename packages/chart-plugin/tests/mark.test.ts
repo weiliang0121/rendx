@@ -3,12 +3,12 @@ import {join} from 'node:path';
 
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale, sqrtScale, CHART_LAYERS} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {AreaShape, CircleShape, CurveShape, Layer, RectShape} from 'rendx-engine';
+import type {AreaShape, CircleShape, CurveShape, Layer, RectShape} from '@weiliang0121/rendx-engine';
 import type {ChartPluginOptions} from '../src/main';
 
 beforeEach(() => {
@@ -395,7 +395,7 @@ describe('chart-plugin / P3 边界', () => {
   it('mark 源码不依赖 rendx-dom：宽度只能来自声明，不能来自字体', () => {
     const dir = join(process.cwd(), 'packages/chart-plugin/src/mark');
     for (const file of readdirSync(dir)) {
-      expect(readFileSync(join(dir, file), 'utf8')).not.toContain('rendx-dom');
+      expect(readFileSync(join(dir, file), 'utf8')).not.toContain('@weiliang0121/rendx-dom');
     }
   });
 

@@ -1,5 +1,5 @@
 {
-  "name": "rendx-interpolate",
+  "name": "@weiliang0121/rendx-interpolate",
   "version": "0.1.1",
   "description": "Interpolators for numbers, colors, vectors, and matrices",
   "license": "MIT",
@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "gl-matrix": "^3.4.4",
-    "rendx-core": "workspace:^"
+    "@weiliang0121/rendx-core": "workspace:^"
   },
   "sideEffects": false,
   "files": [

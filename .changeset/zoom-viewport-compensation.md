@@ -1,5 +1,5 @@
 ---
-'rendx-zoom-plugin': patch
+'@weiliang0121/rendx-zoom-plugin': patch
 ---
 
 `panBy` / `setZoom` 焦点 / `fitView` 按 `viewport` 换算，不再假设「1 场景单位 = 1 像素」

@@ -1,4 +1,4 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {toNumber} from '../channel/channel';
 import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
@@ -8,7 +8,7 @@ import {project} from './base';
 
 import type {BoxDatum} from '../stat/box';
 import type {MarkContext, MarkDefinition, MarkRow, Scale} from '../types';
-import type {PathShape} from 'rendx-engine';
+import type {PathShape} from '@weiliang0121/rendx-engine';
 
 /** 五个统计量 + 异常值在通道表里的名字。改名只影响配置，不改变字段 */
 export interface BoxChannelNames {

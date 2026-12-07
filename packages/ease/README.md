@@ -1,17 +1,17 @@
-# rendx-ease
+# @weiliang0121/rendx-ease
 
 缓动曲线：10 个族各 3 个方向加 `linear`，共 31 条（`easeMap`）；也都能单独 import。
 
 ## 安装
 
 ```bash
-npm install rendx-ease
+npm install @weiliang0121/rendx-ease
 ```
 
 ## 用法
 
 ```typescript
-import {bounceOut, easeMap} from 'rendx-ease';
+import {bounceOut, easeMap} from '@weiliang0121/rendx-ease';
 
 easeMap.quadIn(0.5); // 按名字取
 bounceOut(0.5); // 直接 import；注意它不单调——回弹就是靠末尾那几下凹陷

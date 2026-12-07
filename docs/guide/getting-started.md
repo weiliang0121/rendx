@@ -15,7 +15,7 @@ next:
 `rendx-engine` 面向浏览器环境。命中检测分两路：`path` / `line` 用 `Path2D` 精确判定（需要 `OffscreenCanvas`，环境里没有就恒不命中），其余形状用几何解析或包围盒。它同时提供 ESM 与 CJS 产物。
 
 ```bash
-pnpm add rendx-engine
+pnpm add @weiliang0121/rendx-engine
 ```
 
 所有包都在 `@weiliang0121` scope 下（`@weiliang0121/rendx-<name>`），文档正文里简称 `rendx-<name>`；import 与安装命令要写全名。
@@ -25,7 +25,7 @@ pnpm add rendx-engine
 ## 第一帧
 
 ```ts
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 960, height: 600});
 app.mount(document.getElementById('stage')!);
@@ -62,7 +62,7 @@ app.requestRender();
 图插件管的不是绘制，而是元素的类型、位置和依赖关系。
 
 ```ts
-import {graphPlugin, createNode} from 'rendx-graph-plugin';
+import {graphPlugin, createNode} from '@weiliang0121/rendx-graph-plugin';
 
 // 装 graph 之前：第一帧那两张卡片是直接加进 default 层的，留在场上会和图里的节点重复一份。
 // 顺序很重要——graph 的两个分组也住在 default 层，等它装好之后再 clear() 会把分组一起清掉。
@@ -98,9 +98,9 @@ graph.add('card', {id: 'b', x: 420, y: 120, width: 180, height: 84, title: '结�
 ## 选中与拖拽
 
 ```ts
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
-import type {Graphics} from 'rendx-engine';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import type {Graphics} from '@weiliang0121/rendx-engine';
 
 const toElement = (target: Graphics) => {
   let current: Graphics | null = target;
@@ -130,8 +130,8 @@ app.use(dragPlugin({hitDelegate: toElement}));
 端口只是元素里的一个圆点，用 `data` 标注它是端口、在哪一侧；再用 `traits.connectable` 把它解析出来。
 
 ```ts
-import {createEdge} from 'rendx-graph-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
+import {createEdge} from '@weiliang0121/rendx-graph-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
 
 type CardData = {id: string; x: number; y: number; width: number; height: number; title: string};
 
@@ -187,7 +187,7 @@ app.use(connectPlugin({edgeType: 'edge'}));
 ## 撤销
 
 ```ts
-import {historyPlugin} from 'rendx-history-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
 
 const history = historyPlugin({maxSteps: 80});
 app.use(history);

@@ -1,4 +1,4 @@
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 /**
  * 双后端一致性回归：同一份场景在 canvas 与 SVG 上各画一遍，两边都归一成

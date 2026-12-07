@@ -65,7 +65,7 @@ Layer 2（依赖 `gl-matrix`、`rendx-core`）
 ## 典型用法
 
 ```typescript
-import {lerp, interpolateColor} from 'rendx-interpolate';
+import {lerp, interpolateColor} from '@weiliang0121/rendx-interpolate';
 
 const fn = lerp(0, 100);
 fn(0.5); // 50

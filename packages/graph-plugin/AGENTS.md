@@ -237,7 +237,7 @@ app.interaction.registerTraitProvider('graph', (target: Graphics) => {
 ## 典型用法
 
 ```typescript
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
+import {graphPlugin, createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
 
 // 1. 安装插件
 const graph = graphPlugin();

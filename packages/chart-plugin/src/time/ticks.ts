@@ -1,4 +1,4 @@
-import {tickStep} from 'rendx-core';
+import {tickStep} from '@weiliang0121/rendx-core';
 
 import {timeInterval, UNIT_DURATION} from './interval';
 

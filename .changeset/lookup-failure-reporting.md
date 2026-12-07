@@ -1,7 +1,7 @@
 ---
-'rendx-dom': patch
-'rendx-gradient': patch
-'rendx-engine': patch
+'@weiliang0121/rendx-dom': patch
+'@weiliang0121/rendx-gradient': patch
+'@weiliang0121/rendx-engine': patch
 ---
 
 三处「失败被当成别的错误」的修正

@@ -1,5 +1,5 @@
 ---
-'rendx-selection-plugin': patch
+'@weiliang0121/rendx-selection-plugin': patch
 ---
 
 `deserialize()` 不再清空整个 `selection` 层：只摘自己的三个覆盖层节点，并新增 `clear()`

@@ -80,7 +80,7 @@ app.use(
 ## 基本使用
 
 ```typescript
-import {dragPlugin} from 'rendx-drag-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 // 纯 engine 场景 — 所有节点可拖拽
 app.use(dragPlugin());

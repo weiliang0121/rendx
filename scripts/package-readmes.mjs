@@ -31,9 +31,9 @@ const LICENSE = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
  * README 少一个例子不影响使用，编一个不存在的 API 会直接把人卡住。
  */
 const PACKAGES = {
-  'rendx-core': {
+  '@weiliang0121/rendx-core': {
     summary: '基础类型与工具函数：数组、数学、判断、格式化、防抖节流。零依赖，其他所有包建在它上面。',
-    example: `import {ascending, extent, count, isNil} from 'rendx-core';
+    example: `import {ascending, extent, count, isNil} from '@weiliang0121/rendx-core';
 
 extent([3, 1, 5]); // [1, 5]
 [3, 1, 5].sort(ascending); // [1, 3, 5]
@@ -41,9 +41,9 @@ count([1, 2, null, 3]); // 3：跳过 null / undefined
 isNil(undefined); // true`,
     docs: 'packages/core',
   },
-  'rendx-bounding': {
+  '@weiliang0121/rendx-bounding': {
     summary: '包围盒：从矩形、点集构造，扩展、合并、命中，以及局部坐标与世界坐标互转。',
-    example: `import {BoundingBox} from 'rendx-bounding';
+    example: `import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 const box = new BoundingBox();
 box.set(10, 20, 100, 50);
@@ -51,9 +51,9 @@ box.expandPoint(200, 100); // 把它自己撑到包含该点
 box.toArray(); // [x, y, width, height]`,
     docs: 'packages/bounding',
   },
-  'rendx-path': {
+  '@weiliang0121/rendx-path': {
     summary: 'SVG 路径构建器与包围盒：链式拼路径，输出可直接交给渲染器或 `<path d>`。',
-    example: `import {Path, pathBBox} from 'rendx-path';
+    example: `import {Path, pathBBox} from '@weiliang0121/rendx-path';
 
 const path = new Path();
 path.M(0, 0).L(100, 0).L(100, 100).Z();
@@ -62,38 +62,38 @@ const d = path.toString(); // "M0 0 L100 0 L100 100 Z "（实现里每条命令�
 pathBBox(d); // 解析回来算包围盒`,
     docs: 'packages/path',
   },
-  'rendx-ease': {
+  '@weiliang0121/rendx-ease': {
     summary: '缓动曲线：10 个族各 3 个方向加 `linear`，共 31 条（`easeMap`）；也都能单独 import。',
-    example: `import {bounceOut, easeMap} from 'rendx-ease';
+    example: `import {bounceOut, easeMap} from '@weiliang0121/rendx-ease';
 
 easeMap.quadIn(0.5); // 按名字取
 bounceOut(0.5); // 直接 import；注意它不单调——回弹就是靠末尾那几下凹陷`,
     docs: 'packages/ease',
   },
-  'rendx-curve': {
+  '@weiliang0121/rendx-curve': {
     summary: '折线转曲线的插值算法：linear / natural / basis / cardinal / monotone / step / bump，以及对应的 `curveMap` 查表。',
     docs: 'packages/curve',
   },
-  'rendx-interpolate': {
+  '@weiliang0121/rendx-interpolate': {
     summary: '插值器：数值、颜色、向量、矩阵，以及旋转与角度归一的辅助函数。',
-    example: `import {interpolateColor, lerp} from 'rendx-interpolate';
+    example: `import {interpolateColor, lerp} from '@weiliang0121/rendx-interpolate';
 
 lerp(0, 100, 0.25); // 25
 interpolateColor('#000000', '#ffffff')(0.5); // 中间灰`,
     docs: 'packages/interpolate',
   },
-  'rendx-dom': {
+  '@weiliang0121/rendx-dom': {
     summary: 'DOM / SVG 元素操作，以及不需要真实字体的文本尺寸估算。渲染器背后那一层。',
-    example: `import {createSvgEl, setAttrs, setStyles} from 'rendx-dom';
+    example: `import {createSvgEl, setAttrs, setStyles} from '@weiliang0121/rendx-dom';
 
 const circle = createSvgEl('circle');
 setAttrs(circle, {cx: 50, cy: 50, r: 20, fill: '#0a0a0a'});
 setStyles(circle, {'pointer-events': 'none'});`,
     docs: 'packages/dom',
   },
-  'rendx-gradient': {
+  '@weiliang0121/rendx-gradient': {
     summary: '渐变解析与生成：一份渐变描述同时产出 Canvas 的 `CanvasGradient` 和 SVG 的 `<linearGradient>`。',
-    example: `import {createCanvasGradient, createSVGGradient} from 'rendx-gradient';
+    example: `import {createCanvasGradient, createSVGGradient} from '@weiliang0121/rendx-gradient';
 
 const options = {
   type: 'linear',
@@ -108,37 +108,37 @@ createCanvasGradient(ctx, options);
 createSVGGradient(options);`,
     docs: 'packages/gradient',
   },
-  'rendx-canvas': {
+  '@weiliang0121/rendx-canvas': {
     summary: 'Canvas2D 渲染器：实现 `IGraphicsRenderer`。属性名到 Canvas 状态的映射就在这一层。',
-    example: `import {CanvasRenderer} from 'rendx-canvas';
+    example: `import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
 
 const renderer = new CanvasRenderer({width: 800, height: 600});
 renderer.setAttributes({fill: '#171717', lineWidth: 2});
 renderer.rect(10, 20, 100, 50); // 几何走参数，不走属性`,
     docs: 'packages/canvas',
   },
-  'rendx-svg': {
+  '@weiliang0121/rendx-svg': {
     summary: 'SVG 渲染器：实现同一套 `IGraphicsRenderer`，输出真实 DOM，便于导出与调试。',
-    example: `import {SvgRenderer} from 'rendx-svg';
+    example: `import {SvgRenderer} from '@weiliang0121/rendx-svg';
 
 const renderer = new SvgRenderer({width: 800, height: 600});
 renderer.setAttributes({fill: '#171717'});
 renderer.circle(50, 60, 25);`,
     docs: 'packages/svg',
   },
-  'rendx-shape': {
+  '@weiliang0121/rendx-shape': {
     summary: '形状生成器：圆、矩形、线、弧、扇形、面积、多边形与一组符号。多数几何最终都是路径。',
-    example: `import {Path} from 'rendx-path';
-import {createCircle, createRect} from 'rendx-shape';
+    example: `import {Path} from '@weiliang0121/rendx-path';
+import {createCircle, createRect} from '@weiliang0121/rendx-shape';
 
 const path = new Path();
 createCircle(path, {cx: 100, cy: 100, r: 40});
 createRect(path, {x: 0, y: 0, width: 50, height: 30});`,
     docs: 'packages/shape',
   },
-  'rendx-engine': {
+  '@weiliang0121/rendx-engine': {
     summary: '场景图引擎：Scene / Layer / Group / Node、脏标记、世界矩阵、事件流、动画、插件协议。',
-    example: `import {App, Node} from 'rendx-engine';
+    example: `import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 800, height: 600});
 app.mount(document.getElementById('container')!);
@@ -151,41 +151,41 @@ app.render(); // 静态一帧
 app.advance(16); // 推进时钟，返回这一帧有没有变`,
     docs: 'api/engine',
   },
-  'rendx-zoom-plugin': {
+  '@weiliang0121/rendx-zoom-plugin': {
     summary: '缩放与平移：滚轮 / 触控板 pinch / 空格拖拽，带焦点缩放与上下限。',
-    example: `import {App} from 'rendx-engine';
-import {zoomPlugin} from 'rendx-zoom-plugin';
+    example: `import {App} from '@weiliang0121/rendx-engine';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const app = new App({width: 800, height: 600});
 app.use(zoomPlugin({minZoom: 0.25, maxZoom: 4}));`,
     docs: 'plugins/zoom',
   },
-  'rendx-drag-plugin': {
+  '@weiliang0121/rendx-drag-plugin': {
     summary: '节点拖拽：命中判定、约束与吸附，拖完把位移交回持有者。',
-    example: `import {dragPlugin} from 'rendx-drag-plugin';
+    example: `import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 // constraint 是 {axis: 'x' | 'y'} 这类声明；坐标吸附用 applyConstraint / snapToGrid 在
 // 自己的 applyPosition 里算（它们是纯函数，收的是增量）
 app.use(dragPlugin({constraint: {axis: 'x'}, threshold: 3}));`,
     docs: 'plugins/drag',
   },
-  'rendx-selection-plugin': {
+  '@weiliang0121/rendx-selection-plugin': {
     summary: '选择与高亮：点选、Shift 多选、框选、悬停，overlay 可替换。',
-    example: `import {selectionPlugin} from 'rendx-selection-plugin';
+    example: `import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 app.use(selectionPlugin({enableHover: true}));`,
     docs: 'plugins/selection',
   },
-  'rendx-connect-plugin': {
+  '@weiliang0121/rendx-connect-plugin': {
     summary: '连线交互：从端口拖出边，独占指针通道；可与 graph-plugin 协作生成边元素。',
-    example: `import {connectPlugin} from 'rendx-connect-plugin';
+    example: `import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
 
 app.use(connectPlugin({edgeType: 'arrow', snapRadius: 24}));`,
     docs: 'plugins/connect',
   },
-  'rendx-graph-plugin': {
+  '@weiliang0121/rendx-graph-plugin': {
     summary: '图元素管理：节点/边 CRUD、类型注册、依赖追踪、按名字查元素、序列化。',
-    example: `import {createNode, graphPlugin} from 'rendx-graph-plugin';
+    example: `import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
 
 // createNode 收的是 render 函数（第二参数是这一行的数据，第三是图查询）
 const Card = createNode<{title: string}>((ctx, data) => {
@@ -198,16 +198,16 @@ graph.register('card', Card); // 任意数据类型的定义都能注册，不�
 graph.add('card', {id: 'c1', x: 0, y: 0, title: 'A'});`,
     docs: 'packages/graph-plugin',
   },
-  'rendx-grid-plugin': {
+  '@weiliang0121/rendx-grid-plugin': {
     summary: '网格背景：随缩放变化间距，画在内容下面。',
-    example: `import {gridPlugin} from 'rendx-grid-plugin';
+    example: `import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
 
 app.use(gridPlugin());`,
     docs: 'packages/grid-plugin',
   },
-  'rendx-history-plugin': {
+  '@weiliang0121/rendx-history-plugin': {
     summary: '撤销 / 重做：接管 `toJSON` / `restoreFromJSON`，按操作记录快照栈。',
-    example: `import {historyPlugin} from 'rendx-history-plugin';
+    example: `import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
 
 const history = historyPlugin({maxSteps: 50});
 app.use(history);
@@ -217,17 +217,17 @@ history.undo(); // 有东西可退时返回 true
 history.redo();`,
     docs: 'packages/history-plugin',
   },
-  'rendx-minimap-plugin': {
+  '@weiliang0121/rendx-minimap-plugin': {
     summary: '小地图：缩略视口 + 当前可见区域框，点一下就能跳过去。',
-    example: `import {minimapPlugin} from 'rendx-minimap-plugin';
+    example: `import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
 
 app.use(minimapPlugin());`,
     docs: 'packages/minimap-plugin',
   },
-  'rendx-chart-plugin': {
+  '@weiliang0121/rendx-chart-plugin': {
     summary: '图表层：数据 → 标度 → 坐标系 → mark。8 种内置 mark、4 种 guide，直角与极坐标，过渡、分面、窗口、逻辑命中。',
-    example: `import {App} from 'rendx-engine';
-import {barMark, bandScale, cartesian, chartPlugin, linearScale} from 'rendx-chart-plugin';
+    example: `import {App} from '@weiliang0121/rendx-engine';
+import {barMark, bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 const app = new App({width: 480, height: 320});
 app.mount(document.getElementById('container')!);
@@ -248,9 +248,12 @@ app.use(chart);`,
   },
 };
 
+/** 包名 `@weiliang0121/rendx-<dir>` → `packages/<dir>` 的目录名 */
+const dirOf = name => name.slice(name.indexOf('rendx-') + 'rendx-'.length);
+
 /** 从构建产物里读真实导出名 —— 手写名单一定会和代码漂开 */
 function exportsOf(name) {
-  const entry = path.join(ROOT, 'packages', name.replace('rendx-', ''), 'dist', 'main.cjs');
+  const entry = path.join(ROOT, 'packages', dirOf(name), 'dist', 'main.cjs');
   if (!fs.existsSync(entry)) return null;
   const mod = require(entry);
   return Object.keys(mod).sort();
@@ -264,7 +267,7 @@ function inlineList(names, limit = 60) {
 
 const written = [];
 for (const [name, meta] of Object.entries(PACKAGES)) {
-  const dir = path.join(ROOT, 'packages', name.replace('rendx-', ''));
+  const dir = path.join(ROOT, 'packages', dirOf(name));
   if (!fs.existsSync(dir)) {
     console.error(`跳过 ${name}：没有对应目录`);
     continue;
@@ -285,8 +288,8 @@ for (const [name, meta] of Object.entries(PACKAGES)) {
     '## 文档',
     '',
     `- 在线文档：<${DOCS_BASE}/${meta.docs}.html>`,
-    `- 包级 API 与架构说明：[\`packages/${name.replace('rendx-', '')}/AGENTS.md\`](${REPO}/blob/main/packages/${name.replace('rendx-', '')}/AGENTS.md)`,
-    `- 源码：<${REPO}/tree/main/packages/${name.replace('rendx-', '')}>`,
+    `- 包级 API 与架构说明：[\`packages/${dirOf(name)}/AGENTS.md\`](${REPO}/blob/main/packages/${dirOf(name)}/AGENTS.md)`,
+    `- 源码：<${REPO}/tree/main/packages/${dirOf(name)}>`,
     '',
     '## License',
     '',

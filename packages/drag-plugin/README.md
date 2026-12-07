@@ -1,17 +1,17 @@
-# rendx-drag-plugin
+# @weiliang0121/rendx-drag-plugin
 
 节点拖拽：命中判定、约束与吸附，拖完把位移交回持有者。
 
 ## 安装
 
 ```bash
-npm install rendx-drag-plugin
+npm install @weiliang0121/rendx-drag-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {dragPlugin} from 'rendx-drag-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 // constraint 是 {axis: 'x' | 'y'} 这类声明；坐标吸附用 applyConstraint / snapToGrid 在
 // 自己的 applyPosition 里算（它们是纯函数，收的是增量）

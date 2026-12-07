@@ -1,11 +1,11 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR} from '../palette/series';
 
 import {baselineOf, project} from './base';
 
 import type {MarkContext, MarkDefinition, MarkRow} from '../types';
-import type {PathShape} from 'rendx-engine';
+import type {PathShape} from '@weiliang0121/rendx-engine';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-9;

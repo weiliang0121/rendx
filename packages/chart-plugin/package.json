@@ -1,5 +1,5 @@
 {
-  "name": "rendx-chart-plugin",
+  "name": "@weiliang0121/rendx-chart-plugin",
   "version": "0.1.0",
   "description": "Chart layer for Rendx: data → scale → coord → mark",
   "license": "MIT",
@@ -34,9 +34,9 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-core": "workspace:^",
-    "rendx-ease": "workspace:^",
-    "rendx-engine": "workspace:^"
+    "@weiliang0121/rendx-core": "workspace:^",
+    "@weiliang0121/rendx-ease": "workspace:^",
+    "@weiliang0121/rendx-engine": "workspace:^"
   },
   "sideEffects": false,
   "files": [

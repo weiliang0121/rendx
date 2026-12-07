@@ -1,6 +1,6 @@
 // 对数轴：值跨四个数量级时，线性轴会把小值压成贴底的一条线
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createPointMark, domainRange, formatSI, linearScale, logScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createPointMark, domainRange, formatSI, linearScale, logScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：Gapminder 2005 年 62 个国家，人口从 3 万到 13 亿，来源见 shared/src/data/gapminder.js
 import gapminder from './data/gapminder.js';
 

@@ -1,5 +1,5 @@
 ---
-'rendx-engine': minor
+'@weiliang0121/rendx-engine': minor
 ---
 
 refactor(engine): 删掉零调用的便利方法与死兜底

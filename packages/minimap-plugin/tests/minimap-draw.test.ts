@@ -1,6 +1,6 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {minimapPlugin} from '../src/main';
 

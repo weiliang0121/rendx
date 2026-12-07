@@ -1,6 +1,6 @@
 ---
-'rendx-bounding': patch
-'rendx-engine': patch
+'@weiliang0121/rendx-bounding': patch
+'@weiliang0121/rendx-engine': patch
 ---
 
 `BoundingBox.fromPoints()` 的端点顺序不再影响结果

@@ -1,6 +1,6 @@
 import {chartTheme} from './chart-theme';
 
-import type {App} from 'rendx-engine';
+import type {App} from '@weiliang0121/rendx-engine';
 
 /**
  * 示例代码的执行器：一段字符串源码 → 真的画到浏览器里。
@@ -18,16 +18,16 @@ import type {App} from 'rendx-engine';
 
 /** 示例代码里能 import 的包。不在表里的包名会在执行前报错，不会静默变成 undefined。 */
 const LOADERS = {
-  'rendx-engine': () => import('rendx-engine'),
-  'rendx-graph-plugin': () => import('rendx-graph-plugin'),
-  'rendx-history-plugin': () => import('rendx-history-plugin'),
-  'rendx-selection-plugin': () => import('rendx-selection-plugin'),
-  'rendx-drag-plugin': () => import('rendx-drag-plugin'),
-  'rendx-connect-plugin': () => import('rendx-connect-plugin'),
-  'rendx-zoom-plugin': () => import('rendx-zoom-plugin'),
-  'rendx-path': () => import('rendx-path'),
-  'rendx-curve': () => import('rendx-curve'),
-  'rendx-chart-plugin': () => import('rendx-chart-plugin'),
+  '@weiliang0121/rendx-engine': () => import('@weiliang0121/rendx-engine'),
+  '@weiliang0121/rendx-graph-plugin': () => import('@weiliang0121/rendx-graph-plugin'),
+  '@weiliang0121/rendx-history-plugin': () => import('@weiliang0121/rendx-history-plugin'),
+  '@weiliang0121/rendx-selection-plugin': () => import('@weiliang0121/rendx-selection-plugin'),
+  '@weiliang0121/rendx-drag-plugin': () => import('@weiliang0121/rendx-drag-plugin'),
+  '@weiliang0121/rendx-connect-plugin': () => import('@weiliang0121/rendx-connect-plugin'),
+  '@weiliang0121/rendx-zoom-plugin': () => import('@weiliang0121/rendx-zoom-plugin'),
+  '@weiliang0121/rendx-path': () => import('@weiliang0121/rendx-path'),
+  '@weiliang0121/rendx-curve': () => import('@weiliang0121/rendx-curve'),
+  '@weiliang0121/rendx-chart-plugin': () => import('@weiliang0121/rendx-chart-plugin'),
 } as const;
 
 export type PackageName = keyof typeof LOADERS;
@@ -82,7 +82,7 @@ function isDisposable(value: unknown): value is Disposable {
   return typeof value === 'object' && value !== null && typeof (value as Disposable).dispose === 'function';
 }
 
-type EngineModule = typeof import('rendx-engine');
+type EngineModule = typeof import('@weiliang0121/rendx-engine');
 
 /**
  * 给 engine 模块套一层，记下这次执行里 `new App()` 出来的每个实例。
@@ -127,7 +127,7 @@ export async function runExample(code: string, container: HTMLElement): Promise<
 
   for (const name of PACKAGE_NAMES) {
     const module = await LOADERS[name]();
-    modules[name] = name === 'rendx-engine' ? recordApps(module as EngineModule, created) : module;
+    modules[name] = name === '@weiliang0121/rendx-engine' ? recordApps(module as EngineModule, created) : module;
   }
 
   const body = rewriteImports(code, PACKAGE_NAMES);

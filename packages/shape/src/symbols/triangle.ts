@@ -1,4 +1,4 @@
-import type {Path} from 'rendx-path';
+import type {Path} from '@weiliang0121/rendx-path';
 import type {SymbolCreator} from './types';
 
 const createTriangle = (path: Path, cx: number, cy: number, r: number, points: [number, number][]) => {

@@ -5,7 +5,7 @@
 ## 构造
 
 ```typescript
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 const app = new App({
   width: 800,

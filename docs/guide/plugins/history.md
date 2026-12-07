@@ -19,7 +19,7 @@ redo()  →  redoStack 弹出 → 当前状态压入 undoStack → restoreFromJS
 :::
 
 ```typescript
-import {historyPlugin} from 'rendx-history-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
 
 const history = historyPlugin({maxSteps: 100});
 app.use(history);

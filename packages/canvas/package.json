@@ -1,5 +1,5 @@
 {
-  "name": "rendx-canvas",
+  "name": "@weiliang0121/rendx-canvas",
   "version": "0.1.1",
   "description": "Canvas2D renderer implementation for Rendx",
   "license": "MIT",
@@ -34,13 +34,13 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-gradient": "workspace:^",
-    "rendx-dom": "workspace:^",
-    "rendx-core": "workspace:^"
+    "@weiliang0121/rendx-gradient": "workspace:^",
+    "@weiliang0121/rendx-dom": "workspace:^",
+    "@weiliang0121/rendx-core": "workspace:^"
   },
   "devDependencies": {
-    "rendx-shape": "workspace:^",
-    "rendx-path": "workspace:^"
+    "@weiliang0121/rendx-shape": "workspace:^",
+    "@weiliang0121/rendx-path": "workspace:^"
   },
   "sideEffects": false,
   "files": [

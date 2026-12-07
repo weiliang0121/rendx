@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {RED, cleanup, mountApp, near, snapshot} from './helpers';
 

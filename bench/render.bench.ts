@@ -7,11 +7,11 @@
  */
 import {test} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {NullRenderer} from './null-renderer';
 
-import type {Layer} from 'rendx-engine';
+import type {Layer} from '@weiliang0121/rendx-engine';
 
 function build(count: number, spread = 1) {
   const app = new App({width: 1920, height: 1080, renderer: () => new NullRenderer() as never});

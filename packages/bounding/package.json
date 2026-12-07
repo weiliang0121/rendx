@@ -1,5 +1,5 @@
 {
-  "name": "rendx-bounding",
+  "name": "@weiliang0121/rendx-bounding",
   "version": "0.1.1",
   "description": "Bounding box computation utilities",
   "license": "MIT",

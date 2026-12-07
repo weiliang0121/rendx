@@ -1,17 +1,17 @@
-# rendx-history-plugin
+# @weiliang0121/rendx-history-plugin
 
 撤销 / 重做：接管 `toJSON` / `restoreFromJSON`，按操作记录快照栈。
 
 ## 安装
 
 ```bash
-npm install rendx-history-plugin
+npm install @weiliang0121/rendx-history-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {historyPlugin} from 'rendx-history-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
 
 const history = historyPlugin({maxSteps: 50});
 app.use(history);

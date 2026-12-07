@@ -1,6 +1,6 @@
 // 折线图：一个系列一个节点，缺值处断成多段
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createLineMark, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createLineMark, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：NASA GISTEMP 的全球气温距平，逐月 1644 条。来源与字段写在 shared/src/data/gistemp.js 的文件头
 import monthly from './data/gistemp.js';
 

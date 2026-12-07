@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {zoomPlugin} from 'rendx-zoom-plugin';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -174,9 +174,9 @@ const zoom = zoomPlugin({
 ## 完整示例
 
 ```typescript
-import {App, Node} from 'rendx-engine';
-import {zoomPlugin} from 'rendx-zoom-plugin';
-import {gridPlugin} from 'rendx-grid-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(document.getElementById('container')!);

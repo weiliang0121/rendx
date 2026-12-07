@@ -1,5 +1,5 @@
 {
-  "name": "rendx-shape",
+  "name": "@weiliang0121/rendx-shape",
   "version": "0.1.2",
   "description": "Shape generators (circle, rect, arc, sector, area, polygon, symbol)",
   "license": "MIT",
@@ -34,9 +34,9 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-curve": "workspace:^",
-    "rendx-path": "workspace:^",
-    "rendx-core": "workspace:^"
+    "@weiliang0121/rendx-curve": "workspace:^",
+    "@weiliang0121/rendx-path": "workspace:^",
+    "@weiliang0121/rendx-core": "workspace:^"
   },
   "sideEffects": false,
   "files": [

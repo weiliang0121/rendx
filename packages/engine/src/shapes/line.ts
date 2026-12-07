@@ -1,4 +1,4 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {Shape} from '../core';
 

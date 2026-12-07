@@ -1,6 +1,6 @@
-import {BoundingBox} from 'rendx-bounding';
-import {createShape} from 'rendx-shape';
-import {Path} from 'rendx-path';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import {createShape} from '@weiliang0121/rendx-shape';
+import {Path} from '@weiliang0121/rendx-path';
 
 import {Shape} from '../core';
 

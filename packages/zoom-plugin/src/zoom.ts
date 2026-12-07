@@ -1,4 +1,4 @@
-import type {App, Plugin} from 'rendx-engine';
+import type {App, Plugin} from '@weiliang0121/rendx-engine';
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -452,7 +452,7 @@ class ZoomPlugin implements Plugin {
  *
  * @example
  * ```ts
- * import {zoomPlugin} from 'rendx-zoom-plugin';
+ * import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
  *
  * const app = new App({width: 800, height: 600});
  * app.mount(container);

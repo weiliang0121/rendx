@@ -219,9 +219,9 @@ interface ConnectCancelEvent {
 ### connectable: true（group 本身作为端点）
 
 ```typescript
-import {App, Node} from 'rendx-engine';
-import {graphPlugin, createNode} from 'rendx-graph-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {graphPlugin, createNode} from '@weiliang0121/rendx-graph-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -253,9 +253,9 @@ app.render();
 ### PortResolver（指定端口 Graphics）
 
 ```typescript
-import {connectPlugin} from 'rendx-connect-plugin';
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import {graphPlugin, createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const graph = graphPlugin();
 

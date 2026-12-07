@@ -1,4 +1,4 @@
-import {ticks as linearTicks} from 'rendx-core';
+import {ticks as linearTicks} from '@weiliang0121/rendx-core';
 
 import {continuousScale} from './continuous';
 

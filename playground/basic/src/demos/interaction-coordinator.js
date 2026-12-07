@@ -13,14 +13,14 @@
  * - 红色节点：不可拖拽 + 不可连线（traits: { draggable: false, connectable: false }）
  * - 边：不可拖拽 + 位置派生（Edge 默认 traits）
  */
-import {App, Node} from 'rendx-engine';
-import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
-import {zoomPlugin} from 'rendx-zoom-plugin';
-import {Path} from 'rendx-path';
-import {bumpX} from 'rendx-curve';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
+import {Path} from '@weiliang0121/rendx-path';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
 const app = new App({width: 800, height: 550});
 app.mount(container);

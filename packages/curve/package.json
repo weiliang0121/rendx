@@ -1,5 +1,5 @@
 {
-  "name": "rendx-curve",
+  "name": "@weiliang0121/rendx-curve",
   "version": "0.1.2",
   "description": "Curve interpolation algorithms (linear, natural, bump, monotone, step)",
   "license": "MIT",
@@ -34,7 +34,7 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-path": "workspace:^"
+    "@weiliang0121/rendx-path": "workspace:^"
   },
   "sideEffects": false,
   "files": [

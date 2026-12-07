@@ -5,7 +5,7 @@
 ## BoundingBox
 
 ```typescript
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 // 创建
 const box = BoundingBox.fromRect(10, 20, 100, 80);

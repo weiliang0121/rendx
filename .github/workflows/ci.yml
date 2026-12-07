@@ -74,6 +74,11 @@ jobs:
         run: pnpm test:pixel
 
       # 覆盖率只在 Node 22 上跑一次：三档矩阵算同一个数没意义，而且 v8 计数与 Node 版本无关到能影响结果的程度
+      # 发布前检查也在 CI 里跑：打包配置坏了应该在合并前就知道，而不是等到发版那一刻
+      - name: Release check (pack, install, import)
+        if: matrix.node-version == 22
+        run: node scripts/release-check.mjs
+
       - name: Coverage (all packages)
         if: matrix.node-version == 22
         run: pnpm test:coverage

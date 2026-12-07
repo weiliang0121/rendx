@@ -12,7 +12,7 @@
  * 文字一律用 ASCII：rsvg-convert 走 fontconfig，中文字形不保证有；
  * 中文说明留在页面和文档里，图上只留 id 与值。
  *
- * 用法：`pnpm --filter rendx-chart-plugin build && node scripts/palette-cards.mjs`
+ * 用法：`pnpm --filter @weiliang0121/rendx-chart-plugin build && node scripts/palette-cards.mjs`
  */
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';

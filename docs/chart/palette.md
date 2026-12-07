@@ -68,7 +68,7 @@
 ## 用法
 
 ```js
-import {chartPlugin, createArcMark, getPalette, sampleRamp} from 'rendx-chart-plugin';
+import {chartPlugin, createArcMark, getPalette, sampleRamp} from '@weiliang0121/rendx-chart-plugin';
 
 // 定性色：palette 是 mark 定义的选项，按行下标取模
 const chart = chartPlugin({
@@ -97,7 +97,7 @@ const ramp = sampleRamp('mono.tw-neutral', 5);
 | `DEFAULT_OUTLINE_COLOR`（箱线、小提琴、误差棒的默认描边） | `#484848`（第 7 档）             | 保持「描边比填充深」，白纸上仍有 9:1                                                 |
 
 ```js
-import {defaultSeries, DEFAULT_MARK_COLOR} from 'rendx-chart-plugin';
+import {defaultSeries, DEFAULT_MARK_COLOR} from '@weiliang0121/rendx-chart-plugin';
 
 const series = defaultSeries('dark'); // ['#eeeeee', '#b4b4b4', '#7b7b7b', …]
 ```
@@ -109,7 +109,7 @@ const series = defaultSeries('dark'); // ['#eeeeee', '#b4b4b4', '#7b7b7b', …]
 `docs/public/palette/` 下的三张 PNG 由脚本生成，数据读的是已构建的插件（`dist/main.cjs` 的 `palettes`），所以图片不可能和页面上的值漂开：
 
 ```bash
-pnpm --filter rendx-chart-plugin build && node scripts/palette-cards.mjs
+pnpm --filter @weiliang0121/rendx-chart-plugin build && node scripts/palette-cards.mjs
 ```
 
 图上的文字一律 ASCII：`rsvg-convert` 走 fontconfig，中文字形不保证有。中文说明留在这里。

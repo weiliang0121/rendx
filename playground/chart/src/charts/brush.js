@@ -1,7 +1,7 @@
 // 刷选：拖出一段区间，按数据算出选中了哪些行
 // 选中的是「行」，不是「图形」——线只有一个节点，靠图形命中根本选不出点来
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, formatNumber, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, formatNumber, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

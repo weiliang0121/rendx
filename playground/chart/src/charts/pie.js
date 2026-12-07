@@ -1,7 +1,7 @@
 // 饼图 / 环形图：极坐标 + 扇形 mark
 // 角度来自 x 通道的 [x0, x]（累计起点 → 累计终点），半径取 y 标度 range 的两端
-import {App, Node} from 'rendx-engine';
-import {chartPlugin, createArcMark, linearScale, polar, polarRadiusRange} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {chartPlugin, createArcMark, linearScale, polar, polarRadiusRange} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

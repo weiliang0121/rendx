@@ -1,5 +1,5 @@
 {
-  "name": "rendx-gradient",
+  "name": "@weiliang0121/rendx-gradient",
   "version": "0.1.1",
   "description": "Gradient parsing and generation",
   "license": "MIT",
@@ -34,8 +34,8 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-dom": "workspace:^",
-    "rendx-core": "workspace:^"
+    "@weiliang0121/rendx-dom": "workspace:^",
+    "@weiliang0121/rendx-core": "workspace:^"
   },
   "sideEffects": false,
   "files": [

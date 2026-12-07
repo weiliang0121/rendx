@@ -8,7 +8,7 @@ import {InteractionManager} from './interaction';
 import {serialize, deserialize, deserializeLayerInto, assertJSONVersion} from './serialization';
 import {imageLoader} from './core/image-loader';
 
-import type {Mat2d} from 'rendx-core';
+import type {Mat2d} from '@weiliang0121/rendx-core';
 import type {RendererConfig} from './renderers/renderer';
 import type {RendxJSON} from './serialization';
 import type {Plugin} from './plugin';

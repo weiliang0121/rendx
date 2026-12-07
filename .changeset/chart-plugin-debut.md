@@ -1,5 +1,5 @@
 ---
-'rendx-chart-plugin': patch
+'@weiliang0121/rendx-chart-plugin': patch
 ---
 
 feat(chart): 首个公开版本

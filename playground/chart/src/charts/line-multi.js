@@ -1,7 +1,7 @@
 // 多系列折线：三条线各自一个子层——一个 mark 只有一种样式（描边色、曲线插值），
 // 要各自颜色就分三层；颜色可以一样时，一个 line mark 加 series 通道也能一次画完（见 line 那页）
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createLineMark, domainKeys, linearScale, pointScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createLineMark, domainKeys, linearScale, pointScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：五家科技公司 2000–2010 的月末收盘价（vega-datasets 的 stocks.csv）
 import stocks from './data/stocks.js';
 

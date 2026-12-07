@@ -1,8 +1,8 @@
-import {uid8} from 'rendx-core';
-import {Node as EngineNode} from 'rendx-engine';
+import {uid8} from '@weiliang0121/rendx-core';
+import {Node as EngineNode} from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent, Layer} from 'rendx-engine';
-import type {Point} from 'rendx-core';
+import type {App, Plugin, Graphics, SimulatedEvent, Layer} from '@weiliang0121/rendx-engine';
+import type {Point} from '@weiliang0121/rendx-core';
 import type {ConnectPluginOptions, ConnectStartEvent, ConnectMoveEvent, ConnectCompleteEvent, ConnectCancelEvent, ConnectionRecord} from './types';
 
 // ── 默认值 ───────────────────────────────────────────────

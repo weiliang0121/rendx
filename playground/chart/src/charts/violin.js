@@ -1,6 +1,6 @@
 // 小提琴图：密度是统计量，几何只负责把 (value, density) 摊成一条闭合轮廓
-import {App, Node} from 'rendx-engine';
-import {bandScale, boxValueChannels, cartesian, chartPlugin, createBoxMark, createViolinMark, domainKeys, groupViolin, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, boxValueChannels, cartesian, chartPlugin, createBoxMark, createViolinMark, domainKeys, groupViolin, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：三个物种的鳍长（mm），来源见 shared/src/data/penguins.js
 import penguins from './data/penguins.js';
 

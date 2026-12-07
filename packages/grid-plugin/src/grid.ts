@@ -1,4 +1,4 @@
-import type {App, Plugin} from 'rendx-engine';
+import type {App, Plugin} from '@weiliang0121/rendx-engine';
 
 export interface GridPluginOptions {
   /** 点阵间距（px），默认 20 */
@@ -137,7 +137,7 @@ class GridPlugin implements Plugin {
  *
  * @example
  * ```ts
- * import {gridPlugin} from 'rendx-grid-plugin';
+ * import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
  *
  * const app = new App({width: 800, height: 600});
  * app.mount(container);

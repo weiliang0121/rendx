@@ -1,6 +1,6 @@
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
-import type {AppConfig} from 'rendx-engine';
+import type {AppConfig} from '@weiliang0121/rendx-engine';
 
 export type RGBA = [number, number, number, number];
 

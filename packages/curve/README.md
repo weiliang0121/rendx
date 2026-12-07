@@ -1,11 +1,11 @@
-# rendx-curve
+# @weiliang0121/rendx-curve
 
 折线转曲线的插值算法：linear / natural / basis / cardinal / monotone / step / bump，以及对应的 `curveMap` 查表。
 
 ## 安装
 
 ```bash
-npm install rendx-curve
+npm install @weiliang0121/rendx-curve
 ```
 
 ## 导出

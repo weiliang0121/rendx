@@ -1,5 +1,5 @@
 ---
-'rendx-engine': minor
+'@weiliang0121/rendx-engine': minor
 ---
 
 feat(engine): 新增解除裁剪与子节点插入位置；导出与命中行为对齐

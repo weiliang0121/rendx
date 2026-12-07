@@ -1,4 +1,4 @@
-import type {App, Layer, Node, Plugin} from 'rendx-engine';
+import type {App, Layer, Node, Plugin} from '@weiliang0121/rendx-engine';
 
 import {channelDomain, channelValue, toKey, toNumber} from './channel/channel';
 import {Join} from './channel/join';
@@ -17,7 +17,7 @@ import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
 import {TransitionEngine} from './transition/engine';
 import {samePlot, scaleSignature} from './transition/layout';
 
-import type {ClipPath} from 'rendx-core';
+import type {ClipPath} from '@weiliang0121/rendx-core';
 
 import type {BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions} from './interaction';
 import type {GuideLayerName, GuideSpec} from './guide';

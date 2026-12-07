@@ -1,4 +1,4 @@
-import {easeMap} from 'rendx-ease';
+import {easeMap} from '@weiliang0121/rendx-ease';
 
 export type TransformStatus = 'start' | 'init' | 'waiting' | 'running' | 'last' | 'clear' | 'end';
 

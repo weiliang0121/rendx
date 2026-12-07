@@ -1,7 +1,7 @@
 // 自定义 mark 与自定义 guide：两个扩展点，各写一个最小的真东西
 // 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale, project, toScreen} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale, project, toScreen} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

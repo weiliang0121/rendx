@@ -1,5 +1,5 @@
 {
-  "name": "rendx-connect-plugin",
+  "name": "@weiliang0121/rendx-connect-plugin",
   "version": "0.3.0",
   "description": "Connect interaction plugin for Rendx engine — interactive edge creation",
   "license": "MIT",
@@ -36,11 +36,11 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-core": "workspace:^",
-    "rendx-engine": "workspace:^"
+    "@weiliang0121/rendx-core": "workspace:^",
+    "@weiliang0121/rendx-engine": "workspace:^"
   },
   "devDependencies": {
-    "rendx-graph-plugin": "workspace:^"
+    "@weiliang0121/rendx-graph-plugin": "workspace:^"
   },
   "sideEffects": false,
   "files": [

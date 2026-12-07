@@ -1,11 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, CHART_LAYERS, createLineMark, domainKeys, domainRange, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {RectShape} from 'rendx-engine';
+import type {RectShape} from '@weiliang0121/rendx-engine';
 import type {ChartPluginOptions, MarkDefinition, SeriesMarkDefinition} from '../src/main';
 
 beforeEach(() => {

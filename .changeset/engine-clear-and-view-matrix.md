@@ -1,5 +1,5 @@
 ---
-'rendx-engine': minor
+'@weiliang0121/rendx-engine': minor
 ---
 
 feat(engine): `Plugin.clear` 生命周期、`Scene.viewMatrix` 只读 getter，修掉重名失败后的半挂节点

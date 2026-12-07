@@ -1,10 +1,10 @@
-import {easeMap} from 'rendx-ease';
+import {easeMap} from '@weiliang0121/rendx-ease';
 
 import {opacityOf, restoreOpacity, snapshotOpacity, writeOpacity} from '../internal/node';
 import {lerpScales} from '../scale/lerp';
 import {lerpPlot, plotsSignature, scaleSignature} from './layout';
 
-import type {Node} from 'rendx-engine';
+import type {Node} from '@weiliang0121/rendx-engine';
 
 import type {OpacityRestore} from '../internal/node';
 import type {Fade, LayoutTransition, MarkCell, SeriesUpdateTween, UpdateTween} from '../internal/state';

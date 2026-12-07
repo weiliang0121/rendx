@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 import {zoomPlugin} from '../src/main';
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 type Zoom = ReturnType<typeof zoomPlugin>;
 type Options = Parameters<typeof zoomPlugin>[0];

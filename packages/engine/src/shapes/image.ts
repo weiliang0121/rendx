@@ -1,9 +1,9 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {Shape} from '../core';
 import {imageLoader} from '../core/image-loader';
 
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 type ImageSource = HTMLImageElement | ImageBitmap;
 

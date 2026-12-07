@@ -1,7 +1,7 @@
 // 柱状图：类别轴 + 基线 0
 // 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：GISTEMP 逐月气温距平，这里聚合成「十年均值」，来源见 shared/src/data/gistemp.js
 import monthly from './data/gistemp.js';
 

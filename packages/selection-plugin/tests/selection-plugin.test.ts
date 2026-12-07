@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 import {selectionPlugin, SelectionPlugin, getWorldBBox} from '../src/main';
-import {App, Node, Group, SimulatedEvent, Graphics, type RectShape} from 'rendx-engine';
+import {App, Node, Group, SimulatedEvent, Graphics, type RectShape} from '@weiliang0121/rendx-engine';
 
 // ── 测试工具 ──
 

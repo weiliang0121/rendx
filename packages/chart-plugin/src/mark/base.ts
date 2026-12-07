@@ -1,7 +1,7 @@
 import {toKey, toNumber} from '../channel/channel';
 
 import type {MarkContext, Scale} from '../types';
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 /**
  * 原始值 → 标度空间像素。

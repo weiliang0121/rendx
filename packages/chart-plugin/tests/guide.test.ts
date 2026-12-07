@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, buildGuides, cartesian, chartPlugin, CHART_LAYERS, defaultMaxLabels, domainKeys, domainRange, guideTicks, inferTickCount, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Layer, Node} from 'rendx-engine';
+import type {Layer, Node} from '@weiliang0121/rendx-engine';
 import type {GuideContext, GuideLineGeometry, GuideSpec, GuideTextGeometry, PlotRect, Scale} from '../src/main';
 
 beforeEach(() => {

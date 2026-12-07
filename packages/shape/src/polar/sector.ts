@@ -1,5 +1,5 @@
-import type {Path} from 'rendx-path';
-import {isNum, isUndef} from 'rendx-core';
+import type {Path} from '@weiliang0121/rendx-path';
+import {isNum, isUndef} from '@weiliang0121/rendx-core';
 
 import {createRing} from './ring';
 

@@ -1,4 +1,4 @@
-# rendx-zoom-plugin
+# @weiliang0121/rendx-zoom-plugin
 
 ## 0.1.1
 

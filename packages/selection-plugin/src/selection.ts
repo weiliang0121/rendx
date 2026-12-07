@@ -1,11 +1,11 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {getWorldBBox} from './bbox';
 
-import {Group, Node} from 'rendx-engine';
+import {Group, Node} from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from 'rendx-engine';
-import type {Point} from 'rendx-core';
+import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
+import type {Point} from '@weiliang0121/rendx-core';
 import type {SelectionPluginOptions, SelectionBoxStyle, HoverStyle, MarqueeStyle, SelectionChangeEvent, HoverChangeEvent} from './types';
 
 // ── 默认样式 ─────────────────────────────────────────────

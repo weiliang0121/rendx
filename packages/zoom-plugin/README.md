@@ -1,18 +1,18 @@
-# rendx-zoom-plugin
+# @weiliang0121/rendx-zoom-plugin
 
 缩放与平移：滚轮 / 触控板 pinch / 空格拖拽，带焦点缩放与上下限。
 
 ## 安装
 
 ```bash
-npm install rendx-zoom-plugin
+npm install @weiliang0121/rendx-zoom-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {App} from 'rendx-engine';
-import {zoomPlugin} from 'rendx-zoom-plugin';
+import {App} from '@weiliang0121/rendx-engine';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const app = new App({width: 800, height: 600});
 app.use(zoomPlugin({minZoom: 0.25, maxZoom: 4}));

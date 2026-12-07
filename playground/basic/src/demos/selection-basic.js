@@ -1,5 +1,5 @@
-import {App, Node} from 'rendx-engine';
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 const app = new App({width: 600, height: 400});
 app.mount(container);

@@ -1,5 +1,5 @@
 {
-  "name": "rendx-core",
+  "name": "@weiliang0121/rendx-core",
   "version": "0.1.1",
   "description": "Core types and utility functions for Rendx rendering engine",
   "license": "MIT",

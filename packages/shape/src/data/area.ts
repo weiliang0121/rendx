@@ -1,5 +1,5 @@
-import type {Path} from 'rendx-path';
-import {curveMap} from 'rendx-curve';
+import type {Path} from '@weiliang0121/rendx-path';
+import {curveMap} from '@weiliang0121/rendx-curve';
 
 /** 面积图配置 */
 export interface AreaOptions {

@@ -1,5 +1,5 @@
 ---
-'rendx-selection-plugin': patch
+'@weiliang0121/rendx-selection-plugin': patch
 ---
 
 覆盖层节点改为池化：选中框 / 悬停框的默认矩形按需扩池，多出来的用 `display = false` 隐藏，

@@ -194,8 +194,8 @@ function applyConstraint(startX: number, startY: number, totalDx: number, totalD
 ### 纯 engine（无其他插件）
 
 ```typescript
-import {App, Node} from 'rendx-engine';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -213,9 +213,9 @@ app.render();
 ### 配合 graph-plugin
 
 ```typescript
-import {dragPlugin} from 'rendx-drag-plugin';
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import {graphPlugin, createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 const graph = graphPlugin();
 const selection = selectionPlugin({enableHover: true});

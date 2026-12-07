@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, CHART_LAYERS, createErrorMark, createViolinMark, errorStats, groupError, groupViolin, kernelDensity, linearScale, sampleStdev} from '../src/main';
 
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Layer, PathShape} from 'rendx-engine';
+import type {Layer, PathShape} from '@weiliang0121/rendx-engine';
 import type {ChartPluginOptions, ErrorDatum, ViolinDatum} from '../src/main';
 
 beforeEach(() => {

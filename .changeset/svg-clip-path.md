@@ -1,5 +1,5 @@
 ---
-'rendx-svg': minor
+'@weiliang0121/rendx-svg': minor
 ---
 
 feat(svg): 渲染 `clipPath` 定义

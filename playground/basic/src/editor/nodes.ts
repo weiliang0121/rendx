@@ -2,9 +2,9 @@
    Rendx Graph Editor — Node type definitions
    ══════════════════════════════════════════════ */
 
-import {Node} from 'rendx-engine';
-import {createNode} from 'rendx-graph-plugin';
-import type {NodeBase} from 'rendx-graph-plugin';
+import {Node} from '@weiliang0121/rendx-engine';
+import {createNode} from '@weiliang0121/rendx-graph-plugin';
+import type {NodeBase} from '@weiliang0121/rendx-graph-plugin';
 
 /* ── Theme colors per node type ── */
 export const NODE_THEMES: Record<string, {fill: string; stroke: string; text: string; portStroke: string; label: string}> = {

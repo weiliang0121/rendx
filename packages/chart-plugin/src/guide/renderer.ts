@@ -1,18 +1,18 @@
-import {easeMap} from 'rendx-ease';
-import {Node} from 'rendx-engine';
+import {easeMap} from '@weiliang0121/rendx-ease';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {buildGuides} from './index';
 import {defaultDpr} from '../internal/dpr';
 import {opacityOf, restoreOpacity, snapshotOpacity, writeOpacity} from '../internal/node';
 
-import type {Layer} from 'rendx-engine';
+import type {Layer} from '@weiliang0121/rendx-engine';
 
 import type {GuideLayerName, GuideNodeSpec, GuideSpec} from './index';
 import type {OpacityRestore} from '../internal/node';
 import type {FacetPanel, GuideEntry, GuideFade} from '../internal/state';
 import type {ChartTransitionOptions} from '../options';
 import type {Coord, PlotRect, Scale} from '../types';
-import type {LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
+import type {LineShape, PathShape, RectShape, TextShape} from '@weiliang0121/rendx-engine';
 
 /**
  * 插件交给 guide 渲染器的那一面。

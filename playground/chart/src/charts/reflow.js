@@ -2,8 +2,8 @@
 // 所以每次换长度，band 带宽与 y 上界都会一起变——重排与值变化叠在同一帧里。
 // transition.reflow 不写就是默认的 follow：柱子一边变宽变窄一边滑到新槽位，
 // 轴、网格、刻度标签用同一份混合标度跟着走（guides 不是另一套动画）
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

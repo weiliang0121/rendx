@@ -157,7 +157,7 @@ pnpm bench:real   # 真实后端：Chromium 里的整帧与命中
 
 ```ts
 import {test} from 'vitest';
-import {Node, Scene} from 'rendx-engine';
+import {Node, Scene} from '@weiliang0121/rendx-engine';
 
 test('我的场景', async ({bench}) => {
   const scene = new Scene();

@@ -1,8 +1,8 @@
-import {interpolateColor} from 'rendx-interpolate';
+import {interpolateColor} from '@weiliang0121/rendx-interpolate';
 
 import {BaseTransform} from './base';
 
-import type {AO} from 'rendx-core';
+import type {AO} from '@weiliang0121/rendx-core';
 
 interface TransformAttrs {
   opacity?: [number, number];

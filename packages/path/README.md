@@ -1,17 +1,17 @@
-# rendx-path
+# @weiliang0121/rendx-path
 
 SVG 路径构建器与包围盒：链式拼路径，输出可直接交给渲染器或 `<path d>`。
 
 ## 安装
 
 ```bash
-npm install rendx-path
+npm install @weiliang0121/rendx-path
 ```
 
 ## 用法
 
 ```typescript
-import {Path, pathBBox} from 'rendx-path';
+import {Path, pathBBox} from '@weiliang0121/rendx-path';
 
 const path = new Path();
 path.M(0, 0).L(100, 0).L(100, 100).Z();

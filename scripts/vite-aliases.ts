@@ -32,5 +32,5 @@ const PACKAGE_NAMES = [
 
 /** 以仓库根为基准，返回 `@weiliang0121/rendx-*` → 源码入口 的 alias 表。 */
 export function workspaceAliases(repoRoot: string): Record<string, string> {
-  return Object.fromEntries(PACKAGE_NAMES.map(name => [`rendx-${name}`, path.resolve(repoRoot, 'packages', name, 'src/main.ts')]));
+  return Object.fromEntries(PACKAGE_NAMES.map(name => [`@weiliang0121/rendx-${name}`, path.resolve(repoRoot, 'packages', name, 'src/main.ts')]));
 }

@@ -1,8 +1,8 @@
-import {App, Node} from 'rendx-engine';
-import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
-import {historyPlugin} from 'rendx-history-plugin';
-import {Path} from 'rendx-path';
-import {bumpX} from 'rendx-curve';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import {Path} from '@weiliang0121/rendx-path';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
 // ── 演示：Graph + History 插件协同（Undo / Redo） ──
 // 点击按钮执行操作 → push 快照（操作前保存） → undo/redo 验证 graph 元素完整恢复

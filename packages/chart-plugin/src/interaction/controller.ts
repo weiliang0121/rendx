@@ -1,9 +1,9 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {brushBox, brushSelection} from './brush';
 import {defaultTooltipLines, tooltipLayout} from './tooltip';
 
-import type {App, Layer, LineShape, RectShape, SimulatedEvent, TextShape} from 'rendx-engine';
+import type {App, Layer, LineShape, RectShape, SimulatedEvent, TextShape} from '@weiliang0121/rendx-engine';
 
 import type {BrushBox, BrushOptions, BrushSelection} from './brush';
 import type {HitQuery} from './hit';

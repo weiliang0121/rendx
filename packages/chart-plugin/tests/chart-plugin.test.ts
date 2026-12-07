@@ -1,10 +1,10 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, linearScale, CHART_LAYERS} from '../src/main';
 
-import type {Layer, Node, RectShape} from 'rendx-engine';
+import type {Layer, Node, RectShape} from '@weiliang0121/rendx-engine';
 
 // ── happy-dom 没有 Canvas2D，Layer 构造时会建 renderer，所以要给个假 ctx ──
 const mockCtx = {

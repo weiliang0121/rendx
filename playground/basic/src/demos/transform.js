@@ -1,4 +1,4 @@
-import {App, Node, Group} from 'rendx-engine';
+import {App, Node, Group} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 600, height: 400});
 app.mount(container);

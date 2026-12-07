@@ -63,7 +63,7 @@ Layer 4 (顶层)
 ## 快速上手
 
 ```typescript
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 // 1. 创建引擎
 const app = new App({width: 800, height: 600});

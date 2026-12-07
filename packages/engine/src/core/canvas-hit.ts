@@ -1,6 +1,6 @@
-import {isEmpty, isNone, isNum, isStr} from 'rendx-core';
+import {isEmpty, isNone, isNum, isStr} from '@weiliang0121/rendx-core';
 
-import type {AO, Point} from 'rendx-core';
+import type {AO, Point} from '@weiliang0121/rendx-core';
 
 const isEmptyOrNone = (v: unknown) => isEmpty(v) || isNone(v);
 

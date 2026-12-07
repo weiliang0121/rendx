@@ -1,4 +1,4 @@
-import {App, Node, Group} from 'rendx-engine';
+import {App, Node, Group} from '@weiliang0121/rendx-engine';
 
 // ── 太阳-地球-月亮 轨道运动 ──
 // 演示场景图层级变换（hierarchical transform）的威力：

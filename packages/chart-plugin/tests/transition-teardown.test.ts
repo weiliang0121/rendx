@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, domainRange, linearScale, scaleResolution, CHART_LAYERS} from '../src/main';
 // 这三个是内部工具，没有进公开入口：标度插值与 plot 指纹只服务于重排本身
@@ -10,7 +10,7 @@ import {plotsSignature, lerpPlot} from '../src/transition/layout';
 import {installMockCanvas} from './helpers/canvas';
 
 import type {ChartPluginOptions, MarkSpec, Scale} from '../src/main';
-import type {Layer, Node, RectShape} from 'rendx-engine';
+import type {Layer, Node, RectShape} from '@weiliang0121/rendx-engine';
 
 beforeEach(() => {
   installMockCanvas();

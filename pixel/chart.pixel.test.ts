@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
+import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 import {EMPTY, cleanup, mountApp, snapshot} from './helpers';
 

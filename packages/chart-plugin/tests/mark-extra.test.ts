@@ -1,13 +1,13 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, boxValueChannels, pointScale, cartesian, chartPlugin, createBoxMark, createErrorMark, createViolinMark, domainKeys, domainRange, errorMark, linearScale, logScale, CHART_LAYERS} from '../src/main';
 
 import {installMockCanvas} from './helpers/canvas';
 
 import type {ChartPluginOptions} from '../src/main';
-import type {Layer, Node, PathShape, RectShape} from 'rendx-engine';
+import type {Layer, Node, PathShape, RectShape} from '@weiliang0121/rendx-engine';
 
 beforeEach(() => {
   installMockCanvas();

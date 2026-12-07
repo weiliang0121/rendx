@@ -1,11 +1,11 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR} from '../palette/series';
 
 import {project, toScreen} from './base';
 
 import type {MarkContext, MarkDefinition} from '../types';
-import type {CircleShape} from 'rendx-engine';
+import type {CircleShape} from '@weiliang0121/rendx-engine';
 
 export interface PointMarkOptions {
   /** 半径，像素。默认 3 */

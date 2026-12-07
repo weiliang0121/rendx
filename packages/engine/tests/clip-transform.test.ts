@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 const {ClipBoxTransform} = await import('../src/transforms/clip');
 const {ArcTransform} = await import('../src/transforms/shape/arc');

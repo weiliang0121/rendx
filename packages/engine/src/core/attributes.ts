@@ -1,9 +1,9 @@
-import {uid8, isNil} from 'rendx-core';
+import {uid8, isNil} from '@weiliang0121/rendx-core';
 
 import {AttributeTransform, ClipBoxTransform} from '../transforms';
 
-import type {BoundingBox} from 'rendx-bounding';
-import type {ClipPath, GradientOptions, AO} from 'rendx-core';
+import type {BoundingBox} from '@weiliang0121/rendx-bounding';
+import type {ClipPath, GradientOptions, AO} from '@weiliang0121/rendx-core';
 
 /**
  * 视觉属性容器，管理 fill/stroke/opacity/fontSize 等渲染属性。

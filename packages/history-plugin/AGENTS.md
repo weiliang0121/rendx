@@ -71,7 +71,7 @@ src/
 ## 典型用法
 
 ```typescript
-import {historyPlugin} from 'rendx-history-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

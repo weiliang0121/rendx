@@ -1,5 +1,5 @@
 {
-  "name": "rendx-path",
+  "name": "@weiliang0121/rendx-path",
   "version": "0.2.0",
   "description": "SVG path builder and parser",
   "license": "MIT",

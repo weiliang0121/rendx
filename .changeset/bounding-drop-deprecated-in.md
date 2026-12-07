@@ -1,5 +1,5 @@
 ---
-'rendx-bounding': minor
+'@weiliang0121/rendx-bounding': minor
 ---
 
 refactor(bounding): 删掉已废弃的 `in()`

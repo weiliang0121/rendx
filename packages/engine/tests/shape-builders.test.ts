@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 // happy-dom 没有 Path2D：path2d() 只在 canvas 命中有用，这里给它一个记录 d 的桩
 vi.stubGlobal(

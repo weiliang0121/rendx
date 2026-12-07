@@ -1,8 +1,8 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {Shape} from '../core';
 
-import type {AO, Point} from 'rendx-core';
+import type {AO, Point} from '@weiliang0121/rendx-core';
 
 /**
  * 文本测量函数签名。
@@ -26,7 +26,7 @@ export class TextShape extends Shape {
    *
    * @example
    * ```ts
-   * import {getTextBoundingBox} from 'rendx-dom';
+   * import {getTextBoundingBox} from '@weiliang0121/rendx-dom';
    * TextShape.defaultMeasure = (text, attrs) =>
    *   getTextBoundingBox({fontSize: attrs.fontSize, fontFamily: attrs.fontFamily}, text);
    * ```

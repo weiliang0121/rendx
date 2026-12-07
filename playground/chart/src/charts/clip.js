@@ -1,8 +1,8 @@
 // plot 裁剪：y 域写死 [0, 80]，值到 95 —— 溢出的柱子被裁在 plot 边缘
 // 左边用默认 clip:true，右边 clip:false，两边是同一份数据与同一套标度
 // 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
-import {App} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from 'rendx-chart-plugin';
+import {App} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

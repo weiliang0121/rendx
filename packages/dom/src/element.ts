@@ -1,4 +1,4 @@
-import type {AO, Size} from 'rendx-core';
+import type {AO, Size} from '@weiliang0121/rendx-core';
 
 /**
  * 设置元素属性

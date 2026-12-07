@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {minimapPlugin} from 'rendx-minimap-plugin';
+import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

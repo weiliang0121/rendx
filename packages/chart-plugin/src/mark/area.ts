@@ -1,11 +1,11 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR} from '../palette/series';
 
 import {areaSegments} from './base';
 
 import type {SeriesMarkDefinition} from '../types';
-import type {AreaShape} from 'rendx-engine';
+import type {AreaShape} from '@weiliang0121/rendx-engine';
 
 export interface AreaMarkOptions {
   readonly curve?: string;

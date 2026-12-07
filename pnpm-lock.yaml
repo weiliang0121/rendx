@@ -29,16 +29,16 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      'rendx-chart-plugin':
+      '@weiliang0121/rendx-chart-plugin':
         specifier: workspace:^
         version: link:packages/chart-plugin
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:packages/core
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:packages/engine
-      'rendx-graph-plugin':
+      '@weiliang0121/rendx-graph-plugin':
         specifier: workspace:^
         version: link:packages/graph-plugin
       eslint:
@@ -88,45 +88,45 @@ importers:
 
   packages/canvas:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-dom':
+      '@weiliang0121/rendx-dom':
         specifier: workspace:^
         version: link:../dom
-      'rendx-gradient':
+      '@weiliang0121/rendx-gradient':
         specifier: workspace:^
         version: link:../gradient
     devDependencies:
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../path
-      'rendx-shape':
+      '@weiliang0121/rendx-shape':
         specifier: workspace:^
         version: link:../shape
 
   packages/chart-plugin:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-ease':
+      '@weiliang0121/rendx-ease':
         specifier: workspace:^
         version: link:../ease
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/connect-plugin:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
     devDependencies:
-      'rendx-graph-plugin':
+      '@weiliang0121/rendx-graph-plugin':
         specifier: workspace:^
         version: link:../graph-plugin
 
@@ -134,25 +134,25 @@ importers:
 
   packages/curve:
     dependencies:
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../path
 
   packages/dom:
     dependencies:
-      'rendx-bounding':
+      '@weiliang0121/rendx-bounding':
         specifier: workspace:^
         version: link:../bounding
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
 
   packages/drag-plugin:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
@@ -160,28 +160,28 @@ importers:
 
   packages/engine:
     dependencies:
-      'rendx-bounding':
+      '@weiliang0121/rendx-bounding':
         specifier: workspace:^
         version: link:../bounding
-      'rendx-canvas':
+      '@weiliang0121/rendx-canvas':
         specifier: workspace:^
         version: link:../canvas
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-ease':
+      '@weiliang0121/rendx-ease':
         specifier: workspace:^
         version: link:../ease
-      'rendx-interpolate':
+      '@weiliang0121/rendx-interpolate':
         specifier: workspace:^
         version: link:../interpolate
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../path
-      'rendx-shape':
+      '@weiliang0121/rendx-shape':
         specifier: workspace:^
         version: link:../shape
-      'rendx-svg':
+      '@weiliang0121/rendx-svg':
         specifier: workspace:^
         version: link:../svg
       eventemitter3:
@@ -193,41 +193,41 @@ importers:
 
   packages/gradient:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-dom':
+      '@weiliang0121/rendx-dom':
         specifier: workspace:^
         version: link:../dom
 
   packages/graph-plugin:
     dependencies:
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
     devDependencies:
-      'rendx-canvas':
+      '@weiliang0121/rendx-canvas':
         specifier: workspace:^
         version: link:../canvas
-      'rendx-svg':
+      '@weiliang0121/rendx-svg':
         specifier: workspace:^
         version: link:../svg
 
   packages/grid-plugin:
     dependencies:
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/history-plugin:
     dependencies:
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/interpolate:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
       gl-matrix:
@@ -236,7 +236,7 @@ importers:
 
   packages/minimap-plugin:
     dependencies:
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
@@ -244,89 +244,89 @@ importers:
 
   packages/selection-plugin:
     dependencies:
-      'rendx-bounding':
+      '@weiliang0121/rendx-bounding':
         specifier: workspace:^
         version: link:../bounding
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   packages/shape:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-curve':
+      '@weiliang0121/rendx-curve':
         specifier: workspace:^
         version: link:../curve
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../path
 
   packages/svg:
     dependencies:
-      'rendx-core':
+      '@weiliang0121/rendx-core':
         specifier: workspace:^
         version: link:../core
-      'rendx-dom':
+      '@weiliang0121/rendx-dom':
         specifier: workspace:^
         version: link:../dom
-      'rendx-gradient':
+      '@weiliang0121/rendx-gradient':
         specifier: workspace:^
         version: link:../gradient
     devDependencies:
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../path
-      'rendx-shape':
+      '@weiliang0121/rendx-shape':
         specifier: workspace:^
         version: link:../shape
 
   packages/zoom-plugin:
     dependencies:
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../engine
 
   playground:
     dependencies:
-      'rendx-chart-plugin':
+      '@weiliang0121/rendx-chart-plugin':
         specifier: workspace:^
         version: link:../packages/chart-plugin
-      'rendx-connect-plugin':
+      '@weiliang0121/rendx-connect-plugin':
         specifier: workspace:^
         version: link:../packages/connect-plugin
-      'rendx-curve':
+      '@weiliang0121/rendx-curve':
         specifier: workspace:^
         version: link:../packages/curve
-      'rendx-drag-plugin':
+      '@weiliang0121/rendx-drag-plugin':
         specifier: workspace:^
         version: link:../packages/drag-plugin
-      'rendx-engine':
+      '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../packages/engine
-      'rendx-graph-plugin':
+      '@weiliang0121/rendx-graph-plugin':
         specifier: workspace:^
         version: link:../packages/graph-plugin
-      'rendx-grid-plugin':
+      '@weiliang0121/rendx-grid-plugin':
         specifier: workspace:^
         version: link:../packages/grid-plugin
-      'rendx-history-plugin':
+      '@weiliang0121/rendx-history-plugin':
         specifier: workspace:^
         version: link:../packages/history-plugin
-      'rendx-minimap-plugin':
+      '@weiliang0121/rendx-minimap-plugin':
         specifier: workspace:^
         version: link:../packages/minimap-plugin
-      'rendx-path':
+      '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../packages/path
-      'rendx-selection-plugin':
+      '@weiliang0121/rendx-selection-plugin':
         specifier: workspace:^
         version: link:../packages/selection-plugin
-      'rendx-zoom-plugin':
+      '@weiliang0121/rendx-zoom-plugin':
         specifier: workspace:^
         version: link:../packages/zoom-plugin
     devDependencies:

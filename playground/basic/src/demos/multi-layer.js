@@ -1,4 +1,4 @@
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({
   width: 600,

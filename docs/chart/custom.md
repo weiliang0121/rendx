@@ -42,10 +42,10 @@ toScreen(ctx, x, y): Point | undefined    // 标度空间 → 屏幕；任一轴
 一个节点、一行数据、几何全由标度算出。这是自定义 mark 的最小完整形态。
 
 ```ts
-import {Node} from 'rendx-engine';
-import {project, toScreen} from 'rendx-chart-plugin';
-import type {MarkContext, MarkDefinition, MarkRow} from 'rendx-chart-plugin';
-import type {TextShape} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
+import {project, toScreen} from '@weiliang0121/rendx-chart-plugin';
+import type {MarkContext, MarkDefinition, MarkRow} from '@weiliang0121/rendx-chart-plugin';
+import type {TextShape} from '@weiliang0121/rendx-engine';
 
 interface Row {
   readonly m: string;

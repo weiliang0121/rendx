@@ -1,5 +1,5 @@
 ---
-'rendx-graph-plugin': patch
+'@weiliang0121/rendx-graph-plugin': patch
 ---
 
 `GraphPlugin` 补上 `clear()`：`app.clear()` 之后仍能继续 `add()`

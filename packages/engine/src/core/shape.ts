@@ -1,8 +1,8 @@
-import {BoundingBox} from 'rendx-bounding';
-import {uid8} from 'rendx-core';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import {uid8} from '@weiliang0121/rendx-core';
 
-import type {AO, Point} from 'rendx-core';
-import type {Path} from 'rendx-path';
+import type {AO, Point} from '@weiliang0121/rendx-core';
+import type {Path} from '@weiliang0121/rendx-path';
 
 export type ShapeCommand = 'text' | 'circle' | 'rect' | 'line' | 'path' | 'image' | '';
 

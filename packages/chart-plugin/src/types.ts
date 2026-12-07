@@ -1,4 +1,4 @@
-import type {Node} from 'rendx-engine';
+import type {Node} from '@weiliang0121/rendx-engine';
 
 /**
  * 数据行的身份。

@@ -15,7 +15,7 @@ Grid Plugin **不使用引擎渲染管线**，而是创建独立的 `<canvas>` �
 ## 使用
 
 ```typescript
-import {gridPlugin} from 'rendx-grid-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
 
 app.use(
   gridPlugin({

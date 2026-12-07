@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Path} from 'rendx-path';
+import {Path} from '@weiliang0121/rendx-path';
 import {createArc, createRing, createSector, createSectorNormal, createSectorRounded} from '../src/main';
 import type {SectorOptions} from '../src/main';
 

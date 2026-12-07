@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
-import type {Plugin} from 'rendx-engine';
+import type {Plugin} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';

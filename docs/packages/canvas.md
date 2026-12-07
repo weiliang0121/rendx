@@ -5,7 +5,7 @@ Canvas2D 渲染器实现，实现 `IGraphicsRenderer` 接口。
 ## CanvasRenderer
 
 ```typescript
-import {CanvasRenderer} from 'rendx-canvas';
+import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
 
 const renderer = new CanvasRenderer({width: 800, height: 600});
 document.body.appendChild(renderer.el);

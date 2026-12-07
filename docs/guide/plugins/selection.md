@@ -76,7 +76,7 @@ selectionPlugin({
 ## 基本使用
 
 ```typescript
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 const sel = selectionPlugin({
   enableHover: true,

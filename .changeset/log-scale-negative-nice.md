@@ -1,5 +1,5 @@
 ---
-'rendx-chart-plugin': patch
+'@weiliang0121/rendx-chart-plugin': patch
 ---
 
 修好对数标度在负域上的 `nice()`

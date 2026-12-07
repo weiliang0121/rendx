@@ -1,5 +1,5 @@
 ---
-'rendx-shape': patch
+'@weiliang0121/rendx-shape': patch
 ---
 
 `createArea()` 与 `createSector()` 不再改写调用方传进来的数据

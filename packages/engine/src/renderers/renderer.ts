@@ -1,11 +1,11 @@
 import {mat2d} from 'gl-matrix';
 
-import {defaultsDeep} from 'rendx-core';
-import {CanvasRenderer} from 'rendx-canvas';
-import {SvgRenderer} from 'rendx-svg';
+import {defaultsDeep} from '@weiliang0121/rendx-core';
+import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
+import {SvgRenderer} from '@weiliang0121/rendx-svg';
 
-import type {IGraphicsRenderer} from 'rendx-core';
-import type {Mat2d, Point, Size} from 'rendx-core';
+import type {IGraphicsRenderer} from '@weiliang0121/rendx-core';
+import type {Mat2d, Point, Size} from '@weiliang0121/rendx-core';
 
 import type {Node} from '../scene';
 import type {TextShape} from '../shapes/text';

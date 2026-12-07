@@ -1,10 +1,10 @@
-import {easeMap} from 'rendx-ease';
-import {Path} from 'rendx-path';
+import {easeMap} from '@weiliang0121/rendx-ease';
+import {Path} from '@weiliang0121/rendx-path';
 
 import {BaseTransform} from './base';
 
-import type {BoundingBox} from 'rendx-bounding';
-import type {ClipPath} from 'rendx-core';
+import type {BoundingBox} from '@weiliang0121/rendx-bounding';
+import type {ClipPath} from '@weiliang0121/rendx-core';
 
 /**
  * 裁剪框动画，特有 init/clear 状态管理 clipPath 生命周期

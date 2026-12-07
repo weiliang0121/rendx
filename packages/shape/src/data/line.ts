@@ -1,5 +1,5 @@
-import type {Path} from 'rendx-path';
-import {curveMap} from 'rendx-curve';
+import type {Path} from '@weiliang0121/rendx-path';
+import {curveMap} from '@weiliang0121/rendx-curve';
 
 /** 折线配置 */
 export interface LineOptions {

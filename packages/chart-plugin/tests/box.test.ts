@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, boxDomain, boxStats, boxValueChannels, cartesian, chartPlugin, createBoxMark, groupBox, linearScale, quantileSorted, CHART_LAYERS} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Layer, PathShape} from 'rendx-engine';
+import type {Layer, PathShape} from '@weiliang0121/rendx-engine';
 import type {BoxDatum, ChartPluginOptions} from '../src/main';
 
 beforeEach(() => {

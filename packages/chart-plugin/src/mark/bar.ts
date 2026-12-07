@@ -1,11 +1,11 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR} from '../palette/series';
 
 import {baselineOf, project, toScreen} from './base';
 
 import type {MarkDefinition} from '../types';
-import type {RectShape} from 'rendx-engine';
+import type {RectShape} from '@weiliang0121/rendx-engine';
 
 export interface BarMarkOptions {
   /**

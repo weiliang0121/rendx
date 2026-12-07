@@ -1,5 +1,5 @@
 ---
-'rendx-core': minor
+'@weiliang0121/rendx-core': minor
 ---
 
 feat(core): `IGraphicsRenderer.path()` 可带 Path2D 来源，新增可选的 `flush()`

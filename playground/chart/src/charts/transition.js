@@ -1,6 +1,6 @@
 // 过渡：进出淡入淡出，数据变化按值补间。几何始终由数据 + 标度算出，过渡不碰它
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

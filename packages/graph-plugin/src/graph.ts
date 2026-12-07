@@ -1,10 +1,10 @@
-import {Group} from 'rendx-engine';
+import {Group} from '@weiliang0121/rendx-engine';
 
 import {ElementImpl} from './element';
 
-import type {App} from 'rendx-engine';
+import type {App} from '@weiliang0121/rendx-engine';
 import type {Element, AnyElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits} from './types';
-import type {Plugin} from 'rendx-engine';
+import type {Plugin} from '@weiliang0121/rendx-engine';
 
 /**
  * GraphPlugin — 元素生命周期管理器。

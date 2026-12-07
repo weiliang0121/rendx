@@ -203,8 +203,8 @@ function getWorldBBox(target: Graphics): BoundingBox | null;
 ### 基本使用
 
 ```typescript
-import {App, Node} from 'rendx-engine';
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

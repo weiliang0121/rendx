@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-vi.mock('rendx-canvas', () => ({
+vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
     el = document.createElement('canvas');
     viewMatrix = [1, 0, 0, 1, 0, 0];
@@ -9,7 +9,7 @@ vi.mock('rendx-canvas', () => ({
     clear() {}
   },
 }));
-vi.mock('rendx-svg', () => ({
+vi.mock('@weiliang0121/rendx-svg', () => ({
   SvgRenderer: class {
     el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     viewMatrix = [1, 0, 0, 1, 0, 0];
@@ -20,8 +20,8 @@ vi.mock('rendx-svg', () => ({
 }));
 
 import {Node as SceneNode} from '../src/scene/node';
-import type {ClipPath, GradientOptions} from 'rendx-core';
-import {BoundingBox} from 'rendx-bounding';
+import type {ClipPath, GradientOptions} from '@weiliang0121/rendx-core';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 const {Attributes} = await import('../src/core/attributes');
 const {AttributeTransform} = await import('../src/transforms/attributes');

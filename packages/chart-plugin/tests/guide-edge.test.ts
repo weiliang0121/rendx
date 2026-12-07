@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {axisSize, bandScale, buildGuides, cartesian, defaultMaxLabels, guideTicks, identityScale, linearScale, timeScale} from '../src/main';
 import {GuideRenderer} from '../src/guide/renderer';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Layer, LineShape, PathShape, TextShape} from 'rendx-engine';
+import type {Layer, LineShape, PathShape, TextShape} from '@weiliang0121/rendx-engine';
 import type {ChartTransitionOptions, Coord, GuideContext, GuideLayerName, GuideNodeSpec, GuidePathGeometry, GuideSpec, GuideTextGeometry, PlotRect, Scale} from '../src/main';
 import type {GuideRenderHost} from '../src/guide/renderer';
 

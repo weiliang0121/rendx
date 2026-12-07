@@ -1,8 +1,8 @@
-import {setAttrs, setStyles, createCanvasEl} from 'rendx-dom';
+import {setAttrs, setStyles, createCanvasEl} from '@weiliang0121/rendx-dom';
 
 import {fillAndStrokeTarget, clip} from './attributes';
 
-import type {IGraphicsRenderer, ClipPath, GradientOptions, PathSource, AO, GF, Size} from 'rendx-core';
+import type {IGraphicsRenderer, ClipPath, GradientOptions, PathSource, AO, GF, Size} from '@weiliang0121/rendx-core';
 
 import type {Gradients, ClipPaths} from './attributes';
 

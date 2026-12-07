@@ -1,18 +1,18 @@
-# rendx-chart-plugin
+# @weiliang0121/rendx-chart-plugin
 
 图表层：数据 → 标度 → 坐标系 → mark。8 种内置 mark、4 种 guide，直角与极坐标，过渡、分面、窗口、逻辑命中。
 
 ## 安装
 
 ```bash
-npm install rendx-chart-plugin
+npm install @weiliang0121/rendx-chart-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {App} from 'rendx-engine';
-import {barMark, bandScale, cartesian, chartPlugin, linearScale} from 'rendx-chart-plugin';
+import {App} from '@weiliang0121/rendx-engine';
+import {barMark, bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 const app = new App({width: 480, height: 320});
 app.mount(document.getElementById('container')!);

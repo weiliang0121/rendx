@@ -1,17 +1,17 @@
-# rendx-minimap-plugin
+# @weiliang0121/rendx-minimap-plugin
 
 小地图：缩略视口 + 当前可见区域框，点一下就能跳过去。
 
 ## 安装
 
 ```bash
-npm install rendx-minimap-plugin
+npm install @weiliang0121/rendx-minimap-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {minimapPlugin} from 'rendx-minimap-plugin';
+import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
 
 app.use(minimapPlugin());
 ```

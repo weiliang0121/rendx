@@ -1,5 +1,5 @@
-import type {Graphics} from 'rendx-engine';
-import type {Point} from 'rendx-core';
+import type {Graphics} from '@weiliang0121/rendx-engine';
+import type {Point} from '@weiliang0121/rendx-core';
 
 // ── 约束 ─────────────────────────────────────────────────
 

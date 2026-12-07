@@ -1,6 +1,6 @@
 // 气泡图：x / y 之外再挂一个 size 通道，半径由 sqrt 标度给，面积才正比于数值
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createPointMark, domainRange, linearScale, sqrtScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createPointMark, domainRange, linearScale, sqrtScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：Gapminder 2005 年 62 个国家的截面，来源见 shared/src/data/gapminder.js
 import gapminder from './data/gapminder.js';
 

@@ -1,6 +1,6 @@
-import {App, Node} from 'rendx-engine';
-import {createNode, graphPlugin} from 'rendx-graph-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

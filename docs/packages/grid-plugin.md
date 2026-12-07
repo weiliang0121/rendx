@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {gridPlugin} from 'rendx-grid-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

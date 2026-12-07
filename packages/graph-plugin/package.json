@@ -1,5 +1,5 @@
 {
-  "name": "rendx-graph-plugin",
+  "name": "@weiliang0121/rendx-graph-plugin",
   "version": "0.2.0",
   "description": "Graph element management plugin for Rendx engine — node/edge CRUD, dependency tracking, and custom type registry",
   "license": "MIT",
@@ -35,11 +35,11 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-engine": "workspace:^"
+    "@weiliang0121/rendx-engine": "workspace:^"
   },
   "devDependencies": {
-    "rendx-canvas": "workspace:^",
-    "rendx-svg": "workspace:^"
+    "@weiliang0121/rendx-canvas": "workspace:^",
+    "@weiliang0121/rendx-svg": "workspace:^"
   },
   "sideEffects": false,
   "files": [

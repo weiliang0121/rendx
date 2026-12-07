@@ -1,5 +1,5 @@
 {
-  "name": "rendx-drag-plugin",
+  "name": "@weiliang0121/rendx-drag-plugin",
   "version": "0.2.1",
   "description": "Drag interaction plugin for Rendx engine",
   "license": "MIT",
@@ -35,8 +35,8 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "rendx-core": "workspace:^",
-    "rendx-engine": "workspace:^"
+    "@weiliang0121/rendx-core": "workspace:^",
+    "@weiliang0121/rendx-engine": "workspace:^"
   },
   "sideEffects": false,
   "files": [

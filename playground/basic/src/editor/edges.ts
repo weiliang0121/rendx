@@ -2,12 +2,12 @@
    Rendx Graph Editor — Edge type definition
    ══════════════════════════════════════════════ */
 
-import {Node} from 'rendx-engine';
-import {createEdge} from 'rendx-graph-plugin';
-import {Path} from 'rendx-path';
-import {bumpX} from 'rendx-curve';
+import {Node} from '@weiliang0121/rendx-engine';
+import {createEdge} from '@weiliang0121/rendx-graph-plugin';
+import {Path} from '@weiliang0121/rendx-path';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
-import type {EdgeBase} from 'rendx-graph-plugin';
+import type {EdgeBase} from '@weiliang0121/rendx-graph-plugin';
 
 export interface EdgeData extends EdgeBase {
   edgeColor?: string;

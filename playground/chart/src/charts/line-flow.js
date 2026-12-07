@@ -1,8 +1,8 @@
 // 折线的数据过渡：同一个 key 的点从旧值走到新值，中间帧画的是「真实中间值连成的线」，
 // 不是两条路径的加权平均——插的是值，几何仍由标度现算。
 // 每一幕只换数据：点位会滑动、月份轴会重排（reflow 缺省 follow），都不用自己写动画
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createLineMark, createPointMark, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, createLineMark, createPointMark, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

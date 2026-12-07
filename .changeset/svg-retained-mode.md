@@ -1,5 +1,5 @@
 ---
-'rendx-svg': minor
+'@weiliang0121/rendx-svg': minor
 ---
 
 feat(svg): 改为保留模式，跨帧复用 DOM

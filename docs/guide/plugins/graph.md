@@ -5,7 +5,7 @@
 ## 类型注册：数据与渲染函数
 
 ```ts
-import {createNode, createEdge} from 'rendx-graph-plugin';
+import {createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
 
 graph.register(
   'card',

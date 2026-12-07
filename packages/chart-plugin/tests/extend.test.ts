@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {bandScale, buildCustom, buildGuides, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, linearScale, project, toScreen} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Layer, LineShape, TextShape} from 'rendx-engine';
+import type {Layer, LineShape, TextShape} from '@weiliang0121/rendx-engine';
 import type {AnyMarkDefinition, GuideContext, GuideNodeSpec, GuideSpec, Key, MarkContext, MarkDefinition, MarkRow, MarkSpec, PlotRect, SeriesMarkDefinition} from '../src/main';
 
 /**

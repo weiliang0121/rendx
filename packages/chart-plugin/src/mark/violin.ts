@@ -1,4 +1,4 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {toNumber} from '../channel/channel';
 import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
@@ -6,7 +6,7 @@ import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
 import {project} from './base';
 
 import type {MarkContext, MarkDefinition, MarkRow, Scale} from '../types';
-import type {PathShape} from 'rendx-engine';
+import type {PathShape} from '@weiliang0121/rendx-engine';
 
 /** 小提琴的密度轮廓在通道表里的名字 */
 export interface ViolinChannelNames {

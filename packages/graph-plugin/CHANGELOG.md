@@ -1,4 +1,4 @@
-# rendx-graph-plugin
+# @weiliang0121/rendx-graph-plugin
 
 ## 0.2.0
 

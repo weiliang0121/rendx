@@ -1,6 +1,6 @@
 // 堆叠面积：三层各自一个 area 子层，行上带 `y0`（这一层的下界）——基线由行给，不写死 0
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createAreaMark, domainKeys, linearScale, pointScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createAreaMark, domainKeys, linearScale, pointScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

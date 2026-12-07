@@ -1,8 +1,8 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {Shape} from '../core';
 
-import {Point} from 'rendx-core';
+import {Point} from '@weiliang0121/rendx-core';
 
 /** 圆形形状，用于 Scene Graph 中的圆形节点 */
 export class CircleShape extends Shape {

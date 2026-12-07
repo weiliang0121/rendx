@@ -1,6 +1,6 @@
 // 横向条形图：valueAxis 换成 x —— 值轴走 x、类别轴走 y
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest';
-import {Path} from 'rendx-path';
+import {Path} from '@weiliang0121/rendx-path';
 import {linear, step, stepBefore, stepAfter, bumpX, bumpY, natural, monotoneX, monotoneY, basis, cardinal, catmullRom, curveMap} from '../src/main';
 
 /**

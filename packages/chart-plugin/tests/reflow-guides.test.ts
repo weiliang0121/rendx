@@ -1,11 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, guideTicks, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
-import type {Node, RectShape} from 'rendx-engine';
+import type {Node, RectShape} from '@weiliang0121/rendx-engine';
 import type {ChartPluginOptions} from '../src/main';
 
 beforeEach(() => {

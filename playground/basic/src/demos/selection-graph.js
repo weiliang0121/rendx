@@ -1,8 +1,8 @@
-import {App, Node, Group} from 'rendx-engine';
-import {createNode, createEdge, graphPlugin} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {Path} from 'rendx-path';
-import {bumpX} from 'rendx-curve';
+import {App, Node, Group} from '@weiliang0121/rendx-engine';
+import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {Path} from '@weiliang0121/rendx-path';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
 const app = new App({width: 700, height: 450});
 app.mount(container);

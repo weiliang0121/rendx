@@ -1,5 +1,5 @@
 ---
-'rendx-engine': minor
+'@weiliang0121/rendx-engine': minor
 ---
 
 feat(engine): 可见性改为沿父链求值；修复删节点后的残影与 stopPropagation 失效

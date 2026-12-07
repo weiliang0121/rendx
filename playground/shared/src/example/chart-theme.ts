@@ -1,4 +1,4 @@
-import {defaultSeries} from 'rendx-chart-plugin';
+import {defaultSeries} from '@weiliang0121/rendx-chart-plugin';
 
 /**
  * 图表示例的配色。**值不在 TypeScript 里，在 CSS 里**（`shared/src/base.css` 的 `--chart-*`），

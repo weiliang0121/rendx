@@ -1,7 +1,7 @@
 import {describe, it, expect, vi, afterEach} from 'vitest';
 
 // 与 frame.test.ts 一样：避开 OffscreenCanvas / Canvas2D 依赖
-vi.mock('rendx-canvas', () => ({
+vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
     el = document.createElement('canvas');
     resize() {}
@@ -20,7 +20,7 @@ vi.mock('rendx-canvas', () => ({
     image() {}
   },
 }));
-vi.mock('rendx-svg', () => ({
+vi.mock('@weiliang0121/rendx-svg', () => ({
   SvgRenderer: class {
     el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     resize() {}

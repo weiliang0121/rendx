@@ -1,6 +1,6 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
-import type {Graphics, Node} from 'rendx-engine';
+import type {Graphics, Node} from '@weiliang0121/rendx-engine';
 
 /**
  * 计算任意节点（Node 或 Group）的世界坐标包围盒。

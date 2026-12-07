@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 /**
  * omit / split 的判据只有「文本有多宽」，宽度从哪来与算法无关。

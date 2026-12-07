@@ -1,6 +1,6 @@
 // 误差棒：区间由统计口径决定，几何只画「中心 + 上下界」
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, groupError, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, domainKeys, groupError, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：Morley 1882 年的光速测量（5 次实验 × 20 次），来源见 shared/src/data/morley.js
 import morley from './data/morley.js';
 

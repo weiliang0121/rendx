@@ -5,7 +5,7 @@
  */
 import {test} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {NullRenderer} from './null-renderer';
 

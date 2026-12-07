@@ -1,17 +1,17 @@
-# rendx-core
+# @weiliang0121/rendx-core
 
 基础类型与工具函数：数组、数学、判断、格式化、防抖节流。零依赖，其他所有包建在它上面。
 
 ## 安装
 
 ```bash
-npm install rendx-core
+npm install @weiliang0121/rendx-core
 ```
 
 ## 用法
 
 ```typescript
-import {ascending, extent, count, isNil} from 'rendx-core';
+import {ascending, extent, count, isNil} from '@weiliang0121/rendx-core';
 
 extent([3, 1, 5]); // [1, 5]
 [3, 1, 5].sort(ascending); // [1, 3, 5]

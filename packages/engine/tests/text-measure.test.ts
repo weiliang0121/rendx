@@ -1,7 +1,7 @@
 import {describe, it, expect, vi, afterEach} from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
-vi.mock('rendx-canvas', () => ({
+vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
     el = document.createElement('canvas');
     resize() {}
@@ -9,7 +9,7 @@ vi.mock('rendx-canvas', () => ({
     clear() {}
   },
 }));
-vi.mock('rendx-svg', () => ({
+vi.mock('@weiliang0121/rendx-svg', () => ({
   SvgRenderer: class {
     el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     resize() {}
@@ -18,7 +18,7 @@ vi.mock('rendx-svg', () => ({
   },
 }));
 
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 import {TextShape} from '../src/shapes/text';
 import {Node} from '../src/scene/node';
 

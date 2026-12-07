@@ -1,17 +1,17 @@
-# rendx-grid-plugin
+# @weiliang0121/rendx-grid-plugin
 
 网格背景：随缩放变化间距，画在内容下面。
 
 ## 安装
 
 ```bash
-npm install rendx-grid-plugin
+npm install @weiliang0121/rendx-grid-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {gridPlugin} from 'rendx-grid-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
 
 app.use(gridPlugin());
 ```

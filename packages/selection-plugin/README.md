@@ -1,17 +1,17 @@
-# rendx-selection-plugin
+# @weiliang0121/rendx-selection-plugin
 
 选择与高亮：点选、Shift 多选、框选、悬停，overlay 可替换。
 
 ## 安装
 
 ```bash
-npm install rendx-selection-plugin
+npm install @weiliang0121/rendx-selection-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 app.use(selectionPlugin({enableHover: true}));
 ```

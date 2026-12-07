@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 // 避开 OffscreenCanvas / Canvas2D 依赖：这里测的是 App 的编排，不是绘制结果
-vi.mock('rendx-canvas', () => ({
+vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
     el = document.createElement('canvas');
     resize() {}
@@ -9,7 +9,7 @@ vi.mock('rendx-canvas', () => ({
     clear() {}
   },
 }));
-vi.mock('rendx-svg', () => ({
+vi.mock('@weiliang0121/rendx-svg', () => ({
   SvgRenderer: class {
     el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     resize() {}

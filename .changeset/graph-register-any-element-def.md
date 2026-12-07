@@ -1,5 +1,5 @@
 ---
-'rendx-graph-plugin': minor
+'@weiliang0121/rendx-graph-plugin': minor
 ---
 
 `register()` 接受任意数据类型的元素定义，不再需要 `as never`

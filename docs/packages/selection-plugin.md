@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -153,7 +153,7 @@ app.use(
 ## 工具函数
 
 ```typescript
-import {getWorldBBox} from 'rendx-selection-plugin';
+import {getWorldBBox} from '@weiliang0121/rendx-selection-plugin';
 
 getWorldBBox(node); // Node → worldBBox
 getWorldBBox(group); // Group → 子节点并集 BBox

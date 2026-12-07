@@ -1,11 +1,11 @@
-import {createShape} from 'rendx-shape';
-import {Path} from 'rendx-path';
+import {createShape} from '@weiliang0121/rendx-shape';
+import {Path} from '@weiliang0121/rendx-path';
 
 import {Shape} from '../core';
 import {ArcTransform} from '../transforms';
 import {arcExtremes, boxOfPoints} from './extent';
 
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 export class ArcShape extends Shape {
   command = 'path' as const;

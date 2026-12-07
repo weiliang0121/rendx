@@ -1,5 +1,5 @@
 ---
-'rendx-zoom-plugin': patch
+'@weiliang0121/rendx-zoom-plugin': patch
 ---
 
 fix(zoom): dispose 收尾、非有限值防护与 fitView 上下限

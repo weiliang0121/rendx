@@ -63,8 +63,8 @@ beforeEach(() => {
 });
 
 import {dragPlugin, DragPlugin, applyConstraint, constrainDelta, snapToGrid, clampToBounds} from '../src/main';
-import {App, Node, Group, SimulatedEvent, Graphics} from 'rendx-engine';
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
+import {App, Node, Group, SimulatedEvent, Graphics} from '@weiliang0121/rendx-engine';
+import {graphPlugin, createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
 
 import type {DragStartEvent, DragMoveEvent, DragEndEvent} from '../src/main';
 

@@ -1,7 +1,7 @@
 // 悬停提示：柱 + 线的组合图，鼠标停在哪一列就报那一列的两个指标
 // 命中是「逻辑命中」：从像素反解出这一列，不要求指针正好压在柱子或线上
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, formatNumber, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, createLineMark, domainKeys, formatNumber, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

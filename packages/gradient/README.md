@@ -1,17 +1,17 @@
-# rendx-gradient
+# @weiliang0121/rendx-gradient
 
 渐变解析与生成：一份渐变描述同时产出 Canvas 的 `CanvasGradient` 和 SVG 的 `<linearGradient>`。
 
 ## 安装
 
 ```bash
-npm install rendx-gradient
+npm install @weiliang0121/rendx-gradient
 ```
 
 ## 用法
 
 ```typescript
-import {createCanvasGradient, createSVGGradient} from 'rendx-gradient';
+import {createCanvasGradient, createSVGGradient} from '@weiliang0121/rendx-gradient';
 
 const options = {
   type: 'linear',

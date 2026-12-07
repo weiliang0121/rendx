@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest';
 
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR, bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '../src/main';
 import {collectBoth, diffBackends} from './helpers/backends';
 
-import type {CircleShape, Layer, LineShape, PathShape, RectShape, TextShape} from 'rendx-engine';
+import type {CircleShape, Layer, LineShape, PathShape, RectShape, TextShape} from '@weiliang0121/rendx-engine';
 import type {BackendNode} from './helpers/backends';
 
 /**

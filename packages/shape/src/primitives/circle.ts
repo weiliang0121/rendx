@@ -1,4 +1,4 @@
-import type {Path} from 'rendx-path';
+import type {Path} from '@weiliang0121/rendx-path';
 
 /** 圆形配置 */
 export interface CircleOptions {

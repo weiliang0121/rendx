@@ -1,17 +1,17 @@
-# rendx-graph-plugin
+# @weiliang0121/rendx-graph-plugin
 
 图元素管理：节点/边 CRUD、类型注册、依赖追踪、按名字查元素、序列化。
 
 ## 安装
 
 ```bash
-npm install rendx-graph-plugin
+npm install @weiliang0121/rendx-graph-plugin
 ```
 
 ## 用法
 
 ```typescript
-import {createNode, graphPlugin} from 'rendx-graph-plugin';
+import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
 
 // createNode 收的是 render 函数（第二参数是这一行的数据，第三是图查询）
 const Card = createNode<{title: string}>((ctx, data) => {

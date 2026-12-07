@@ -20,11 +20,11 @@ const mockCtx = new Proxy(
 };
 HTMLCanvasElement.prototype.getContext = (() => mockCtx) as never;
 
-import {App, Node} from 'rendx-engine';
-import {connectPlugin} from 'rendx-connect-plugin';
-import {graphPlugin, createNode} from 'rendx-graph-plugin';
-import {historyPlugin} from 'rendx-history-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import {graphPlugin, createNode} from '@weiliang0121/rendx-graph-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 
 /**
  * 三个插件同时在场的生命周期：撤销一次之后，共享层上别人的常驻节点还在吗。

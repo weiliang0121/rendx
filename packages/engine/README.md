@@ -1,17 +1,17 @@
-# rendx-engine
+# @weiliang0121/rendx-engine
 
 场景图引擎：Scene / Layer / Group / Node、脏标记、世界矩阵、事件流、动画、插件协议。
 
 ## 安装
 
 ```bash
-npm install rendx-engine
+npm install @weiliang0121/rendx-engine
 ```
 
 ## 用法
 
 ```typescript
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 800, height: 600});
 app.mount(document.getElementById('container')!);
@@ -26,7 +26,7 @@ app.advance(16); // 推进时钟，返回这一帧有没有变
 
 ## 导出
 
-App、ArcShape、ArcTransform、AreaShape、AttributeTransform、Attributes、BaseTransform、CircleShape、ClipBoxTransform、CurveShape、EventDispatcher、EventObserver、EventTarget、Graphics、GraphicsTransform、Group、ImageShape、InteractionManager、Layer、LineShape、Node、PathShape、PolygonShape、RectShape、Renderer、RoundShape、Scene、Scheduler、SectorShape、SectorTransform、Shape、SimulatedEvent、SymbolShape、TextShape、createShape、deserialize、imageLoader、isHit、serialize、serializeLayer、setCanvasRenderingContext2StrokeAttrs
+App、ArcShape、ArcTransform、AreaShape、AttributeTransform、Attributes、BaseTransform、CircleShape、ClipBoxTransform、CurveShape、EventDispatcher、EventObserver、EventTarget、Graphics、GraphicsTransform、Group、ImageShape、InteractionManager、Layer、LineShape、Node、PathShape、PolygonShape、RENDX_JSON_VERSION、RectShape、Renderer、RoundShape、Scene、Scheduler、SectorShape、SectorTransform、Shape、SimulatedEvent、SymbolShape、TextShape、assertJSONVersion、createShape、deserialize、deserializeLayerInto、imageLoader、isHit、serialize、serializeLayer、setCanvasRenderingContext2StrokeAttrs
 
 ## 文档
 

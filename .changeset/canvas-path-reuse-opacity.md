@@ -1,5 +1,5 @@
 ---
-'rendx-canvas': minor
+'@weiliang0121/rendx-canvas': minor
 ---
 
 feat(canvas): 复用 Path2D；透明度与 SVG 对齐；裁剪 / 渐变表按帧回收

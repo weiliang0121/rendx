@@ -1,11 +1,11 @@
-import {Node} from 'rendx-engine';
+import {Node} from '@weiliang0121/rendx-engine';
 
 import {DEFAULT_MARK_COLOR} from '../palette/series';
 
 import {pointSegments} from './base';
 
 import type {SeriesMarkDefinition} from '../types';
-import type {CurveShape} from 'rendx-engine';
+import type {CurveShape} from '@weiliang0121/rendx-engine';
 
 export interface LineMarkOptions {
   /** 曲线插值方式，透传给 `rendx-shape` 的 segmentLine（linear / cardinal / …） */

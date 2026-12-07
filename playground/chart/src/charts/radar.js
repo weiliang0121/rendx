@@ -1,7 +1,7 @@
 // 雷达图：极坐标里的一圈闭合折线
 // 角度轴是类别轴（五个维度各占一段），半径轴是 0–100 的值——和柱状图同一套通道，只是坐标换了
-import {App, Node} from 'rendx-engine';
-import {bandScale, chartPlugin, createLineMark, createPointMark, linearScale, polar} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, chartPlugin, createLineMark, createPointMark, linearScale, polar} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

@@ -1,6 +1,6 @@
 // 箱线图：统计与几何分开，一个类别一个节点、一条 path 画完整个箱
-import {App, Node} from 'rendx-engine';
-import {bandScale, boxDomain, boxValueChannels, cartesian, chartPlugin, createBoxMark, domainKeys, groupBox, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, boxDomain, boxValueChannels, cartesian, chartPlugin, createBoxMark, domainKeys, groupBox, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：帕尔默群岛 344 只企鹅的测量值，来源与字段见 shared/src/data/penguins.js
 import penguins from './data/penguins.js';
 

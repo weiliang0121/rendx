@@ -79,7 +79,7 @@ createSVGGradient(
 ## 典型用法
 
 ```typescript
-import {createCanvasGradient, createSVGGradient} from 'rendx-gradient';
+import {createCanvasGradient, createSVGGradient} from '@weiliang0121/rendx-gradient';
 
 // 方式 1：使用 GradientOptions 对象
 const gradient = createCanvasGradient(ctx, {

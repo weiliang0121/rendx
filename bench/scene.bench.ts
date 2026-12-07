@@ -7,7 +7,7 @@
  */
 import {test} from 'vitest';
 
-import {Node, Scene} from 'rendx-engine';
+import {Node, Scene} from '@weiliang0121/rendx-engine';
 
 const CELL = 12;
 const SIZE = 10;

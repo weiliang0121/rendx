@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {dragPlugin} from 'rendx-drag-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -220,8 +220,8 @@ app.interaction.release('pointer-exclusive', 'drag');
 ### 配合 graph-plugin
 
 ```typescript
-import {graphPlugin} from 'rendx-graph-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const graph = graphPlugin();
 app.use(graph);
@@ -233,8 +233,8 @@ app.use(dragPlugin());
 ### 配合 selection-plugin
 
 ```typescript
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 const hitDelegate = target => {
   let node = target;
@@ -255,8 +255,8 @@ app.use(dragPlugin({hitDelegate, enableGroupDrag: true}));
 ### 配合 history-plugin
 
 ```typescript
-import {historyPlugin} from 'rendx-history-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
 
 app.use(historyPlugin());
 app.use(dragPlugin());
@@ -273,7 +273,7 @@ app.bus.on('drag:end', e => {
 ## 工具函数
 
 ```typescript
-import {constrainDelta, snapToGrid, clampToBounds, applyConstraint} from 'rendx-drag-plugin';
+import {constrainDelta, snapToGrid, clampToBounds, applyConstraint} from '@weiliang0121/rendx-drag-plugin';
 
 // 轴约束
 constrainDelta(10, 5, {axis: 'x'}); // → [10, 0]

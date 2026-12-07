@@ -1,5 +1,5 @@
 ---
-'rendx-minimap-plugin': patch
+'@weiliang0121/rendx-minimap-plugin': patch
 ---
 
 `MinimapPlugin` 补上 `clear()`：`app.clear()` 之后缩略图不再停在旧内容

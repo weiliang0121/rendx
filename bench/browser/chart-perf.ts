@@ -16,11 +16,11 @@
  * 1 万个零宽矩形的绘制成本接近空转——那量出来的不是「画 10k 个 mark」。
  * 点用圆半径而不是带宽，画得出来，也才是「很多 mark」的真实样子。
  */
-import {App} from 'rendx-engine';
-import {cartesian, chartPlugin, createPointMark, domainRange, linearScale, CHART_LAYERS} from 'rendx-chart-plugin';
+import {App} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createPointMark, domainRange, linearScale, CHART_LAYERS} from '@weiliang0121/rendx-chart-plugin';
 
-import type {Layer} from 'rendx-engine';
-import type {PlotRect} from 'rendx-chart-plugin';
+import type {Layer} from '@weiliang0121/rendx-engine';
+import type {PlotRect} from '@weiliang0121/rendx-chart-plugin';
 
 interface Row {
   i: number;

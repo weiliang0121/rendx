@@ -30,7 +30,7 @@ newTranslate = screen − world × newZoom
 ## 使用
 
 ```typescript
-import {zoomPlugin} from 'rendx-zoom-plugin';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const zoom = zoomPlugin({
   minZoom: 0.1,

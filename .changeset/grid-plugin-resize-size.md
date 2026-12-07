@@ -1,5 +1,5 @@
 ---
-'rendx-grid-plugin': patch
+'@weiliang0121/rendx-grid-plugin': patch
 ---
 
 fix(grid-plugin): `resize(w, h)` 之后点阵按新尺寸铺，而不是沿用旧尺寸

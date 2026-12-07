@@ -1,5 +1,5 @@
 ---
-'rendx-connect-plugin': patch
+'@weiliang0121/rendx-connect-plugin': patch
 ---
 
 预览线离层后会自愈；新增 `clear()` 响应 `app.clear()`

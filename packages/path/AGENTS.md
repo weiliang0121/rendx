@@ -59,7 +59,7 @@ src/
 从 SVG path `d` 字符串中解析所有坐标点，计算轴对齐包围盒 (AABB)。
 
 ```typescript
-import {pathBBox} from 'rendx-path';
+import {pathBBox} from '@weiliang0121/rendx-path';
 
 const bbox = pathBBox('M10 20 L110 20 L110 80 L10 80 Z');
 // [10, 20, 110, 80]  →  [minX, minY, maxX, maxY]
@@ -96,7 +96,7 @@ M/m, L/l, H/h, V/v, C/c, Q/q, S/s, T/t, A/a, Z/z — 所有 SVG 路径命令。
 ## 典型用法
 
 ```typescript
-import {Path} from 'rendx-path';
+import {Path} from '@weiliang0121/rendx-path';
 
 const path = new Path();
 path.M(0, 0).L(100, 0).L(100, 100).Z();

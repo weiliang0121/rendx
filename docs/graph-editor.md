@@ -48,15 +48,15 @@ editor/
 Editor 的核心是 **插件组合模式**。通过 `app.use()` 按顺序注册 8 个插件，每个插件负责一个独立的交互能力：
 
 ```typescript
-import {App} from 'rendx-engine';
-import {graphPlugin} from 'rendx-graph-plugin';
-import {selectionPlugin} from 'rendx-selection-plugin';
-import {dragPlugin} from 'rendx-drag-plugin';
-import {connectPlugin} from 'rendx-connect-plugin';
-import {gridPlugin} from 'rendx-grid-plugin';
-import {minimapPlugin} from 'rendx-minimap-plugin';
-import {historyPlugin} from 'rendx-history-plugin';
-import {zoomPlugin} from 'rendx-zoom-plugin';
+import {App} from '@weiliang0121/rendx-engine';
+import {graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
+import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
+import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);
@@ -96,7 +96,7 @@ Grid 最先注册（提供视觉底层），Graph 其次（管理元素生命周
 节点使用 `graph-plugin` 的 `createNode<T>()` 工厂函数定义。所有节点类型共享同一个渲染函数，通过 `nodeType` 字段驱动主题色和端口配置：
 
 ```typescript
-import {createNode} from 'rendx-graph-plugin';
+import {createNode} from '@weiliang0121/rendx-graph-plugin';
 
 const GenericNode = createNode<NodeData>({
   render: (ctx, data) => {
@@ -135,8 +135,8 @@ const GenericNode = createNode<NodeData>({
 边使用 `createEdge<T>()` 定义，包含三层结构：
 
 ```typescript
-import {createEdge} from 'rendx-graph-plugin';
-import {bumpX} from 'rendx-curve';
+import {createEdge} from '@weiliang0121/rendx-graph-plugin';
+import {bumpX} from '@weiliang0121/rendx-curve';
 
 const BezierEdge = createEdge<EdgeData>((ctx, data) => {
   // 计算源/目标锚点

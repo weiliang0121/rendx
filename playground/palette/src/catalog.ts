@@ -1,8 +1,8 @@
-import {getPalette, palettes, sampleRamp} from 'rendx-chart-plugin';
+import {getPalette, palettes, sampleRamp} from '@weiliang0121/rendx-chart-plugin';
 
 import {mountShell} from '../../shared/src/example/layout';
 
-import type {PaletteDef, PaletteGroup} from 'rendx-chart-plugin';
+import type {PaletteDef, PaletteGroup} from '@weiliang0121/rendx-chart-plugin';
 
 /**
  * 色卡目录页。

@@ -1,6 +1,6 @@
 // 面积图：和折线图同一份数据、同一套通道，只换 markType
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createAreaMark, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createAreaMark, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 和折线图那页逐字相同的来源——两页的差别只有 markType 和 mark 的选项
 import monthly from './data/gistemp.js';
 

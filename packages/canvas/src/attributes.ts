@@ -1,9 +1,9 @@
-import {isNone, isNil, isStr, isNum} from 'rendx-core';
-import {convertFontOptionsToCSS} from 'rendx-dom';
-import {createCanvasGradient} from 'rendx-gradient';
+import {isNone, isNil, isStr, isNum} from '@weiliang0121/rendx-core';
+import {convertFontOptionsToCSS} from '@weiliang0121/rendx-dom';
+import {createCanvasGradient} from '@weiliang0121/rendx-gradient';
 
-import type {FontOptions} from 'rendx-dom';
-import type {GradientOptions, AO} from 'rendx-core';
+import type {FontOptions} from '@weiliang0121/rendx-dom';
+import type {GradientOptions, AO} from '@weiliang0121/rendx-core';
 
 export type Gradients = Map<string, GradientOptions>;
 

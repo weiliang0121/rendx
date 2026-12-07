@@ -15,7 +15,7 @@
 ## 使用
 
 ```typescript
-import {minimapPlugin} from 'rendx-minimap-plugin';
+import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
 
 app.use(
   minimapPlugin({

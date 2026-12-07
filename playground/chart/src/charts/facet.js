@@ -1,8 +1,8 @@
 // 矩形网格（facet）：同一张图按「地区」切成几格，每格一份柱、一份轴、一份网格。
 // 三幕：6 格 → 3 格 → 6 格。格数变化时**格 rect 与标度走同一段时长**，
 // 所以不但柱子会跟着变宽变窄，格子本身也是逐帧变形过去的。
-import {App, Node} from 'rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();

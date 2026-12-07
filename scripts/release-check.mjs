@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * 发布前检查：把每个公开包打成真正的 tarball，再到仓库外装一遍、引一遍。
+ *
+ * 测试读的是源码（alias 到 `src/main.ts`），所以「源码对、发出去的包不对」这一类问题
+ * 测试一条都拦不住：`files` 漏了产物、`workspace:` 协议没换成版本号、内部依赖写成了
+ * 不存在的包名、`exports` 指向一个没打进去的文件。这些只有装一遍 tarball 才看得出来。
+ *
+ * 做三件事：
+ * 1. `pnpm pack` 每个公开包，检查包名、入口文件、依赖声明；
+ * 2. 检查产物里的跨包 import 都带 scope，且都声明在 dependencies 里；
+ * 3. 在临时目录里把 21 个 tarball 一起装上，ESM 与 CJS 各 import 一遍。
+ *
+ * 用法：`pnpm build && node scripts/release-check.mjs`（`pnpm release:check` 会先 build）。
+ * 只读不发：不碰 registry 上的任何东西（第 3 步会从 registry 下载第三方依赖）。
+ */
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const SCOPE = '@weiliang0121/';
+const PREFIX = `${SCOPE}rendx-`;
+
+const problems = [];
+const fail = (pkg, message) => problems.push(`${pkg}: ${message}`);
+const run = (cmd, args, cwd) => execFileSync(cmd, args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+
+const dirs = fs
+  .readdirSync(path.join(ROOT, 'packages'))
+  .map(name => path.join(ROOT, 'packages', name))
+  .filter(dir => fs.existsSync(path.join(dir, 'package.json')));
+const manifests = dirs.map(dir => ({dir, manifest: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))})).filter(p => !p.manifest.private);
+const versions = new Map(manifests.map(({manifest}) => [manifest.name, manifest.version]));
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rendx-release-check-'));
+const tarballs = [];
+
+for (const {dir, manifest} of manifests) {
+  const name = manifest.name;
+  if (!name.startsWith(PREFIX)) fail(name, `包名不在 ${PREFIX}* 下`);
+  if (manifest.publishConfig?.access !== 'public') fail(name, 'scope 包必须声明 publishConfig.access = "public"，否则 npm 按私有包处理而发布失败');
+
+  // pnpm pack 会把 workspace: 协议换成真实版本号，和 changeset publish 走的是同一条路
+  run('pnpm', ['pack', '--pack-destination', work], dir);
+  const file = path.join(work, `${name.slice(1).replace('/', '-')}-${manifest.version}.tgz`);
+  if (!fs.existsSync(file)) {
+    fail(name, `没有打出 tarball：${path.basename(file)}`);
+    continue;
+  }
+  tarballs.push(file);
+
+  const listed = new Set(
+    run('tar', ['-tzf', file])
+      .split('\n')
+      .filter(Boolean)
+      .map(entry => entry.replace(/^package\//, '')),
+  );
+  for (const required of ['package.json', 'README.md', 'LICENSE', 'dist/main.js', 'dist/main.cjs', 'dist/main.d.ts', 'dist/main.d.cts']) {
+    if (!listed.has(required)) fail(name, `tarball 里缺 ${required}`);
+  }
+  for (const entry of listed) {
+    if (entry.startsWith('src/') || entry.startsWith('tests/') || entry.endsWith('.map')) fail(name, `tarball 里不该有 ${entry}`);
+  }
+
+  const packed = JSON.parse(run('tar', ['-xOzf', file, 'package/package.json']));
+  const declared = {...packed.dependencies, ...packed.peerDependencies};
+  for (const [dep, range] of Object.entries(declared)) {
+    if (String(range).startsWith('workspace:')) fail(name, `依赖 ${dep} 还是 ${range}，没有换成版本号`);
+    if (/^rendx-/.test(dep)) fail(name, `依赖 ${dep} 没带 scope`);
+    if (dep.startsWith(PREFIX)) {
+      if (!versions.has(dep)) fail(name, `依赖了不存在的内部包 ${dep}`);
+      else if (range !== `^${versions.get(dep)}`) fail(name, `依赖 ${dep}@${range}，与仓库里的版本 ${versions.get(dep)} 对不上`);
+    }
+  }
+
+  // 产物里的每个裸 import 都必须声明过：tsup 把 rendx-* 标成 external，漏声明的话装上就 MODULE_NOT_FOUND
+  for (const entry of ['dist/main.js', 'dist/main.cjs']) {
+    // 先去掉注释：JSDoc 里的示例代码（`import {…} from '…'`）会原样留在产物里，不是真的依赖
+    const code = run('tar', ['-xOzf', file, `package/${entry}`]).replace(/\/\*[\s\S]*?\*\//g, '');
+    const specifiers = new Set([...code.matchAll(/(?:from\s*|require\(\s*|import\(\s*)["']([^."'][^"']*)["']/g)].map(m => m[1]));
+    for (const specifier of specifiers) {
+      const dep = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
+      if (/^rendx-/.test(dep)) fail(name, `${entry} 里 import 了不带 scope 的 ${dep}`);
+      else if (!(dep in declared)) fail(name, `${entry} import 了 ${dep}，但它不在 dependencies 里`);
+    }
+  }
+}
+
+// 仓库外的消费者：一次装上全部 tarball，ESM 与 CJS 各引一遍
+if (problems.length === 0) {
+  const consumer = path.join(work, 'consumer');
+  fs.mkdirSync(consumer);
+  fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({name: 'rendx-release-consumer', private: true, type: 'module'}));
+  try {
+    run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--registry=https://registry.npmjs.org', ...tarballs], consumer);
+    const names = JSON.stringify([...versions.keys()]);
+    const esm = `for (const name of ${names}) { const m = await import(name); if (Object.keys(m).length === 0) throw new Error(name + ' 没有任何导出'); }`;
+    const cjs = `for (const name of ${names}) { const m = require(name); if (Object.keys(m).length === 0) throw new Error(name + ' 没有任何导出'); }`;
+    fs.writeFileSync(path.join(consumer, 'esm.mjs'), esm);
+    fs.writeFileSync(path.join(consumer, 'cjs.cjs'), cjs);
+    run('node', ['esm.mjs'], consumer);
+    run('node', ['cjs.cjs'], consumer);
+  } catch (error) {
+    fail(
+      'consumer',
+      `仓库外安装 / 引入失败：\n${String(error.stderr || error.message)
+        .trim()
+        .split('\n')
+        .slice(-12)
+        .join('\n')}`,
+    );
+  }
+}
+
+fs.rmSync(work, {recursive: true, force: true});
+
+if (problems.length > 0) {
+  console.error(`发布前检查没过（${problems.length} 处）：\n`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+console.log(`发布前检查通过：${manifests.length} 个包的 tarball 入口齐全、依赖带 scope 且版本对得上，仓库外 ESM / CJS 都能引入。`);

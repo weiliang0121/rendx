@@ -1,5 +1,5 @@
 ---
-'rendx-connect-plugin': patch
+'@weiliang0121/rendx-connect-plugin': patch
 ---
 
 修好 `connectable: true` 模式的重复边检测

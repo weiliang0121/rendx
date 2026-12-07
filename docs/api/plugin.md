@@ -51,7 +51,7 @@ App 在 `use()` 时自动创建/复用所需图层。
 ## 使用方式
 
 ```typescript
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 const myPlugin: Plugin = {
   name: 'my-plugin',

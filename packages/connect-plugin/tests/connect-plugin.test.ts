@@ -63,8 +63,8 @@ beforeEach(() => {
 });
 
 import {connectPlugin} from '../src/main';
-import {App, Node, Group, SimulatedEvent, Graphics, type LineShape} from 'rendx-engine';
-import {graphPlugin, createNode} from 'rendx-graph-plugin';
+import {App, Node, Group, SimulatedEvent, Graphics, type LineShape} from '@weiliang0121/rendx-engine';
+import {graphPlugin, createNode} from '@weiliang0121/rendx-graph-plugin';
 
 import type {ConnectStartEvent, ConnectCompleteEvent, ConnectMoveEvent} from '../src/main';
 

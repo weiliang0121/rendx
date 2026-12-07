@@ -10,13 +10,13 @@
  */
 import {test, vi} from 'vitest';
 
-import {App} from 'rendx-engine';
+import {App} from '@weiliang0121/rendx-engine';
 
 import {bandScale, cartesian, channelDomain, chartPlugin, domainKeys, domainRange, indexByValue, Join, linearScale, logicalHit, timeScale} from '../packages/chart-plugin/src/main';
 import {formatNumber} from '../packages/chart-plugin/src/format';
 import {declareTextWidth} from '../packages/chart-plugin/src/text';
 
-import type {Layer} from 'rendx-engine';
+import type {Layer} from '@weiliang0121/rendx-engine';
 import type {HitQuery} from '../packages/chart-plugin/src/main';
 
 // ── happy-dom 没有 Canvas2D，App 建层时会拿上下文，这里给个空实现 ──

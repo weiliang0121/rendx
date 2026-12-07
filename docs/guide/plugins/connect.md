@@ -82,7 +82,7 @@ Connect Plugin 通过 `InteractionManager` 通道锁协调与其他交互插件�
 ## 基本使用
 
 ```typescript
-import {connectPlugin} from 'rendx-connect-plugin';
+import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
 
 // 配合 graph-plugin — 默认 Node 都可连接
 app.use(connectPlugin({edgeType: 'edge'}));

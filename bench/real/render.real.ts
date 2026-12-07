@@ -8,7 +8,7 @@
  * 每个整帧用例先把层标脏再 `render()`：量的是「这一层整帧重画」的成本。
  */
 import {afterAll, it} from 'vitest';
-import {App, Node} from 'rendx-engine';
+import {App, Node} from '@weiliang0121/rendx-engine';
 
 const W = 1200;
 const H = 800;

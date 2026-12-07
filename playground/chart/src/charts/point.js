@@ -1,6 +1,6 @@
 // 点图：逐行 mark，一个数据行一个节点
-import {App, Node} from 'rendx-engine';
-import {cartesian, chartPlugin, createPointMark, domainRange, linearScale} from 'rendx-chart-plugin';
+import {App, Node} from '@weiliang0121/rendx-engine';
+import {cartesian, chartPlugin, createPointMark, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：帕尔默群岛 344 只企鹅的喙长与喙深（mm），来源见 shared/src/data/penguins.js
 import penguins from './data/penguins.js';
 

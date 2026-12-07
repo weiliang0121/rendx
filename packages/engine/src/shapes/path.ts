@@ -1,5 +1,5 @@
-import {BoundingBox} from 'rendx-bounding';
-import {pathBBox} from 'rendx-path';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import {pathBBox} from '@weiliang0121/rendx-path';
 
 import {Shape} from '../core';
 

@@ -1,5 +1,5 @@
 {
-  "name": "rendx-engine",
+  "name": "@weiliang0121/rendx-engine",
   "version": "0.5.0",
   "description": "2D scene graph engine with animation, events, and plugin system",
   "license": "MIT",
@@ -37,14 +37,14 @@
     "test:coverage": "vitest run --coverage --config ../../vitest.config.ts"
   },
   "dependencies": {
-    "rendx-bounding": "workspace:^",
-    "rendx-canvas": "workspace:^",
-    "rendx-ease": "workspace:^",
-    "rendx-interpolate": "workspace:^",
-    "rendx-path": "workspace:^",
-    "rendx-shape": "workspace:^",
-    "rendx-svg": "workspace:^",
-    "rendx-core": "workspace:^",
+    "@weiliang0121/rendx-bounding": "workspace:^",
+    "@weiliang0121/rendx-canvas": "workspace:^",
+    "@weiliang0121/rendx-ease": "workspace:^",
+    "@weiliang0121/rendx-interpolate": "workspace:^",
+    "@weiliang0121/rendx-path": "workspace:^",
+    "@weiliang0121/rendx-shape": "workspace:^",
+    "@weiliang0121/rendx-svg": "workspace:^",
+    "@weiliang0121/rendx-core": "workspace:^",
     "eventemitter3": "^5.0.4",
     "gl-matrix": "^3.4.4"
   },

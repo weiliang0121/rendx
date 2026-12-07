@@ -1,4 +1,4 @@
-import type {App, Plugin, Node} from 'rendx-engine';
+import type {App, Plugin, Node} from '@weiliang0121/rendx-engine';
 
 export interface MinimapPluginOptions {
   /** 小地图宽度（px），默认 150 */
@@ -287,7 +287,7 @@ class MinimapPlugin implements Plugin {
  *
  * @example
  * ```ts
- * import {minimapPlugin} from 'rendx-minimap-plugin';
+ * import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
  *
  * const app = new App({width: 800, height: 600});
  * app.mount(container);

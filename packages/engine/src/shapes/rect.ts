@@ -1,8 +1,8 @@
-import {BoundingBox} from 'rendx-bounding';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 import {Shape} from '../core';
 
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 /** 矩形形状 */
 export class RectShape extends Shape {

@@ -1,4 +1,4 @@
-# rendx-selection-plugin
+# @weiliang0121/rendx-selection-plugin
 
 ## 0.2.2
 

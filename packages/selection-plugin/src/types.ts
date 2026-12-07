@@ -1,4 +1,4 @@
-import type {Graphics} from 'rendx-engine';
+import type {Graphics} from '@weiliang0121/rendx-engine';
 
 // ── 样式接口 ─────────────────────────────────────────────
 

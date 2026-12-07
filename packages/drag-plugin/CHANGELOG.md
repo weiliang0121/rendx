@@ -1,4 +1,4 @@
-# rendx-drag-plugin
+# @weiliang0121/rendx-drag-plugin
 
 ## 0.2.1
 

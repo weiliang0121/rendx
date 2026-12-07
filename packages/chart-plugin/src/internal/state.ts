@@ -1,4 +1,4 @@
-import type {Layer, Node} from 'rendx-engine';
+import type {Layer, Node} from '@weiliang0121/rendx-engine';
 
 import type {Join} from '../channel';
 import type {GuideGeometry} from '../guide';

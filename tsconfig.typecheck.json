@@ -6,7 +6,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "rendx-*": ["./packages/*/src/main.ts"]
+      "@weiliang0121/rendx-*": ["./packages/*/src/main.ts"]
     }
   }
 }

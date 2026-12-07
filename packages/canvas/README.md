@@ -1,17 +1,17 @@
-# rendx-canvas
+# @weiliang0121/rendx-canvas
 
 Canvas2D 渲染器：实现 `IGraphicsRenderer`。属性名到 Canvas 状态的映射就在这一层。
 
 ## 安装
 
 ```bash
-npm install rendx-canvas
+npm install @weiliang0121/rendx-canvas
 ```
 
 ## 用法
 
 ```typescript
-import {CanvasRenderer} from 'rendx-canvas';
+import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
 
 const renderer = new CanvasRenderer({width: 800, height: 600});
 renderer.setAttributes({fill: '#171717', lineWidth: 2});

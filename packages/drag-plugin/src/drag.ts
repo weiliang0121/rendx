@@ -1,7 +1,7 @@
 import {applyConstraint} from './constraint';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from 'rendx-engine';
-import type {Point} from 'rendx-core';
+import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
+import type {Point} from '@weiliang0121/rendx-core';
 import type {DragPluginOptions, DragConstraint, DragSnapshot, DragStartEvent, DragMoveEvent, DragEndEvent, DragCancelEvent} from './types';
 
 // ── 默认值 ───────────────────────────────────────────────

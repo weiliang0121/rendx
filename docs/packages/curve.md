@@ -28,5 +28,5 @@ type Curve = (path: Path, points: [number, number][], start?: boolean) => void;
 ## 注册表
 
 ```typescript
-import {curveMap} from 'rendx-curve';
+import {curveMap} from '@weiliang0121/rendx-curve';
 ```

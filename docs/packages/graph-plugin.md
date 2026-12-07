@@ -5,7 +5,7 @@
 ## 安装
 
 ```typescript
-import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
+import {graphPlugin, createNode, createEdge} from '@weiliang0121/rendx-graph-plugin';
 
 const app = new App({width: 800, height: 600});
 app.mount(container);

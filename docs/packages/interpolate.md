@@ -5,7 +5,7 @@
 ## 标量插值
 
 ```typescript
-import {lerp, normalize} from 'rendx-interpolate';
+import {lerp, normalize} from '@weiliang0121/rendx-interpolate';
 
 const fn = lerp(0, 100); // (t) => 0..100
 const n = normalize(0, 100); // (x) => 0..1
@@ -14,7 +14,7 @@ const n = normalize(0, 100); // (x) => 0..1
 ## 颜色插值
 
 ```typescript
-import {interpolateColor, interpolateColors} from 'rendx-interpolate';
+import {interpolateColor, interpolateColors} from '@weiliang0121/rendx-interpolate';
 
 const colorFn = interpolateColor('#ff0000', '#0000ff');
 colorFn(0.5); // 中间色

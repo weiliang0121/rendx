@@ -1,10 +1,10 @@
-import {BoundingBox} from 'rendx-bounding';
-import {createShape} from 'rendx-shape';
-import {Path} from 'rendx-path';
+import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import {createShape} from '@weiliang0121/rendx-shape';
+import {Path} from '@weiliang0121/rendx-path';
 
 import {Shape} from '../core';
 
-import type {Point} from 'rendx-core';
+import type {Point} from '@weiliang0121/rendx-core';
 
 export class RectBufferShape extends Shape {
   type: number = 3;
