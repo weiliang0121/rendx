@@ -26,7 +26,8 @@ export const subAttrs = (obj: AO, prefix: string): AO => {
 export const defaultsDeep = (target: AO, sources: AO[], index = 0): AO => {
   if (index >= sources.length) return target;
   const source = sources[index];
-  if (!source) return target;
+  // 空的来源只是「这一层没有默认值」，不该把后面几层一起丢掉
+  if (!source) return defaultsDeep(target, sources, index + 1);
   Object.entries(source).forEach(([key, value]) => {
     if (isObj(value) && !isArr(value)) {
       if (!isObj(target[key])) target[key] = {};

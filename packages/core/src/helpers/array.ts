@@ -5,8 +5,8 @@ import {quickselect} from './quick-select';
 export const count = (arr: unknown[], strict = true): number => {
   let count = 0;
   for (let i = 0; i < arr.length; i++) {
-    if (!isNil(arr[i]) && strict) count++;
-    else count++;
+    // strict 只做「跳过 nil」这一件事；原来的写法两条分支都自增，参数实际没起作用
+    if (!strict || !isNil(arr[i])) count++;
   }
   return count;
 };

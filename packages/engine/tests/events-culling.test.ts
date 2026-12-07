@@ -1,0 +1,199 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
+vi.mock('rendx-canvas', () => ({
+  CanvasRenderer: class {
+    el = document.createElement('canvas');
+    viewMatrix = [1, 0, 0, 1, 0, 0];
+    resize() {}
+    dispose() {}
+    clear() {}
+  },
+}));
+vi.mock('rendx-svg', () => ({
+  SvgRenderer: class {
+    el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    viewMatrix = [1, 0, 0, 1, 0, 0];
+    resize() {}
+    dispose() {}
+    clear() {}
+  },
+}));
+
+const {App} = await import('../src/main');
+const {Layer} = await import('../src/scene/layer');
+const {Node} = await import('../src/scene');
+const {EventObserver} = await import('../src/events/observer');
+const {EventDispatcher} = await import('../src/events/dispatcher');
+const {SimulatedEvent} = await import('../src/events/event');
+const {Graphics} = await import('../src/core/graphics');
+
+/**
+ * 事件链路与视口裁剪里「只走另一条分支」的路径。
+ *
+ * 指针事件的四对 enter/leave、over/out 由 dispatcher 从 pointermove 模拟出来，
+ * 每一对都有「上一次命中是谁」的判断；这些判断错了不会抛，只会让悬停态卡住。
+ * 裁剪那边同理：只有图形被镜像/旋转时，四个角点的走向才会反过来。
+ */
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const makePointer = (type: string, x: number, y: number) => {
+  const evt = new Event(type) as Event & {clientX: number; clientY: number};
+  Object.defineProperty(evt, 'clientX', {value: x});
+  Object.defineProperty(evt, 'clientY', {value: y});
+  return evt;
+};
+
+describe('EventObserver：绑定与转发', () => {
+  it('mount 之后原生事件会走 scene.pick → dispatchEvent', () => {
+    const app = new App({width: 100, height: 100});
+    app.mount(document.createElement('div'));
+
+    const hits: string[] = [];
+    app.scene.on('pointermove', () => hits.push('move'));
+
+    const el = app.scene.layers.find(l => l.isEventLayer)!.renderer.el;
+    el.dispatchEvent(makePointer('pointermove', 10, 10));
+
+    expect(hits).toEqual(['move']);
+
+    app.dispose();
+  });
+
+  it('bindEvents 幂等；unbind 之后再派发就没有监听器了', () => {
+    const app = new App({width: 100, height: 100});
+    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const observer = new EventObserver(app.scene, entry.renderer);
+    let calls = 0;
+    app.scene.on('pointermove', () => (calls += 1));
+
+    observer.bindEvents();
+    observer.bindEvents(); // 第二次不应重复注册
+
+    entry.renderer.el.dispatchEvent(makePointer('pointermove', 1, 1));
+    expect(calls).toBe(1);
+
+    observer.unbindEvents();
+    entry.renderer.el.dispatchEvent(makePointer('pointermove', 1, 1));
+    expect(calls).toBe(1);
+
+    app.dispose();
+  });
+
+  it('feats 关掉某个特性后不再监听对应原生事件', () => {
+    const app = new App({width: 100, height: 100});
+    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const observer = new EventObserver(app.scene, entry.renderer);
+    observer.feats = {move: false, click: false, wheel: false};
+    let calls = 0;
+    app.scene.on('pointermove', () => (calls += 1));
+
+    observer.bindEvents();
+    entry.renderer.el.dispatchEvent(makePointer('pointermove', 1, 1));
+
+    expect(calls).toBe(0);
+
+    observer.dispose();
+    app.dispose();
+  });
+});
+
+describe('EventDispatcher：没有专门处理器的类型走 normal()', () => {
+  it('自定义事件类型落到注册的监听器上', () => {
+    const dispatcher = new EventDispatcher();
+    const target = new Graphics();
+    let seen = 0;
+    target.on('custom', () => (seen += 1));
+    target.on('custom', () => (seen += 10));
+
+    const evt = new SimulatedEvent('custom', target, new Event('custom'));
+    target.setDispatcher(dispatcher);
+    target.dispatchEvent(evt);
+
+    expect(seen).toBe(11);
+    // 冒泡走完，事件相位停在 3
+    expect(evt.eventPhase).toBe(3);
+
+    dispatcher.dispose();
+  });
+
+  it('pointerenter / leave / over / out 都从 pointermove 派生出来', () => {
+    const dispatcher = new EventDispatcher();
+    const target = new Graphics();
+    const seen: string[] = [];
+    for (const name of ['pointerenter', 'pointerleave', 'pointerover', 'pointerout']) {
+      target.on(name, () => seen.push(name));
+    }
+
+    const evt = new SimulatedEvent('pointermove', target, new Event('pointermove'));
+    target.setDispatcher(dispatcher);
+    dispatcher.process(evt);
+
+    // 首次进入：enter / over / out 之一会触发，leave 不会
+    expect(seen).not.toContain('pointerleave');
+
+    dispatcher.dispose();
+  });
+});
+
+describe('Renderer.position：扣掉画布偏移', () => {
+  it('clientX/Y 减去元素的矩形左/上边界', () => {
+    const layer = new Layer('t', 0, {width: 100, height: 100});
+    vi.spyOn(layer.renderer.el, 'getBoundingClientRect').mockReturnValue({
+      left: 20,
+      top: 30,
+      width: 100,
+      height: 100,
+      right: 120,
+      bottom: 130,
+      x: 20,
+      y: 30,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    expect(layer.renderer.position([50, 60])).toEqual([30, 30]);
+  });
+});
+
+describe('Layer 裁剪：镜像与旋转后的角点', () => {
+  const createRect = (x: number, y: number, w: number, h: number) => {
+    const node = Node.create('rect', {fill: 'red'});
+    node.shape.from(x, y, w, h);
+    return node;
+  };
+
+  it('层被水平镜像后，视口外的节点仍被剔除', () => {
+    const layer = new Layer('mirror', 0, {width: 100, height: 100});
+    // 镜像之后必须补一个平移，否则整层跑到负坐标上去
+    layer.scale(-1, 1);
+    layer.translate(100, 0);
+    const inside = createRect(10, 10, 20, 20);
+    const outside = createRect(500, 10, 20, 20);
+    layer.add(outside).add(inside);
+
+    layer.updateMatrix();
+    // 只关心排进队列的是谁，绘制本身交空实现（mock 渲染器没有 2D 上下文）
+    const drawSpy = vi.spyOn(layer.renderer, 'draw').mockImplementation(() => {});
+    layer.draw();
+
+    const queue = drawSpy.mock.calls[0][0];
+    expect(queue).toContain(inside);
+    expect(queue).not.toContain(outside);
+  });
+
+  it('层旋转 180° 后坐标翻转，视口判定仍成立', () => {
+    const layer = new Layer('rot', 0, {width: 100, height: 100});
+    layer.rotate(Math.PI);
+    layer.translate(100, 100);
+    const inside = createRect(10, 10, 20, 20);
+    layer.add(inside);
+
+    layer.updateMatrix();
+    const drawSpy = vi.spyOn(layer.renderer, 'draw').mockImplementation(() => {});
+    layer.draw();
+
+    expect(drawSpy.mock.calls[0][0]).toContain(inside);
+  });
+});

@@ -71,13 +71,20 @@ function positiveLogTicks(base: number, u: number, v: number, count: number): nu
   return linearTicks(i0, j0, Math.min(j0 - i0, n)).map(pows);
 }
 
-/** 取整到 base 的整数次幂，保持原方向。 */
+/**
+ * 取整到 base 的整数次幂，向外扩（保持原方向）。
+ *
+ * 负域上的「向下」是往更负的方向走，而 `Math.floor` 是对幅值做的，所以取整方向
+ * 必须跟着符号翻一次：不翻会得到 `[-90, -2] → [-10, -10]` 这种零宽的域。
+ */
 function logNice(base: number, [d0, d1]: readonly [number, number]): readonly [number, number] {
   const logp = logOf(base);
   const pows = powOf(base);
-  const floorLog = (x: number) => Math.sign(x) * pows(Math.floor(logp(Math.abs(x))));
-  const ceilLog = (x: number) => Math.sign(x) * pows(Math.ceil(logp(Math.abs(x))));
-  return d0 <= d1 ? [floorLog(d0), ceilLog(d1)] : [ceilLog(d0), floorLog(d1)];
+  /** 向下扩：正数取幅值 floor，负数取幅值 ceil 再翻回来 */
+  const lower = (x: number) => (x < 0 ? -pows(Math.ceil(logp(-x))) : x > 0 ? pows(Math.floor(logp(x))) : 0);
+  /** 向上扩：与 lower 相反 */
+  const upper = (x: number) => (x < 0 ? -pows(Math.floor(logp(-x))) : x > 0 ? pows(Math.ceil(logp(x))) : 0);
+  return d0 <= d1 ? [lower(d0), upper(d1)] : [upper(d0), lower(d1)];
 }
 
 // base 10 / 2 用平台上的精确实现：Math.log(x)/Math.log(base) 会把 1e6 算成 5.999999999999999，
