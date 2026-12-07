@@ -54,12 +54,20 @@ const customApp = new App({width: 800, height: 600, renderer: myRenderer});
 | `clear()`           | 取消 rAF，清空各层                    |
 | `dispose()`         | 销毁引擎释放所有资源                  |
 
+帧循环另有两个入口：
+
+- `onFrame(hook: (time: number) => boolean | void): () => void` — 注册逐帧回调，返回取消函数。hook 返回 `true` 表示「还有事没做完」，rAF 链会继续。
+- `advance(time: number): boolean` — 同步推进一帧（tick、帧回调、绘制脏层），返回是否还需要下一帧：有脏层，或帧回调要求继续，或这一帧里又有人调了 `requestRender()`。测试可以用它把动画推到确定的时间点。
+
 ## 层管理
 
-| 方法                    | 说明           |
-| ----------------------- | -------------- |
-| `addLayer(name, index)` | 动态添加渲染层 |
-| `getLayer(name)`        | 获取指定层     |
+| 方法                    | 说明                                     |
+| ----------------------- | ---------------------------------------- |
+| `addLayer(name, index)` | 动态添加渲染层（`index` 必填）           |
+| `getLayer(name)`        | 获取指定层，不存在返回 `undefined`       |
+| `removeLayer(name)`     | 移除渲染层（事件层不可移除，其余直接摘） |
+
+`acquireLayer(name, zIndex?)` 是给插件用的 get-or-create（`use()` 内部就走它）：有则复用、无则创建；`zIndex` 是全局层级意图（负数在 `default` 之下，正数在之上），与已有层冲突时自动向上偏移，省略则取当前最高非事件层 + 1。
 
 App 初始化时自动创建：
 
@@ -75,10 +83,15 @@ App 初始化时自动创建：
 
 ## 状态管理
 
-| 方法                   | 说明                                       |
-| ---------------------- | ------------------------------------------ |
-| `setState(key, value)` | 写入插件状态（立即可读，变更事件异步发出） |
-| `getState<T>(key)`     | 读取插件状态                               |
+| 方法                   | 说明                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| `setState(key, value)` | 写入插件状态：立即可读，变更事件异步发出；key 未声明**抛错** |
+| `getState<T>(key)`     | 读取插件状态；key 未声明返回 `undefined`，**不抛错**         |
+| `dumpState()`          | 导出完整 state 快照（`{value, owner, description}`），调试用 |
+
+写入严格、读取宽松是刻意的：`setState` 的 key 必须由某个插件在 `state[]` 里声明过，
+写错一个字就报错，而不是留下一个谁也读不到的孤儿状态。`getState` 用在「可选插件是否在场」
+这类探测上，所以允许读空。
 
 ## 事件总线
 
@@ -107,9 +120,12 @@ app.bus.on('selection:change', e => {
 
 ## 属性
 
-| 属性        | 类型                     | 说明               |
-| ----------- | ------------------------ | ------------------ |
-| `scene`     | `Scene`                  | 场景根节点         |
-| `observer`  | `EventObserver`          | 事件观察器         |
-| `container` | `HTMLDivElement \| null` | 挂载容器（只读）   |
-| `mounted`   | `boolean`                | 是否已挂载（只读） |
+| 属性          | 类型                     | 说明                                  |
+| ------------- | ------------------------ | ------------------------------------- |
+| `cfg`         | `AppConfig`              | 生效后的配置（默认值已填）            |
+| `scene`       | `Scene`                  | 场景根节点                            |
+| `observer`    | `EventObserver`          | 事件观察器                            |
+| `bus`         | `EventEmitter`           | 插件间信号总线                        |
+| `interaction` | `InteractionManager`     | 通道锁与 trait 查询（见「交互协调」） |
+| `container`   | `HTMLDivElement \| null` | 挂载容器（只读）                      |
+| `mounted`     | `boolean`                | 是否已挂载（只读）                    |

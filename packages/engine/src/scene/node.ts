@@ -33,7 +33,12 @@ export class Node extends Graphics {
 
   /**
    * 创建指定类型的节点（推荐使用此工厂方法而非直接 new）
-   * @param type - 形状类型：'circle' | 'rect' | 'line' | 'path' | 'text' | 'image'
+   *
+   * 类型名必须与 `shapes/shape.ts` 里的注册表一致，当前共 14 种：
+   * `text` `circle` `rect` `line` `path` `curve` `area` `polygon`
+   * `sector` `arc` `symbol` `round` `rectBuffer` `image`
+   *
+   * @param type - 形状类型名（注册表键，大小写敏感）
    * @param values - 视觉属性（fill/stroke/opacity/fontSize 等）
    */
   static create(type: string, values: AO = {}) {

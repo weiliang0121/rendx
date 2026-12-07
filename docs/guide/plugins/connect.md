@@ -71,11 +71,13 @@ const PortNode = createNode({
 
 Connect Plugin 通过 `InteractionManager` 通道锁协调与其他交互插件的互斥：
 
-| 被感知插件   | 协调方式                        | 增强行为                           | 未安装时降级       |
-| ------------ | ------------------------------- | ---------------------------------- | ------------------ |
-| graph-plugin | `app.getPlugin('graph')`        | `graph.add(edgeType, data)` 创建边 | 自行创建 line Node |
-| drag-plugin  | `app.getState('drag:dragging')` | 拖拽中不触发连接                   | 无限制             |
-| selection    | 通道锁 `pointer-exclusive`      | 连接中屏蔽选中/悬停                | 无影响             |
+| 被感知插件   | 协调方式                   | 增强行为                           | 未安装时降级       |
+| ------------ | -------------------------- | ---------------------------------- | ------------------ |
+| graph-plugin | `app.getPlugin('graph')`   | `graph.add(edgeType, data)` 创建边 | 自行创建 line Node |
+| drag-plugin  | 通道锁 `pointer-exclusive` | 拖拽已持锁时不触发连接             | 无影响             |
+| selection    | 通道锁 `pointer-exclusive` | 连接中屏蔽选中/悬停                | 无影响             |
+
+拖拽与连线共用 `pointer-exclusive` 这条通道：`connect` 优先级 15、`drag` 是 10，而且 `connect` 在 `pointerdown` 上就要锁、`drag` 要等移动超过阈值才要——所以同一个手势里从端口起线之后拖拽抢不回来，反过来已经拖起来时按在端口上也连不上。`connect` 不读任何 `drag:*` 的 state。
 
 ## 基本使用
 

@@ -100,7 +100,7 @@ export default defineConfig({
   appearance: 'dark',
   base,
 
-  ignoreDeadLinks: true,
+  ignoreDeadLinks: false,
 
   themeConfig: {
     nav: [

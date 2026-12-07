@@ -26,7 +26,7 @@ type GF = (...args: any[]) => any;
 
 ## 数组与统计
 
-`count`、`min` / `max`、`minBy` / `maxBy`、`sum`、`mean`、`extent` / `extentBy`、`range`、`uniqueArray`、`ascending` / `descending`、`quantile`、`median`。另外有 `bisector`、`quickSelect`、`bin`（直方图分箱）与排序工具。
+`count`、`min` / `max`、`minBy` / `maxBy`、`sum`、`mean`、`extent` / `extentBy`、`range`、`uniqueArray`、`ascending` / `descending`、`quantile`、`median`。另外有 `bisector`、`quickselect`（全小写，仿 quickselect 库的命名）、`bin`（直方图分箱）与排序工具。
 
 ## 数学与刻度
 
@@ -36,7 +36,7 @@ type GF = (...args: any[]) => any;
 
 ## 对象与函数
 
-`uid()` 生成 UUID v4，`uid8()` 取前 8 位——短、够用，但不保证全局唯一。`compose` 从右到左组合函数，`debounce` / `throttle` 是常规实现，`defaultsDeep(target, sources)` 深合并对象并且只填缺失值，`groupBy(arr, ...keys)` 支持多级分组。
+`uid()` 生成 UUID v4，`uid8()` 取前 8 位——短、够用，但不保证全局唯一。`compose` 从左到右组合函数（`compose(f, g)(x)` 即 `g(f(x))`），`debounce` / `throttle` 是常规实现，`defaultsDeep(target, sources)` 深合并对象并且只填缺失值，`groupBy(arr, ...keys)` 支持多级分组。
 
 `defaultsDeep` 不合并数组：遇到数组直接赋值。这一点在合并样式配置时要注意。
 

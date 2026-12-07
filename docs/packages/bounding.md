@@ -19,12 +19,14 @@ const box2 = BoundingBox.fromPoints(10, 20, 110, 100);
 | `x`, `y`, `width`, `height` | 基本尺寸   |
 | `cx`, `cy`                  | 中心点     |
 | `right`, `bottom`           | 右/下边界  |
-| `radius`                    | 外接圆半径 |
+| `radius`                    | 内切圆半径 |
 | `aspect`                    | 宽高比     |
 | `area`                      | 面积       |
 | `empty`                     | 是否为空   |
 
 ### 方法
+
+`pad(padding, outward = false)`：`padding` 为 `[top, right, bottom, left]` 四元组，`outward` 默认 `false`（内缩），传 `true` 则外扩。
 
 | 方法                            | 说明         |
 | ------------------------------- | ------------ |
@@ -34,5 +36,5 @@ const box2 = BoundingBox.fromPoints(10, 20, 110, 100);
 | `intersection(box)`             | 返回相交区域 |
 | `union(box)`                    | 返回并集     |
 | `expandPoint(x, y)`             | 扩展包含点   |
-| `pad(top, right, bottom, left)` | 内边距       |
+| `pad(padding, outward = false)` | 内边距       |
 | `vertices()`                    | 四个顶点     |

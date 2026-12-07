@@ -44,7 +44,6 @@ Layer 0（零依赖）
 **空间查询**：
 
 - `containsPoint(px, py)` — 点是否在包围盒内
-- `in(px, py)` — containsPoint 的别名（已弃用）
 - `containsBox(box)` — 是否完全包含另一个包围盒
 - `intersects(box)` — 是否与另一个包围盒相交
 
@@ -84,7 +83,7 @@ const merged = box.union(BoundingBox.fromRect(0, 0, 50, 50));
 - 删除 `BoundingRect`（无外部消费者）
 - 删除 `fromLayout`（与 fromRect 重复）、`r`（与 radius 重复）
 - 重命名：`from→set`、`contains→containsBox`、`intersect→intersects`、`cut→intersection`
-- 新增 `containsPoint`，保留 `in` 作为别名并标记 `@deprecated`
+- 新增 `containsPoint`（早期的 `in` 别名已删除）
 - `intersection` 返回新实例（原 `cut` 会修改自身）
 - 新增：`right`、`bottom`、`area`、`empty`、`toArray`、`union`、`expandPoint`
 - `divideXByScale`/`divideYByScale` 的 scale 参数已添加类型约束

@@ -12,7 +12,7 @@ next:
 
 ## 准备
 
-`rendx-engine` 面向浏览器环境，命中检测优先使用 `Path2D`，不支持时退回包围盒。它同时提供 ESM 与 CJS 产物。
+`rendx-engine` 面向浏览器环境。命中检测分两路：`path` / `line` 用 `Path2D` 精确判定（需要 `OffscreenCanvas`，环境里没有就恒不命中），其余形状用几何解析或包围盒。它同时提供 ESM 与 CJS 产物。
 
 ```bash
 pnpm add rendx-engine
@@ -47,7 +47,9 @@ app.render();
 ## 让动画自己推进
 
 ```ts
-card.useTransform().translate(300, 0).duration(1200).easing('cubicInOut').repeat(true);
+// useTransform() 只是初始化，返回的是 card 本身；链式配置在 card.transform 上
+card.useTransform();
+card.transform.translate(300, 0).duration(1200).easing('inOutCubic').repeat(true);
 app.requestRender();
 ```
 
@@ -85,7 +87,7 @@ graph.add('card', {id: 'b', x: 420, y: 120, width: 180, height: 84, title: '结�
 
 `graph.add()` 会为元素建一个 `Group`，把 `x` / `y` 写成它的 `translate`，再挂进隐藏的 `__graph_nodes__` 分组；边的分组是 `__graph_edges__`，永远在节点下方。渲染函数拿到的是 `ctx.group` 与元素数据，不需要关心自己挂在哪一层。
 
-`add()` 有三种会直接抛错的情况：类型没有注册、`id` 重复、元素数据缺少 `id`。边会自动把 `source` / `target` 记成依赖；节点更新时，依赖它的边会被要求重建。
+`add()` 有两种会直接抛错的情况：类型没有注册、`id` 重复。元素数据缺少 `id` 不会被拦下：它会以 `undefined` 当 id 存进元素表，所以这个字段别省。边会自动把 `source` / `target` 记成依赖；节点更新时，依赖它的边会被要求重建。
 
 ## 选中与拖拽
 

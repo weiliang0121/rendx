@@ -68,15 +68,21 @@
 ## 用法
 
 ```js
-import {getPalette, sampleRamp} from 'rendx-chart-plugin';
+import {chartPlugin, createArcMark, getPalette, sampleRamp} from 'rendx-chart-plugin';
 
-// 定性色：直接交给 mark 的 palette，按行下标取模
-marks: [{type: 'arc', palette: getPalette('d3.tableau10').steps}];
+// 定性色：palette 是 mark 定义的选项，按行下标取模
+const chart = chartPlugin({
+  // …数据、通道、坐标系
+  marks: [createArcMark({palette: getPalette('d3.tableau10').steps})],
+  children: [{type: 'arc'}],
+});
 
 // 单色阶：按索引等距取 5 档（挑原表里存在的值，不插值）
 const ramp = sampleRamp('mono.tw-neutral', 5);
 // ['#fafafa', '#d4d4d4', '#737373', '#262626', '#0a0a0a']
 ```
+
+颜色属于 mark 定义，不属于子层：`marks` 收的是 `createArcMark()` 返回的那份定义，`children` 里只写 `type` 从注册表里取它；`MarkSpec` 上没有 `palette` 字段。
 
 `getPalette` 找不到 id 会抛错并列出可用的——静默退回某个默认色板，会让"颜色不对"变成一个查不出源头的问题。
 

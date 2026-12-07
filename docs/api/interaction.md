@@ -291,11 +291,14 @@ app.interaction.dispose();
 
 ## 内置插件优先级
 
-| 插件      | 通道              | 优先级 |
-| --------- | ----------------- | ------ |
-| connect   | pointer-exclusive | 15     |
-| drag      | pointer-exclusive | 10     |
-| selection | pointer-exclusive | 5      |
+| 插件      | 通道              | 优先级 | 何时注册                                |
+| --------- | ----------------- | ------ | --------------------------------------- |
+| chart     | pointer-exclusive | 25     | 只在配了 `brush` 时（否则图表不抢指针） |
+| connect   | pointer-exclusive | 15     | `install()`                             |
+| drag      | pointer-exclusive | 10     | `install()`                             |
+| selection | pointer-exclusive | 5      | `install()`                             |
+
+数值越大越先拿到锁。`chart` 最高是刻意的：刷选一旦开始，拖节点和连线都必须让路。
 
 ## 典型用法
 

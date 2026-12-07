@@ -9,7 +9,7 @@ import {Path} from 'rendx-path';
 
 const p = new Path();
 p.M(10, 10).L(100, 10).L(100, 100).Z();
-console.log(p.toString()); // "M10,10L100,10L100,100Z"
+console.log(p.toString()); // "M10 10 L100 10 L100 100 Z "
 ```
 
 ### 绝对命令

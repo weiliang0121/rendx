@@ -19,14 +19,15 @@
 | `zoom-plugin`                    | 视图变换：改 scene 矩阵，逐层 `worldMatrixNeedUpdate` | 无限画布导航                       | 图表缩放应改 `scale.domain`；矩阵缩放会把标签一起放大，声明宽度当场失效                                                                                     |
 | `graph-plugin`                   | 元素有类型定义，按注册表重建                          | 节点 + 连线编辑器                  | 图表没有「元素」这一层；graph 存的是元素配置，不是数据                                                                                                      |
 | `drag-plugin` / `connect-plugin` | 独占 pointer 通道，运行时探测 graph 插件              | 编辑器                             | 图表侧没有可拖的元素，拖拽只会和 brush / 框选抢指针                                                                                                         |
-| `grid-plugin` / `minimap-plugin` | 背景与导航，跟随 scene 矩阵                           | 编辑器                             | minimap 依赖 scene 变换，图表层是 `independentTransform`，缩略图里看不到图                                                                                  |
+| `grid-plugin`                    | 背景像素坐标，不吃 scene 矩阵                         | 编辑器                             | 图表层改的是 `scale.domain`，网格照样静止；要跟随得自己订阅 `zoom:change` 换算 `spacing` 再重画                                                             |
+| `minimap-plugin`                 | 读 scene 变换做导航                                   | 编辑器                             | minimap 依赖 scene 变换，图表层是 `independentTransform`，缩略图里看不到图                                                                                  |
 | `chart-plugin`                   | 一切几何由数据派生；缩放走 domain；五层分离           | 图表                               | 编辑器：没有可编辑元素；且它的节点不该进快照                                                                                                                |
 
 ## 图表为什么不接 history
 
 `HistoryPlugin.push()` 存的是 `app.toJSON()`，`undo()` 走 `restoreFromJSON`，把除事件层外的所有层摘掉重建。对编辑器这没问题——节点是上百个。图表一旦照搬，三处放大：
 
-**规模。** 10k 行就是 10k+ 个节点，数据每变一次 push 一次。5k 节点的 `restoreFromJSON` 实测均值 36.5ms、p99 119ms；默认 50 步撤销栈等于 50 份完整节点树常驻内存。
+**规模。** 10k 行就是 10k+ 个节点，数据每变一次 push 一次。5k 节点的 `restoreFromJSON` 实测均值约 38ms；默认 50 步撤销栈等于 50 份完整节点树常驻内存。
 
 **语义。** 恢复出来的节点是「看起来对、但和数据模型断了线」的静态图形：join 的三态丢失，`Map<key, Node>` 引用悬空，下一次数据变要么重复渲染，要么图形和数据各说各话。
 
@@ -46,7 +47,7 @@
 
 上限数字不靠估，等实现后按场景测三条曲线再填：create 速率（节点 / ms，除以 16ms 帧预算得候选集上限）、每个保留节点的常驻字节（heap delta ÷ 节点数）、绘制耗时 vs 可见节点数（验证是否线性）。
 
-P2 已落地的是机制，不是数字：`performance.maxParked` 控制池容量（默认不限，超容按停放先后淘汰），`window.overscan` / `window.pad` 控制窗口多带几行（默认 0）。实测已有一条可用作标定起点：建一个节点 13.9µs、重算一行几何 171ns、join compare 每键约 92ns。
+P2 已落地的是机制，不是数字：`performance.maxParked` 控制池容量（默认不限，超容按停放先后淘汰），`window.overscan` / `window.pad` 控制窗口多带几行（默认 0）。实测已有一条可用作标定起点：建一个节点 8.5µs、重算一行几何 441ns，前者约是后者的 20 倍。
 
 还有一个容易忽略的点：**cap 只限制节点数，不限制计算量**。100 万行、窗口拉满时，聚合和 `scale.domain` 的并集仍是 `O(n)`，节点早被 cap 挡住了——用户看到的是「不卡但图不对」。真正决定性能的是窗口宽度，cap 只是安全阀。
 

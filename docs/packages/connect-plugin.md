@@ -49,7 +49,9 @@ Connect Plugin 通过 `graph-plugin` 的 **Element Traits** 系统识别可连�
 
 ### 工作原理
 
-插件在 `pointerdown` 时遍历所有 graph 元素，根据 `connectable` trait 收集连接候选目标：
+插件在连接进行中的 `pointermove` 上（`#findSnapTarget` → `#collectConnectables`）遍历所有 graph 元素，
+根据 `connectable` trait 收集吸附候选；`pointerdown` 不做全量遍历，只沿 parent chain 解析被点中的
+那一个是不是可连接目标（起点）：
 
 | `connectable` 值     | 行为                           |
 | -------------------- | ------------------------------ |
@@ -180,7 +182,7 @@ interface ConnectCancelEvent {
 
 ## 双模式边创建
 
-插件根据运行环境自动选择边的创建方式：
+装了 `graph-plugin` 时，插件根据是否配置了 `edgeType` 选择边的创建方式：
 
 ### Graph 模式
 
@@ -201,12 +203,17 @@ const connect = connectPlugin({edgeType: 'edge'});
 
 ### 纯 Engine 模式
 
-无 graph-plugin 或未设置 `edgeType` 时，插件自行创建 `Node.create('line')` 并添加到场景：
+没设 `edgeType` 时，插件自行创建 `Node.create('line')` 并 `scene.add()` 到主场景（不进 overlay 层）：
 
 ```typescript
-const connect = connectPlugin(); // 无 edgeType
+app.use(graph); // 必须先装 graph-plugin
+const connect = connectPlugin(); // 不设 edgeType
 // 连接完成 → 自动创建 line Node 添加到场景
 ```
+
+这个分支的前提是**装了 graph-plugin 但没设 `edgeType`**。完全不用 graph-plugin 时连接起不来：
+可连接目标全靠 graph 的 element 与 traits 识别，`#resolveConnectable()` 拿不到 graph 就直接 `return null`，
+`pointerdown` 连起点都定不下来。
 
 纯引擎模式下的连接通过 `ConnectionRecord` 维护：
 
@@ -284,11 +291,15 @@ app.interaction.release('pointer-exclusive', 'connect');
 
 ### 插件感知
 
-| 被感知插件   | 探测方式                        | 增强行为                           | 未安装时降级               |
+| 被感知插件   | 探测方式                        | 增强行为                           | 未装或未配置               |
 | ------------ | ------------------------------- | ---------------------------------- | -------------------------- |
 | graph-plugin | `app.getPlugin('graph')`        | `graph.add(edgeType, data)` 创建边 | 自行创建 line Node         |
-| graph-plugin | `graph.has(name)` 元素检测      | parent chain 自动溯源 element ID   | 使用 Graphics uid 作为标识 |
-| drag-plugin  | `app.getState('drag:dragging')` | 拖拽中不触发连接                   | 无限制                     |
+| graph-plugin | `graph.has(name)` 元素检测      | parent chain 自动溯源 element ID   | graph 缺失时连接根本起不来 |
+| drag-plugin  | `interaction.isLockedByOther()` | 拖拽中不触发连接                   | 无限制                     |
+
+connect 全程不读 `app.getState()`，也不自己判断拖拽状态：`pointerdown` 里只问一句
+`interaction.isLockedByOther('pointer-exclusive', 'connect')`——被其他插件持锁就跳过本次连线，
+抢占用的是同一把通道锁（见上一节）。
 
 ## 示例
 

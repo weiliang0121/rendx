@@ -45,7 +45,7 @@ pnpm build
 改完一处，最小自检是 `pnpm build && pnpm lint && pnpm test`。顺序不能反：各包的入口都是 `dist`
 （`rendx-engine` 的 `main` 就是 `dist/main.cjs`），跨包测试读到的是上一次构建的产物——
 改了 `src` 不 build 直接跑测试，测的是旧实现，而且不会报错。
-只有 playground 与文档站不需要 build：它们的 vite 配置把 alias 指向 `src/main.ts`，刷新就生效。
+只有 playground 不需要 build：它的 `vite.config.ts` 把 alias 指向 `packages/<name>/src/main.ts`，刷新就生效。文档站也没有 alias 配置，页面本身不消费 `rendx-*`（首页示意图是主题里用原生 Canvas 画的），所以同样不依赖构建产物。
 
 ## 目录结构
 
@@ -85,11 +85,13 @@ pnpm bench:build  # 构建 + 基准，一条命令
 
 仓库有三条 workflow（`.github/workflows/`）：
 
-| 工作流  | 触发                | 做什么                                                                                                     |
-| ------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| CI      | push / PR 到 `main` | Node 22 / 24 / 26 矩阵：install → build → lint → playground 类型检查 → test                                |
-| Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages             |
-| Release | push 到 `main`      | changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm 并创建 GitHub Release |
+| 工作流  | 触发                | 做什么                                                                                                                                                           |
+| ------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI      | push / PR 到 `main` | Node 22 / 24 / 26 矩阵：install → build → lint → 根 typecheck → playground 类型检查 → format:check → test；Node 22 上再跑 `test:coverage` 与 `coverage:packages` |
+| Deploy  | push 到 `main`      | 构建 packages、docs、playground，把 playground 拷进 `dist/playground`，整体发布到 GitHub Pages                                                                   |
+| Release | push 到 `main`      | changesets/action：有未发布变更时开「chore: version packages」PR；该 PR 合并后发 npm 并创建 GitHub Release                                                       |
+
+覆盖率只在 Node 22 那一档跑：三档矩阵算同一个数没有意义。
 
 发版走 changesets：`pnpm changeset` 记录变更 → 提交并合并 → Release 工作流开版本 PR → 合并该 PR 即发布。发布用仓库密钥 `NPM_TOKEN`。
 

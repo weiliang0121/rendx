@@ -27,9 +27,9 @@ interface Plugin {
 
 ## 装之前先 mount
 
-网格、缩略图、缩放三个插件要访问 `app.container`。`app.mount(container)` 之前调用 `use()`，网格与小地图会抛错，缩放则拿不到容器、不会绑事件。选择、拖拽、连线、图、历史只依赖场景与事件层，顺序上更宽松，但仍建议统一先 mount。
+网格、缩略图、缩放三个插件要访问 `app.container`。在 `app.mount(container)` 之前调用 `use()`，三个插件都会直接抛错，报的是同一句 `App must be mounted before calling use()`；不会静默变成「少绑一半监听」。选择、拖拽、连线、图、历史只依赖场景与事件层，顺序上更宽松，但仍建议统一先 mount。
 
-插件顺序只在两种情况下有影响：`grid` 要在其他层之前（它插入容器第一个子元素），`selection` 要在 `connect` 之前（后者复用它已创建的 `selection` 层——直接 `getLayer('selection')`，拿不到就崩）。
+安装顺序几乎没有影响，也没有「哪个必须先装」的依赖。两处容易误会的地方：`grid` 把 canvas 插到容器的第一个子元素、`z-index` 又是 -1，所以哪怕晚装也仍在所有渲染层下面；`selection` 与 `connect` 都声明了 `selection` 层，`app.use()` 先按声明 `acquireLayer`（有则复用）再调 `install`，先装的那个创建它、后装的复用同一层——`connect` 不依赖 `selection` 先装。
 
 ## 协作的三种方式
 
@@ -67,7 +67,7 @@ interface Plugin {
 
 其中三个插件的实现方式要特别说明，它们不在场景图里：
 
-网格是一张独立的 canvas，插到容器第一个子元素，`z-index` 为 -1，`pointer-events: none`。它按 `spacing` 在容器坐标里循环画点，因此不跟随缩放和平移；画布移动时，网格保持不动。需要网格跟随视口，得自己重画（`grid.update()`）或改用场景节点。
+网格是一张独立的 canvas，插到容器第一个子元素，`z-index` 为 -1，`pointer-events: none`。它按 `spacing` 在容器像素坐标里循环画点，不读 scene 矩阵，因此不跟随缩放和平移；画布移动时，网格保持不动。需要网格跟随视口，得自己重画：在 `zoomPlugin` 的 `onZoomChange` 里调 `grid.draw()`，或改用场景节点。反过来，`selection` 的框选矩形也画在像素坐标里（`selection` 层 `independentTransform`），但它每次缩放后都由 `zoom:change` 触发重算，看起来是跟着内容走的。
 
 缩略图是一个绝对定位的 wrapper，里面一张 canvas，`z-index` 99998（只在事件层之下）。它遍历各层的渲染队列，把节点的世界包围盒缩放到 150×110 的框里，再叠一个视口指示框。它不订阅任何事件，场景变了要手动 `draw()`；只有 `resize()` 会自动重画。
 
@@ -75,7 +75,7 @@ interface Plugin {
 
 ## 边界
 
-插件之间没有版本协商，也没有依赖注入。`connect` 判断图插件是否存在用的是 `app.getPlugin('graph')` 加 `typeof graph.get === 'function'`；插件改名或换实现，这段软感知会静默失效。`drag` 和 `selection` 也是同样的做法。
+插件之间没有版本协商，也没有依赖注入。软感知全靠探方法：`connect` 对 graph 探 `add` 与 `has`，`drag` 对 graph 探 `get`、对 selection 探 `refreshOverlay`（拖拽时刷新选框），`selection` 不探方法，退让只看通道锁，另读 `drag:dragging` / `connect:connecting` 两个 state 兜底。插件改名、或换掉这几个方法，感知会静默失效。
 
 插件不承诺通用的撤销。`history` 只会在你调用 `push()` 时保存快照，它不知道哪些操作应该进历史。编辑器选择在 `drag:start` 与 `connect:start` 时推一次，是因为这两个事件都发生在改动之前。
 

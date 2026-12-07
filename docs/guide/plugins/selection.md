@@ -102,8 +102,10 @@ sel.getHovering(); // 获取悬停节点
 
 | 事件名                   | 负载                     | 触发时机     |
 | ------------------------ | ------------------------ | ------------ |
-| `selection:change`       | `{ selected, previous }` | 选中集合变更 |
+| `selection:change`       | selected、added、removed | 选中集合变更 |
 | `selection:hover-change` | `{ current, previous }`  | 悬停目标变更 |
+
+`selection:change` 的负载是 `{ selected, added, removed }`：当前选中、本次新增、本次移除；`previous` 只出现在 `selection:hover-change` 上。
 
 | State Key            | 类型               | 说明     |
 | -------------------- | ------------------ | -------- |

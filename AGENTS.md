@@ -57,7 +57,8 @@ Layer 4 (顶层)
 ```
 
 共 21 个包。图表层里 scale / coord / mark 是三个契约；插件只负责数据域、标度与每帧编排，
-渲染仍然走 engine 的层与节点（默认 5 个图层加一个事件层）。
+渲染仍然走 engine 的层与节点。图表的五个层是插件自己声明的（`grid / marks / labels / guides / overlay`，
+实际 index 1–5，0 被 `default` 占着），engine 本身只有 `default` 与 `__event__` 两层。
 
 ## 快速上手
 
@@ -75,15 +76,18 @@ circle.shape.from(400, 300, 50); // cx, cy, r
 const rect = Node.create('rect', {fill: '#0066ff', opacity: 0.8});
 rect.shape.from(100, 100, 200, 150); // x, y, width, height
 
-// 3. 添加到场景。第二个参数是插入位置（不传就追加到末尾）
+// 3. 添加到场景。`Scene.add()` 只接一个参数：节点一律落到 default 层，插不了位置
 app.scene.add(rect);
-app.scene.add(circle, 0); // 放到 rect 下面
+app.scene.add(circle); // 追加到 default 层末尾，画在 rect 之上
+// 要控制同一层里的绘制顺序，得拿层或分组来 add(child, index)（Layer 继承自 Graphics）
+app.getLayer('default')!.add(circle, 0); // 把 circle 挪到 rect 之前（先画，压在下层）
 
 // 4. 渲染
 app.render(); // 静态渲染一帧
 
-// 5. 逐帧：advance(ms) 推进时钟并返回「这一帧有没有变」
-//    onFrame 的回调拿到的是毫秒数（不是对象）；返回 true 表示「还有事没做完」，
+// 5. 逐帧：advance(time) 推进时钟，返回「是否还需要下一帧」
+//    任一脏层、onFrame 回调返回 true、或这一帧里又有人 requestRender()，三者都算。
+//    onFrame 的回调拿到的是毫秒时间戳（不是对象）；返回 true 表示「还有事没做完」，
 //    这一帧结束后 rAF 链会继续——哪怕没有任何层变脏
 const stop = app.onFrame(time => {
   const frame = Math.floor(time / 16);
@@ -108,7 +112,7 @@ app.restoreFromJSON(json); // 恢复；有反序列化能力的插件会接管
 
 ### 2. 接口驱动的渲染器 (Interface-Driven Renderer)
 
-`IGraphicsRenderer` 接口定义了标准渲染 API（save/restore、transform、drawShape、clipPath、gradient），Canvas 和 SVG 各自实现该接口。
+`IGraphicsRenderer` 接口定义了标准渲染 API：save/restore、translate/rotate/scale/setTransform、setAttributes、rect/line/circle/text/path/image 六种绘制方法，以及 clipPath / gradient；Canvas 和 SVG 各自实现该接口。
 
 ### 3. 场景图模式 (Scene Graph)
 
@@ -162,7 +166,7 @@ app.restoreFromJSON(json); // 恢复；有反序列化能力的插件会接管
 `app.interaction` 提供结构化的插件协调机制：
 
 - **通道锁**：`pointer-exclusive` 通道，同一时刻只有一个插件可持有锁
-- **优先级抢占**：按注册优先级决定谁可以获取锁（connect=15 > drag=10 > selection=5）
+- **优先级抢占**：按注册优先级决定谁可以获取锁（chart=25（仅在配了刷选时注册）> connect=15 > drag=10 > selection=5）
 - **Trait 提供者**：通过 `registerTraitProvider` 回调查询 Graphics 的能力特征（`draggable`、`selectable`、`connectable`）
 
 #### 通道锁协议
@@ -213,7 +217,7 @@ createNode({
 
 - 每个交互插件仍在 `state[]` 中声明自己的忙碌状态（如 `drag:dragging`、`connect:connecting`）
 - `selection-plugin` 在 InteractionManager 检查之后，额外 fallback 读取 state key
-- 对应插件未安装时，`getState()` 抛出异常，catch 后视为 false（无硬依赖）
+- 对应插件未安装时 key 并未声明，`getState()` 返回 `undefined`（读取不抛错），`=== true` 判定后自然视为 false；未声明的 key 只在 `setState()` 写入时抛错
 
 ### 感知关系图
 
@@ -230,7 +234,7 @@ graph-plugin   ──registerTraitProvider()      ──→ drag/selection/conne
 
 1. **通道锁优先**：插件间互斥优先通过 `InteractionManager` 通道锁协调
 2. **fallback 兼容**：selection-plugin 保留旧版 state 软感知，兼容未适配的第三方插件
-3. **无硬依赖**：所有跨插件读取均包裹在 try/catch 中，缺失时静默降级
+3. **无硬依赖**：跨插件读取都留了缺失兜底——state 读取包在 try/catch 里，插件实例用 `getPlugin()` 探测，缺了就静默降级
 4. **入口守卫**：互斥检查统一放在事件回调的第一行，不散布在逻辑中间
 5. **Trait 声明式**：元素能力通过 `traits` 字段声明，不在 filter 函数中硬编码
 
@@ -240,7 +244,7 @@ graph-plugin   ──registerTraitProvider()      ──→ drag/selection/conne
 
 ### 命名
 
-- 包名：`rendx-<name>`，全小写，无连字符
+- 包名：`rendx-<name>`，全小写；核心与渲染包不带连字符（`rendx-engine`、`rendx-canvas`），插件包统一加 `-plugin` 后缀（`rendx-drag-plugin`、`rendx-chart-plugin`）
 - 类名：PascalCase（`BoundingBox`、`CircleShape`）
 - 函数名：camelCase（`createCircle`、`interpolateColor`）
 - 工厂函数：`create` 前缀（`createShape`、`createLine`）

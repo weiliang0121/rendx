@@ -157,11 +157,15 @@ const zoom = zoomPlugin({
 
 ### 网格 (grid-plugin)
 
-网格自动跟随视口变换，无需额外处理。
+网格是插件自己插进容器的独立 canvas：按容器像素从 `(spacing, spacing)` 起铺点阵，**完全不参与 scene 变换**，
+缩放/平移时它不会跟着动。要让它跟随，得由调用方订阅 `zoom:change`，按新的 `zoom` 换算 `spacing`
+再调 `grid.update({spacing})` 重绘；点阵固定从 `(spacing, spacing)` 起铺，没有平移相位，所以只能近似对齐。
 
 ### 选框 (selection-plugin)
 
-选框 overlay 在场景坐标系中绘制，缩放/平移后自动跟随。
+选框 overlay 画在 `selection` 层（`independentTransform = true`），坐标是画布像素的 AABB
+（`getWorldBBox()`），不是场景坐标——缩放/平移后不会自动跟随，靠 selection-plugin 监听
+`zoom:change` 主动重算 overlay。
 
 ## 完整示例
 

@@ -82,8 +82,10 @@ const p = app.getPlugin('my-plugin');
 | Grid      | [`rendx-grid-plugin`](/packages/grid-plugin)           | 网格背景                               |
 | History   | [`rendx-history-plugin`](/packages/history-plugin)     | 撤销/重做                              |
 | Minimap   | [`rendx-minimap-plugin`](/packages/minimap-plugin)     | 缩略图导航                             |
+| Zoom      | [`rendx-zoom-plugin`](/packages/zoom-plugin)           | 缩放与平移（滚轮缩放/触控板/空格拖拽） |
+| Chart     | [`rendx-chart-plugin`](/chart/architecture)            | 图表层（8 种内置 mark、直角/极坐标等） |
 
-各插件的完整 API 文档请查阅对应的[包参考](/packages/graph-plugin)页面。
+各插件的完整 API 文档请查阅对应的[包参考](/packages/graph-plugin)页面；图表插件见[图表层](/chart/architecture)。
 
 ## 插件间通信
 

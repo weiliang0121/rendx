@@ -14,7 +14,7 @@
 
 ### 节点操作
 
-`add(child)` 默认添加到 `default` 层。
+`add(child)` 默认添加到 `default` 层。它只接一个参数：第二个 `index` 会被丢掉（落进 default 层尾部），要按位置插入得直接调 `layer.add(child, index)`。
 
 ### 交互
 
@@ -47,7 +47,7 @@ node.shape.from(100, 200, 50); // cx, cy, r
 
 ### 命中检测
 
-`hit(point)` — 基于 OffscreenCanvas 的精确命中检测。
+`hit(point)` — 先把场景坐标换算回节点本地坐标，再交给形状判定。`circle` / `rect` / `image` 用解析式，`text` 用包围盒；`path` / `line` 的包围盒结果会被 OffscreenCanvas 的 `isPointInPath` / `isPointInStroke` 覆盖（按 `fill` / `stroke` 判断），环境里没有 `OffscreenCanvas` 时这两类恒不命中。`visible=false` 或 `pointerEvents=false` 的节点不参与命中。
 
 ## Group
 
@@ -86,11 +86,11 @@ app.scene.add(group);
 
 ### 树操作
 
-`add`, `remove`, `removeChildren`, `unshift`, `find(name)`, `query(path)`, `traverse(fn)`, `path()`, `root`, `has(name, deep?)`, `source(target)`
+`add(child, index?)`, `remove`, `removeChildren`, `unshift`, `find(name)`, `query(className, deep?)`, `traverse(fn)`, `path()`, `root`, `has(name, deep?)`, `source(target)`
 
 ### 标识
 
-`setName`, `setClassName`, `addClassName`, `hasClassName`, `is(name)`, `equals(target)`
+`setName`, `setClassName`, `addClassName`, `hasClassName`, `equals(target)`
 
 ### 可见性
 

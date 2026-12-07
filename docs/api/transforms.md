@@ -6,11 +6,17 @@ Rendx 的动画系统通过 Transform 类族实现。每个 Transform 是一个�
 
 ## 状态机
 
-```
-start → init → waiting →[elapsed ≥ delay]→ running →[elapsed > delay + duration]→ last
+`BaseTransform`（几何 / 属性 / 弧线 / 扇形）走这一条：
+
+```text
+start → waiting →[elapsed ≥ delay]→ running →[elapsed > delay + duration]→ last → end
 ```
 
-启用 `repeat(true)` 时，`last` → `start` 循环播放。
+`repeat(true)` 时 `last` 直接回 `start`（同一帧就开下一轮，rAF 链不会断），否则进 `end`，之后 `interpolate()` 直接返回。
+
+`ClipBoxTransform` 覆写了自己的 `interpolate()`，多两档：先 `init`（把 0 进度写一次路径，
+保证动画开始前裁剪框就是闭合的），结束后经 `clear` 再到 `end`，并留 16ms 余量
+（`elapsed - 16 > delay + duration`）让最后一帧一定画到。
 
 ## BaseTransform
 
@@ -25,39 +31,43 @@ start → init → waiting →[elapsed ≥ delay]→ running →[elapsed > delay
 
 ## GraphicsTransform
 
-几何变换动画（translate / rotate / scale）。
+几何变换动画（translate / rotate / scale）。每帧由 `Graphics.tick` 把插值结果写回节点的 translate/rotate/scale。
+
+`useTransform()` 返回的是 Graphics 本身，动画实例在 `graphics.transform`：配置得走后者。直接链在节点上会调用到 `Graphics.translate()` 等立即生效的方法（起终点一起被改掉，等于不会动画）。
 
 ```typescript
 const node = Node.create('circle', {fill: '#ff6600'});
 node.shape.from(100, 300, 30);
 
+node.useTransform(); // 创建 GraphicsTransform，挂在 node.transform
 node
-  .useTransform()
-  .translate(500, 0) // 目标偏移
+  .transform!.translate(500, 0) // 目标偏移
   .rotate(Math.PI * 2) // 旋转 360°
   .scale(2, 2) // 放大到 2 倍
   .duration(2000)
-  .easing('elasticOut')
+  .easing('outElastic')
   .repeat(true);
 
 app.scene.add(node);
-app.requestRender();
+app.requestRender(); // 动画期间每帧都有层变脏，rAF 链会自己续下去
 ```
 
 ## AttributeTransform
 
 属性动画（opacity / fill / stroke 等）。
 
+这里同样是「入口返回容器、实例在字段上」：`attrs.useTransform()` 之后用 `attrs.transform`，目标值用 `attr(key, value)` 设置（起点取调用那一刻属性里的当前值）。`apply()` 只处理 `opacity`、`fill`、`fillOpacity`、`stroke`、`strokeOpacity` 五个键，其他键写进去不会插值。
+
 ```typescript
 const rect = Node.create('rect', {fill: '#ff0000', opacity: 1});
 rect.shape.from(100, 100, 200, 100);
 
+rect.attrs.useTransform(); // 创建 AttributeTransform，挂在 rect.attrs.transform
 rect.attrs
-  .useTransform()
-  .opacity(0) // 淡出
-  .fill('#0000ff') // 颜色过渡
+  .transform!.attr('opacity', 0) // 淡出
+  .attr('fill', '#0000ff') // 颜色过渡
   .duration(1500)
-  .easing('sineInOut');
+  .easing('inOutSine');
 ```
 
 ## ClipBoxTransform
@@ -69,8 +79,16 @@ rect.attrs
 - `tb` — 从上到下
 - `bt` — 从下到上
 
+`useClipBoxTransform()` 也挂在 Attributes 上，`direction()` / `box()` 在 `attrs.clipBoxTransform` 上。
+不给 `box()` 就没有可裁的矩形，一帧也不会写路径。
+
 ```typescript
-node.attrs.useClipBoxTransform().direction('lr').duration(1000).easing('cubicOut');
+node.attrs.useClipBoxTransform(); // 挂上空 clipPath，实例在 node.attrs.clipBoxTransform
+node.attrs
+  .clipBoxTransform!.box(node.shape.boundingBox) // 裁剪框范围；一般在 render() 之后取，那时包围盒已算好
+  .direction('lr')
+  .duration(1000)
+  .easing('outCubic');
 ```
 
 ## 专用动画
@@ -80,8 +98,12 @@ node.attrs.useClipBoxTransform().direction('lr').duration(1000).easing('cubicOut
 | `ArcTransform`    | 弧线动画（角度插值） |
 | `SectorTransform` | 扇形动画             |
 
+这两个不挂在节点上：`arc` / `sector` 形状自己覆写了 `useTransform()`，实例落在 `shape.transform`。
+
 ## 缓动函数
 
-33 种内置缓动函数，来自 `rendx-ease`：
+31 种内置缓动函数，来自 `rendx-ease` 的 `easeMap`：
 
-`linear`, `quadIn/Out/InOut`, `cubicIn/Out/InOut`, `quartIn/Out/InOut`, `quintIn/Out/InOut`, `sineIn/Out/InOut`, `expIn/Out/InOut`, `circIn/Out/InOut`, `backIn/Out/InOut`, `elasticIn/Out/InOut`, `bounceIn/Out/InOut`
+`linear`, `inQuad/outQuad/inOutQuad`, `inCubic/outCubic/inOutCubic`, `inQuart/outQuart/inOutQuart`, `inQuint/outQuint/inOutQuint`, `inSine/outSine/inOutSine`, `inExp/outExp/inOutExp`, `inCirc/outCirc/inOutCirc`, `inBack/outBack/inOutBack`, `inElastic/outElastic/inOutElastic`, `inBounce/outBounce/inOutBounce`
+
+键名是「方向前缀 + 曲线名」。写成 `easeInQuad`、`cubicInOut`、`elasticOut`、`sineInOut` 这类都查不到，`easing()` 会静默回退到 `linear`（不报错）。

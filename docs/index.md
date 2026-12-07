@@ -73,7 +73,7 @@ hero:
     <div>
       <p class="home-eyebrow">WHY RENDX</p>
       <h2>这些边界，从具体的问题中来。</h2>
-      <p>为什么只做 Canvas 2D，为什么插件之间没有硬依赖，什么情况下它并不合适。</p>
+      <p>为什么不做 WebGL 与富文本，为什么插件之间没有硬依赖，什么情况下它并不合适。</p>
     </div>
     <a class="home-next-link" href="./guide/why-rendx">为什么是 Rendx <span aria-hidden="true">→</span></a>
   </div>
@@ -87,7 +87,7 @@ hero:
   <section class="home-section" aria-labelledby="scope">
     <p class="home-eyebrow">SCOPE</p>
     <h2 id="scope">它不覆盖的部分</h2>
-    <p>Rendx 只做 Canvas 2D。超过万级节点、需要 WebGL 或滤镜时，换引擎比在这层硬优化更合适。它也不是图表框架：没有声明式 spec，没有内置坐标系；图表能力需要你在场景图上自己搭。</p>
+    <p>Rendx 只做 2D 绘制，后端有 Canvas 与 SVG 两种。超过万级节点、需要 WebGL 或滤镜时，换引擎比在这层硬优化更合适。引擎本体不是图表框架：没有声明式 spec，也不内置坐标系；图表能力在独立的 <code>rendx-chart-plugin</code> 里（标度、坐标系、mark 与 guide 都由它提供），引擎只负责把节点画出来。</p>
     <p>八个插件是可改的模板，不是产品功能：端口模型、边路由、对齐线这些约定由你决定，代价是首次接线需要自己完成。</p>
     <p><a href="./guide/why-rendx#什么情况下值得">读适用范围与代价 <span aria-hidden="true">↗</span></a></p>
   </section>

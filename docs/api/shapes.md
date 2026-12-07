@@ -6,7 +6,7 @@ Rendx 内置 14 种形状，全部通过 `Node.create(type, attrs)` 创建。
 
 | 类型         | from() 参数                  | 说明                 |
 | ------------ | ---------------------------- | -------------------- |
-| `text`       | `(x, y, text)`               | 文本                 |
+| `text`       | `(text, x, y)`               | 文本                 |
 | `circle`     | `(cx, cy, r)`                | 圆形                 |
 | `rect`       | `(x, y, width, height)`      | 矩形                 |
 | `line`       | `(x1, y1, x2, y2)`           | 线段                 |
@@ -20,6 +20,8 @@ Rendx 内置 14 种形状，全部通过 `Node.create(type, attrs)` 创建。
 | `symbol`     | 符号参数                     | 符号标记             |
 | `round`      | 圆角矩形参数                 | 圆角矩形             |
 | `rectBuffer` | 批量矩形                     | 批量矩形（性能优化） |
+
+`text` 的 `from()` 第一个参数是文本本身（序列化映射 `text: ['text', 'x', 'y']` 同序）。
 
 ## 使用示例
 
@@ -38,7 +40,7 @@ const text = Node.create('text', {
   fontSize: 24,
   fontFamily: 'sans-serif',
 });
-text.shape.from(100, 50, 'Hello Rendx!');
+text.shape.from('Hello Rendx!', 100, 50);
 
 // 线段
 const line = Node.create('line', {stroke: '#999', strokeWidth: 2});
@@ -53,16 +55,20 @@ img.shape.from('/path/to/image.png', 0, 0, 200, 150);
 
 所有形状的公共基类，核心 API：
 
-| 方法                | 说明                     |
-| ------------------- | ------------------------ |
-| `from(...args)`     | 设置形状参数             |
-| `build()`           | 构建路径并计算包围盒     |
-| `path()`            | 返回 SVG 路径字符串      |
-| `path2d()`          | 返回 Path2D 对象（缓存） |
-| `hit(point, attrs)` | 命中检测                 |
-| `useTransform()`    | 启用形状动画             |
-| `boundingBox`       | 形状包围盒               |
-| `dispose()`         | 释放资源                 |
+| 方法             | 说明                     |
+| ---------------- | ------------------------ |
+| `from(...args)`  | 设置形状参数             |
+| `build()`        | 构建路径并计算包围盒     |
+| `path()`         | 返回 SVG 路径字符串      |
+| `path2d()`       | 返回 Path2D 对象（缓存） |
+| `hit(point)`     | 命中检测                 |
+| `useTransform()` | 形状动画入口             |
+| `boundingBox`    | 形状包围盒               |
+| `dispose()`      | 释放资源                 |
+
+`hit(point)` 接收本地坐标 `[x, y]`，14 个形状都不收 `attrs`。
+
+`useTransform()` 在形状基类是空实现（返回 `this`）；只有 `sector` 与 `arc` 覆写了它，用来创建 `SectorTransform` / `ArcTransform`，动画实例落在 `shape.transform`。
 
 ## Attributes
 

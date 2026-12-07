@@ -48,7 +48,7 @@ interface SelectionPluginOptions {
 
 | 方法               | 说明                     |
 | ------------------ | ------------------------ |
-| `getSelected()`    | 获取选中列表（只读副本） |
+| `getSelected()`    | 返回内部数组本体（勿改） |
 | `getHovering()`    | 获取当前悬停节点         |
 | `select(targets)`  | 编程式设置选中列表       |
 | `clearSelection()` | 清空所有选中             |

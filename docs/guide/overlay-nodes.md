@@ -62,7 +62,7 @@ node.setDisplay(false);
 | `chart.tooltipNodes`        | 正在显示的提示节点；收起后是 `[]`                |
 | `chart.brushNode`           | 正在显示的刷选框；收起后是 `null`                |
 | `chart.brushSelection`      | 上一次刷选**选出了哪些行**，与框画着没有是两件事 |
-| `selection` 的 `getLayer()` | 组里的子节点包含池，判断显隐看 `display`         |
+| `app.getLayer('selection')` | 组里的子节点包含池，判断显隐看 `display`         |
 
 要拿池本身（做调试、量性能），就去层里遍历，不要指望 getter。
 

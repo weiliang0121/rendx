@@ -80,6 +80,20 @@ node.on('pointerleave', () => {
 
 基于 eventemitter3 的事件目标（惰性创建 emitter）：
 
-- `on(type, fn, options?)` — 监听事件
-- `off(type, fn)` — 移除监听
-- `eventTypes()` — 返回已注册事件类型
+- `on(type, fn, options?)` — 监听事件（`options` 支持 `once` / `capture`）
+- `off(event, listener, options?)` — 移除监听。capture 监听在 emitter 里存成 `capture-<type>`，移除时必须同样带上 `{capture: true}`，否则名字对不上、静默失败
+- `eventTypes()` — 返回已注册事件类型（`capture-` 前缀会被去掉）
+
+## 特性开关
+
+`app.observer.feats` 决定监听哪几类原生事件，默认三个都开：
+
+```typescript
+app.observer.feats = {move: true, click: true, wheel: false}; // 不监听滚轮
+```
+
+`move → pointermove`、`click → pointerdown/pointerup/click`、`wheel → wheel`；
+`pointerenter` / `leave` / `over` / `out` 由 dispatcher 从 `pointermove` 合成，没有单独的开关。
+
+**要在 `mount()` 之前设**：`bindEvents()` 是幂等的，挂载之后再改 `feats` 不会补绑或解绑，
+原生监听器只在第一次 `mount()` 时按当时的配置注册一次。

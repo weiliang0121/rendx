@@ -1,13 +1,8 @@
 /**
- * SVG 路径命令构建器
+ * SVG 路径命令构建器，链式 API 生成 SVG path 的 `d` 属性。
  *
- * 使用直接字符串拼接（+=）替代 string[] + join，
- * V8 引擎对 += 使用 cons string（rope）优化，amortized O(1)，
- * 消除了数组分配、push 和 join 的开销。
- */
-/**
- * SVG 路径命令构建器，链式 API 生成 SVG path d 属性。
- * 内部使用字符串拼接（`+=`）优化性能。
+ * 内部用字符串拼接（`+=`）而不是 `string[] + join`：V8 对 `+=` 走 cons string
+ * （rope）优化，amortized O(1)，省掉数组分配、`push` 与 `join` 的开销。
  *
  * @example
  * ```ts

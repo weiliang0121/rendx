@@ -31,6 +31,7 @@
 
 - `setPointerEvents(false)` — 选框层不参与命中检测
 - `culling = false` — overlay 不受视口裁剪影响
+- `independentTransform = true` — 层不继承 scene 变换，overlay 直接用画布像素坐标
 
 **场景图结构**:
 
@@ -48,10 +49,11 @@ selection Layer
 
 ### 坐标转换
 
-- `getWorldBBox()` 返回画布像素坐标系的 AABB
-- 通过 `scene.position()` 转换为场景坐标系
-- overlay 节点在场景坐标系中定位，经 viewMatrix 自动变换到屏幕位置
-- pan/zoom 时 overlay 自动跟随，无需额外更新
+- `getWorldBBox()` 返回画布像素坐标系的 AABB（节点的 worldMatrix 已含 scene 的缩放平移）
+- overlay 直接按这个像素 AABB 画在 `selection` 层，不再过 `scene.position()` 换算到场景坐标
+- `selection` 层设了 `independentTransform = true`，层自身的 worldMatrix 不乘 scene 变换，
+  所以 shape 坐标就是最终屏幕坐标，不会被 scene 的 zoom/pan 再叠一次
+- 因此 pan/zoom 后 overlay **不会**自动跟随：插件监听 `zoom:change`，有选中/悬停目标时重算 overlay
 
 ### 复合节点支持
 
@@ -96,7 +98,7 @@ function selectionPlugin(options?: SelectionPluginOptions): SelectionPlugin;
 
 | 方法               | 说明                     |
 | ------------------ | ------------------------ |
-| `getSelected()`    | 获取选中列表（只读副本） |
+| `getSelected()`    | 返回内部数组本体（勿改） |
 | `getHovering()`    | 获取当前悬停节点         |
 | `select(targets)`  | 编程式设置选中列表       |
 | `clearSelection()` | 清空所有选中             |
@@ -156,9 +158,10 @@ renderOverlay: (target, type) => {
 ```typescript
 interface SelectionBoxStyle {
   stroke?: string; // 默认 '#1890ff'
-  strokeWidth?: number; // 默认 1
+  strokeWidth?: number; // 默认 2
+  strokeDasharray?: string; // 默认 '6, 3'，设为 '' 则实线
   fill?: string; // 默认 'transparent'
-  padding?: number; // 默认 1（bbox 外扩 1px）
+  padding?: number; // 默认 2（bbox 外扩 2px）
 }
 ```
 
@@ -169,6 +172,7 @@ interface MarqueeStyle {
   fill?: string; // 默认 'rgba(24,144,255,0.08)'
   stroke?: string; // 默认 '#1890ff'
   strokeWidth?: number; // 默认 1
+  strokeDasharray?: string; // 默认 '4, 2'
 }
 ```
 
@@ -243,7 +247,9 @@ app.use(
 
 ### 跨插件互斥（显式感知）
 
-当其他交互插件正在处理用户操作时，selection-plugin 需要主动退让，避免冲突。该机制通过 `app.getState()` **软感知**实现，无硬依赖——对应插件未安装时静默跳过。
+当其他交互插件正在处理用户操作时，selection-plugin 需要主动退让，避免冲突。判定顺序是：先问 InteractionManager 的
+`pointer-exclusive` 通道锁（`isLockedByOther('pointer-exclusive', 'selection')`），被其他插件持锁就退让；
+再回退到 `app.getState()` 软感知（见下表），兼容没接通道锁的第三方插件——对应插件未安装时静默跳过。
 
 | 感知的 State Key     | 来源插件       | 屏蔽行为                   |
 | -------------------- | -------------- | -------------------------- |

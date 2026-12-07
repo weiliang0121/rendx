@@ -15,7 +15,7 @@ pointerdown（原生事件）
 
 `App` 是顶层控制器，持有 `Scene`、插件、事件观察器和一张 state 表。`Scene` 是场景根节点，本身也是 `Graphics`，它的子节点是所有 `Layer`。`Layer` 继承 `Group`，每个层有自己的 `Renderer` 和一张画布。`Group` 只做变换与子节点管理。`Node` 持有一个 `Shape` 和一组 `Attributes`，是唯一会被绘制的东西（`type === 3`）。
 
-层的顺序由 `layerIndex` 决定，`Scene.layers` 始终按它排序。`App` 构造时先注册一个 `default` 层（index 0），再在最后注册一个透明的事件层（index 99999）。用户用 `app.layers` 声明的层依次排在 default 之上；插件用 `acquireLayer()` 申请的层会按 `zIndex` 意图分配，遇到同名层直接复用，遇到冲突值往上挪一格。
+层的顺序由 `layerIndex` 决定，`Scene.layers` 始终按它排序。`App` 构造时建两个内置层：`default`（index 0）与透明的事件层 `__event__`（index 99999，排在最后）。构造入参 `layers` 里声明的层依次排在 default 之上；插件用 `acquireLayer()` 申请的层会按 `zIndex` 意图分配，遇到同名层直接复用，遇到冲突值往上挪一格。
 
 `scene.add(node)` 是一个方便写法：它把节点转交给 `default` 层，而不是直接塞进场景根。想让节点出现在别的层，就对那一层调用 `add()`。
 
@@ -33,7 +33,7 @@ pointerdown（原生事件）
 
 然后逐个节点：`save()`，有渐变或裁剪路径就先设，`setTransform(worldMatrix)`，`setAttributes(attrs.values)`，再按 `shape.command` 派发。派发表里只有 `text`、`circle`、`rect`、`line`、`path`、`image` 六项；圆角矩形、曲线、面积、多边形、扇形、弧、符号都返回 `path`，`rectBuffer` 也是 `path`。这就是“十几种形状、六条绘制命令”的由来。
 
-属性为 `none` 或未定义时不填充也不描边，与 Canvas 默认的黑色填充不同。文本的可见性完全依赖 `fill`，包围盒依赖 `TextShape.defaultMeasure`（`rendx-dom` 提供基于 DOM 测量的实现），不注入时它既不可点、也不参与裁剪，但仍会被绘制。
+属性为 `none` 或未定义时不填充也不描边，与 Canvas 默认的黑色填充不同。文本的可见性完全依赖 `fill`；包围盒取决于有没有注入测量函数（`TextShape.defaultMeasure`，通常接 `rendx-dom` 的 `getTextBoundingBox`，它走 OffscreenCanvas 的 `measureText`），不注入时文本既不可点、也不参与裁剪，但仍会被绘制。
 
 ## 事件：从原生指针到模拟事件
 
@@ -47,15 +47,15 @@ pointerdown（原生事件）
 
 拖拽、连线、框选都要用 pointerdown 到 pointerup 这一段，不能同时生效。`app.interaction` 用一条命名通道解决：插件在安装时 `register` 自己参与的通道与优先级，操作开始时 `acquire`，结束时 `release`。
 
-规则很短：通道空闲就拿到；自己已经持有就幂等返回；别人持有且自己优先级更高就抢占，被抢占方收到 `interaction:preempted`；否则失败。内置优先级是 connect 15、drag 10、selection 5，所以从端口开始连线时不会被拖拽抢走。
+规则很短：通道空闲就拿到；自己已经持有就幂等返回；别人持有且自己优先级更高就抢占，被抢占方收到 `interaction:preempted`；否则失败。内置优先级是 chart 25（只在配了刷选时注册）、connect 15、drag 10、selection 5，所以从端口开始连线时不会被拖拽抢走，而刷选一旦开始，拖拽与连线都要让路。
 
-除了锁，还有特征查询。`queryTraits(target)` 依次问每个 `TraitProvider`，图插件提供的那一个会沿父链找到元素分组，并合并角色默认值与类型声明：节点默认可拖、可选、可连，边默认不可拖、位置由两端派生。选择和拖拽因此在不知道图插件存在的前提下，也能尊重“这条边不可拖”这样的声明。
+除了锁，还有特征查询。`queryTraits(target)` 依次问每个 `TraitProvider`；图插件提供的那一个只按 `target.name` 查元素表（元素分组以 id 命名），命中后返回角色默认值与类型声明合并的结果——它不遍历父链，沿 parent 上溯到元素分组是插件自己做的事（`connect-plugin` 的 `#resolveConnectable` 就是如此）。节点默认可拖、可选、可连，边默认不可拖、位置由两端派生。选择和拖拽因此在不知道图插件存在的前提下，也能尊重“这条边不可拖”这样的声明。
 
 ## 坐标与独立变换
 
 `Scene` 的世界矩阵承载缩放平移（缩放插件改的就是 `scene.translate/scale`），层默认继承它。`selection` 层是例外：`independentTransform = true`，世界矩阵直接用自己的，不乘父级；同时 `culling = false`、不接收指针。选框与悬停框因此可以按世界包围盒换算成屏幕坐标来画，缩放画布时线宽不会跟着变粗。连线插件的预览线挂在同一层，也享受这个性质。
 
-`Renderer.viewMatrix` 是另一件事：它把逻辑视口 `[x, y, w, h]` 映射到画布像素，`App` 在 `mount()` 时把它交给每个层与场景。改 `viewport` 等于改这块映射，不会影响节点的世界坐标。
+`Renderer.viewMatrix` 是另一件事：它把逻辑视口 `[x, y, w, h]` 映射到画布像素。**它只挂在 `Scene` 上**——`App` 在 `mount()` / `resize()` 时把事件层的 `viewMatrix` 写进 `scene.setMatrix()`，层不再各自挂一份（节点世界矩阵是 `scene × layer × node`，层再挂一次就会把视口乘两遍，`viewport` 一旦不是默认值图形就会被放大两次）。改 `viewport` 等于改这块映射，不会影响节点的世界坐标。
 
 ## 状态、插件与快照
 
@@ -63,7 +63,7 @@ pointerdown（原生事件）
 
 `use()` 还做两件事：同名插件跳过并 `console.warn`，`layers` 声明自动创建或复用。插件的生命周期只有 `install`、`resize`、`serialize` / `deserialize`、`dispose` 几个钩子，没有更细的调度。
 
-序列化是整图快照：`toJSON()` 输出 `version: 1`、尺寸、每层的 `name/index/culling` 与子树、以及各插件的 `serialize()` 结果；`restoreFromJSON()` 重建层、反序列化静态子树，再让每个插件的 `deserialize()` 接管。静态子树里没有渲染函数，图的元素只能靠注册表重建——这就是恢复前必须 `register()` 的原因。
+序列化是整图快照：`toJSON()` 输出 `version: 1`、尺寸、每层的 `name/index/culling` 与子树、以及各插件的 `serialize()` 结果。插件声明过的层（`Plugin.layers`）不进快照——它们的内容是插件状态的投影，恢复时由插件自己重建。`restoreFromJSON()` 重建层、反序列化静态子树，再让每个插件的 `deserialize()` 接管。静态子树里没有渲染函数，图的元素只能靠注册表重建——这就是恢复前必须 `register()` 的原因。
 
 ## 包的分层
 
@@ -91,7 +91,7 @@ Layer 4  引擎
 rendx-engine      场景图、事件、动画、序列化、插件协议
 ```
 
-插件包只依赖 `rendx-engine`，彼此没有 import，只通过 `getPlugin()`、`app.bus` 和 `interaction` 通信。这条规则让任何一个插件都可以不装，但也意味着契约是隐式的：插件改名，软感知就会静默失效。
+插件包之间没有 import，只通过 `getPlugin()`、`app.bus` 和 `interaction` 通信；依赖方向都是向下的引擎与底层包——多数只依赖 `rendx-engine`，`connect` / `drag` 还依赖 `rendx-core`，`selection` 还依赖 `rendx-core` 和 `rendx-bounding`，`chart` 还依赖 `rendx-core` 和 `rendx-ease`。这条规则让任何一个插件都可以不装，但也意味着契约是隐式的：插件改名，软感知就会静默失效。
 
 ## 下一步
 

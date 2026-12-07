@@ -84,7 +84,7 @@ chartPlugin({data, key, channels, coord, markType, guides});
 
 ## 测试
 
-`tests/` 39 个文件、657 条（`pnpm --filter rendx-chart-plugin` 无独立脚本，走根目录 `pnpm test`）。
+`tests/` 41 个 `.test.ts` 文件、659 条用例（另有 `fixtures/`、`helpers/` 两个非测试目录；本包无独立测试脚本，走根目录 `pnpm test`）。
 按主题分文件：`chart-plugin`（装载 / join / 窗口）、`mark`、`guide`、`guide-renderer`（属性 / 复用 / 换层 / 退场）、
 `interaction`、`scale`、`stat`、`polar`、`transition`、`series-transition`、`facet`、
 `invalidation`（改几何后包围盒与重绘）、`backends`（canvas 录 draw 调用 vs SVG 读属性，逐节点比对）、
