@@ -428,7 +428,6 @@ export class SelectionPlugin implements Plugin {
     this.#dragStartOffset = null;
     this.#lastDragOffset = null;
     this.#marqueeNode!.setDisplay(false);
-    this.#marqueeNode!.setDirty(true);
     this.#app!.requestRender();
   };
 
@@ -446,9 +445,8 @@ export class SelectionPlugin implements Plugin {
     const lh = Math.abs(currentY - sy);
 
     const node = this.#marqueeNode!;
+    // 包围盒与路径都只认 shape.needUpdate，from() 已置上；不必再 setDirty
     node.shape.from(lx, ly, lw, lh);
-    node.shape.needUpdate = true;
-    node.setDirty(true);
     this.#app!.requestRender();
   }
 

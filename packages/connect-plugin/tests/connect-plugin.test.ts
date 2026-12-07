@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 import {connectPlugin} from '../src/main';
-import {App, Node, SimulatedEvent, Graphics} from 'rendx-engine';
+import {App, Node, SimulatedEvent, Graphics, type LineShape} from 'rendx-engine';
 import {graphPlugin, createNode} from 'rendx-graph-plugin';
 
 import type {ConnectStartEvent, ConnectCompleteEvent, ConnectMoveEvent} from '../src/main';
@@ -545,6 +545,43 @@ describe('ConnectPlugin — public API', () => {
 
     // Sync should not throw
     plugin.syncConnections();
+  });
+
+  // 几何改动只靠 `LineShape.from()` 的标脏就该重画：`setDirty(true)` 唯一多出来的
+  // 效果是让 `layer.getQueue()` 重建并重排整层队列，而 `syncConnections()` 每帧对
+  // 每条边都调一次，几百条边时就是每帧一次全层排序。
+  it('syncConnections() 只改几何就够：包围盒跟上、default 层重画', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 50});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 200, 200, 50, 50);
+    app.render();
+
+    // 建一条连线：锚点取两端的世界包围盒中心
+    const srcChild = src.children[0];
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', srcChild, {worldX: 25, worldY: 25}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', srcChild, {worldX: 220, worldY: 220}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+
+    const line = plugin.getConnections()[0].line;
+    const shape = line.shape as LineShape;
+    app.render();
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([25, 25, 225, 225]);
+    expect([shape.boundingBox.x, shape.boundingBox.y]).toEqual([25, 25]);
+
+    // 挪源节点 → 锚点变了，syncConnections() 只改几何
+    src.translate(50, 50);
+    app.render();
+
+    const draw = vi.spyOn(app.getLayer('default')!.renderer, 'draw');
+    plugin.syncConnections();
+    app.render();
+
+    expect(draw).toHaveBeenCalled();
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([75, 75, 225, 225]);
+    expect([shape.boundingBox.x, shape.boundingBox.y]).toEqual([75, 75]);
   });
 
   it('serialize() should return connection data', () => {

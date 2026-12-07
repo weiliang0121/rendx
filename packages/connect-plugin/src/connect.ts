@@ -528,8 +528,8 @@ export class ConnectPlugin implements Plugin {
     for (const conn of this.#connections.values()) {
       const [sx, sy] = this.#getAnchor(conn.source);
       const [tx, ty] = this.#getAnchor(conn.target);
+      // 几何改动只靠 from() 的 needUpdate 就会被画到；再 setDirty 只是让整层重排队列
       conn.line.shape.from(sx, sy, tx, ty);
-      conn.line.setDirty(true);
       dirty = true;
     }
 

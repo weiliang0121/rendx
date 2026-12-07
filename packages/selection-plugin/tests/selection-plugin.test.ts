@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 import {selectionPlugin, SelectionPlugin, getWorldBBox} from '../src/main';
-import {App, Node, Group, SimulatedEvent, Graphics} from 'rendx-engine';
+import {App, Node, Group, SimulatedEvent, Graphics, type RectShape} from 'rendx-engine';
 
 // ── 测试工具 ──
 
@@ -870,6 +870,35 @@ describe('SelectionPlugin', () => {
   });
 
   // ── 光标样式 ──────────────────────────────────────────────
+
+  describe('marquee invalidation', () => {
+    it('拖动只改几何就够：包围盒跟上、selection 层重画', () => {
+      const {app} = createApp();
+      const plugin = selectionPlugin({enableMarquee: true});
+      app.use(plugin);
+      app.render();
+
+      const layer = app.getLayer('selection')!;
+      // marquee 是层里唯一的 Node，另两个子节点是 __sel_boxes__ / __sel_hover__ 组
+      const marquee = layer.children.find(child => child.type === 3) as Node;
+      const shape = marquee.shape as RectShape;
+
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 100, offsetY: 100}));
+      app.render();
+      expect([shape.x, shape.y, shape.width, shape.height]).toEqual([10, 10, 90, 90]);
+      expect([shape.boundingBox.x, shape.boundingBox.width]).toEqual([10, 90]);
+
+      // 第二段拖动：节点本身没变脏，只有形状参数变了
+      const draw = vi.spyOn(layer.renderer, 'draw');
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 160}));
+      app.render();
+
+      expect(draw).toHaveBeenCalled();
+      expect([shape.width, shape.height]).toEqual([190, 150]);
+      expect([shape.boundingBox.x, shape.boundingBox.y, shape.boundingBox.width, shape.boundingBox.height]).toEqual([10, 10, 190, 150]);
+    });
+  });
 
   describe('cursor styles', () => {
     it('悬停到可选节点时设置 pointer 光标', () => {
