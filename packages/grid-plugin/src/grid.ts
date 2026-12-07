@@ -25,6 +25,10 @@ class GridPlugin implements Plugin {
   #canvas: HTMLCanvasElement | null = null;
   #ctx: CanvasRenderingContext2D | null = null;
   #options: Required<GridPluginOptions>;
+  // 点阵画多大，由插件自己记着：resize(w, h) 的入参只改位图的话，
+  // 位图变大了而点还按旧尺寸铺——调用方说 200×200，画出来却是 100×100
+  #width = 0;
+  #height = 0;
 
   constructor(options: GridPluginOptions = {}) {
     this.#options = {...DEFAULTS, ...options};
@@ -41,19 +45,21 @@ class GridPlugin implements Plugin {
   }
 
   #createCanvas(container: HTMLDivElement) {
+    // width / height 在 AppConfig 上是必填的，App 构造时由 Renderer 的默认值填满；
+    // 再写 `?? 800` 是一段永远走不到的兜底
     const {width, height} = this.#app!.cfg;
-    const w = width ?? 800;
-    const h = height ?? 600;
+    this.#width = width;
+    this.#height = height;
 
     const canvas = document.createElement('canvas');
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = w * ratio;
-    canvas.height = h * ratio;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
     canvas.style.position = 'absolute';
     canvas.style.left = '0';
     canvas.style.top = '0';
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
     canvas.style.zIndex = String(this.#options.zIndex);
     canvas.style.pointerEvents = 'none';
 
@@ -74,9 +80,8 @@ class GridPlugin implements Plugin {
     const canvas = this.#canvas;
     if (!ctx || !canvas) return;
 
-    const {width, height} = this.#app!.cfg;
-    const w = width ?? 800;
-    const h = height ?? 600;
+    const w = this.#width;
+    const h = this.#height;
     const {spacing, dotRadius, color} = this.#options;
 
     ctx.clearRect(0, 0, w, h);
@@ -102,6 +107,8 @@ class GridPlugin implements Plugin {
     canvas.height = height * ratio;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
+    this.#width = width;
+    this.#height = height;
     ctx.scale(ratio, ratio);
     this.draw();
   }

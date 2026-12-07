@@ -240,10 +240,6 @@ export class Graphics extends EventTarget {
     return this;
   }
 
-  is(name: string) {
-    return this.name === name;
-  }
-
   equals(target: Graphics) {
     return this.uid === target.uid;
   }
@@ -365,20 +361,6 @@ export class Graphics extends EventTarget {
     return this;
   }
 
-  translateX(tx: number) {
-    this._translate[0] += tx;
-    if (this.transform) this.transform.V.tx = this._translate[0];
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
-  translateY(ty: number) {
-    this._translate[1] += ty;
-    if (this.transform) this.transform.V.ty = this._translate[1];
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
   translateXY(tx: number, ty: number) {
     this._translate[0] += tx;
     this._translate[1] += ty;
@@ -397,43 +379,11 @@ export class Graphics extends EventTarget {
     return this;
   }
 
-  rotateZ(radian: number) {
-    this._rotate += radian;
-    if (this.transform) this.transform.V.rotate = this._rotate;
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
   scale(sx: number, sy: number) {
     this._scale = vec2.fromValues(sx, sy);
     if (this.transform) {
       this.transform.V.sx = sx;
       this.transform.V.sy = sy;
-    }
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
-  scaleX(sx: number) {
-    this._scale[0] *= sx;
-    if (this.transform) this.transform.V.sx = this._scale[0];
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
-  scaleY(sy: number) {
-    this._scale[1] *= sy;
-    if (this.transform) this.transform.V.sy = this._scale[1];
-    if (this.autoNeedUpdate) this.needUpdate = true;
-    return this;
-  }
-
-  scaleXY(sx: number, sy: number) {
-    this._scale[0] *= sx;
-    this._scale[1] *= sy;
-    if (this.transform) {
-      this.transform.V.sx = this._scale[0];
-      this.transform.V.sy = this._scale[1];
     }
     if (this.autoNeedUpdate) this.needUpdate = true;
     return this;

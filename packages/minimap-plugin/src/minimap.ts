@@ -150,10 +150,10 @@ class MinimapPlugin implements Plugin {
         if (maxY > sceneMaxY) sceneMaxY = maxY;
       }
     }
-
-    // 如果没有节点，至少显示视口
-    const appW = app.cfg.width ?? 800;
-    const appH = app.cfg.height ?? 600;
+    // 如果没有节点，至少显示视口。宽高在 AppConfig 上是必填的（App 构造时由
+    // Renderer 的默认值填满），`?? 800` 是永远走不到的兜底
+    const appW = app.cfg.width;
+    const appH = app.cfg.height;
 
     if (sceneMinX > sceneMaxX) {
       sceneMinX = 0;
@@ -207,47 +207,51 @@ class MinimapPlugin implements Plugin {
     const needReposition = options.position !== undefined || options.margin !== undefined;
     Object.assign(this.#options, options);
 
-    if (this.#wrapper) {
-      if (options.background) this.#wrapper.style.background = options.background;
-      if (options.borderColor) this.#wrapper.style.border = `1px solid ${options.borderColor}`;
+    // wrapper / canvas / ctx 在 #createElements 里一起建、在 dispose 里一起清，
+    // 所以这里合一次判断就够了；分开写会留下「有 wrapper 但没 canvas」这种永远遇不到的守卫
+    const wrapper = this.#wrapper;
+    const canvas = this.#canvas;
+    const ctx = this.#ctx;
+    if (wrapper && canvas && ctx) {
+      if (options.background) wrapper.style.background = options.background;
+      if (options.borderColor) wrapper.style.border = `1px solid ${options.borderColor}`;
 
       if (options.width !== undefined || options.height !== undefined) {
         const {width, height} = this.#options;
-        this.#wrapper.style.width = `${width}px`;
-        this.#wrapper.style.height = `${height}px`;
-        if (this.#canvas) {
-          this.#canvas.width = width * this.#ratio;
-          this.#canvas.height = height * this.#ratio;
-          this.#canvas.style.width = `${width}px`;
-          this.#canvas.style.height = `${height}px`;
-          if (this.#ctx) this.#ctx.scale(this.#ratio, this.#ratio);
-        }
+        wrapper.style.width = `${width}px`;
+        wrapper.style.height = `${height}px`;
+        canvas.width = width * this.#ratio;
+        canvas.height = height * this.#ratio;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        // 换位图会把上下文重置成默认状态，坐标比例得重新 apply
+        ctx.scale(this.#ratio, this.#ratio);
       }
 
       if (needReposition) {
         const {position, margin} = this.#options;
         // 清除所有方向
-        this.#wrapper.style.top = '';
-        this.#wrapper.style.right = '';
-        this.#wrapper.style.bottom = '';
-        this.#wrapper.style.left = '';
+        wrapper.style.top = '';
+        wrapper.style.right = '';
+        wrapper.style.bottom = '';
+        wrapper.style.left = '';
         switch (position) {
           case 'top-left':
-            this.#wrapper.style.top = `${margin}px`;
-            this.#wrapper.style.left = `${margin}px`;
+            wrapper.style.top = `${margin}px`;
+            wrapper.style.left = `${margin}px`;
             break;
           case 'top-right':
-            this.#wrapper.style.top = `${margin}px`;
-            this.#wrapper.style.right = `${margin}px`;
+            wrapper.style.top = `${margin}px`;
+            wrapper.style.right = `${margin}px`;
             break;
           case 'bottom-left':
-            this.#wrapper.style.bottom = `${margin}px`;
-            this.#wrapper.style.left = `${margin}px`;
+            wrapper.style.bottom = `${margin}px`;
+            wrapper.style.left = `${margin}px`;
             break;
           case 'bottom-right':
           default:
-            this.#wrapper.style.bottom = `${margin}px`;
-            this.#wrapper.style.right = `${margin}px`;
+            wrapper.style.bottom = `${margin}px`;
+            wrapper.style.right = `${margin}px`;
             break;
         }
       }

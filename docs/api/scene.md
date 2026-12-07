@@ -99,10 +99,13 @@ app.scene.add(group);
 ### 变换
 
 ```typescript
-// 增量变换
+// 设置变换（覆盖当前值）
 node.translate(tx, ty);
 node.rotate(radian);
 node.scale(sx, sy);
+
+// 增量平移（在当前平移量上累加）：zoom 拖拽平移靠它
+node.translateXY(dx, dy);
 
 // 矩阵设置
 node.setMatrix(mat2d);

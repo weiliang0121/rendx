@@ -101,14 +101,6 @@ export class BoundingBox {
     return px >= this.x && px <= this.right && py >= this.y && py <= this.bottom;
   }
 
-  /**
-   * 点是否在包围盒内
-   * @deprecated 使用 containsPoint 代替
-   */
-  in(px: number, py: number) {
-    return this.containsPoint(px, py);
-  }
-
   /** 是否完全包含另一个包围盒 */
   containsBox(box: BoundingBox) {
     return this.x <= box.x && this.right >= box.right && this.y <= box.y && this.bottom >= box.bottom;

@@ -68,13 +68,13 @@ export * from './interaction'; // InteractionManager, InteractionRegistration, T
 
 **树操作**：`add`, `remove`, `removeChildren`, `unshift`, `find(name)`, `query(path)`, `traverse(fn)`, `path()`, `root`, `has(name, deep?)`, `source(target)`
 
-**标识**：`setName`, `setClassName`, `addClassName`, `hasClassName`, `is(name)`, `equals(target)`
+**标识**：`setName`, `setClassName`, `addClassName`, `hasClassName`, `equals(target)`
 
 **可见性**：`setVisible(v, bySelf?)`, `setDisplay(d, bySelf?)`, `setPointerEvents(pe, bySelf?)` — 支持父级继承控制（`autoVisible`/`autoDisplay`/`autoPointerEvents`）
 
 **变换**：
 
-- 增量变换：`translate(tx,ty)`, `translateX/Y/XY`, `rotate(r)`, `rotateZ`, `scale(sx,sy)`, `scaleX/Y/XY`
+- 设置变换（覆盖）：`translate(tx,ty)`, `rotate(r)`, `scale(sx,sy)`；增量平移：`translateXY(dx,dy)`（zoom 平移靠它）
 - 矩阵设置：`setMatrix(mat2d)`（作为 TRS 的基准，之后的 `translate`/`scale` 在它之上叠加），`setWorldMatrix(mat2d)`
 - 只读 getter：`translation`, `rotation`, `scaling`
 

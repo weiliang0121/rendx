@@ -101,10 +101,6 @@ export class Join<K extends Key = Key> {
     return this.#index.get(key);
   }
 
-  inWindow(key: K): boolean {
-    return this.#index.has(key);
-  }
-
   isParked(key: K): boolean {
     return this.#parked.has(key);
   }

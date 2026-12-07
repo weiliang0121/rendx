@@ -205,9 +205,8 @@ export const clip = (ctx: CanvasRenderingContext2D, clipPaths: ClipPaths, attrs:
   const clipPath = attrs.clipPath as string;
   if (!clipPath) return;
 
+  // 一次 get 就够：先 has 再 get 会写成「拿到了还可能没有」，那是永远不成立的分支
   const id = getRef(clipPath);
-  if (id && clipPaths.has(id)) {
-    const clipPath = clipPaths.get(id);
-    if (clipPath) ctx.clip(new Path2D(clipPath.path));
-  }
+  const target = id ? clipPaths.get(id) : undefined;
+  if (target) ctx.clip(new Path2D(target.path));
 };

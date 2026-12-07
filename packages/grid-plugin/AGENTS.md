@@ -37,7 +37,7 @@ src/
 | ----------------------- | ------------------------------------------------ |
 | `install(app)`          | 创建独立 Canvas 并插入容器，绘制网格             |
 | `draw()`                | 清空并重绘点阵网格                               |
-| `resize(width, height)` | 调整 Canvas 尺寸并重绘                           |
+| `resize(width, height)` | 按新尺寸重建位图，并让点阵铺满新尺寸             |
 | `update(options)`       | 更新配置（spacing/dotRadius/color/zIndex）并重绘 |
 | `dispose()`             | 移除 Canvas 元素，清理引用                       |
 
@@ -54,6 +54,9 @@ src/
 
 - 双层 for 循环，从 `(spacing, spacing)` 开始，步长 `spacing`
 - 每个点绘制一个小圆弧（`arc + fill`）
+- 铺多大由插件自己的 `#width` / `#height` 定：`install` 时取 `app.cfg`，`resize(w,h)` 时换成新值。
+  只改位图不改这两个数的话，`resize(200,200)` 会把位图变大、点阵仍按旧尺寸铺——
+  App 驱动的路径下 `App.resize` 会把两者一起改掉，直接调插件时就不是了
 
 ### 前置条件
 
