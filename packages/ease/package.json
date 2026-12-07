@@ -1,7 +1,7 @@
 {
   "name": "rendx-ease",
   "version": "0.1.1",
-  "description": "Easing functions collection (33 built-in)",
+  "description": "Easing functions collection (31 curves in easeMap)",
   "license": "MIT",
   "author": "wei.liang (https://github.com/weiliang0121)",
   "type": "module",

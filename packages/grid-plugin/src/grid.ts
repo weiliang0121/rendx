@@ -34,10 +34,7 @@ class GridPlugin implements Plugin {
     this.#app = app;
     const container = app.container;
     if (!container) {
-      throw new Error(
-        '[rendx-grid-plugin] App must be mounted before calling use(). ' +
-        'Call app.mount(el) first, then app.use(gridPlugin(...)).',
-      );
+      throw new Error('[rendx-grid-plugin] App must be mounted before calling use(). ' + 'Call app.mount(el) first, then app.use(gridPlugin(...)).');
     }
     this.#createCanvas(container);
     this.draw();

@@ -6,7 +6,7 @@ import {bandScale, cartesian, chartPlugin, CHART_LAYERS, createLineMark, domainK
 import {installMockCanvas} from './helpers/canvas';
 
 import type {RectShape} from 'rendx-engine';
-import type {ChartPluginOptions, MarkDefinition} from '../src/main';
+import type {ChartPluginOptions, MarkDefinition, SeriesMarkDefinition} from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -192,7 +192,8 @@ describe('chart-plugin / enter、exit 过渡', () => {
   });
 
   it('淡出中的柱不会把新节点挤到线上面', () => {
-    const trend: MarkDefinition<Row> = {...createLineMark<Row>({stroke: '#d9480f'}), type: 'trend'};
+    // 折线是系列 mark（一个节点装一整组行），类型要用 SeriesMarkDefinition
+    const trend: SeriesMarkDefinition<Row> = {...createLineMark<Row>({stroke: '#d9480f'}), type: 'trend'};
     const {app, chart, layer} = makeChart(rows(['a', 'b', 'c']), {
       children: [
         {type: 'bar', id: 'bar'},

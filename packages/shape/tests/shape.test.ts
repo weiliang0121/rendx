@@ -1,15 +1,6 @@
 import {describe, it, expect} from 'vitest';
 import {Path} from 'rendx-path';
-import {
-  createCircle,
-  createRect,
-  createRectNormal,
-  createRectRounded,
-  createArc,
-  createSectorNormal,
-  createLine,
-  createShape,
-} from '../src/main';
+import {createCircle, createRect, createRectNormal, createRectRounded, createArc, createSectorNormal, createLine, createShape} from '../src/main';
 
 const mkPath = () => new Path();
 
@@ -188,6 +179,8 @@ describe('createShape factory', () => {
 
   it('throws for unknown type', () => {
     const p = mkPath();
-    expect(() => createShape(p, 'unknown' as any, {} as any)).toThrow('Unknown shape type');
+    // 这条用例就是要传一个不存在的类型名：按宽松签名调用，比给字面量加 any 更说明意图
+    const createAnyShape = createShape as unknown as (path: Path, type: string, options: unknown) => void;
+    expect(() => createAnyShape(p, 'unknown', {})).toThrow('Unknown shape type');
   });
 });

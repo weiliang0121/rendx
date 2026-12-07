@@ -9,4 +9,4 @@ export {ElementImpl} from './element';
 export {GraphPlugin, graphPlugin} from './graph';
 
 // ── Types ──
-export type {NodeBase, EdgeBase, NodeContext, EdgeContext, NodeRenderFn, EdgeRenderFn, NodeDef, EdgeDef, ElementDef, Element, GraphQuery, GraphElementTraits, PortResolver} from './types';
+export type {NodeBase, EdgeBase, NodeContext, EdgeContext, NodeRenderFn, EdgeRenderFn, NodeDef, EdgeDef, ElementDef, AnyElementDef, Element, GraphQuery, GraphElementTraits, PortResolver} from './types';

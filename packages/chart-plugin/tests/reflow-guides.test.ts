@@ -49,17 +49,20 @@ function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) 
   return {app, chart};
 }
 
-function nodeOf(chart: ReturnType<typeof makeChart>['chart'], id: string): Node {
+/** 这几个辅助函数只读 guideNodes：按结构取参数，ChartPlugin<Pair> 也能传进来 */
+type GuideSource = {readonly guideNodes: ReadonlyMap<string, Node>};
+
+function nodeOf(chart: GuideSource, id: string): Node {
   const node = chart.guideNodes.get(id);
   if (!node) throw new Error(`没有 guide 节点 ${id}`);
   return node;
 }
 
 /** 刻度标签的像素 y：轴在左边，标签的 y 就是刻度的 y */
-const labelY = (chart: ReturnType<typeof makeChart>['chart'], id: string): number => (nodeOf(chart, id).shape as {y: number}).y;
+const labelY = (chart: GuideSource, id: string): number => (nodeOf(chart, id).shape as unknown as {y: number}).y;
 
 /** 网格线是横向的：一条线的 y 就是刻度位置 */
-const gridY = (chart: ReturnType<typeof makeChart>['chart'], id: string): number => (nodeOf(chart, id).shape as {y1: number}).y1;
+const gridY = (chart: GuideSource, id: string): number => (nodeOf(chart, id).shape as unknown as {y1: number}).y1;
 
 const opacityOf = (node: Node | undefined): unknown => node?.attrs.get('opacity');
 

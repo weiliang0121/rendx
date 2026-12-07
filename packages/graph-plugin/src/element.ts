@@ -1,6 +1,6 @@
 import {Group} from 'rendx-engine';
 
-import type {Element, ElementDef, NodeBase, EdgeBase, NodeContext, EdgeContext, GraphQuery, GraphElementTraits} from './types';
+import type {Element, AnyElementDef, NodeBase, EdgeBase, NodeContext, EdgeContext, GraphQuery, GraphElementTraits} from './types';
 
 /** Node 角色的默认特征 */
 const DEFAULT_NODE_TRAITS: Readonly<GraphElementTraits> = {
@@ -38,13 +38,13 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
   readonly traits: Readonly<GraphElementTraits>;
 
   #data: T & (NodeBase | EdgeBase);
-  #def: ElementDef;
+  #def: AnyElementDef;
   #graph: GraphQuery;
   #cleanup: (() => void) | null = null;
   #mounted = false;
   #onUpdate: ((id: string) => void) | null;
 
-  constructor(id: string, typeName: string, def: ElementDef, data: T & (NodeBase | EdgeBase), graph: GraphQuery, layer: string, deps: string[], onUpdate?: (id: string) => void) {
+  constructor(id: string, typeName: string, def: AnyElementDef, data: T & (NodeBase | EdgeBase), graph: GraphQuery, layer: string, deps: string[], onUpdate?: (id: string) => void) {
     this.id = id;
     this.typeName = typeName;
     this.role = def.role;

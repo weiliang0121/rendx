@@ -193,10 +193,10 @@ interface ConnectCancelEvent {
 
 ## State 声明
 
-| Key                  | 类型      | 说明         |
+| Key | 类型 | 说明 |
 | -------------------- | --------- | ------------ | ------------ |
 | `connect:connecting` | `boolean` | 是否正在连接 |
-| `connect:source`     | `Graphics | null`        | 当前连接起点 |
+| `connect:source` | `Graphics | null` | 当前连接起点 |
 
 ## Overlay Layer
 

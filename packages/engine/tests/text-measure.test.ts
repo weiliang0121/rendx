@@ -46,7 +46,7 @@ describe('TextShape - 文本测量注入', () => {
 
   describe('全局注入 defaultMeasure', () => {
     it('设置 defaultMeasure 后 box() 生成包围盒', () => {
-      const mockMeasure: TextMeasureFn = (text) => {
+      const mockMeasure: TextMeasureFn = text => {
         return BoundingBox.fromRect(0, 0, text.length * 8, 14);
       };
       TextShape.defaultMeasure = mockMeasure;
@@ -129,8 +129,7 @@ describe('TextShape - 文本测量注入', () => {
 
   describe('hit test', () => {
     it('有 bbox 时 hit 正常工作', () => {
-      TextShape.defaultMeasure = (text) =>
-        BoundingBox.fromRect(0, 0, text.length * 10, 14);
+      TextShape.defaultMeasure = text => BoundingBox.fromRect(0, 0, text.length * 10, 14);
 
       const shape = new TextShape();
       shape.from('hello', 10, 20);
@@ -161,8 +160,7 @@ describe('TextShape - 文本测量注入', () => {
     });
 
     it('TextShape bbox 参与视口裁剪', () => {
-      TextShape.defaultMeasure = (text) =>
-        BoundingBox.fromRect(0, 0, text.length * 10, 14);
+      TextShape.defaultMeasure = text => BoundingBox.fromRect(0, 0, text.length * 10, 14);
 
       const node = Node.create('text', {fill: 'black'});
       node.shape.from('hello', 10, 20);

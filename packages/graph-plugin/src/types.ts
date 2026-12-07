@@ -111,6 +111,23 @@ export interface EdgeDef<T extends EdgeBase = EdgeBase> {
 
 export type ElementDef = NodeDef | EdgeDef;
 
+/**
+ * 任意数据类型的元素定义 —— 注册表的条目类型。
+ *
+ * 为什么不直接用 `ElementDef`：`render` 的 data 参数在逆变位置，
+ * `NodeDef<CardData>` 不可赋给 `NodeDef<NodeBase>`（strictFunctionTypes），
+ * 于是 `createNode<CardData>(...)` 的返回值到了 `register()` 这关就过不去，
+ * 只能在调用处写 `as never`。
+ *
+ * 这里取 `never`：逆变位置上「参数的参数」是下界，`never` 能赋给任何类型，
+ * 所以任何 `NodeDef<T>` 都能赋给 `NodeDef<never>`，而且不必引入 `any`。
+ * 这与实际语义一致：注册表是「按名字查、数据由调用方给」的异构容器，
+ * 具体数据类型在入口处已经丢掉了。
+ *
+ * `register()` 接受的就是它；只想写「默认数据类型」时才用 `ElementDef`。
+ */
+export type AnyElementDef = NodeDef<never> | EdgeDef<never>;
+
 // ═══════════════════════════════════════════════
 // Element 运行时实例
 // ═══════════════════════════════════════════════

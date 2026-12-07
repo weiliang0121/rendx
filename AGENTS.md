@@ -6,11 +6,13 @@ Rendx 是一个基于 TypeScript 的 2D 可视化渲染引擎，采用 pnpm mono
 
 ## 技术栈
 
-- **语言**: TypeScript 5.9+（strict 模式）
-- **构建**: tsup（ESM + CJS 双格式输出 + DTS 生成）
-- **编排**: Turborepo（并行构建、缓存）
-- **包管理**: pnpm 9.x workspace
-- **代码质量**: ESLint 9.x（flat config）、Prettier 3.8
+- **语言**: TypeScript 6.0+（strict 模式）
+- **运行环境**: Node ≥ 22.18（tsup 9 / vitest 5 / changesets 3 共同的下限）
+- **构建**: tsup 9（ESM + CJS 双格式输出 + DTS 生成）
+- **编排**: Turborepo 2（并行构建、缓存）
+- **包管理**: pnpm 10 workspace（`packageManager` 锁定 10.34）
+- **测试/基准**: Vitest 5（happy-dom 环境）
+- **代码质量**: ESLint 10（flat config）、Prettier 3.10
 - **提交规范**: commitlint + husky + Conventional Commits
 - **版本管理**: Changesets
 - **关键依赖**: gl-matrix（矩阵/向量运算）、eventemitter3（事件系统）
@@ -49,7 +51,13 @@ Layer 4 (顶层)
 ├── rendx-minimap-plugin    小地图插件
 ├── rendx-selection-plugin  选框交互插件
 └── rendx-zoom-plugin       画布缩放平移插件
+
+图表（依赖 engine）
+└── rendx-chart-plugin      数据 → 标度 → 坐标系 → mark：8 种内置 mark、4 种 guide、直角/极坐标、过渡与分面
 ```
+
+共 21 个包。图表层里 scale / coord / mark 是三个契约；插件只负责数据域、标度与每帧编排，
+渲染仍然走 engine 的层与节点（默认 5 个图层加一个事件层）。
 
 ## 快速上手
 
@@ -60,20 +68,36 @@ import {App, Node} from 'rendx-engine';
 const app = new App({width: 800, height: 600});
 app.mount(document.getElementById('container')!);
 
-// 2. 创建图形节点
+// 2. 创建图形节点（形状的几何一律走 from()：它会自己标脏，包围盒也随之重算）
 const circle = Node.create('circle', {fill: '#ff0000', stroke: '#333'});
 circle.shape.from(400, 300, 50); // cx, cy, r
 
 const rect = Node.create('rect', {fill: '#0066ff', opacity: 0.8});
 rect.shape.from(100, 100, 200, 150); // x, y, width, height
 
-// 3. 添加到场景
-app.scene.add(circle);
+// 3. 添加到场景。第二个参数是插入位置（不传就追加到末尾）
 app.scene.add(rect);
+app.scene.add(circle, 0); // 放到 rect 下面
 
 // 4. 渲染
 app.render(); // 静态渲染一帧
-// 或 app.requestRender(); // 动画循环
+
+// 5. 逐帧：advance(ms) 推进时钟并返回「这一帧有没有变」
+//    onFrame 的回调拿到的是毫秒数（不是对象）；返回 true 表示「还有事没做完」，
+//    这一帧结束后 rAF 链会继续——哪怕没有任何层变脏
+const stop = app.onFrame(time => {
+  const frame = Math.floor(time / 16);
+  return frame % 60 !== 0; // 需要时就继续
+});
+app.advance(16);
+stop(); // 注销钩子
+
+// 6. 裁剪与导出。clip() 收的是一张路径（`ClipPath = {id, path}`），不是矩形对象
+rect.attrs.clip({id: 'clip-a', path: 'M0 0 H400 V300 H0 Z'});
+rect.attrs.unclip(); // 取消裁剪
+const png = app.toCanvas(); // 按源位图尺寸合成（含 devicePixelRatio）；SVG 后端会报错
+const json = app.toJSON(); // 快照：不含插件自己声明的层
+app.restoreFromJSON(json); // 恢复；有反序列化能力的插件会接管
 ```
 
 ## 核心设计模式
@@ -124,6 +148,10 @@ app.render(); // 静态渲染一帧
 | rendx-minimap-plugin   | `packages/minimap-plugin/AGENTS.md`   |
 | rendx-selection-plugin | `packages/selection-plugin/AGENTS.md` |
 | rendx-zoom-plugin      | `packages/zoom-plugin/AGENTS.md`      |
+| rendx-chart-plugin     | `packages/chart-plugin/AGENTS.md`     |
+
+图表层还有自己的文档区（与 API 文档分开）：`docs/chart/architecture.md`（架构与取舍）、
+`boundaries.md`（已知边界）、`custom.md`（自定义 mark / guide）、`palette.md`（色卡）。
 
 ## 跨插件互斥（Cross-Plugin Mutual Exclusion）
 
@@ -243,14 +271,22 @@ graph-plugin   ──registerTraitProvider()      ──→ drag/selection/conne
 ## 常用命令
 
 ```bash
-pnpm install          # 安装依赖
-pnpm build            # 构建所有包（Turborepo 并行）
-pnpm lint             # ESLint 检查
-pnpm format           # Prettier 格式化
-pnpm test             # 运行测试
-pnpm changeset        # 创建变更集
-pnpm changeset version  # 更新版本号
+pnpm install              # 安装依赖
+pnpm build                # 构建所有包（Turborepo 并行）
+pnpm typecheck            # 根 tsc：packages 源码 + 每个包的 tests + bench + playground 配置
+pnpm lint                 # ESLint 检查
+pnpm format               # Prettier 格式化
+pnpm format:check         # 格式检查（CI 也跑）
+pnpm test                 # 运行测试
+pnpm test:coverage        # 覆盖率（所有包的源码，不只 engine）
+pnpm coverage:packages    # 上一步之后：按包列覆盖率，最薄弱的排最前
+pnpm changeset            # 创建变更集
+pnpm changeset version    # 更新版本号
 ```
+
+**顺序有要求**：测试读的是 `rendx-engine` 的 `dist`，改了 engine 源码必须先
+`pnpm --filter rendx-engine build`；`pnpm typecheck` 同样依赖先 build（它看的是各包的 `.d.ts`）。
+CI 的顺序是 build → lint → typecheck → format:check → test → coverage。
 
 ## 关键类型
 

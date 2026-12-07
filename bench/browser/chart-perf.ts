@@ -115,7 +115,7 @@ function runOnce(stage: HTMLElement, keep: boolean): Sample {
 
   // 最后一轮要把画布还原成有数据的样子，否则留在页面上的是一块空白画布：
   // 上面刚跑完 clear，人看到的“没画出来”和真实状态（画得出来）对不上。这一步不计时。
-  let restored: {nodes: number; inked: number} | null = null;
+  let restored: {nodes: number; inked: number} | undefined;
   if (keep) {
     chart.setData(data).render();
     app.render();

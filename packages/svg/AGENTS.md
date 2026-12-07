@@ -12,7 +12,7 @@ Layer 3 — `rendx-gradient`, `rendx-dom`, `rendx-core`
 
 ```typescript
 // main.ts
-export * from './renderer';   // SvgRenderer
+export * from './renderer'; // SvgRenderer
 ```
 
 ## SvgRenderer 类
@@ -43,45 +43,45 @@ new SvgRenderer(size?: Size) // 默认 300×150
 
 ### 生命周期方法
 
-| 方法 | 说明 |
-|------|------|
-| `el` | getter，返回 `SVGSVGElement` |
-| `getSize()` | 返回逻辑尺寸 |
-| `resize(size)` | 更新 SVG 元素尺寸属性 |
-| `dispose()` | 移除 DOM 元素 |
-| `clear()` | **全量重建** `<g>` 结构（非增量） |
+| 方法           | 说明                              |
+| -------------- | --------------------------------- |
+| `el`           | getter，返回 `SVGSVGElement`      |
+| `getSize()`    | 返回逻辑尺寸                      |
+| `resize(size)` | 更新 SVG 元素尺寸属性             |
+| `dispose()`    | 移除 DOM 元素                     |
+| `clear()`      | **全量重建** `<g>` 结构（非增量） |
 
 ### 状态管理
 
-| 方法 | 说明 |
-|------|------|
-| `save(createChild?)` | 创建新 `<g>` 入栈。`createChild=true` 时作为子节点，否则作为兄弟节点 |
-| `restore()` | 弹出栈顶 `<g>` |
-| `setTransform(a,b,c,d,e,f)` | 设置 `transform="matrix(a b c d e f)"` |
-| `setAttributes(attrs)` | 缓存属性，后续创建元素时通过 `setSVGAttrs` 应用 |
+| 方法                        | 说明                                                                 |
+| --------------------------- | -------------------------------------------------------------------- |
+| `save(createChild?)`        | 创建新 `<g>` 入栈。`createChild=true` 时作为子节点，否则作为兄弟节点 |
+| `restore()`                 | 弹出栈顶 `<g>`                                                       |
+| `setTransform(a,b,c,d,e,f)` | 设置 `transform="matrix(a b c d e f)"`                               |
+| `setAttributes(attrs)`      | 缓存属性，后续创建元素时通过 `setSVGAttrs` 应用                      |
 
 ### 变换方法
 
-| 方法 | 说明 |
-|------|------|
-| `translate(tx, ty)` | 追加 `translate(tx ty)` |
-| `rotate(radian)` | 追加 `rotate(deg)`（使用 `r2d` 常量转角度） |
-| `scale(sx, sy)` | 追加 `scale(sx sy)` |
+| 方法                | 说明                                        |
+| ------------------- | ------------------------------------------- |
+| `translate(tx, ty)` | 追加 `translate(tx ty)`                     |
+| `rotate(radian)`    | 追加 `rotate(deg)`（使用 `r2d` 常量转角度） |
+| `scale(sx, sy)`     | 追加 `scale(sx sy)`                         |
 
 变换通过字符串追加到 `<g>` 的 `transform` 属性上。
 
 ### 绘制方法
 
-| 方法 | 创建的 SVG 元素 |
-|------|----------------|
-| `rect(x,y,w,h)` | `<rect x y width height ...attrs>` |
-| `circle(x,y,r)` | `<circle cx cy r ...attrs>` |
-| `line(x1,y1,x2,y2)` | `<line x1 y1 x2 y2 ...attrs>` |
-| `text(str,x,y)` | `<text x y ...attrs>str</text>` |
-| `path(d)` | `<path d ...attrs>` |
-| `image(source,x,y,w,h)` | `<image href x y width height preserveAspectRatio="none">` |
-| `clipPath(clipPath)` | `<defs>` 中创建 `<clipPath id><path d></clipPath>` |
-| `gradient(options)` | `<defs>` 中创建 `<linearGradient>`/`<radialGradient>`（通过 `rendx-gradient`） |
+| 方法                    | 创建的 SVG 元素                                                                |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `rect(x,y,w,h)`         | `<rect x y width height ...attrs>`                                             |
+| `circle(x,y,r)`         | `<circle cx cy r ...attrs>`                                                    |
+| `line(x1,y1,x2,y2)`     | `<line x1 y1 x2 y2 ...attrs>`                                                  |
+| `text(str,x,y)`         | `<text x y ...attrs>str</text>`                                                |
+| `path(d)`               | `<path d ...attrs>`                                                            |
+| `image(source,x,y,w,h)` | `<image href x y width height preserveAspectRatio="none">`                     |
+| `clipPath(clipPath)`    | `<defs>` 中创建 `<clipPath id><path d></clipPath>`                             |
+| `gradient(options)`     | `<defs>` 中创建 `<linearGradient>`/`<radialGradient>`（通过 `rendx-gradient`） |
 
 ## 设计要点
 

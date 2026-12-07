@@ -13,6 +13,9 @@
     "isolatedModules": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    // vite 配置（playground / bench）必须带 .ts 扩展名才能被 native 加载器解析，
+    // 那样的 import 只有开了这一项才合法；noEmit 下允许
+    "allowImportingTsExtensions": true
   }
 }

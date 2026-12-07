@@ -516,7 +516,7 @@ describe('Element 实例', () => {
 
     it('render fn 第三参数 graph 可查询其他元素', () => {
       const spy = vi.fn();
-      const Probe = createNode<NodeBase & {target: string}>((ctx, data, graph) => {
+      const Probe = createNode<NodeBase & {target: string}>((_ctx, data, graph) => {
         const other = graph.get(data.target);
         spy(other?.id, graph.count);
       });

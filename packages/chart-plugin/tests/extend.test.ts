@@ -6,7 +6,7 @@ import {bandScale, buildCustom, buildGuides, cartesian, chartPlugin, CHART_LAYER
 import {installMockCanvas} from './helpers/canvas';
 
 import type {Layer, LineShape, TextShape} from 'rendx-engine';
-import type {AnyMarkDefinition, GuideContext, GuideNodeSpec, GuideSpec, MarkContext, MarkDefinition, MarkRow, MarkSpec, PlotRect, SeriesMarkDefinition} from '../src/main';
+import type {AnyMarkDefinition, GuideContext, GuideNodeSpec, GuideSpec, Key, MarkContext, MarkDefinition, MarkRow, MarkSpec, PlotRect, SeriesMarkDefinition} from '../src/main';
 
 /**
  * 扩展点：自定义 mark 与自定义 guide。
@@ -34,7 +34,7 @@ const PLOT: PlotRect = {x: 20, y: 10, width: 300, height: 100};
 
 const valueScale = (max = 100) => linearScale({domain: [0, max], range: [PLOT.height, 0]});
 
-const categoryScale = (keys: readonly string[]) => bandScale({domain: keys, range: [0, PLOT.width]});
+const categoryScale = (keys: readonly Key[]) => bandScale({domain: keys, range: [0, PLOT.width]});
 
 const channels = (max = 100) => ({
   x: {field: 'm', scale: (domain: Parameters<typeof domainKeys>[0]) => categoryScale(domainKeys(domain))},

@@ -21,7 +21,8 @@ export const compose = (...fns: GF[]): GF => {
 };
 
 export const debounce = (fn: GF, delay: number): GF => {
-  let timer: number;
+  // 不写 number：Node 下 setTimeout 返回 Timeout，DOM 下返回 number，两边都要能跑
+  let timer: ReturnType<typeof setTimeout>;
   return (...args) => {
     clearTimeout(timer);
     timer = setTimeout(() => {

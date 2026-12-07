@@ -136,7 +136,10 @@ describe('Path', () => {
       const cx = 50,
         cy = 50,
         r = 25;
-      p.M(cx, cy - r).A(r, r, 0, 1, 0, cx, cy + r).A(r, r, 0, 1, 0, cx, cy - r).Z();
+      p.M(cx, cy - r)
+        .A(r, r, 0, 1, 0, cx, cy + r)
+        .A(r, r, 0, 1, 0, cx, cy - r)
+        .Z();
       const d = p.toString();
       expect(d).toContain('M50 25');
       expect(d).toContain('A25 25');

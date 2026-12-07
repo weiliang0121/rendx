@@ -3,7 +3,7 @@ import {Group} from 'rendx-engine';
 import {ElementImpl} from './element';
 
 import type {App} from 'rendx-engine';
-import type {Element, ElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits} from './types';
+import type {Element, AnyElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits} from './types';
 import type {Plugin} from 'rendx-engine';
 
 /**
@@ -29,7 +29,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
   ];
 
   #app!: App;
-  #types = new Map<string, ElementDef>();
+  #types = new Map<string, AnyElementDef>();
   #elements = new Map<string, ElementImpl>();
 
   /** node → 依赖它的元素 id 列表 */
@@ -170,7 +170,13 @@ export class GraphPlugin implements Plugin, GraphQuery {
 
   // ── 类型注册 ──
 
-  register(name: string, def: ElementDef): void {
+  /**
+   * 注册元素类型定义。
+   *
+   * 接受任意数据类型的定义（`AnyElementDef`）：`NodeDef<CardData>` 能直接传进来，
+   * 不需要在调用处写 `as never`——render 的 data 参数逆变，此处存的本来就是异构表。
+   */
+  register(name: string, def: AnyElementDef): void {
     this.#types.set(name, def);
   }
 

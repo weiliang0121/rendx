@@ -46,7 +46,7 @@ function recorder(type: string, seen: Map<string, unknown>): MarkDefinition<Row>
   return {
     type,
     create: () => Node.create('rect'),
-    update: (node: Node, row: MarkRow<Row>) => {
+    update: (_node: Node, row: MarkRow<Row>) => {
       seen.set(`${type}:${String(row.key)}`, row.values.y);
     },
   };
@@ -285,12 +285,14 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('子层各自的标度被搬进 mark 的上下文', () => {
-    let captured: MarkContext | null = null;
+    // 不写成 `let captured: MarkContext | null = null`：赋值发生在 mark 回调里，
+    // 控制流分析看不到它执行过，会在断言处把变量窄成 `null`，取属性就变成 `never`
+    const box: {ctx?: MarkContext} = {};
     const spy: MarkDefinition<Row> = {
       type: 'spy',
       create: () => Node.create('rect'),
       update: (_node: Node, _row: MarkRow<Row>, ctx: MarkContext) => {
-        captured = ctx;
+        box.ctx = ctx;
       },
     };
     const {chart} = composeChart(rows(2), {
@@ -300,8 +302,8 @@ describe('chart-plugin / mark 组合', () => {
 
     expect(chart.nodesOf('spy').size).toBe(2);
     // encoding 只声明的字段覆盖：标度仍是图级那个工厂，但域跟着 rate 重算
-    expect(captured?.encoding.y).toBe('rate');
-    expect(captured?.baselines.y).toBe(0);
-    expect((captured?.scales.y.domain as number[]).slice()).toEqual([0, 10]);
+    expect(box.ctx?.encoding.y).toBe('rate');
+    expect(box.ctx?.baselines.y).toBe(0);
+    expect((box.ctx?.scales.y.domain as number[]).slice()).toEqual([0, 10]);
   });
 });

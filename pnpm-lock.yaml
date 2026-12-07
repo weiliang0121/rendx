@@ -41,6 +41,9 @@ importers:
       prettier:
         specifier: ^3.10.2
         version: 3.10.2
+      rendx-chart-plugin:
+        specifier: workspace:^
+        version: link:packages/chart-plugin
       rendx-core:
         specifier: workspace:^
         version: link:packages/core

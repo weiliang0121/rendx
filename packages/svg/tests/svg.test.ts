@@ -113,17 +113,21 @@ describe('SvgRenderer', () => {
 
   describe('drawing methods', () => {
     it('rect creates SVG rect element', () => {
-      renderer.setAttributes({fill: 'red', width: 100, height: 50, x: 10, y: 20});
-      renderer.rect();
+      renderer.setAttributes({fill: 'red'});
+      renderer.rect(10, 20, 100, 50);
       const rect = renderer.el.querySelector('rect');
       expect(rect).not.toBeNull();
+      expect(rect!.getAttribute('width')).toBe('100');
+      expect(rect!.getAttribute('x')).toBe('10');
     });
 
     it('circle creates SVG circle element', () => {
-      renderer.setAttributes({fill: 'blue', cx: 50, cy: 50, r: 25});
-      renderer.circle();
+      renderer.setAttributes({fill: 'blue'});
+      renderer.circle(50, 60, 25);
       const circle = renderer.el.querySelector('circle');
       expect(circle).not.toBeNull();
+      expect(circle!.getAttribute('cx')).toBe('50');
+      expect(circle!.getAttribute('r')).toBe('25');
     });
 
     it('path creates SVG path element', () => {
@@ -143,9 +147,10 @@ describe('SvgRenderer', () => {
 
     it('line creates SVG line element', () => {
       renderer.setAttributes({stroke: '#000'});
-      renderer.line();
+      renderer.line(0, 0, 100, 100);
       const line = renderer.el.querySelector('line');
       expect(line).not.toBeNull();
+      expect(line!.getAttribute('x2')).toBe('100');
     });
   });
 

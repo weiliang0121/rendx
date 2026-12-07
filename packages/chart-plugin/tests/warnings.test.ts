@@ -2,6 +2,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {App} from 'rendx-engine';
 
+import type {Plugin} from 'rendx-engine';
+
 import {bandScale, cartesian, chartPlugin, linearScale} from '../src/main';
 import {installMockCanvas} from './helpers/canvas';
 
@@ -36,7 +38,8 @@ const scales = () => ({
   y: linearScale({domain: [0, 100], range: [PLOT.height, 0]}),
 });
 
-const mount = (chart: ReturnType<typeof chartPlugin>) => {
+/** 只把它装到 App 上：参数取 Plugin，ChartPlugin<任意数据类型> 都能传 */
+const mount = (chart: Plugin) => {
   const app = new App({width: 400, height: 200});
   app.use(chart);
   return app;

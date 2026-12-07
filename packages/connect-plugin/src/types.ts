@@ -84,8 +84,11 @@ export interface ConnectPluginOptions {
    * graph-plugin 中注册的 edge 类型名。
    * 设置后连接完成时自动调用 `graph.add(edgeType, edgeData)`。
    * 未设置则走纯引擎模式（自行创建 line）。
+   *
+   * `null` 与不写等价：内部解析成 `edgeType: string | null`（`options.edgeType ?? null`），
+   * 所以传 `null` 能让「这里就是不要边类型」写成显式的一句。
    */
-  edgeType?: string;
+  edgeType?: string | null;
 
   /**
    * 自定义 edge 数据工厂。

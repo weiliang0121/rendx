@@ -46,8 +46,26 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # 根 tsc：源码 + 每个包的 tests + bench + playground 的 vite 配置，一处不漏。
+      # 必须放在 build 之后：测试与 playground 引用的是各包 dist 里的 .d.ts
+      - name: Typecheck (sources, tests, bench)
+        run: pnpm typecheck
+
       - name: Typecheck playground
         run: pnpm --filter rendx-playground typecheck
 
+      # 格式不入 CI 的后果：本地写的时候一律不查，谁都会忘，最后一批批出现格式差异
+      - name: Format check
+        run: pnpm format:check
+
       - name: Test
         run: pnpm test
+
+      # 覆盖率只在 Node 22 上跑一次：三档矩阵算同一个数没意义，而且 v8 计数与 Node 版本无关到能影响结果的程度
+      - name: Coverage (all packages)
+        if: matrix.node-version == 22
+        run: pnpm test:coverage
+
+      - name: Coverage by package
+        if: matrix.node-version == 22
+        run: pnpm coverage:packages

@@ -48,10 +48,7 @@ class MinimapPlugin implements Plugin {
     this.#app = app;
     const container = app.container;
     if (!container) {
-      throw new Error(
-        '[rendx-minimap-plugin] App must be mounted before calling use(). ' +
-        'Call app.mount(el) first, then app.use(minimapPlugin(...)).',
-      );
+      throw new Error('[rendx-minimap-plugin] App must be mounted before calling use(). ' + 'Call app.mount(el) first, then app.use(minimapPlugin(...)).');
     }
     this.#ratio = window.devicePixelRatio || 1;
     this.#createElements(container);
@@ -131,8 +128,10 @@ class MinimapPlugin implements Plugin {
 
     // 收集所有节点及其世界包围盒
     const entries: {node: Node; minX: number; minY: number; maxX: number; maxY: number}[] = [];
-    let sceneMinX = Infinity, sceneMinY = Infinity;
-    let sceneMaxX = -Infinity, sceneMaxY = -Infinity;
+    let sceneMinX = Infinity,
+      sceneMinY = Infinity;
+    let sceneMaxX = -Infinity,
+      sceneMaxY = -Infinity;
 
     for (const layer of app.scene.layers) {
       if (layer.isEventLayer) continue;
@@ -140,7 +139,10 @@ class MinimapPlugin implements Plugin {
       for (const node of queue) {
         const bb = node.getWorldBBox();
         if (!bb) continue;
-        const minX = bb.x, minY = bb.y, maxX = bb.right, maxY = bb.bottom;
+        const minX = bb.x,
+          minY = bb.y,
+          maxX = bb.right,
+          maxY = bb.bottom;
         entries.push({node, minX, minY, maxX, maxY});
         if (minX < sceneMinX) sceneMinX = minX;
         if (minY < sceneMinY) sceneMinY = minY;

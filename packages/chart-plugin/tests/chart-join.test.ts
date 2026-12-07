@@ -197,7 +197,7 @@ describe('chart-plugin / P2 窗口', () => {
       {m: '三', v: 3},
     ];
     const app = new App({width: 200, height: 200});
-    const chart = chartPlugin({
+    const chart = chartPlugin<{m: string; v: number}>({
       data,
       key: row => row.m,
       channels: {
@@ -245,7 +245,7 @@ describe('chart-plugin / P2 身份与数据', () => {
       {m: 'b', v: 3},
     ];
     const app = new App({width: 200, height: 200});
-    const chart = chartPlugin({
+    const chart = chartPlugin<{m: string; v: number}>({
       data,
       key: row => row.m,
       channels: {x: {field: 'm'}, y: {field: 'v'}},

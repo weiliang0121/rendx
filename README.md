@@ -20,14 +20,14 @@
 - 🎨 **双渲染后端** — Canvas2D + SVG，统一接口无缝切换
 - 🌳 **场景图引擎** — Scene → Layer → Group → Node 层级结构，脏标记按需重绘
 - ⚡ **高性能** — 多 Canvas 分层渲染、视口裁剪、Z 排序缓存
-- 🎬 **动画系统** — 几何变换 / 属性 / 裁剪 / 弧线 / 扇形 5 种动画，33 种缓动函数
+- 🎬 **动画系统** — 几何变换 / 属性 / 裁剪 / 弧线 / 扇形 5 种动画，31 种缓动曲线（`easeMap`）
 - 🖱️ **事件系统** — 完整 W3C 三阶段事件流（capture → target → bubble）
 - 📦 **Monorepo** — 21 个包分层架构，按需引用，Tree-shakable
 - 🔌 **插件化** — Graph / Selection / Drag / Connect / Grid / History / Minimap / Zoom 八大内置插件
 - 🖱️ **选框交互** — 点击选中、Shift 多选、框选、悬停高亮、命中委托、自定义 overlay
 - 📊 **图数据管理** — Node/Edge 生命周期、类型注册、依赖追踪、序列化/反序列化
 - 💾 **序列化** — toJSON / fromJSON 场景持久化
-- 📈 **图表层（骨架）** — `rendx-chart-plugin`：`scale` / `coord` / `mark` 三个契约 + 分层绘制，按插件语义重写中
+- 📈 **图表层** — `rendx-chart-plugin`：`scale` / `coord` / `mark` 三个契约，8 种内置 mark、4 种 guide、直角与极坐标、过渡与分面
 
 ## 快速开始
 
@@ -87,8 +87,8 @@ Layer 4
 ├── rendx-minimap-plugin    小地图导航
 └── rendx-zoom-plugin       缩放/平移视口
 
-图表（重写中）
-└── rendx-chart-plugin      标度 / 坐标系 / mark 契约与分层（P0 骨架）
+图表
+└── rendx-chart-plugin      标度 / 坐标系 / mark / guide / 交互（依赖 engine）
 ```
 
 ## 文档
@@ -101,12 +101,16 @@ Layer 4
 需要 Node.js ≥ 22.18 与 pnpm ≥ 10（`packageManager` 已锁定 pnpm 10.34）。
 
 ```bash
-pnpm install          # 安装依赖
-pnpm build            # 构建所有包
-pnpm test             # 运行测试
-pnpm bench            # 运行基准（需要先 pnpm build）
-pnpm lint             # 代码检查
-pnpm format           # 格式化
+pnpm install            # 安装依赖
+pnpm build              # 构建所有包
+pnpm typecheck          # 根 tsc：源码 + 每个包的 tests + bench + playground 配置
+pnpm test               # 运行测试
+pnpm test:coverage      # 覆盖率（所有包的源码，不只 engine）
+pnpm coverage:packages  # 上一步之后：按包列覆盖率，最薄弱的排最前
+pnpm bench              # 运行基准（需要先 pnpm build）
+pnpm lint               # 代码检查
+pnpm format             # 格式化
+pnpm format:check       # 格式检查（CI 也跑；`--write` 之前先用它看差异）
 ```
 
 ## 技术栈

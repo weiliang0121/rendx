@@ -3,3 +3,10 @@ types
 node_modules
 pnpm-lock.yaml
 .turbo
+
+# 产物与本地实验：格式检查不该管它们（它们是生成物，改了也会被下一次生成覆盖）
+coverage
+playground/dist-preview
+docs/.vitepress/dist
+docs/.vitepress/cache
+.local

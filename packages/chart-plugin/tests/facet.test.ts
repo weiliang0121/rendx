@@ -138,7 +138,7 @@ describe('chart-plugin / facet 矩形网格', () => {
     const title = chart.guideNodes.get('A/facet:title');
     expect(title).toBeDefined();
     // 标题贴在画图区上方 6px：plot.y = 0 + 16，所以标题 y = 10
-    expect((title?.shape as {y: number}).y).toBe(10);
+    expect((title?.shape as unknown as {y: number}).y).toBe(10);
     expect(chart.guideNodes.has('B/facet:title')).toBe(true);
     // 标题带把画图区压到 100 - 16 = 84 高：柱高仍是按 plot.height 算的
     expect((chart.scalesOf('bar', 'A').y as {range: readonly number[]}).range).toEqual([84, 0]);

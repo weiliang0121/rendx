@@ -46,13 +46,12 @@ const mockCtx = {
   getLineDash: vi.fn(() => []),
 };
 
-(globalThis as any).Path2D = class Path2D {
-  constructor(_d?: string) {}
-};
+// happy-dom 没有 Path2D：给渲染器一个最小桩（这些用例只关心它不抛）
+Object.assign(globalThis, {Path2D: class Path2DStub {}});
 
 const origGetContext = HTMLCanvasElement.prototype.getContext;
 beforeEach(() => {
-  HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as any;
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => mockCtx) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   return () => {
     HTMLCanvasElement.prototype.getContext = origGetContext;
   };
@@ -81,7 +80,7 @@ describe('historyPlugin', () => {
   });
 
   describe('with App', () => {
-    let app: any;
+    let app: App;
     let plugin: ReturnType<typeof historyPlugin>;
 
     beforeEach(() => {

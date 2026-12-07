@@ -301,7 +301,7 @@ describe('tooltip', () => {
       },
     );
     chart.hoverAt(PLOT.x + 47, PLOT.y + 40);
-    const crosshair = chart.tooltipNodes.find(node => node.shape.command === 'line')?.shape as {x1: number; y1: number; x2: number; y2: number};
+    const crosshair = chart.tooltipNodes.find(node => node.shape.command === 'line')?.shape as unknown as {x1: number; y1: number; x2: number; y2: number};
     expect(crosshair.x1).toBeCloseTo(PLOT.x + 50, 6);
     expect(crosshair.x2).toBeCloseTo(PLOT.x + 50, 6);
     expect(crosshair.y1).toBe(PLOT.y);

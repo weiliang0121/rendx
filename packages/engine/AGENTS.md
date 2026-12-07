@@ -45,7 +45,7 @@ export * from './app'; // App, AppConfig
 export * from './transforms'; // BaseTransform, GraphicsTransform, AttributeTransform, ClipBoxTransform, ArcTransform, SectorTransform
 export * from './serialization'; // serialize, deserialize, RendxJSON 等类型
 export * from './plugin'; // Plugin 接口
-export * from './interaction'; // InteractionManager, PluginRegistration, TraitProvider, TraitMap
+export * from './interaction'; // InteractionManager, InteractionRegistration, TraitProvider, ElementTraits
 ```
 
 ## 核心模块
@@ -307,33 +307,36 @@ interface Plugin {
 #### API
 
 ```typescript
-interface PluginRegistration {
+interface InteractionRegistration {
   channels?: string[]; // 参与的通道列表
   priority?: number; // 优先级（数值越大越高，默认 0）
 }
 
-interface TraitMap {
-  [key: string]: unknown; // 如 draggable, selectable, connectable, deletable 等
-}
+// 能力特征表：键名自由，约定的是 draggable / selectable / connectable / deletable / positionDerived
+type ElementTraits = Record<string, unknown>;
 
-type TraitProvider = (target: Graphics) => TraitMap;
+// 返回 null 表示「这个 target 不是我的元素」，不是「没有特征」
+type TraitProvider = (target: unknown) => ElementTraits | null;
 
 class InteractionManager {
   // ── 插件注册 ──
-  register(pluginName: string, registration?: PluginRegistration): void;
+  register(pluginName: string, options?: InteractionRegistration): void;
   unregister(pluginName: string): void;
+  setPriority(pluginName: string, priority: number): void;
+  getPriority(pluginName: string): number;
 
   // ── 通道锁 ──
   acquire(channel: string, pluginName: string): boolean; // 获取锁，成功返回 true
   release(channel: string, pluginName: string): void; // 释放锁
+  releaseAll(pluginName: string): void; // 释放该插件持有的全部通道（dispose 用）
   isLocked(channel: string): boolean; // 通道是否被锁定
   isLockedByOther(channel: string, pluginName: string): boolean; // 被其他插件锁定？
-  getHolder(channel: string): string | null; // 当前锁持有者
+  getOwner(channel: string): string | null; // 当前锁持有者
 
   // ── Trait 查询 ──
   registerTraitProvider(pluginName: string, provider: TraitProvider): void;
-  queryTraits(target: Graphics): TraitMap; // 聚合所有 provider 的结果
-  queryTrait(target: Graphics, key: string): unknown; // 查询单个 trait
+  queryTraits(target: unknown): ElementTraits; // 聚合所有 provider 的结果
+  queryTrait<T = unknown>(target: unknown, traitName: string): T | undefined; // 查单个 trait
 
   // ── 事件（通过 EventEmitter3） ──
   // 'interaction:acquired'  — { channel, pluginName }

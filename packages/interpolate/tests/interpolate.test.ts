@@ -101,7 +101,7 @@ describe('interpolateValue', () => {
   });
 
   it('returns constant for mismatched types', () => {
-    const fn = interpolateValue(42 as any, '#fff' as any);
+    const fn = interpolateValue(42, '#fff');
     expect(fn(0.5)).toBe(42);
   });
 });

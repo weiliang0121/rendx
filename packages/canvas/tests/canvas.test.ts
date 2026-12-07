@@ -156,7 +156,9 @@ describe('CanvasRenderer', () => {
   describe('drawing operations', () => {
     it('rect does not throw', () => {
       renderer.setAttributes({fill: 'red'});
-      expect(() => renderer.rect()).not.toThrow();
+      // 几何由参数给：接口是 rect(x, y, width, height)，0 参数调用测的是别的东西
+      expect(() => renderer.rect(10, 20, 100, 50)).not.toThrow();
+      expect(mockCtx.rect).toHaveBeenCalledWith(10, 20, 100, 50);
     });
 
     it('path does not throw', () => {

@@ -558,7 +558,7 @@ describe('SelectionPlugin', () => {
       // rect shape: x=100, y=100, w=50, h=50
       // worldBBox with identity matrix = (100, 100, 50, 50)
       // padding=2 → overlay at (98, 98, 54, 54)
-      const shape = overlayNode.shape;
+      const shape = overlayNode.shape as RectShape;
       expect(shape.x).toBe(98);
       expect(shape.y).toBe(98);
       expect(shape.width).toBe(54);
@@ -598,7 +598,7 @@ describe('SelectionPlugin', () => {
     it('renderOverlay 自定义选中 overlay', () => {
       const {app} = createApp();
       const plugin = selectionPlugin({
-        renderOverlay: (target, type) => {
+        renderOverlay: (_target, type) => {
           if (type === 'selection') {
             const overlay = Node.create('rect', {stroke: '#ff0000', strokeWidth: 4, fill: 'none'});
             overlay.shape.from(0, 0, 10, 10);
@@ -640,7 +640,7 @@ describe('SelectionPlugin', () => {
       const {app} = createApp();
       const plugin = selectionPlugin({
         enableHover: true,
-        renderOverlay: (target, type) => {
+        renderOverlay: (_target, type) => {
           if (type === 'hover') {
             const overlay = Node.create('rect', {stroke: '#00ff00', strokeWidth: 3, fill: 'none'});
             overlay.shape.from(0, 0, 5, 5);

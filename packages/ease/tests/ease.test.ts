@@ -151,12 +151,23 @@ describe('ease functions', () => {
   // ── Bounce ──
 
   describe('bounceOut', () => {
-    it('is monotonically non-decreasing overall', () => {
-      let prev = 0;
+    // 原来这条叫「monotonically non-decreasing」，但 bounceOut 本来就不单调：它靠回弹收尾，
+    // 曲线会在 1 附近跌一下再回升。之前那个 prev 变量从未参与断言，所以名字错了也一直是绿的。
+    // 这里改成断言它真正该有的三件事，并钯住「别改成单调断言」：单调化后回弹就不存在了。
+    it('值域在 [0,1]、首尾贴合，且中间确实有回弹', () => {
+      const values: number[] = [];
       for (let t = 0; t <= 1; t += 0.01) {
         const v = bounceOut(t);
         expect(v).toBeGreaterThanOrEqual(-0.01); // allow small float error
+        expect(v).toBeLessThanOrEqual(1.01);
+        values.push(v);
       }
+
+      expect(bounceOut(0)).toBe(0);
+      expect(bounceOut(1)).toBe(1);
+
+      // 回弹：至少有一处比前一个采样点低，这就是它和 easeOut 的区别
+      expect(values.some((v, i) => i > 0 && v < values[i - 1] - 0.01)).toBe(true);
     });
   });
 

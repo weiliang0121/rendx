@@ -1,16 +1,5 @@
 import {describe, it, expect} from 'vitest';
-import {
-  setAttrs,
-  setStyles,
-  getSize,
-  createSvgEl,
-  createCanvasEl,
-  getSvgElByTag,
-  camelToKebab,
-  convertSVGAttrs,
-  setSVGAttrs,
-  convertFontOptionsToCSS,
-} from '../src/main';
+import {setAttrs, setStyles, getSize, createSvgEl, createCanvasEl, getSvgElByTag, camelToKebab, convertSVGAttrs, setSVGAttrs, convertFontOptionsToCSS} from '../src/main';
 
 describe('element utilities', () => {
   describe('setAttrs', () => {

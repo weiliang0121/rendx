@@ -151,7 +151,7 @@ test('刻度生成（每次数据变化或 resize 一次）', async ({bench}) =>
 test('标签文本（不做字体测量）', async ({bench}) => {
   await bench('declareTextWidth × 10k', () => {
     let sum = 0;
-    for (let i = 0; i < 10000; i += 1) sum += declareTextWidth('2024-01-01 12:00', 12);
+    for (let i = 0; i < 10000; i += 1) sum += declareTextWidth(16, 12);
     return sum;
   }).run();
 

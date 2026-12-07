@@ -70,7 +70,6 @@ export class TextShape extends Shape {
     return this.boundingBox;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   hit(_point: Point) {
     // 有了 bbox 就能做基本的 hit test
     if (this.boundingBox && !this.boundingBox.empty) {
