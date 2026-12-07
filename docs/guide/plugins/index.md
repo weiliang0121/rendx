@@ -15,6 +15,7 @@ interface Plugin {
   resize?(width: number, height: number): void;
   serialize?(): Record<string, unknown>;
   deserialize?(data: Record<string, unknown>): void;
+  clear?(): void;
   dispose?(): void;
 }
 ```
@@ -22,6 +23,8 @@ interface Plugin {
 `app.use()` 做四件事：同名插件跳过并 `console.warn`；把 `state` 声明写进中央 state 表（同名 key 已被别的插件声明就直接抛错）；按 `zIndex` 排序后逐个 `acquireLayer`（有则复用，无则创建，值冲突往上挪）；最后调用 `install(app)`。
 
 `dispose()` 时反过来，按注册顺序调用每个插件的 `dispose`，再清理总线、state 和层。插件里挂到 `window` 或容器上的监听器要自己在这里摘掉——引擎不会替你做。
+
+`clear` 是这两个之间的一档：`app.clear()` 清完全部层之后逐个调。层里的节点已经没了，插件手里那些常驻节点（选框 / 提示框 / 预览线这类池化对象）引用随之失效，要在这里丢掉、下次按需重建。`dispose` 不经过它——插件马上就要被释放，没必要先重建一遍。
 
 `state` 与 `layers` 是声明，不是请求。写入未声明的 key 会抛错，这一点比“静默忽略”更难写错，也更难在运行时热插拔：插件名和 key 名都是隐式契约。
 

@@ -149,16 +149,8 @@ export class SelectionPlugin implements Plugin {
     // 独立变换 — overlay 使用 worldBBox 屏幕坐标绘制，不跟随 scene 缩放平移
     layer.independentTransform = true;
 
-    // ── 创建几何容器 ──
-    this.#boxGroup = this.#createGroup('__sel_boxes__');
-    this.#hoverGroup = this.#createGroup('__sel_hover__');
-    layer.add(this.#boxGroup);
-    layer.add(this.#hoverGroup);
-
-    // ── 框选矩形（默认隐藏） ──
-    this.#marqueeNode = this.#createOverlayRect(this.#opts.marqueeStyle);
-    this.#marqueeNode.setDisplay(false);
-    layer.add(this.#marqueeNode);
+    // ── 创建几何容器（框选矩形默认隐藏） ──
+    this.#buildOverlay();
 
     // ── 事件绑定 ──
     this.#bindEvents();
@@ -186,6 +178,61 @@ export class SelectionPlugin implements Plugin {
     this.#app = null;
   }
 
+  /**
+   * `app.clear()` 之后调用：所有层的节点都被清空了。
+   *
+   * 覆盖层容器与池里的矩形随之离层，选中集里的节点也不再是场景的一部分，
+   * 两者一起丢掉，再把容器重建一遍——否则后续选框会往一个离层的组里加，
+   * 不报错，也永远画不出来。
+   */
+  clear() {
+    const removed = [...this.#selected];
+    this.#resetState();
+    this.#emitSelectionChange([], removed);
+    this.#dropOverlay();
+    this.#buildOverlay();
+  }
+
+  /** 清掉一切「指向场景里的节点」的交互态（不碰覆盖层容器） */
+  #resetState() {
+    this.#selected = [];
+    this.#hovering = null;
+    this.#isDragging = false;
+    this.#dragStartOffset = null;
+    this.#lastDragOffset = null;
+    this.#skipNextClick = false;
+    this.#syncState();
+    this.#app?.setState('selection:hovering', null);
+  }
+
+  /** 摘掉自己建的三个覆盖层节点并清空池（不动同层里别人的节点） */
+  #dropOverlay() {
+    const layer = this.#app?.getLayer('selection');
+    for (const node of [this.#boxGroup, this.#hoverGroup, this.#marqueeNode]) {
+      if (node && layer && node.parent === layer) layer.remove(node);
+    }
+    this.#boxGroup = null;
+    this.#hoverGroup = null;
+    this.#marqueeNode = null;
+    this.#boxPool = [];
+    this.#hoverPool = [];
+  }
+
+  /** 在 selection 层上建容器、池与框选矩形（install 与重建共用同一段） */
+  #buildOverlay() {
+    const layer = this.#app?.getLayer('selection');
+    if (!layer) return;
+
+    this.#boxGroup = this.#createGroup('__sel_boxes__');
+    this.#hoverGroup = this.#createGroup('__sel_hover__');
+    layer.add(this.#boxGroup);
+    layer.add(this.#hoverGroup);
+
+    this.#marqueeNode = this.#createOverlayRect(this.#opts.marqueeStyle);
+    this.#marqueeNode.setDisplay(false);
+    layer.add(this.#marqueeNode);
+  }
+
   // ── 序列化 / 反序列化（供 history-plugin 等消费） ──
 
   /**
@@ -197,49 +244,35 @@ export class SelectionPlugin implements Plugin {
   }
 
   /**
-   * 场景快照恢复后重建 overlay 层。
+   * 场景快照恢复后重建覆盖层。
    *
-   * restoreFromJSON 会移除旧的 "selection" Layer 并反序列化出新 Layer，
-   * 导致插件持有的 #boxGroup / #hoverGroup / #marqueeNode 引用失效。
+   * restoreFromJSON 只替换用户内容层，插件声明过的层（含 "selection"）原样保留：
+   * 这一层与 connect-plugin 等共用，`removeChildren()` 会把别人的常驻节点
+   * （如连线预览线）一起删掉，而对方不一定会重建。
+   *
    * 此方法：
    * 1. 清空选中 / 悬停状态
-   * 2. 获取新 "selection" Layer 并清除反序列化残留
-   * 3. 重建 overlay 容器并挂载
+   * 2. 只摘自己建的那三个节点，连同池一起丢掉
+   * 3. 重建覆盖层容器并挂载
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   deserialize(_data: Record<string, unknown>) {
     if (!this.#app) return;
 
     // 1. 清空交互状态
-    this.#selected = [];
-    this.#hovering = null;
-    this.#isDragging = false;
-    this.#dragStartOffset = null;
-    this.#lastDragOffset = null;
-    this.#skipNextClick = false;
-    this.#syncState();
-    this.#app.setState('selection:hovering', null);
+    this.#resetState();
 
-    // 2. 获取新 layer 并清除残留
+    // 2. 层还在（restoreFromJSON 保留插件层），只摘自己的节点
     const layer = this.#app.getLayer('selection');
     if (!layer) return;
 
     layer.setPointerEvents(false);
     layer.culling = false;
     layer.independentTransform = true;
-    layer.removeChildren();
 
-    // 3. 重建 overlay 容器（旧组连同它的池一起丢掉）
-    this.#boxPool = [];
-    this.#hoverPool = [];
-    this.#boxGroup = this.#createGroup('__sel_boxes__');
-    this.#hoverGroup = this.#createGroup('__sel_hover__');
-    layer.add(this.#boxGroup);
-    layer.add(this.#hoverGroup);
-
-    this.#marqueeNode = this.#createOverlayRect(this.#opts.marqueeStyle);
-    this.#marqueeNode.setDisplay(false);
-    layer.add(this.#marqueeNode);
+    // 3. 重建覆盖层容器
+    this.#dropOverlay();
+    this.#buildOverlay();
 
     // 4. 触发 selection:change 通知外部（如 info-panel）
     this.#emitSelectionChange([], []);

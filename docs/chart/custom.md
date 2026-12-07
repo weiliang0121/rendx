@@ -146,7 +146,7 @@ interface GuideNodeSpec {
 }
 ```
 
-三层不是随手分的：`grid` 在 marks **之下**（否则横线压在柱子上），`labels` 放的是一律不裁、可以画到 plot 外面的文字，`guides` 放轴线、图例这类最终覆盖物。
+guide 的三层不是随手分的：`grid` 在 marks **之下**（否则横线压在柱子上），`labels` 放的是一律不裁、可以画到 plot 外面的文字，`guides` 放轴线、图例这类最终覆盖物。
 
 ## 写一个：阈值线
 

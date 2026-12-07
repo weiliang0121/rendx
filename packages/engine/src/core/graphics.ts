@@ -194,11 +194,13 @@ export class Graphics extends EventTarget {
    * @param index - 插入位置，缺省追加到末尾
    */
   add(child: Graphics, index?: number) {
+    // 重名先查、后落结构：插进去再抛错会留下一个「已挂上、却没进名称索引」的节点——
+    // 调用方看到异常以为没加成，画面上却多了一个，`find()` 还找不到它。
+    this.#assertNameFree(child);
     if (child.parent) child.parent.remove(child);
     child.parent = this;
     if (index === undefined || index < 0 || index >= this.children.length) this.children.push(child);
     else this.children.splice(index, 0, child);
-    if (this.#nameMap.has(child.name)) throw new Error(`The name "${child.name}" is already used.`);
     if (child.name) this.#nameMap.set(child.name, child);
     this.#inheritState(child);
     // 换了父节点 = 换了一条变换链，之前算出来的 worldMatrix 对新父级不成立
@@ -208,16 +210,23 @@ export class Graphics extends EventTarget {
   }
 
   unshift(child: Graphics) {
+    this.#assertNameFree(child);
     if (child.parent) child.parent.remove(child);
     child.parent = this;
     this.children.unshift(child);
     // 与 add() 同一条规矩：进来就登记进名称索引（之前这里只删不登记，unshift 之后 find() 永远拿不到）
-    if (this.#nameMap.has(child.name)) throw new Error(`The name "${child.name}" is already used.`);
     if (child.name) this.#nameMap.set(child.name, child);
     this.#inheritState(child);
     child.worldMatrixNeedUpdate = true;
     this.setDirty(true);
     return this;
+  }
+
+  /** 名称被别的节点占了就抛错（同名的自己不算）。在动 children 之前调。 */
+  #assertNameFree(child: Graphics) {
+    if (!child.name) return;
+    const existing = this.#nameMap.get(child.name);
+    if (existing && existing !== child) throw new Error(`The name "${child.name}" is already used.`);
   }
 
   remove(child: Graphics) {

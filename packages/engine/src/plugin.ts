@@ -39,7 +39,8 @@ export interface PluginLayerDeclaration {
  * 2. 自动创建/复用所需图层
  * 3. 调用 `install(app)` 完成初始化
  *
- * 当 App dispose 时，若插件提供了 `dispose` 方法，则会自动调用。
+ * 当 App dispose 时，若插件提供了 `dispose` 方法，则会自动调用；
+ * 当 App clear 清空所有层之后，若插件提供了 `clear` 方法，则会自动调用。
  */
 export interface Plugin {
   /** 插件名称（用于去重和调试） */
@@ -62,6 +63,18 @@ export interface Plugin {
 
   /** 从持久化数据恢复插件状态 */
   deserialize?(data: Record<string, unknown>): void;
+
+  /**
+   * `app.clear()` 清空所有层之后调用。
+   *
+   * 此时层里的节点已经全部被摘掉，插件持有的常驻节点（选框 / 提示框 / 预览线这类
+   * 池化对象）引用随之失效。插件应在这里丢弃这些引用（下次按需重建），
+   * 否则会继续往一个离层的组里加东西：不报错，也永远画不出来。
+   *
+   * 与 `restoreFromJSON()` 的区别：那个只替换用户内容层，插件层里的节点还在，
+   * 所以走 `deserialize()`。
+   */
+  clear?(): void;
 
   /** 卸载插件，在 `app.dispose()` 时自动调用 */
   dispose?(): void;

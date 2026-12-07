@@ -1548,3 +1548,75 @@ describe('ConnectPlugin — 键位、光标与幂等', () => {
     expect(spy).toHaveBeenCalled();
   });
 });
+
+// ════════════════════════════════════════════════════════════
+//  覆盖层被清空后的自愈
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — 覆盖层被清空之后', () => {
+  it('app.clear() 之后下一次连接把预览线重新挂回层上', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const layer = app.getLayer('selection')!;
+    expect(layer.find('connect-preview-line')).toBeTruthy();
+
+    app.clear();
+    // 清空之后预览线没了——它只在 install 时挂一次，之后只改 shape / display
+    expect(layer.find('connect-preview-line')).toBeFalsy();
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', src.children[0], {worldX: 25, worldY: 25}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', src.children[0], {worldX: 60, worldY: 60}));
+
+    const line = layer.find('connect-preview-line') as Node | undefined;
+    // 不自愈的话这里会是 undefined：手在动、屏幕上什么都没有，也不报错
+    expect(line).toBeTruthy();
+    expect(line!.parent).toBe(layer);
+    expect(line!.display).toBe(true);
+  });
+
+  it('app.clear() 之后纯引擎模式的连接记录一并清掉', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+
+    const [record] = plugin.getConnections();
+    expect(record).toBeTruthy();
+
+    app.clear();
+
+    // 线指向的元素已经不在场景里了，记录留着只会是一条指向空处的线
+    expect(plugin.getConnections()).toHaveLength(0);
+    expect(record.line.parent).toBeNull();
+  });
+
+  it('别的插件把这一层清空时，下一次连接同样能自愈', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const layer = app.getLayer('selection')!;
+    // 模拟「同层里有人 removeChildren()」：不走 App.clear()，插件收不到任何回调
+    layer.removeChildren();
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', src.children[0], {worldX: 25, worldY: 25}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', src.children[0], {worldX: 60, worldY: 60}));
+
+    const line = layer.find('connect-preview-line') as Node | undefined;
+    expect(line).toBeTruthy();
+    expect(line!.display).toBe(true);
+  });
+});

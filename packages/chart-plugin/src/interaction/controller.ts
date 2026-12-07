@@ -233,6 +233,27 @@ export class InteractionController<T = Record<string, unknown>> {
     this.endBrush();
   }
 
+  /**
+   * `app.clear()` 之后调用：overlay 层的节点被清空了。
+   *
+   * 提示框与刷选框是常驻池，节点已经离层、引用作废，这里丢掉引用——
+   * 下次弹提示 / 刷选时按需重建。悬停与刷选结果一并归零：它们指向的行
+   * 已经不在图上了。
+   */
+  clear() {
+    const tip = this.#tip;
+    if (tip) {
+      for (const node of [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines]) node.dispose();
+    }
+    this.#tip = null;
+    if (this.#brushRect) this.#brushRect.dispose();
+    this.#brushRect = null;
+    this.#hover = null;
+    this.#pointer = null;
+    this.#brush = null;
+    this.#brushSelection = null;
+  }
+
   /** 拆插件：提示与刷选框是本控制器建的节点，拔的时候一并摘掉，不留给层 */
   dispose() {
     for (const off of this.#cleanup) off();

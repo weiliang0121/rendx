@@ -18,6 +18,8 @@ interface Plugin {
   serialize?(): Record<string, unknown>;
   /** 从持久化数据恢复插件状态 */
   deserialize?(data: Record<string, unknown>): void;
+  /** app.clear() 清空所有层之后调用：丢弃已离层的常驻节点引用 */
+  clear?(): void;
   /** 卸载插件，在 app.dispose() 时自动调用 */
   dispose?(): void;
 }
@@ -115,4 +117,5 @@ const selected = app.getState<Graphics[]>('selection:selected');
 
 - 同名插件不会重复注册
 - `resize` 会在 `app.resize()` 时自动调用
-- `dispose` 会在 `app.dispose()` 时自动调用
+- `clear` 会在 `app.clear()` 清完所有层之后自动调用：层里的节点已经没了，插件手里那些常驻节点（选框 / 提示框 / 预览线这类池化对象）引用随之失效，应在这里丢掉它们，下次按需重建。不写的后果是继续往一个离层的组里加东西——不报错，也永远画不出来
+- `dispose` 会在 `app.dispose()` 时自动调用（不经过 `clear`：插件马上就要被释放，没必要先重建一遍）

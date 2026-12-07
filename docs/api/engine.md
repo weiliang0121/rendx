@@ -43,16 +43,20 @@ const customApp = new App({width: 800, height: 600, renderer: myRenderer});
 
 ## 生命周期
 
-| 方法                | 说明                                  |
-| ------------------- | ------------------------------------- |
-| `mount(container)`  | 挂载到 DOM，创建 Canvas 并绑定事件    |
-| `render()`          | 同步渲染一帧（仅重绘脏层）            |
-| `requestRender()`   | rAF 异步渲染循环（有动画时自动继续）  |
-| `resize(w, h)`      | 调整画布尺寸，同步更新所有层          |
-| `setCursor(cursor)` | 设置容器鼠标光标样式（CSS cursor 值） |
-| `resetCursor()`     | 重置鼠标光标为默认值                  |
-| `clear()`           | 取消 rAF，清空各层                    |
-| `dispose()`         | 销毁引擎释放所有资源                  |
+| 方法                | 说明                                             |
+| ------------------- | ------------------------------------------------ |
+| `mount(container)`  | 挂载到 DOM，创建 Canvas 并绑定事件               |
+| `render()`          | 同步渲染一帧（仅重绘脏层）                       |
+| `requestRender()`   | rAF 异步渲染循环（有动画时自动继续）             |
+| `resize(w, h)`      | 调整画布尺寸，同步更新所有层                     |
+| `setCursor(cursor)` | 设置容器鼠标光标样式（CSS cursor 值）            |
+| `resetCursor()`     | 重置鼠标光标为默认值                             |
+| `clear()`           | 取消 rAF，清空各层，并通知插件（`Plugin.clear`） |
+| `dispose()`         | 销毁引擎释放所有资源                             |
+
+> `clear()` 与 `dispose()` 不同：`clear()` 之后插件还活着，所以它会逐个调
+> `plugin.clear?.()`，让插件丢掉那些已经离层的常驻节点（选框、提示框、预览线……）；
+> `dispose()` 直接拆层，不叫 `clear`——插件马上就要被释放，没必要先重建一遍。
 
 帧循环另有两个入口：
 

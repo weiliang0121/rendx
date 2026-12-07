@@ -180,6 +180,26 @@ export class ConnectPlugin implements Plugin {
     this.#app = null;
   }
 
+  /**
+   * `app.clear()` 之后调用：所有层的内容都被清空了。
+   *
+   * 纯引擎模式的连接线挂在场景层上，线还在、端点指向的元素已经不在场景里了，
+   * 记录一起丢掉；预览线的节点同样离层，字段置空，下次绘制时由
+   * `#ensurePreviewLine()` 重建。
+   */
+  clear() {
+    if (this.#state === ConnectState.Connecting) this.#cancelConnect();
+    for (const conn of this.#connections.values()) {
+      if (conn.line.parent) conn.line.parent.remove(conn.line);
+    }
+    this.#connections.clear();
+    this.#previewLine = null;
+    this.#hoveringPort = null;
+    this.#reset();
+    this.#app?.resetCursor();
+    this.#app?.requestRender();
+  }
+
   // ════════════════════════════════════════════════════════════
   //  Public API
   // ════════════════════════════════════════════════════════════
@@ -236,15 +256,35 @@ export class ConnectPlugin implements Plugin {
     this.#overlayLayer!.add(this.#previewLine);
   }
 
+  /**
+   * 拿一条挂在 overlay 层上的预览线，必要时重建。
+   *
+   * 预览线是常驻节点，但层里的内容会被别人清掉——`app.clear()` 清空所有层，
+   * 或别的插件在这一层上重建自己的节点。节点一旦离层，后面只改 shape / display
+   * 是画不出来的（也不报错），所以每次要显示时先确认它还在层上。
+   */
+  #ensurePreviewLine(): EngineNode | null {
+    const layer = this.#overlayLayer ?? this.#app?.getLayer('selection') ?? null;
+    if (!layer) return null;
+    this.#overlayLayer = layer;
+    if (!this.#previewLine) {
+      this.#createPreviewLine();
+      return this.#previewLine;
+    }
+    if (this.#previewLine.parent !== layer) layer.add(this.#previewLine);
+    return this.#previewLine;
+  }
+
   #showPreview(x1: number, y1: number, x2: number, y2: number) {
-    if (!this.#previewLine) return;
+    const line = this.#ensurePreviewLine();
+    if (!line) return;
 
     const source: Point = [x1, y1];
     const target: Point = [x2, y2];
     const pathData = this.#opts.previewPath ? this.#opts.previewPath(source, target) : `M${x1} ${y1}L${x2} ${y2}`;
 
-    this.#previewLine.shape.from(pathData);
-    this.#previewLine.setDisplay(true);
+    line.shape.from(pathData);
+    line.setDisplay(true);
   }
 
   #hidePreview() {

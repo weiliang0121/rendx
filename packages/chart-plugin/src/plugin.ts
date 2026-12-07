@@ -1421,6 +1421,24 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#clearSeriesOf(cell);
   }
 
+  /**
+   * `app.clear()` 之后调用：图表声明的五层都被清空了。
+   *
+   * 提示框 / 刷选框的池、guide 节点、过渡引擎里的节点引用全部作废；
+   * spec、编码、标度都不动——它们是「要画什么」，节点是「已经画出来的那些」。
+   * 丢掉之后立刻按同一份 spec 重画一遍：不重建的话画面是空白，
+   * 控制台一句都没有，直到下一次改数据才恢复。
+   */
+  clear() {
+    this.#interaction.clear();
+    this.#guideRenderer.clear();
+    for (const cell of this.#cells) this.#unmount(cell);
+    this.#cells = [];
+    this.#cellIndex.clear();
+    this.#engine.clear();
+    this.render();
+  }
+
   dispose() {
     this.#offFrame?.();
     this.#offFrame = null;

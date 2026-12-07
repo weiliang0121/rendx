@@ -469,6 +469,13 @@ export class App {
     }
   }
 
+  /**
+   * 清空所有层的内容。
+   *
+   * 清完之后层是空的，插件手里那些「常驻池」节点（选框、提示框、预览线……）也随之离层：
+   * 引用还指着一个已经不在画上的节点。所以清完必须通知插件自己重置——不通知的话，
+   * 之后往那个已离层的组里加东西既不报错、也画不出来（`layer.find()` 更是找不到）。
+   */
   clear() {
     if (this.#rafId !== null) {
       cancelAnimationFrame(this.#rafId);
@@ -477,10 +484,21 @@ export class App {
     for (const layer of this.scene.layers) {
       layer.clear();
     }
+    for (const plugin of this.#plugins) {
+      plugin.clear?.();
+    }
   }
 
   dispose() {
-    this.clear();
+    // 不调 clear()：那个会先让插件把节点重建一遍，而它们马上就要被 dispose 掉。
+    // 这里只要把层里的节点摘干净。
+    if (this.#rafId !== null) {
+      cancelAnimationFrame(this.#rafId);
+      this.#rafId = null;
+    }
+    for (const layer of this.scene.layers) {
+      layer.clear();
+    }
 
     // 卸载所有插件
     for (const plugin of this.#plugins) {

@@ -279,7 +279,8 @@ DOM → SimulatedEvent 桥接。3 组原生事件（去重绑定）：
 | `App.fromJSON(json, cfg?)`    | 静态工厂：从 JSON 创建 App                                                         |
 | `restoreFromJSON(json)`       | 就地恢复场景（保留挂载和插件；不拆插件层）                                         |
 | `container` / `mounted`       | getter                                                                             |
-| `clear()` / `dispose()`       | 清理和销毁                                                                         |
+| `clear()`                     | 清空各层，然后逐个调 `plugin.clear?.()`（层里的节点没了，插件手里的池要重置）      |
+| `dispose()`                   | 清理和销毁（不经过 `clear`：插件马上就释放，没必要先重建 ）                        |
 
 **AppConfig** 扩展 `RendererConfig`，新增 `layers?: string[]` 和 `autoResize?: boolean`。
 
@@ -290,9 +291,16 @@ interface Plugin {
   name: string;
   install(app: App): void;
   resize?(width: number, height: number): void;
+  serialize?(): Record<string, unknown>;
+  deserialize?(data: Record<string, unknown>): void;
+  clear?(): void; // app.clear() 清完各层之后调：丢掉已离层的常驻节点
   dispose?(): void;
 }
 ```
+
+`clear` 与 `dispose` 的区别是「之后还活不活」：`clear()` 之后插件继续用，所以要把
+选框 / 提示框 / 预览线这类常驻节点丢掉再按需重建；`App.dispose()` 不经过 `clear`，
+直接拆层——否则拆的过程里插件会先把节点重建一通。
 
 ### interaction.ts — 交互协调管理器
 
@@ -339,8 +347,8 @@ class InteractionManager {
   queryTrait<T = unknown>(target: unknown, traitName: string): T | undefined; // 查单个 trait
 
   // ── 事件（通过 EventEmitter3） ──
-  // 'interaction:acquired'  — { channel, pluginName }
-  // 'interaction:released'  — { channel, pluginName }
+  // 'interaction:acquired'  — { channel, owner }
+  // 'interaction:released'  — { channel, owner }
   // 'interaction:preempted' — { channel, preempted, by }
 
   dispose(): void;

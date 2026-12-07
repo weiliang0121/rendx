@@ -119,6 +119,20 @@ class ZoomPlugin implements Plugin {
   }
 
   /**
+   * 视口换算：屏幕像素 = 缩放 × 场景单位 + 偏移。
+   *
+   * 这里的位移与焦点全部按屏幕像素表达，但写进 scene 的是场景单位，
+   * 不除回去的话 `viewport` 一改，同样的 `panBy(10)` 在画面上走的是 10 × 缩放。
+   * viewport 默认时三个值是 1 / 1 / 0 / 0。
+   */
+  #view(): {sx: number; sy: number; ox: number; oy: number} {
+    const m = this.#app?.scene.viewMatrix;
+    if (!m) return {sx: 1, sy: 1, ox: 0, oy: 0};
+    // 视口矩阵由 App 按 renderer.viewport 写入，不含旋转/错切，取对角线即可
+    return {sx: m[0] || 1, sy: m[3] || 1, ox: m[4], oy: m[5]};
+  }
+
+  /**
    * 以指定中心点设置缩放比例
    * @param zoom  目标缩放值
    * @param cx    缩放中心 X（容器像素坐标），默认容器中心
@@ -140,13 +154,16 @@ class ZoomPlugin implements Plugin {
     const centerX = cx ?? rect.width / 2;
     const centerY = cy ?? rect.height / 2;
 
-    // Zoom around the focal point:
-    // world = (screen - translate) / oldZoom
-    // newTranslate = screen - world * newZoom
-    const worldCX = (centerX - stx) / oldZoom;
-    const worldCY = (centerY - sty) / oldZoom;
-    const newTx = centerX - worldCX * zoom;
-    const newTy = centerY - worldCY * zoom;
+    // 焦点不动：屏幕位置 c 对应的场景点是 (c - 偏移) / 视口缩放，
+    //   屏幕 = 视口缩放 × (zoom × world + translate) + 偏移
+    // 解出 translate 就是下面几行；viewport 默认时与旧写法完全一致。
+    const {sx, sy, ox, oy} = this.#view();
+    const focalX = (centerX - ox) / sx;
+    const focalY = (centerY - oy) / sy;
+    const worldCX = (focalX - stx) / oldZoom;
+    const worldCY = (focalY - sty) / oldZoom;
+    const newTx = focalX - worldCX * zoom;
+    const newTy = focalY - worldCY * zoom;
 
     scene.translate(newTx, newTy);
     scene.scale(zoom, zoom);
@@ -184,7 +201,9 @@ class ZoomPlugin implements Plugin {
    */
   panBy(dx: number, dy: number) {
     if (!this.#app) return;
-    this.#app.scene.translateXY(dx, dy);
+    // dx / dy 是屏幕像素：走多远是在屏幕上量的，写进 scene 前要除回场景单位
+    const {sx, sy} = this.#view();
+    this.#app.scene.translateXY(dx / sx, dy / sy);
     this.#markLayersDirty();
     this.#app.render();
     this.#emitChange();
@@ -251,8 +270,11 @@ class ZoomPlugin implements Plugin {
     const zoom = Math.max(this.#opts.minZoom, Math.min(this.#opts.maxZoom, Math.min(viewW / contentW, viewH / contentH, 1)));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
-    const targetTx = rect.width / 2 - centerX * zoom;
-    const targetTy = rect.height / 2 - centerY * zoom;
+    // centerX / centerY 是屏幕像素（worldBBox 含视口缩放），translate 是场景单位：
+    // 两边先统一到「场景点 × zoom」再解，viewport 默认时与旧写法等价
+    const {sx, sy, ox, oy} = this.#view();
+    const targetTx = (rect.width / 2 - ox) / sx - (zoom * (centerX - ox)) / sx;
+    const targetTy = (rect.height / 2 - oy) / sy - (zoom * (centerY - oy)) / sy;
 
     scene.translate(targetTx, targetTy);
     scene.scale(zoom, zoom);

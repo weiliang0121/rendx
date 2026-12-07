@@ -1500,3 +1500,92 @@ describe('SelectionPlugin — 生命周期细节', () => {
     expect(getWorldBBox(group)).toBeNull();
   });
 });
+
+// ════════════════════════════════════════════════════════════
+//  与别人共用同一层：clear / deserialize 的边界
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — 共享层上的生命周期', () => {
+  it('deserialize() 只摘自己的节点，同层里别人的节点留在原地', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+
+    const layer = app.getLayer('selection')!;
+    const foreign = Node.create('path', {stroke: '#000'});
+    foreign.setName('other-plugin-line');
+    layer.add(foreign);
+
+    plugin.deserialize({});
+
+    // 这一层与 connect-plugin 共用：整层清空会把别人的常驻节点一起删掉，
+    // 而对方不一定会重建（预览线只在 install 时挂一次）
+    expect(layer.find('other-plugin-line')).toBe(foreign);
+    expect(layer.find('__sel_boxes__')).toBeTruthy();
+    expect(layer.find('__sel_hover__')).toBeTruthy();
+  });
+
+  it('deserialize() 换掉旧的容器与池，选中状态归零', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 50, 50);
+    const layer = app.getLayer('selection')!;
+    app.render();
+
+    plugin.select([rect]);
+    const before = layer.find('__sel_boxes__');
+    expect((before as Group).children.length).toBeGreaterThan(0);
+
+    plugin.deserialize({});
+
+    const after = layer.find('__sel_boxes__');
+    expect(after).not.toBe(before);
+    expect((after as Group).children).toHaveLength(0);
+    expect(plugin.getSelected()).toEqual([]);
+  });
+
+  it('app.clear() 之后重建容器：再选仍然画得出来', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const first = addRect(app, 10, 10, 50, 50);
+    app.render();
+    plugin.select([first]);
+
+    app.clear();
+
+    const layer = app.getLayer('selection')!;
+    // 层被清空过，但容器必须重新挂上——否则后续选框加进一个离层的组里，
+    // 不报错、也永远画不出来
+    expect(layer.find('__sel_boxes__')).toBeTruthy();
+    expect(plugin.getSelected()).toEqual([]);
+
+    const second = addRect(app, 20, 20, 30, 30);
+    app.render();
+    plugin.select([second]);
+
+    const box = layer.find('__sel_boxes__') as Group;
+    const boxed = box.children[0] as Node;
+    expect(boxed.parent).toBe(box);
+    expect(boxed.display).toBe(true);
+    expect(box.parent).toBe(layer);
+  });
+
+  it('app.clear() 广播一次 selection:change，removed 是清空前的选中集', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const node = addRect(app, 10, 10, 50, 50);
+    app.render();
+    plugin.select([node]);
+
+    const spy = vi.fn();
+    app.bus.on('selection:change', spy);
+    app.clear();
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0]).toEqual({selected: [], added: [], removed: [node]});
+    expect(plugin.getSelected()).toEqual([]);
+  });
+});

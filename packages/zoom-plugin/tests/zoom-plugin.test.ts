@@ -634,3 +634,80 @@ describe('fitView', () => {
     expect(zoom.getPan()).toEqual([0, 0]);
   });
 });
+
+// ════════════════════════════════════════════════════════════
+//  viewport 与 zoom 的组合
+// ════════════════════════════════════════════════════════════
+
+/** 带 viewport 的 App：1 个场景单位画成 2 个像素 */
+function createViewportApp() {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const app = new App({width: 600, height: 400, viewport: [0, 0, 300, 200]});
+  app.mount(host);
+  const container = app.container!;
+  stubRect(container, 600, 400);
+  const zoom = zoomPlugin();
+  app.use(zoom);
+  live.push({app, zoom});
+  return {app, container, zoom};
+}
+
+/** 场景点 → 屏幕像素（视口矩阵 × 当前 TRS，不读私有状态） */
+function toScreen(app: App, x: number, y: number): [number, number] {
+  const vx = app.scene.viewMatrix[0];
+  const vy = app.scene.viewMatrix[3];
+  const [tx, ty] = app.scene.translation;
+  const [zx, zy] = app.scene.scaling;
+  return [vx * (zx * x + tx), vy * (zy * y + ty)];
+}
+
+describe('viewport 与 zoom', () => {
+  it('panBy 收屏幕像素：viewport 放大 2 倍后，10 像素的位移在画面上仍是 10 像素', () => {
+    const {app, zoom} = createViewportApp();
+
+    zoom.panBy(10, 0);
+
+    // 场景里只走了 5 个单位，过视口矩阵之后是 10 个像素
+    expect(app.scene.translation[0]).toBe(5);
+    expect(toScreen(app, 0, 0)[0]).toBe(10);
+  });
+
+  it('setZoom 的焦点换算跟着视口走：指针下的场景点不动', () => {
+    const {app, zoom} = createViewportApp();
+    const px = 300;
+    const py = 200;
+
+    const v = app.scene.viewMatrix;
+    const worldBefore = [px / v[0], py / v[3]];
+
+    zoom.setZoom(2, px, py);
+
+    const [sx, sy] = [app.scene.viewMatrix[0], app.scene.viewMatrix[3]];
+    const [tx, ty] = app.scene.translation;
+    const [zx, zy] = app.scene.scaling;
+    expect((px / sx - tx) / zx).toBeCloseTo(worldBefore[0], 6);
+    expect((py / sy - ty) / zy).toBeCloseTo(worldBefore[1], 6);
+  });
+
+  it('fitView 把内容居中：viewport 放大 2 倍也一样居中', () => {
+    const {app, zoom} = createViewportApp();
+    const node = Node.create('rect');
+    node.shape.from(0, 0, 100, 100);
+    app.scene.add(node);
+    app.render();
+
+    zoom.fitView(40);
+
+    const center = toScreen(app, 50, 50);
+    expect(center[0]).toBeCloseTo(300, 6);
+    expect(center[1]).toBeCloseTo(200, 6);
+  });
+
+  it('viewport 默认时 panBy 仍按 1:1 走（没有引入额外缩放）', () => {
+    const {app, zoom} = createApp();
+    zoom.panBy(30, -20);
+    expect(app.scene.translation[0]).toBe(30);
+    expect(app.scene.translation[1]).toBe(-20);
+  });
+});

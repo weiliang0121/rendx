@@ -12,6 +12,8 @@ export class Scene extends Graphics {
   type: number = 1;
   #queue: Node[] = [];
   #invertWorldMatrix: mat2d | null = null;
+  /** 最近一次 `setMatrix()` 写入的视口矩阵（App 在 mount / resize 时写入） */
+  #viewMatrix: Mat2d = [1, 0, 0, 1, 0, 0];
 
   /** 有序层列表（按 layerIndex 排序） */
   layers: Layer[] = [];
@@ -114,6 +116,19 @@ export class Scene extends Graphics {
   }
 
   /**
+   * 视口矩阵：场景单位 → 画布像素。`viewport` 不是默认值时，1 个场景单位对应多个像素
+   * （例如 `viewport: [0, 0, w/2, h/2]` 下是 2 个），屏幕上看起来就是内容放大了两倍。
+   *
+   * 由 App 在 `mount()` / `resize()` 时按 renderer 的 viewport 写进 `setMatrix()`。
+   * 返回副本：外部改它不会污染 Scene。缩放/平移这类按屏幕像素表达位移的地方，
+   * 要先用它把像素换算回场景单位，否则 viewport 一改位移量就跟着放大。
+   */
+  get viewMatrix(): Mat2d {
+    const m = this.#viewMatrix;
+    return [m[0], m[1], m[2], m[3], m[4], m[5]];
+  }
+
+  /**
    * 更新 Scene 自身的 local/world matrix，并清除逆矩阵缓存。
    * 由 App.render() / App.#frame() 在每帧渲染前调用。
    *
@@ -127,6 +142,7 @@ export class Scene extends Graphics {
 
   override setMatrix(matrix: Mat2d, needUpdate?: boolean) {
     this.#invertWorldMatrix = null;
+    this.#viewMatrix = [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
     return super.setMatrix(matrix, needUpdate);
   }
 }

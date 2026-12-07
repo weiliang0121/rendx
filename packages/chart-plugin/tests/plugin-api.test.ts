@@ -370,3 +370,60 @@ describe('缺标度时的提示', () => {
     warn.mockRestore();
   });
 });
+
+// ════════════════════════════════════════════════════════════
+//  App.clear()：按同一份 spec 重画
+// ════════════════════════════════════════════════════════════
+
+describe('App.clear() 之后', () => {
+  it('marks 层重新画满：不是剩下五个空层', () => {
+    const {app, chart} = makeChart(rows([10, 20]));
+    chart.render();
+
+    const marks = app.getLayer(CHART_LAYERS.marks)!;
+    expect(marks.children).toHaveLength(2);
+
+    app.clear();
+
+    // 节点对象是新造的，但数量与归属必须回来：只清不建的话画面是空白，
+    // 控制台一句都没有，直到下一次改数据
+    expect(marks.children).toHaveLength(2);
+    expect(marks.children.every(child => child.parent === marks)).toBe(true);
+  });
+
+  it('guide 一起重建：轴线还在 guides 层上', () => {
+    const {app, chart} = makeChart(rows([10, 20]), {guides: [{type: 'axis', axis: 'y', tick: {count: 3, maxLabels: 10}}]});
+    chart.render();
+
+    const guides = app.getLayer(CHART_LAYERS.guides)!;
+    const before = guides.children.length;
+    expect(before).toBeGreaterThan(0);
+
+    app.clear();
+
+    expect(guides.children.length).toBe(before);
+    expect(guides.children.every(child => child.parent === guides)).toBe(true);
+  });
+
+  it('提示与刷选框的池作废，getter 归零；再刷一次还能画', () => {
+    const {app, chart} = makeChart(rows([10, 20, 30]), {brush: {}});
+    chart.render();
+
+    expect(chart.startBrush(10, 10)).toBe(true);
+    chart.brushTo(80, 80);
+    app.render();
+    expect(chart.brushNode).toBeTruthy();
+
+    app.clear();
+
+    // 层里的框已经没了，字段还留着的话 getter 会继续报「正在显示」
+    expect(chart.brushNode).toBeNull();
+    expect(chart.tooltipNodes).toEqual([]);
+    expect(chart.brushSelection).toBeNull();
+
+    expect(chart.startBrush(20, 20)).toBe(true);
+    chart.brushTo(60, 60);
+    app.render();
+    expect(chart.brushNode).toBeTruthy();
+  });
+});

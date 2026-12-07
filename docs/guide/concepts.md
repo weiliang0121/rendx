@@ -61,7 +61,7 @@ pointerdown（原生事件）
 
 `app.setState()` 只能写插件在 `state` 数组里声明过的 key，未声明直接抛错；`use()` 时同名 key 由两个插件声明也会抛错。写入是同步的，通知是异步批量的，每个 key 对应一个 `state:<key>` 事件。这样插件之间不必互相引用，只需要约定 key 名。
 
-`use()` 还做两件事：同名插件跳过并 `console.warn`，`layers` 声明自动创建或复用。插件的生命周期只有 `install`、`resize`、`serialize` / `deserialize`、`dispose` 几个钩子，没有更细的调度。
+`use()` 还做两件事：同名插件跳过并 `console.warn`，`layers` 声明自动创建或复用。插件的生命周期只有 `install`、`resize`、`serialize` / `deserialize`、`clear`、`dispose` 几个钩子，没有更细的调度。其中 `clear` 是 `app.clear()` 清完各层之后的通知：层里的节点已经没了，插件要把手里那些常驻节点（选框、提示框、预览线）的引用丢掉，下次按需重建。
 
 序列化是整图快照：`toJSON()` 输出 `version: 1`、尺寸、每层的 `name/index/culling` 与子树、以及各插件的 `serialize()` 结果。插件声明过的层（`Plugin.layers`）不进快照——它们的内容是插件状态的投影，恢复时由插件自己重建。`restoreFromJSON()` 重建层、反序列化静态子树，再让每个插件的 `deserialize()` 接管。静态子树里没有渲染函数，图的元素只能靠注册表重建——这就是恢复前必须 `register()` 的原因。
 

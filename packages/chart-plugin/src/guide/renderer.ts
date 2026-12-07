@@ -190,9 +190,18 @@ export class GuideRenderer {
     return this.#fades.size > 0;
   }
 
-  /** 拆插件时清账：节点归层所有，这里只丢过渡记录 */
+  /**
+   * 拆插件、或覆盖层被清空时清账。
+   *
+   * 除了过渡记录，节点表本身也要丢：`render()` 是按 id 复用的，表里留着那些
+   * **已经离层**的节点时，它会以为「这个 id 已经有了」，于是只改样式、不重新挂层——
+   * 画面上什么都没有，也不报错。`app.clear()` 之后正是这种状态。
+   */
   clear() {
     this.#fades.clear();
+    this.#nodes.clear();
+    this.#misses.clear();
+    this.#scalesCache.clear();
   }
 
   /**
