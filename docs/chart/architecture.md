@@ -736,7 +736,7 @@ y 轴左边是 `-1`（向左），换到 `top` / `right` 时各自取反。默�
 默认 id 也随之带上边：不写 `side` 仍是 `axis-y`，写了就是 `axis-y-right`——双轴的两条 y 轴天然拿到两个名字，
 不靠重名加序号去区分左与右。
 
-## 四层
+## 五层
 
 插件声明五个图层（`Plugin.layers`），`app.use()` 会按 zIndex 排序后逐个 `acquireLayer`：
 
@@ -769,6 +769,23 @@ marks 节点上（逐节点 `attrs.clip`），一旦挪到层上，轴上的文�
 分层真正的收益不只是 z 序，而是**脏标记隔离**：每层的 `sign()` 独立，改标签颜色时 marks 层不重绘。
 
 **改几何不靠 `node.setDirty()`。** `dirty` 与 `shape.needUpdate` 在引擎里是两件事：前者决定层要不要重排渲染队列，后者决定路径与包围盒要不要重算。形状的 `from()` / `options()` 自己置 `needUpdate`，`Node.sign()` 又把它和 `attrs.needUpdate` 一起汇总进层的 `sign()`——所以 mark、guide、tooltip、刷选框改完参数就能重绘，chart 侧不再补 `setDirty`。反过来才是坑：绕过 `from()` 直接写 `shape.x = …`，画面会重画而包围盒停在第一组参数，裁剪、`getWorldBBox()`、渐变区域读的都是它。
+
+### 成本与限制
+
+**一个图表 App 有七张全尺寸画布。** `App` 构造时就建 `default`（0）与事件层（`__event__`，99999），
+chart 再占 1–5 这五张；每张都是整幅大小，不是按内容裁过的。800×600 @ DPR 2 时单张位图
+1600×1200×4 ≈ 7.3 MiB，七张合计 **51.3 MiB**（十进制 53.8 MB）。仪表盘是一个图表一个 App，
+这笔开销按图叠加——框架没有「多图共用一张画布」的方案，共享画布要先有一层按矩形分区的编排，
+而分层的脏标记隔离正是现在这份简单性的来源。
+
+**一个 App 只装一个 chart。** `App.use()` 按插件名去重，第二个 `chartPlugin()` 只会
+`console.warn('Plugin "chart" is already registered.')`，之后什么都不装；层名也固定是 `chart:*`。
+多图 = 多个 App 各自 mount，没有多实例方案。
+
+**配置漏写是安静的。** 没有 `coord` → 不建 cell，一张空图；通道给了字段却没给 `scale` →
+节点建出来但 `visible = false`（`project()` 对 `undefined` 标度返回 `undefined`，mark 据此隐藏）。
+两种情况都不报错、不警告。这与「缺值不冒充读数」是同一条规则的延伸，代价是漏写不会自己浮出水面：
+图是空的就先查这两处，再查数据。
 
 ## 双后端：同一份场景跑两遍
 

@@ -20,7 +20,7 @@
 | `graph-plugin`                   | 元素有类型定义，按注册表重建                          | 节点 + 连线编辑器                  | 图表没有「元素」这一层；graph 存的是元素配置，不是数据                                                                                                      |
 | `drag-plugin` / `connect-plugin` | 独占 pointer 通道，运行时探测 graph 插件              | 编辑器                             | 图表侧没有可拖的元素，拖拽只会和 brush / 框选抢指针                                                                                                         |
 | `grid-plugin` / `minimap-plugin` | 背景与导航，跟随 scene 矩阵                           | 编辑器                             | minimap 依赖 scene 变换，图表层是 `independentTransform`，缩略图里看不到图                                                                                  |
-| `chart-plugin`                   | 一切几何由数据派生；缩放走 domain；三层分离           | 图表                               | 编辑器：没有可编辑元素；且它的节点不该进快照                                                                                                                |
+| `chart-plugin`                   | 一切几何由数据派生；缩放走 domain；五层分离           | 图表                               | 编辑器：没有可编辑元素；且它的节点不该进快照                                                                                                                |
 
 ## 图表为什么不接 history
 
@@ -60,8 +60,8 @@ P2 已落地的是机制，不是数字：`performance.maxParked` 控制池容�
 
 | 场景     | 规则                                                                                          |
 | -------- | --------------------------------------------------------------------------------------------- |
-| zIndex   | chart 的三层用 1 / 2 / 3；selection 是 10，选中框压在上面                                     |
-| 视图变换 | chart 三层 `independentTransform = true`，不吃 scene 矩阵                                     |
+| zIndex   | chart 声明 0–4，被 `default` 占的 0 顶开后落在 1–5；selection 是 10，选中框压在上面           |
+| 视图变换 | chart 五层 `independentTransform = true`，不吃 scene 矩阵                                     |
 | 指针     | 只有 `chart:marks` 接受指针，labels / guides 一律 `pointerEvents = false`                     |
 | 坐标     | 图表侧读 `offsetX` / `offsetY`；`worldX` / `worldY` 会经过 scene 逆矩阵，矩阵非单位时两者不等 |
 | 命中     | 图表用逻辑命中（`invert` + 二分），编辑器用几何命中（Path2D），两套不混用                     |
