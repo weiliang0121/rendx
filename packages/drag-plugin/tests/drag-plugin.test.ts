@@ -64,6 +64,7 @@ beforeEach(() => {
 
 import {dragPlugin, DragPlugin, applyConstraint, constrainDelta, snapToGrid, clampToBounds} from '../src/main';
 import {App, Node, Group, SimulatedEvent, Graphics} from 'rendx-engine';
+import {graphPlugin, createNode, createEdge} from 'rendx-graph-plugin';
 
 import type {DragStartEvent, DragMoveEvent, DragEndEvent} from '../src/main';
 
@@ -606,5 +607,359 @@ describe('dispose', () => {
     plugin.dispose();
 
     expect(plugin.isDragging()).toBe(false);
+  });
+
+  it('resize() 是空实现（拖拽不缓存任何尺寸）', () => {
+    const {app} = createApp();
+    const plugin = dragPlugin();
+    app.use(plugin);
+
+    expect(() => plugin.resize(1200, 800)).not.toThrow();
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  进入拖拽前的门禁
+// ════════════════════════════════════════════════════════════
+
+describe('drag — 进入拖拽前的门禁', () => {
+  function setup() {
+    const {app, container} = createApp();
+    const node = Node.create('rect', {fill: '#f00'});
+    node.shape.from(100, 100, 50, 50);
+    node.translate(100, 100);
+    app.scene.add(node);
+    const plugin = dragPlugin();
+    app.use(plugin);
+    return {app, container, node, plugin};
+  }
+
+  it('已在 pending 时再按一次不会改起点', () => {
+    const {app, node, plugin} = setup();
+    const startSpy = vi.fn();
+    app.bus.on('drag:start', startSpy);
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node, {worldX: 120, worldY: 120}));
+    // 第二个 pointerdown 顶上来（多指 / 误触）：拖动集合与起点必须是第一次的
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node, {worldX: 200, worldY: 200}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, {worldX: 130, worldY: 130}));
+
+    expect(plugin.isDragging()).toBe(true);
+    expect((startSpy.mock.calls[0][0] as DragStartEvent).origin).toEqual([120, 120]);
+  });
+
+  it('通道被更高优先级插件占着 → 不进入拖拽', () => {
+    const {app, node, plugin} = setup();
+    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 50});
+    app.interaction.acquire('pointer-exclusive', 'grabby');
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node, {worldX: 120, worldY: 120}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, {worldX: 150, worldY: 150}));
+
+    expect(plugin.isDragging()).toBe(false);
+    expect(Array.from(node.translation)).toEqual([100, 100]);
+  });
+
+  it('起手后通道被抢走 → 放弃拖拽并回空闲（不能带着半截状态往下跑）', () => {
+    const {app, container, node, plugin} = setup();
+
+    // 先起手：此时通道还空着，插件进 pending
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node, {worldX: 120, worldY: 120}));
+
+    // 超过阈值之前，另一个更高优先级的插件抢了通道
+    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 50});
+    app.interaction.acquire('pointer-exclusive', 'grabby');
+
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, {worldX: 150, worldY: 150}));
+
+    expect(plugin.isDragging()).toBe(false);
+    expect(Array.from(node.translation)).toEqual([100, 100]);
+    // 光标不能停在 grabbing 上
+    const wrapper = container.firstElementChild as HTMLDivElement;
+    expect(wrapper.style.cursor).not.toBe('grabbing');
+  });
+
+  it('元素声明 draggable:false → 拖不动', () => {
+    const {app, node, plugin} = setup();
+    app.interaction.registerTraitProvider('guard', target => (target === node ? {draggable: false} : null));
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node, {worldX: 120, worldY: 120}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, {worldX: 150, worldY: 150}));
+
+    expect(plugin.isDragging()).toBe(false);
+    expect(Array.from(node.translation)).toEqual([100, 100]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  多选拖拽（selection 在场）
+// ════════════════════════════════════════════════════════════
+
+/** selection-plugin 的最小替身：只声明 state 与 refreshOverlay，不画 overlay */
+function fakeSelection(refreshOverlay: () => void) {
+  return {
+    name: 'selection',
+    state: [{key: 'selection:selected', description: '选中列表', initial: [] as Graphics[]}],
+    install() {},
+    refreshOverlay,
+  };
+}
+
+describe('drag — 多选拖拽', () => {
+  function setup(filter?: (t: Graphics) => boolean) {
+    const {app} = createApp();
+    const refreshOverlay = vi.fn();
+    app.use(fakeSelection(refreshOverlay));
+
+    const a = Node.create('rect');
+    a.shape.from(0, 0, 10, 10);
+    a.translate(100, 100);
+    app.scene.add(a);
+
+    const b = Node.create('rect');
+    b.shape.from(0, 0, 10, 10);
+    b.translate(200, 200);
+    app.scene.add(b);
+
+    // 代表「选中集里不可拖的那类东西」（如 edge group）
+    const locked = Node.create('rect');
+    locked.shape.from(0, 0, 10, 10);
+    locked.translate(300, 300);
+    app.scene.add(locked);
+
+    app.interaction.registerTraitProvider('graph', target => (target === locked ? {draggable: false} : null));
+
+    const plugin = dragPlugin({enableGroupDrag: true, filter});
+    app.use(plugin);
+    app.setState('selection:selected', [a, b, locked]);
+
+    return {app, a, b, locked, plugin, refreshOverlay};
+  }
+
+  it('命中在选中集里 → 整组一起动，不可拖的成员被筛掉', () => {
+    const {app, a, b, locked, refreshOverlay} = setup();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', a, {worldX: 105, worldY: 105}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', a, {worldX: 125, worldY: 115}));
+
+    // 两个可拖的一起走同样的增量
+    expect(Array.from(a.translation)).toEqual([120, 110]);
+    expect(Array.from(b.translation)).toEqual([220, 210]);
+    // draggable:false 的那个原地不动
+    expect(Array.from(locked.translation)).toEqual([300, 300]);
+    // 拖动过程中要让 selection 的 overlay 跟上
+    expect(refreshOverlay).toHaveBeenCalled();
+  });
+
+  it('filter 挡掉的成员不跟着动', () => {
+    const {app, a, b} = setup(t => t !== b);
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', a, {worldX: 105, worldY: 105}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', a, {worldX: 125, worldY: 115}));
+
+    expect(Array.from(a.translation)).toEqual([120, 110]);
+    expect(Array.from(b.translation)).toEqual([200, 200]);
+  });
+
+  it('没装 selection（state 未声明）时只拖当前节点', () => {
+    const {app} = createApp();
+    const a = Node.create('rect');
+    a.shape.from(0, 0, 10, 10);
+    a.translate(100, 100);
+    app.scene.add(a);
+
+    const plugin = dragPlugin({enableGroupDrag: true});
+    app.use(plugin);
+
+    expect(() => {
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', a, {worldX: 105, worldY: 105}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', a, {worldX: 125, worldY: 115}));
+    }).not.toThrow();
+
+    expect(Array.from(a.translation)).toEqual([120, 110]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  graph 模式：位置优先读写 element data
+// ════════════════════════════════════════════════════════════
+
+describe('drag — graph 模式', () => {
+  function setup() {
+    const {app} = createApp();
+    const graph = graphPlugin();
+    app.use(graph);
+
+    const Box = createNode({
+      render: ctx => {
+        const r = Node.create('rect');
+        r.shape.from(0, 0, ctx.width, ctx.height);
+        ctx.group.add(r);
+      },
+      traits: {draggable: true},
+    });
+    graph.register('node', Box);
+
+    const refreshOverlay = vi.fn();
+    app.use(fakeSelection(refreshOverlay));
+
+    const plugin = dragPlugin();
+    app.use(plugin);
+
+    graph.add('node', {id: 'n1', x: 100, y: 100, width: 50, height: 50});
+    app.render();
+
+    return {app, graph, plugin, refreshOverlay};
+  }
+
+  it('拖元素组：快照与写回都走 element data', () => {
+    const {app, graph, refreshOverlay} = setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const el = (graph as any).get('n1');
+    const group = el.group as Graphics;
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', group, {worldX: 125, worldY: 125}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', group, {worldX: 140, worldY: 130}));
+
+    // 写回的是 element data（不是只改 group.translate），依赖它的边才会跟着重算
+    expect(el.data.x).toBe(115);
+    expect(el.data.y).toBe(105);
+    expect(refreshOverlay).toHaveBeenCalled();
+  });
+
+  it('拖无名叶子节点：找不到 element，退回 translation', () => {
+    const {app, graph} = setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const leaf = (graph as any).get('n1').group.children[0] as Graphics;
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', leaf, {worldX: 125, worldY: 125}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', leaf, {worldX: 145, worldY: 135}));
+
+    expect(Array.from(leaf.translation)).toEqual([20, 10]);
+  });
+
+  it('元素 data 没有 x/y：退回 translation', () => {
+    const {app, graph, plugin} = setup();
+    graph.add('node', {id: 'n2', x: 10, y: 10});
+    app.render();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const el = (graph as any).get('n2');
+    // 图形已经摆好（translate 是 10,10），但业务坐标没了：不能因此拖不动
+    delete el.data.x;
+    delete el.data.y;
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', el.group, {worldX: 10, worldY: 10}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', el.group, {worldX: 30, worldY: 20}));
+
+    expect(plugin.isDragging()).toBe(true);
+    // 快照退回 translation（10,10）→ 加上增量 (20,10)；写回仍走 element.update，把 x/y 补上
+    expect(el.data.x).toBe(30);
+    expect(el.data.y).toBe(20);
+    expect(Array.from(el.group.translation)).toEqual([30, 20]);
+  });
+
+  it('graph 把 edge 声明为 draggable:false → 拖不动', () => {
+    const {app, graph, plugin} = setup();
+    graph.register('edge', createEdge({render: () => {}}));
+    graph.add('edge', {id: 'e1', source: 'n1', target: 'n1'});
+    app.render();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const edgeGroup = (graph as any).get('e1').group as Graphics;
+
+    // 边的位置由 source/target 派生（positionDerived），拖它只会把线拖离两端
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', edgeGroup, {worldX: 10, worldY: 10}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', edgeGroup, {worldX: 30, worldY: 20}));
+
+    expect(plugin.isDragging()).toBe(false);
+    expect(Array.from(edgeGroup.translation)).toEqual([0, 0]);
+  });
+
+  it('自定义的 edge 角色元素可以拖，但依旧不往 data 写 x/y', () => {
+    const {app, graph, plugin} = setup();
+    // 自定义类型：role 是 edge（位置由 source/target 派生）、但自己声明可拖
+    graph.register('custom', createEdge({render: () => {}, traits: {draggable: true}}));
+    graph.add('custom', {id: 'c1', source: 'n1', target: 'n1'});
+    app.render();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const el = (graph as any).get('c1');
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', el.group, {worldX: 10, worldY: 10}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', el.group, {worldX: 30, worldY: 20}));
+
+    expect(plugin.isDragging()).toBe(true);
+    // 不是 node 角色：不往 data 里写 x/y，只动图形
+    expect(el.data.x).toBeUndefined();
+    expect(Array.from(el.group.translation)).toEqual([20, 10]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  空闲状态下调 API / 网格单轴关闭
+// ════════════════════════════════════════════════════════════
+
+describe('drag — 空闲状态与单轴网格', () => {
+  it('空闲时 dispose / cancel / Escape 都是安全的空操作', () => {
+    const {app} = createApp();
+    const plugin = dragPlugin();
+    app.use(plugin);
+
+    expect(() => plugin.cancel()).not.toThrow();
+    expect(() => window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))).not.toThrow();
+    expect(() => plugin.dispose()).not.toThrow();
+    expect(plugin.isDragging()).toBe(false);
+  });
+
+  it('grid 的某一轴给 0 表示那一轴不吸附', () => {
+    // [10, 0]：横向按 10 对齐，纵向保持原值（0 = 关闭该轴，不是「每 0 像素」）
+    expect(snapToGrid(13, 17, {grid: [10, 0]})).toEqual([10, 17]);
+    expect(snapToGrid(13, 17, {grid: [0, 5]})).toEqual([13, 15]);
+    expect(snapToGrid(13, 17, {grid: [10, 5]})).toEqual([10, 15]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  多选拖拽的三种退路
+// ════════════════════════════════════════════════════════════
+
+describe('drag — 多选拖拽的退路', () => {
+  function setup(options: {enableGroupDrag?: boolean; filter?: (t: Graphics) => boolean}, selected: 'all' | 'other' | 'none') {
+    const {app} = createApp();
+    app.use(fakeSelection(vi.fn()));
+
+    const a = Node.create('rect');
+    a.shape.from(0, 0, 10, 10);
+    a.translate(100, 100);
+    app.scene.add(a);
+
+    const b = Node.create('rect');
+    b.shape.from(0, 0, 10, 10);
+    b.translate(200, 200);
+    app.scene.add(b);
+
+    const plugin = dragPlugin(options);
+    app.use(plugin);
+    app.setState('selection:selected', selected === 'all' ? [a, b] : selected === 'other' ? [b] : []);
+
+    return {app, a, b};
+  }
+
+  it('enableGroupDrag: false → 即使选中了别的，也只拖当前', () => {
+    const {app, a, b} = setup({enableGroupDrag: false}, 'all');
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', a, {worldX: 105, worldY: 105}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', a, {worldX: 125, worldY: 115}));
+
+    expect(Array.from(a.translation)).toEqual([120, 110]);
+    expect(Array.from(b.translation)).toEqual([200, 200]);
+  });
+
+  it('命中不在选中集里 → 只拖当前（不整组动）', () => {
+    const {app, a, b} = setup({}, 'other');
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', a, {worldX: 105, worldY: 105}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', a, {worldX: 125, worldY: 115}));
+
+    expect(Array.from(a.translation)).toEqual([120, 110]);
+    expect(Array.from(b.translation)).toEqual([200, 200]);
   });
 });

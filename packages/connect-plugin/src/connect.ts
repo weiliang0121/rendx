@@ -786,13 +786,18 @@ export class ConnectPlugin implements Plugin {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const edges = graph.getEdges() as any[];
 
+    // 「有端口信息」与 #buildEdgeData 用同一条判据：data 是非空对象。
+    // Graphics.data 默认是 `{}`，两个默认 `{}` 意味着「都没端口」，不是「端口相同」；
+    // 不区分它的话，connectable:true 模式的重复边永远判不出来（`!{}` 恒为假）
+    const portOf = (data: Record<string, unknown> | undefined) => (data && Object.keys(data).length > 0 ? data : null);
+
     return edges.some((e: {data: Record<string, unknown>}) => {
       if (e.data.source !== sourceId || e.data.target !== targetId) return false;
 
       // 节点 ID 匹配后，检查端口级别是否也匹配
       // sourcePort/targetPort 存在时说明是端口模式，需要进一步比较
-      const srcPortData = source.data;
-      const tgtPortData = target.data;
+      const srcPortData = portOf(source.data);
+      const tgtPortData = portOf(target.data);
       const edgeSrcPort = e.data.sourcePort as Record<string, unknown> | undefined;
       const edgeTgtPort = e.data.targetPort as Record<string, unknown> | undefined;
 

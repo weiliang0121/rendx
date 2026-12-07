@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 import {connectPlugin} from '../src/main';
-import {App, Node, SimulatedEvent, Graphics, type LineShape} from 'rendx-engine';
+import {App, Node, Group, SimulatedEvent, Graphics, type LineShape} from 'rendx-engine';
 import {graphPlugin, createNode} from 'rendx-graph-plugin';
 
 import type {ConnectStartEvent, ConnectCompleteEvent, ConnectMoveEvent} from '../src/main';
@@ -938,5 +938,585 @@ describe('ConnectPlugin — edge cases', () => {
     // Dispose during connection — should not throw
     plugin.dispose();
     expect(plugin.isConnecting()).toBe(false);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  纯引擎模式的连接记录
+// ════════════════════════════════════════════════════════════
+
+/** 从 from 拖到 (toX, toY) 并松手 */
+function dragConnect(app: App, from: Graphics, fromX: number, fromY: number, toX: number, toY: number) {
+  app.scene.emit('pointerdown', createSimEvent('pointerdown', from, {worldX: fromX, worldY: fromY}));
+  app.scene.emit('pointermove', createSimEvent('pointermove', from, {worldX: toX, worldY: toY}));
+  window.dispatchEvent(new PointerEvent('pointerup'));
+}
+
+describe('ConnectPlugin — 纯引擎模式的连接记录', () => {
+  it('serialize() 带上已建立的连接，dispose() 把线从场景里摘掉', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+
+    const [record] = plugin.getConnections();
+    expect(plugin.getConnections()).toHaveLength(1);
+    // 线是挂在场景里的真实节点，不是只存在于记录里
+    expect(record.line.parent).not.toBeNull();
+
+    // 序列化只记身份（uid），不记 Graphics 对象本身
+    expect(plugin.serialize().connections).toEqual([{id: record.id, sourceUid: record.source.uid, targetUid: record.target.uid}]);
+
+    plugin.dispose();
+    expect(record.line.parent).toBeNull();
+    expect(plugin.getConnections()).toHaveLength(0);
+  });
+
+  it('syncConnections() 没有连接时一次也不请求重绘', () => {
+    const {app} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const spy = vi.spyOn(app, 'requestRender');
+    plugin.syncConnections();
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  idle 悬停光标
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — idle 悬停光标', () => {
+  it('悬停到可连接端口 → crosshair；移到空白 → 还原；重复移动不重复设', () => {
+    const {app, graph, container} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const group = addConnectableNode(graph, 'n1', 100, 100, 50, 50);
+    app.render();
+
+    const wrapper = container.firstElementChild as HTMLDivElement;
+    const child = group.children[0];
+    const setCursor = vi.spyOn(app, 'setCursor');
+
+    // 1) 悬停到可连接节点 → 换成 crosshair
+    app.scene.emit('pointermove', createSimEvent('pointermove', child, {worldX: 125, worldY: 125}));
+    expect(wrapper.style.cursor).toBe('crosshair');
+    expect(setCursor).toHaveBeenCalledOnce();
+
+    // 2) 还在同一个端口上移动 → 不重复设光标（否则每次 mousemove 都写一次 style）
+    app.scene.emit('pointermove', createSimEvent('pointermove', child, {worldX: 126, worldY: 126}));
+    expect(setCursor).toHaveBeenCalledOnce();
+
+    // 3) 移到空白（target = scene）→ 还原
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {worldX: 400, worldY: 300}));
+    expect(wrapper.style.cursor).toBe('');
+
+    // 4) 空白区域重复移动 → 不重复 reset
+    const reset = vi.spyOn(app, 'resetCursor');
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {worldX: 401, worldY: 301}));
+    expect(reset).not.toHaveBeenCalled();
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  解析不到端点
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — 解析不到端点', () => {
+  it('pointerdown 落在 scene 本身上 → 不开始连线', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    addConnectableNode(graph, 'n1', 100, 100, 50, 50);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {worldX: 400, worldY: 300}));
+
+    expect(plugin.isConnecting()).toBe(false);
+    // 也没白占通道锁
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+  });
+
+  it('没装 graph-plugin → 不开始连线', () => {
+    const {app} = createApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const rect = Node.create('rect', {fill: '#fff'});
+    rect.shape.from(0, 0, 50, 50);
+    app.scene.add(rect);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', rect, {worldX: 25, worldY: 25}));
+
+    expect(plugin.isConnecting()).toBe(false);
+  });
+
+  it('普通节点（不在 graph 里）→ 不开始连线', () => {
+    const {app} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const rect = Node.create('rect', {fill: '#fff'});
+    rect.shape.from(0, 0, 50, 50);
+    app.scene.add(rect);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', rect, {worldX: 25, worldY: 25}));
+
+    expect(plugin.isConnecting()).toBe(false);
+  });
+
+  it('PortResolver 节点上按到端口以外的子节点 → 不开始连线', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    graph.add('port-node', {id: 'p1', x: 0, y: 0, width: 50, height: 50});
+    app.render();
+
+    // children[0] 是背景矩形，两个端口在它之后；按背景属于「节点可连但这里不是端口」
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const group = (graph as any).get('p1').group as Graphics;
+    const background = group.children[0];
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', background, {worldX: 25, worldY: 25}));
+
+    expect(plugin.isConnecting()).toBe(false);
+  });
+
+  it('trait 查询期间通道被更高优先级插件占走 → acquire 失败，不进入连线', () => {
+    // isLockedByOther() 只是早退优化；真正的判定是 acquire()。这里让 trait 提供者
+    // 在查询期间把通道占走，验证 acquire 失败时不会带着「没有锁的连线状态」往下跑
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const group = addConnectableNode(graph, 'n1', 100, 100, 50, 50);
+    app.render();
+
+    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 99});
+    app.interaction.registerTraitProvider('grabby', () => {
+      app.interaction.acquire('pointer-exclusive', 'grabby');
+      return {};
+    });
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', group.children[0], {worldX: 125, worldY: 125}));
+
+    expect(plugin.isConnecting()).toBe(false);
+    expect(plugin.getSource()).toBeNull();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('grabby');
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  锚点兜底
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — 锚点兜底', () => {
+  it('元素没有 Node 子节点时，用世界矩阵的平移当锚点', () => {
+    const {app, graph} = createGraphApp();
+
+    // 只有子 Group、没有 Node：合并 bbox 那条路走不下去，必须能退到世界矩阵
+    const EmptyNode = createNode({
+      render: ctx => {
+        const inner = new Group();
+        inner.setName('inner');
+        ctx.group.add(inner);
+      },
+      traits: {connectable: true},
+    });
+    graph.register('empty', EmptyNode);
+
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    graph.add('empty', {id: 'e1', x: 300, y: 200, width: 40, height: 40});
+    graph.add('empty', {id: 'e2', x: 420, y: 200, width: 40, height: 40});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const group = (graph as any).get('e1').group as Graphics;
+    const [ax, ay] = [group.worldMatrix[4], group.worldMatrix[5]];
+    expect(Number.isFinite(ax)).toBe(true);
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', group, {worldX: ax, worldY: ay}));
+    expect(plugin.isConnecting()).toBe(true);
+
+    app.scene.emit('pointermove', createSimEvent('pointermove', group, {worldX: 420, worldY: 200}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+
+    // 锚点取自 worldMatrix：两端都是元素的位置（300, 200）→（420, 200），而不是 (0, 0)
+    const [record] = plugin.getConnections();
+    expect(record).toBeDefined();
+    const shape = record.line.shape as LineShape;
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([300, 200, 420, 200]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  重复边
+// ════════════════════════════════════════════════════════════
+
+const MockEdge = {
+  __element_def__: true as const,
+  role: 'edge' as const,
+  render: () => {},
+};
+
+describe('ConnectPlugin — 重复边', () => {
+  it('同一对端口再连一次：不新增边，也不残留 connecting 状态', () => {
+    const {app, graph} = createGraphApp();
+    graph.register('edge', MockEdge);
+    const plugin = connectPlugin({edgeType: 'edge', snapRadius: 100});
+    app.use(plugin);
+
+    graph.add('port-node', {id: 'node-A', x: 0, y: 0, width: 50, height: 50});
+    graph.add('port-node', {id: 'node-B', x: 200, y: 200, width: 50, height: 50});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elA = (graph as any).get('node-A');
+    const portA = elA.group.children.find((c: Graphics) => c.data?.side === 'right') as Graphics;
+
+    dragConnect(app, portA, 50, 25, 200, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+
+    // 同样的两端再连一次：端口 data 一致，视为重复
+    dragConnect(app, portA, 50, 25, 200, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+    expect(plugin.isConnecting()).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+  });
+
+  it('反向连接不算重复（边是有向的）', () => {
+    const {app, graph} = createGraphApp();
+    graph.register('edge', MockEdge);
+    const plugin = connectPlugin({edgeType: 'edge', snapRadius: 100});
+    app.use(plugin);
+
+    graph.add('port-node', {id: 'node-A', x: 0, y: 0, width: 50, height: 50});
+    graph.add('port-node', {id: 'node-B', x: 200, y: 200, width: 50, height: 50});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elA = (graph as any).get('node-A');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elB = (graph as any).get('node-B');
+    const rightOfA = elA.group.children.find((c: Graphics) => c.data?.side === 'right') as Graphics;
+    const leftOfB = elB.group.children.find((c: Graphics) => c.data?.side === 'left') as Graphics;
+
+    dragConnect(app, rightOfA, 50, 25, 200, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+
+    dragConnect(app, leftOfB, 200, 225, 50, 25);
+    expect(graph.getEdges()).toHaveLength(2);
+  });
+
+  it('两端都没有端口信息时按节点 ID 判重', () => {
+    const {app, graph} = createGraphApp();
+    graph.register('edge', MockEdge);
+    const plugin = connectPlugin({edgeType: 'edge', snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+    expect(graph.getEdges()).toHaveLength(1);
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+    expect(graph.getEdges()).toHaveLength(1);
+  });
+
+  it('扫描可连接元素时跳过不可连接与 Display 关掉的', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    // 不可连接的节点也在场景里，扫描时必须整过来
+    graph.add('plain', {id: 'p1', x: 300, y: 300, width: 50, height: 50});
+    // 可连接但隐藏的节点：不参与吸附
+    const hidden = addConnectableNode(graph, 'n3', 20, 20, 10, 10);
+    hidden.setDisplay(false);
+    app.render();
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+
+    // 吸附到的仍然只有 n2
+    expect(plugin.getConnections()).toHaveLength(1);
+    expect(plugin.getConnections()[0].target).not.toBe(hidden);
+  });
+
+  it('隐藏的端口不参与吸附', () => {
+    const {app, graph} = createGraphApp();
+    // 半径只够到左端口（50px）：右边那个端口在 50 以外，不会把结论揎尖
+    const plugin = connectPlugin({snapRadius: 40});
+    app.use(plugin);
+
+    graph.add('port-node', {id: 'node-A', x: 0, y: 0, width: 50, height: 50});
+    graph.add('port-node', {id: 'node-B', x: 200, y: 200, width: 50, height: 50});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elA = (graph as any).get('node-A');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elB = (graph as any).get('node-B');
+    const portA = elA.group.children.find((c: Graphics) => c.data?.side === 'right') as Graphics;
+    const leftOfB = elB.group.children.find((c: Graphics) => c.data?.side === 'left') as Graphics;
+    leftOfB.setDisplay(false);
+
+    // 目标端口隐藏 → 扫不到可吸附目标，松手就是取消
+    dragConnect(app, portA, 50, 25, 200, 225);
+    expect(plugin.getConnections()).toHaveLength(0);
+
+    // 端口重新显出来 → 同一个动作就能连上，而且吸到的正是它
+    leftOfB.setDisplay(true);
+    dragConnect(app, portA, 50, 25, 200, 225);
+    expect(plugin.getConnections()).toHaveLength(1);
+    expect(plugin.getConnections()[0].target).toBe(leftOfB);
+  });
+
+  it('只有一端带端口 data 时，边的 data 也只带那一端', () => {
+    const {app, graph} = createGraphApp();
+    graph.register('edge', MockEdge);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const addSpy = vi.spyOn(graph as any, 'add');
+
+    const plugin = connectPlugin({edgeType: 'edge', snapRadius: 100});
+    app.use(plugin);
+
+    graph.add('port-node', {id: 'node-A', x: 0, y: 0, width: 50, height: 50});
+    addConnectableNode(graph, 'n2', 200, 200, 50, 50);
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elA = (graph as any).get('node-A');
+    const portA = elA.group.children.find((c: Graphics) => c.data?.side === 'right') as Graphics;
+
+    dragConnect(app, portA, 50, 25, 225, 225);
+
+    const edgeCall = addSpy.mock.calls.find((c: unknown[]) => c[0] === 'edge');
+    expect(edgeCall).toBeDefined();
+    const data = edgeCall![1] as Record<string, unknown>;
+    expect(data.source).toBe('node-A');
+    expect(data.target).toBe('n2');
+    expect(data.sourcePort).toEqual({role: 'port', side: 'right'});
+    // 目标端是 connectable:true 的整个元素，没有端口 data，就不该凭空写一个 {} 进去
+    expect('targetPort' in data).toBe(false);
+
+    // 再来一次：源有端口、目标没端口，也是重复
+    dragConnect(app, portA, 50, 25, 225, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+  });
+
+  it('只有目标端带端口 data 时，反向重复也能判出来', () => {
+    // 与上一条镜像：源是 connectable:true 的元素（无端口 data），目标是端口。
+    // 判重时两侧的「没有端口信息」都得当成 null 比，而不是各自什么都不比
+    const {app, graph} = createGraphApp();
+    graph.register('edge', MockEdge);
+    const plugin = connectPlugin({edgeType: 'edge', snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    graph.add('port-node', {id: 'node-B', x: 200, y: 200, width: 50, height: 50});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const elB = (graph as any).get('node-B');
+    const leftOfB = elB.group.children.find((c: Graphics) => c.data?.side === 'left') as Graphics;
+
+    dragConnect(app, src.children[0], 25, 25, 200, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+    expect(graph.getEdges()[0].data.source).toBe('n1');
+    expect(graph.getEdges()[0].data.target).toBe('node-B');
+    expect('sourcePort' in graph.getEdges()[0].data).toBe(false);
+    expect((graph.getEdges()[0].data as unknown as Record<string, unknown>).targetPort).toEqual({role: 'port', side: 'left'});
+
+    dragConnect(app, src.children[0], 25, 25, 200, 225);
+    expect(graph.getEdges()).toHaveLength(1);
+    expect(leftOfB).toBeDefined();
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  锚点：合并子节点 / 无子节点
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — 锚点几何', () => {
+  it('多个子节点时取并集中心', () => {
+    const {app, graph} = createGraphApp();
+
+    // 三个矩形错开：第二个拉大右边与下边，第三个落在并集内部（不改变边界）；
+    // 再塞一根竖线（宽 0）——包围盒为空的子节点不该把锚点拉到无穷远
+    const MultiNode = createNode({
+      render: ctx => {
+        const a = Node.create('rect');
+        a.shape.from(0, 0, 10, 10);
+        ctx.group.add(a);
+        const b = Node.create('rect');
+        b.shape.from(50, 50, 10, 10);
+        ctx.group.add(b);
+        const c = Node.create('rect');
+        c.shape.from(20, 20, 5, 5);
+        ctx.group.add(c);
+        const divider = Node.create('line');
+        divider.shape.from(100, 0, 100, 100);
+        ctx.group.add(divider);
+      },
+      traits: {connectable: true},
+    });
+    graph.register('multi', MultiNode);
+
+    const plugin = connectPlugin({snapRadius: 200});
+    app.use(plugin);
+
+    graph.add('multi', {id: 'm1', x: 200, y: 100, width: 60, height: 60});
+    graph.add('multi', {id: 'm2', x: 400, y: 100, width: 60, height: 60});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const m1 = (graph as any).get('m1').group as Graphics;
+
+    // 并集是 200,100 – 260,160，中心 (230, 130)
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', m1, {worldX: 230, worldY: 130}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', m1, {worldX: 430, worldY: 130}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+
+    const [record] = plugin.getConnections();
+    const shape = record.line.shape as LineShape;
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([230, 130, 430, 130]);
+  });
+
+  it('一个子节点都没有时用世界矩阵的平移', () => {
+    const {app, graph} = createGraphApp();
+
+    const BlankNode = createNode({render: () => {}, traits: {connectable: true}});
+    graph.register('blank', BlankNode);
+
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    graph.add('blank', {id: 'b1', x: 300, y: 200, width: 40, height: 40});
+    graph.add('blank', {id: 'b2', x: 420, y: 200, width: 40, height: 40});
+    app.render();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const b1 = (graph as any).get('b1').group as Graphics;
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', b1, {worldX: 300, worldY: 200}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', b1, {worldX: 420, worldY: 200}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+
+    const [record] = plugin.getConnections();
+    const shape = record.line.shape as LineShape;
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([300, 200, 420, 200]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  键位、光标与幂等
+// ════════════════════════════════════════════════════════════
+
+describe('ConnectPlugin — 键位、光标与幂等', () => {
+  it('非 Escape 键不取消连线', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const group = addConnectableNode(graph, 'n1', 100, 100, 50, 50);
+    app.render();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', group.children[0], {worldX: 125, worldY: 125}));
+    window.dispatchEvent(new KeyboardEvent('keydown', {key: 'a'}));
+    expect(plugin.isConnecting()).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    expect(plugin.isConnecting()).toBe(false);
+  });
+
+  it('吸附目标丢掉后光标回到 crosshair', () => {
+    const {app, graph, container} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 50});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 200, 200, 50, 50);
+    app.render();
+
+    const wrapper = container.firstElementChild as HTMLDivElement;
+
+    // 拖到目标附近 → 吸附，光标变 cell
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', src.children[0], {worldX: 25, worldY: 25}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', src.children[0], {worldX: 220, worldY: 220}));
+    expect(wrapper.style.cursor).toBe('cell');
+
+    // 拖回空白 → 没吸附目标，光标回到插件自己的形状
+    app.scene.emit('pointermove', createSimEvent('pointermove', src.children[0], {worldX: 120, worldY: 120}));
+    expect(wrapper.style.cursor).toBe('crosshair');
+  });
+
+  it('resize() 是空实现（重绘不需要重算任何东西）', () => {
+    const {app} = createApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    expect(() => plugin.resize?.(1200, 800)).not.toThrow();
+  });
+
+  it('dispose() 可重复调用', () => {
+    const {app} = createApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    plugin.dispose();
+    expect(() => plugin.dispose()).not.toThrow();
+  });
+
+  it('dispose() 时线已被外部摘掉也不报错', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+    const [record] = plugin.getConnections();
+
+    // 外部把线拿走了（如调了 scene.clear()），dispose 不能再 parent.remove 一次
+    record.line.parent!.remove(record.line);
+    expect(() => plugin.dispose()).not.toThrow();
+  });
+
+  it('removeConnection() 在线已被外部摘掉时只删记录', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin({snapRadius: 100});
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 0, 0, 50, 50);
+    addConnectableNode(graph, 'n2', 100, 100, 50, 50);
+    app.render();
+
+    dragConnect(app, src.children[0], 25, 25, 125, 125);
+    const [record] = plugin.getConnections();
+    record.line.parent!.remove(record.line);
+
+    const spy = vi.spyOn(app, 'requestRender');
+    expect(plugin.removeConnection(record.id)).toBe(true);
+    expect(plugin.getConnections()).toHaveLength(0);
+    expect(spy).toHaveBeenCalled();
   });
 });

@@ -152,6 +152,52 @@ describe('SvgRenderer', () => {
       expect(line).not.toBeNull();
       expect(line!.getAttribute('x2')).toBe('100');
     });
+
+    it('image：字符串源原样写进 href，并压平纵横比', () => {
+      renderer.image('data:image/png;base64,AAAA', 10, 20, 30, 40);
+      const img = renderer.el.querySelector('image')!;
+      expect(img).not.toBeNull();
+      expect(img.getAttribute('href')).toBe('data:image/png;base64,AAAA');
+      expect(img.getAttribute('x')).toBe('10');
+      expect(img.getAttribute('y')).toBe('20');
+      expect(img.getAttribute('width')).toBe('30');
+      expect(img.getAttribute('height')).toBe('40');
+      // 引擎已经算好目标的宽高，SVG 不能再按原图比例缩一次
+      expect(img.getAttribute('preserveAspectRatio')).toBe('none');
+    });
+
+    it('image：元素源取它的 src', () => {
+      const source = document.createElement('img');
+      source.src = 'https://example.com/a.png';
+      renderer.image(source, 0, 0, 10, 10);
+      expect(renderer.el.querySelector('image')!.getAttribute('href')).toBe(source.src);
+    });
+
+    it('image：元素源没有 src 时写空串，而不是 "undefined"', () => {
+      renderer.image(document.createElement('img'), 0, 0, 10, 10);
+      expect(renderer.el.querySelector('image')!.getAttribute('href')).toBe('');
+    });
+
+    it('image：canvas 这类没有 src 的源也写空串', () => {
+      // CanvasImageSource 里只有 img / video 有 src；canvas、ImageBitmap 都没有，
+      // 写成 "undefined" 会让浏览器去请求一个叫 undefined 的文件
+      renderer.image(document.createElement('canvas'), 0, 0, 10, 10);
+      expect(renderer.el.querySelector('image')!.getAttribute('href')).toBe('');
+    });
+  });
+
+  describe('restore 的边界', () => {
+    it('在根层 restore() 不会把根 g 弹掉', () => {
+      renderer.clear();
+      // clear 之后栈里只剩根 g；多按几次 restore 也不能让后续绘制无处可去
+      renderer.restore();
+      renderer.restore();
+      renderer.rect(0, 0, 10, 10);
+
+      const root = renderer.el.querySelector('g')!;
+      expect(root.children.length).toBe(1);
+      expect(root.children[0].querySelector('rect')).not.toBeNull();
+    });
   });
 
   describe('gradient', () => {
@@ -187,6 +233,14 @@ describe('SvgRenderer', () => {
       renderer.clipPath({id: 'a', path: 'M0 0 L10 0 L10 10 Z'});
       renderer.clipPath({id: 'b', path: 'M0 0 L20 0 L20 20 Z'});
       expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(2);
+    });
+
+    it('没有 id 的裁剪框照样写出来，且无法去重', () => {
+      // id 是去重表的键；没有 id 就没有身份可言，只能每次都写
+      renderer.clipPath({id: '', path: 'M0 0 L10 0 L10 10 Z'});
+      renderer.clipPath({id: '', path: 'M0 0 L10 0 L10 10 Z'});
+      expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(2);
+      expect(renderer.el.querySelector('defs clipPath')!.getAttribute('id')).toBe('');
     });
 
     it('clear 之后去重表重置，下一帧会重新写定义', () => {

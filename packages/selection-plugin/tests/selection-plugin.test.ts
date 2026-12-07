@@ -987,3 +987,433 @@ describe('SelectionPlugin', () => {
     });
   });
 });
+
+// ════════════════════════════════════════════════════════════
+//  安装 / 序列化 / 公开 API
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — 安装与快照', () => {
+  it('绕过 app.use 直接 install → 报清楚的错，而不是空指针', () => {
+    const {app} = createApp();
+    const plugin = new SelectionPlugin();
+
+    // use() 负责按 plugin.layers 建层；直接 install 时层还不存在
+    expect(() => plugin.install(app)).toThrow(/Layer "selection" not acquired/);
+  });
+
+  it('serialize() 返回空对象：选中是临时交互态，不进快照', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    addRect(app, 10, 10, 50, 50);
+
+    expect(plugin.serialize()).toEqual({});
+    expect(Object.keys(plugin.serialize())).toHaveLength(0);
+  });
+
+  it('deserialize() 清空交互状态并重建 overlay 容器', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableHover: true});
+    app.use(plugin);
+    const rect = addRect(app, 50, 50, 100, 80);
+    app.render();
+    app.getLayer('default')!.update();
+
+    plugin.select([rect]);
+    expect(plugin.getSelected()).toHaveLength(1);
+
+    const changes: unknown[] = [];
+    app.bus.on('selection:change', e => changes.push(e));
+
+    plugin.deserialize({});
+
+    expect(plugin.getSelected()).toHaveLength(0);
+    expect(plugin.getHovering()).toBeNull();
+    // 通知外部（info-panel 这类）选中已被清空
+    expect(changes).toHaveLength(1);
+    expect(app.getState('selection:selected')).toEqual([]);
+
+    // overlay 容器重建过：旧的被移除、新的挂上，选框还是隐藏的
+    const layer = app.getLayer('selection')!;
+    expect(layer.find('__sel_boxes__')).not.toBeNull();
+    expect(layer.find('__sel_hover__')).not.toBeNull();
+    const marquee = layer.children.find(child => child.type === 3) as Node;
+    expect(marquee.display).toBe(false);
+
+    // 重建之后还能正常用
+    plugin.select([rect]);
+    expect(layer.find('__sel_boxes__')!.children.length).toBe(1);
+  });
+
+  it('dispose 之后再 deserialize 不报错（没 app 就直接返回）', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+
+    plugin.dispose();
+    expect(() => plugin.deserialize({})).not.toThrow();
+  });
+
+  it('select() 同一批目标不重复发事件', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 50, 50);
+
+    plugin.select([rect]);
+
+    const handler = vi.fn();
+    app.bus.on('selection:change', handler);
+    plugin.select([rect]);
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(plugin.getSelected()).toEqual([rect]);
+  });
+
+  it('select() 先过 filter：被挡掉的不进选中集', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({filter: (t: Graphics) => t === allowed});
+    app.use(plugin);
+    const allowed = addRect(app, 10, 10, 50, 50);
+    const blocked = addRect(app, 100, 100, 50, 50);
+
+    plugin.select([allowed, blocked]);
+
+    expect(plugin.getSelected()).toEqual([allowed]);
+  });
+
+  it('refreshOverlay() 按目标当前位置重建选框', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 50, 50);
+    app.render();
+    app.getLayer('default')!.update();
+
+    plugin.select([rect]);
+    rect.translate(100, 100);
+    app.getLayer('default')!.update();
+
+    plugin.refreshOverlay();
+
+    const boxes = app.getLayer('selection')!.find('__sel_boxes__')!;
+    const box = boxes.children[0] as Node;
+    const shape = box.shape as RectShape;
+    // 默认 padding 2：worldBBox 从 110 起，选框从 108 起
+    expect([shape.x, shape.y]).toEqual([108, 108]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  hover 与框选的门禁
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — 事件门禁', () => {
+  it('开了框选但没开 hover：pointermove 不产生 hover', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true, enableHover: false});
+    app.use(plugin);
+    const rect = addRect(app, 50, 50, 100, 80);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 80, offsetY: 80}));
+
+    expect(plugin.getHovering()).toBeNull();
+  });
+
+  it('hover 到空包围盒的组：不画 hover 框', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableHover: true});
+    app.use(plugin);
+
+    const empty = new Group();
+    empty.setName('empty');
+    app.scene.add(empty);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.scene.emit('pointermove', createSimEvent('pointermove', empty, {offsetX: 5, offsetY: 5}));
+
+    expect(plugin.getHovering()).toBe(empty);
+    const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
+    expect(hoverGroup.children).toHaveLength(0);
+  });
+
+  it('pointerdown 落在节点上不开始框选', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 100, 100);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', rect, {offsetX: 50, offsetY: 50}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 200, offsetY: 200}));
+
+    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    expect(marquee.display).toBe(false);
+  });
+
+  it('通道被别的插件占着：pointerdown 与 pointermove 都让路', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    addRect(app, 10, 10, 100, 100);
+    app.render();
+
+    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 99});
+    app.interaction.acquire('pointer-exclusive', 'grabby');
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 300, offsetY: 300}));
+
+    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    expect(marquee.display).toBe(false);
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+
+  it('位移小于阈值不算框选，松手也不结算', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    addRect(app, 10, 10, 100, 100);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 200, offsetY: 200}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 202, offsetY: 202}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+
+    expect(plugin.getSelected()).toHaveLength(0);
+    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    expect(marquee.display).toBe(false);
+  });
+
+  it('没有 pointerdown 的 pointerup 是空操作', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    app.render();
+
+    expect(() => window.dispatchEvent(new PointerEvent('pointerup'))).not.toThrow();
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+
+  it('框选之后的第一次 click 不会把选区清掉', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 100, 100);
+    app.render();
+    app.getLayer('default')!.update();
+
+    // 框选把它圈进来
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 0, offsetY: 0}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 200}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toEqual([rect]);
+
+    // 松手后浏览器跟着发的那次 click 落在空白处：不能因此清空
+    app.scene.emit('click', createSimEvent('click', app.scene, {offsetX: 500, offsetY: 380}));
+    expect(plugin.getSelected()).toEqual([rect]);
+
+    // 再下一次 click 照常生效
+    app.scene.emit('click', createSimEvent('click', app.scene, {offsetX: 500, offsetY: 380}));
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+
+  it('通道被别人占着时 click 不改选中', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 100, 100);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 99});
+    app.interaction.acquire('pointer-exclusive', 'grabby');
+
+    app.scene.emit('click', createSimEvent('click', rect, {offsetX: 50, offsetY: 50}));
+
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+
+  it('声明 selectable:false 的元素点不中', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 100, 100);
+    app.render();
+    app.getLayer('default')!.update();
+
+    app.interaction.registerTraitProvider('guard', target => (target === rect ? {selectable: false} : null));
+    app.scene.emit('click', createSimEvent('click', rect, {offsetX: 50, offsetY: 50}));
+
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  框选结算
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — 框选结算', () => {
+  function marquee(app: App, x1: number, y1: number, x2: number, y2: number) {
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: x1, offsetY: y1}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: x2, offsetY: y2}));
+    window.dispatchEvent(new PointerEvent('pointerup'));
+  }
+
+  it('跳过组、空包围盒、不相交的；同一结果不发事件', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+
+    const inside = addRect(app, 60, 60, 20, 20);
+    addRect(app, 400, 400, 20, 20); // 不相交
+    const zero = Node.create('rect');
+    zero.shape.from(70, 70, 0, 0); // 宽高为 0 → 包围盒为空
+    app.scene.add(zero);
+    // 组不是节点（type !== 3），即使落在框里也不进选中集
+    const group = new Group();
+    group.setName('plain-group');
+    group.translate(80, 80);
+    app.scene.add(group);
+    app.render();
+    app.getLayer('default')!.update();
+
+    const handler = vi.fn();
+    app.bus.on('selection:change', handler);
+
+    marquee(app, 0, 0, 200, 200);
+
+    expect(plugin.getSelected()).toEqual([inside]);
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    // 再框同一片区域：结果不变 → 不发事件
+    marquee(app, 0, 0, 200, 200);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('框选到空处会把已有选中移除（removed 非空）', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 20, 20);
+    app.render();
+    app.getLayer('default')!.update();
+
+    marquee(app, 0, 0, 100, 100);
+    expect(plugin.getSelected()).toEqual([rect]);
+
+    const changes: {added: Graphics[]; removed: Graphics[]}[] = [];
+    app.bus.on('selection:change', (e: {added: Graphics[]; removed: Graphics[]}) => changes.push(e));
+
+    marquee(app, 300, 300, 400, 400);
+    expect(plugin.getSelected()).toHaveLength(0);
+    expect(changes[0].removed).toEqual([rect]);
+  });
+
+  it('hitDelegate 把多个子节点映射到同一个组时只留一份', () => {
+    const {app} = createApp();
+    const group = new Group();
+    group.setName('g');
+
+    const plugin = selectionPlugin({enableMarquee: true, hitDelegate: () => group});
+    app.use(plugin);
+
+    // 两个节点都落在框里，但都映射到同一个组
+    addRect(app, 10, 10, 20, 20);
+    addRect(app, 40, 40, 20, 20);
+    app.render();
+    app.getLayer('default')!.update();
+
+    marquee(app, 0, 0, 200, 200);
+
+    expect(plugin.getSelected()).toEqual([group]);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  zoom 之后 overlay 跟随
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — zoom:change', () => {
+  it('场景变换后按新的 worldBBox 重建选框', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const rect = addRect(app, 10, 10, 50, 50);
+    app.render();
+    app.getLayer('default')!.update();
+
+    plugin.select([rect]);
+
+    app.scene.scale(2, 2);
+    // 场景变换要经过 render() 才会传播到各层的 worldMatrix（zoom-plugin 走的也是这条路）
+    app.render();
+    app.bus.emit('zoom:change', {});
+
+    const box = app.getLayer('selection')!.find('__sel_boxes__')!.children[0] as Node;
+    const shape = box.shape as RectShape;
+    // 缩放 2 之后 worldBBox 是 20..120（宽 100），padding 2 → 18 / 104
+    expect([shape.x, shape.y, shape.width, shape.height]).toEqual([18, 18, 104, 104]);
+  });
+
+  it('没有选中也没有 hover 时不做任何事', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    app.render();
+
+    expect(() => app.bus.emit('zoom:change', {})).not.toThrow();
+    expect(app.getLayer('selection')!.find('__sel_boxes__')!.children).toHaveLength(0);
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+//  其余生命周期细节
+// ════════════════════════════════════════════════════════════
+
+describe('SelectionPlugin — 生命周期细节', () => {
+  it('resize() 是空实现：层的尺寸由 App 统一处理', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin();
+    app.use(plugin);
+
+    expect(() => plugin.resize(1200, 800)).not.toThrow();
+  });
+
+  it('开了框选后 dispose：pointerdown / pointerup 监听都被摘掉', () => {
+    const {app} = createApp();
+    const plugin = selectionPlugin({enableMarquee: true});
+    app.use(plugin);
+    addRect(app, 10, 10, 100, 100);
+    app.render();
+
+    plugin.dispose();
+
+    // 摘干净了：再派发事件不会有任何反应（也不会抛）
+    expect(() => {
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 0, offsetY: 0}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 200}));
+      window.dispatchEvent(new PointerEvent('pointerup'));
+    }).not.toThrow();
+    expect(plugin.getSelected()).toHaveLength(0);
+  });
+
+  it('getWorldBBox(组)：只有空包围盒的子节点时返回 null', () => {
+    const {app} = createApp();
+    const group = new Group();
+    const zero = Node.create('rect');
+    zero.shape.from(10, 10, 0, 0);
+    group.add(zero);
+    app.scene.add(group);
+    app.render();
+    app.getLayer('default')!.update();
+
+    expect(getWorldBBox(group)).toBeNull();
+  });
+});
