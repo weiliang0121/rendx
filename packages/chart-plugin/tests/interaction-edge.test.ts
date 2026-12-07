@@ -361,9 +361,51 @@ describe('指针事件驱动（bind 之后的真实路径）', () => {
     // 框留在画布上，直到 clearBrush
     expect(overlay(app).children.includes(brush)).toBe(true);
     chart.clearBrush();
-    // 框从层上摘掉；`brushNode` 这个只读引用仍指向它（没被置空），所以断言的是「在不在层上」
-    expect(overlay(app).children.includes(brush)).toBe(false);
+    // 与提示框同一口径：框不摘层，只是隐藏；`brushNode` 回答“现在画着没有”
+    expect(overlay(app).children.includes(brush)).toBe(true);
+    expect(brush.display).toBe(false);
+    expect(chart.brushNode).toBeNull();
     expect(chart.brushSelection).toBeNull();
+  });
+
+  it('刷选框是池：下一次刷选用同一个节点，样式每次取当前配置', () => {
+    const spec = {brush: {axes: 'x' as const, fill: '#ff0000'}};
+    const {chart} = makeChart(rows([10, 20, 30, 40]), spec);
+
+    expect(chart.startBrush(PLOT.x + 12, PLOT.y + 20)).toBe(true);
+    chart.brushTo(PLOT.x + 60, PLOT.y + 20);
+    const box = chart.brushNode as Node;
+    expect(box.attrs.values.fill).toBe('#ff0000');
+
+    chart.endBrush();
+    chart.clearBrush();
+    // 改配置里的颜色再刷一次：同一个节点、新样式（池不缓存第一帧的样式）
+    spec.brush.fill = '#00ff00';
+    expect(chart.startBrush(PLOT.x + 12, PLOT.y + 20)).toBe(true);
+    chart.brushTo(PLOT.x + 30, PLOT.y + 20);
+    expect(chart.brushNode).toBe(box);
+    expect(box.attrs.values.fill).toBe('#00ff00');
+  });
+
+  it('已有框时再拖一小段：框与结果都留着，不被未成立的手势抹掉', () => {
+    const {app, chart} = makeChart(rows([10, 20, 30, 40]), {brush: {axes: 'x', threshold: 10}});
+
+    expect(chart.startBrush(PLOT.x + 12, PLOT.y + 20)).toBe(true);
+    chart.brushTo(PLOT.x + 60, PLOT.y + 20);
+    const box = chart.brushNode as Node;
+    chart.endBrush();
+    const first = chart.brushSelection;
+    expect(first?.keys).toEqual(['A', 'B']);
+
+    // 第二次只拖 2px（阈值 10）：松手不成刷选，但没资格动上一次的框
+    expect(chart.startBrush(PLOT.x + 80, PLOT.y + 20)).toBe(true);
+    chart.brushTo(PLOT.x + 82, PLOT.y + 20);
+    expect(chart.brushNode).toBe(box);
+    expect(box.display).toBe(true);
+    expect(chart.endBrush()).toBeNull();
+    expect(chart.brushSelection).toBe(first);
+    expect(box.display).toBe(true);
+    expect(overlay(app).children.includes(box)).toBe(true);
   });
 
   it('拖不到阈值不算刷选：上一次的结果保持不动', () => {
@@ -373,7 +415,7 @@ describe('指针事件驱动（bind 之后的真实路径）', () => {
     chart.brushTo(PLOT.x + 14, PLOT.y + 20);
     expect(chart.endBrush()).toBeNull();
     expect(chart.brushSelection).toBeNull();
-    // 判定没过阈值时框不画（#drawBrush(null)）
+    // 判定没过阈值时不动框（本来就没框时也就没东西可画）
     expect(chart.brushNode).toBeNull();
   });
 

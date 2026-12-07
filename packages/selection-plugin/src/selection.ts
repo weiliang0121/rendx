@@ -52,6 +52,12 @@ interface ResolvedOptions {
   renderOverlay: ((target: Graphics, type: 'selection' | 'hover') => any | null) | null;
 }
 
+/** 覆盖矩形用得到的样式字段（与 `#createOverlayRect` 的入参一致） */
+type OverlayStyle = {fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string};
+
+/** 一帧里的一个覆盖层条目：要么是调用方给的自定义节点，要么是一个矩形（坐标已含 padding） */
+type OverlayEntry = {custom: Graphics} | {x: number; y: number; width: number; height: number};
+
 // ════════════════════════════════════════════════════════════
 //  SelectionPlugin
 // ════════════════════════════════════════════════════════════
@@ -86,6 +92,14 @@ export class SelectionPlugin implements Plugin {
   #skipNextClick = false;
 
   // ── 场景图覆盖节点 ──
+  /**
+   * 默认覆盖矩形的池（选中框 / 悬停框各一个）。
+   *
+   * 与 marquee 同一条约定：节点建一次就常驻组里，显隐只切 `display`。
+   * 拖动时 drag-plugin 每帧调 `refreshOverlay()`，池化后不再每帧 create/remove。
+   */
+  #boxPool: Node[] = [];
+  #hoverPool: Node[] = [];
   #boxGroup: Group | null = null;
   #hoverGroup: Group | null = null;
   #marqueeNode: Node | null = null;
@@ -161,6 +175,8 @@ export class SelectionPlugin implements Plugin {
 
     this.#boxGroup?.removeChildren();
     this.#hoverGroup?.removeChildren();
+    this.#boxPool = [];
+    this.#hoverPool = [];
     if (this.#marqueeNode) this.#marqueeNode.setDisplay(false);
 
     this.#app?.interaction.unregister('selection');
@@ -213,7 +229,9 @@ export class SelectionPlugin implements Plugin {
     layer.independentTransform = true;
     layer.removeChildren();
 
-    // 3. 重建 overlay 容器
+    // 3. 重建 overlay 容器（旧组连同它的池一起丢掉）
+    this.#boxPool = [];
+    this.#hoverPool = [];
     this.#boxGroup = this.#createGroup('__sel_boxes__');
     this.#hoverGroup = this.#createGroup('__sel_hover__');
     layer.add(this.#boxGroup);
@@ -511,15 +529,14 @@ export class SelectionPlugin implements Plugin {
   }
 
   #updateSelectionOverlay() {
-    const selStyle = this.#opts.selectionStyle;
-
-    this.#boxGroup!.removeChildren();
+    const style = this.#opts.selectionStyle;
+    const entries: OverlayEntry[] = [];
     for (const target of this.#selected) {
-      // 自定义 overlay → 优先使用
+      // 自定义 overlay → 优先使用（调用方造的节点，不进池）
       const custom = this.#opts.renderOverlay?.(target, 'selection');
       if (custom) {
         this.#inheritTargetTransform(custom, target);
-        this.#boxGroup!.add(custom);
+        entries.push({custom});
         continue;
       }
 
@@ -527,35 +544,66 @@ export class SelectionPlugin implements Plugin {
       const bbox = getWorldBBox(target);
       if (!bbox || bbox.empty) continue;
 
-      const p = selStyle.padding;
-      const rect = this.#createOverlayRect(selStyle);
-      rect.shape.from(bbox.x - p, bbox.y - p, bbox.width + p * 2, bbox.height + p * 2);
-      this.#boxGroup!.add(rect);
+      const p = style.padding;
+      entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
     }
+    this.#syncOverlayGroup(this.#boxGroup!, this.#boxPool, style, entries);
   }
 
   #updateHoverOverlay() {
-    const hovStyle = this.#opts.hoverStyle;
-
-    this.#hoverGroup!.removeChildren();
+    const style = this.#opts.hoverStyle;
+    const entries: OverlayEntry[] = [];
     if (this.#hovering && !this.#selected.includes(this.#hovering)) {
-      // 自定义 overlay → 优先使用
+      // 自定义 overlay → 优先使用（调用方造的节点，不进池）
       const custom = this.#opts.renderOverlay?.(this.#hovering, 'hover');
       if (custom) {
         this.#inheritTargetTransform(custom, this.#hovering);
-        this.#hoverGroup!.add(custom);
+        entries.push({custom});
       } else {
         const bbox = getWorldBBox(this.#hovering);
         if (bbox && !bbox.empty) {
-          const p = hovStyle.padding;
-          const rect = this.#createOverlayRect(hovStyle);
-          rect.shape.from(bbox.x - p, bbox.y - p, bbox.width + p * 2, bbox.height + p * 2);
-          this.#hoverGroup!.add(rect);
+          const p = style.padding;
+          entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
         }
       }
     }
+    this.#syncOverlayGroup(this.#hoverGroup!, this.#hoverPool, style, entries);
 
     this.#app!.requestRender();
+  }
+
+  /**
+   * 把这一帧的 overlay 同步进组。
+   *
+   * 默认矩形从池里取（建一次、之后复用），多出来的 `setDisplay(false)` 而不摘层；
+   * 自定义 overlay 不池化——节点是 `renderOverlay` 的调用方造的，只负责按需挂/摘。
+   * 两条路都不再 `removeChildren()` 建了又拆：拖动时这里每帧都会跑。
+   */
+  #syncOverlayGroup(group: Group, pool: Node[], style: OverlayStyle, entries: readonly OverlayEntry[]) {
+    const customs: Graphics[] = [];
+    let used = 0;
+    for (const entry of entries) {
+      if ('custom' in entry) {
+        if (entry.custom.parent !== group) group.add(entry.custom);
+        customs.push(entry.custom);
+        continue;
+      }
+      let rect = pool[used];
+      if (!rect) {
+        rect = this.#createOverlayRect(style);
+        group.add(rect);
+        pool.push(rect);
+      }
+      used += 1;
+      rect.setDisplay(true);
+      rect.shape.from(entry.x, entry.y, entry.width, entry.height);
+    }
+    for (let i = used; i < pool.length; i += 1) pool[i].setDisplay(false);
+    // 自定义节点本次没用到就摘掉；池里的矩形永远留在组里
+    for (const child of [...group.children]) {
+      if ((pool as Graphics[]).includes(child)) continue;
+      if (!customs.includes(child)) group.remove(child);
+    }
   }
 
   // ════════════════════════════════════════════════════════════

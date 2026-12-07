@@ -74,6 +74,11 @@ chartPlugin({data, key, channels, coord, markType, guides});
 - **`scale` 在类型上是可选的，漏写会报一句**：通道没标度 → 节点建出来但 `visible = false`；没有 `coord` → 不建 cell。
   两者都在 `render()` 时 `console.warn` 一次（`warnings: false` 关掉）。判据是每个子层生效的那张表，不是图级那份。
 - **不实现 `serialize` / `deserialize`**：节点是数据的投影，快照要存输入。五层因此也不进 `app.toJSON()`。
+- **覆盖层节点常驻，显隐只切 `display`**：提示框、准线、刷选框建一次就挂在 `chart:overlay` 上，
+  收起是 `setDisplay(false)` 而不是摘层（与 `selection` 的框选矩形、`connect` 的预览线同一条约定，
+  见 `docs/guide/overlay-nodes.md`）。`brushNode` / `tooltipNodes` 只报「现在画着」的节点，
+  没显示就是 `null` / `[]`；它们与 `brushSelection`（选出了哪些行）是两件事。
+  刷选框的样式每次绘制从当前 `brush` 配置取，不缓存第一帧的值。
 - **一个 App 只装一个 chart**：`App.use()` 按名字去重，第二个只会 `console.warn` 后跳过；多图 = 多个 App。
 - **一个图表 App 七张全尺寸画布**（`default` + 五层 + 事件层），800×600 @ DPR 2 约 51 MiB 位图。
 

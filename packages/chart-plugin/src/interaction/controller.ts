@@ -62,16 +62,28 @@ export class InteractionController<T = Record<string, unknown>> {
     return this.#hover;
   }
 
-  /** tooltip 的节点（盒子 / 行文本 / 十字准线）；没弹提示时是空数组 */
+  /**
+   * 画面上正显示着的提示节点（盒子 / 十字准线 / 行文本）；没弹提示时是空数组。
+   *
+   * 节点是常驻池：第一次弹提示时建好，之后一直挂在 overlay 层上，收起只是
+   * `setDisplay(false)`。所以「池里有几个节点」与「现在画着什么」是两件事，
+   * 这个 getter 只回答后者——想要池就自己拿层去遍历。
+   */
   get tooltipNodes(): readonly Node[] {
     const tip = this.#tip;
-    if (!tip) return [];
-    return [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines];
+    if (!tip || !tip.box.display) return [];
+    return [tip.box, ...(tip.crosshair && tip.crosshair.display ? [tip.crosshair] : []), ...tip.lines.filter(line => line.display)];
   }
 
-  /** 刷选框的节点；没刷过就是 `null` */
+  /**
+   * 画面上正显示着的刷选框节点；没有就是 `null`。
+   *
+   * 与提示框同一口径：框建好后常驻 overlay 层，收起只是 `setDisplay(false)`，
+   * 字段本身留着复用，下一次刷选用的是同一个节点。
+   */
   get brushNode(): Node | null {
-    return this.#brushRect;
+    const node = this.#brushRect;
+    return node && node.display ? node : null;
   }
 
   /** 最近一次刷选的结果；没选过就是 `null` */
@@ -165,8 +177,10 @@ export class InteractionController<T = Record<string, unknown>> {
     const dx = Math.abs(brush.last[0] - brush.from[0]);
     const dy = Math.abs(brush.last[1] - brush.from[1]);
     const distance = axes === 'x' ? dx : axes === 'y' ? dy : Math.hypot(dx, dy);
-    brush.moved = brush.moved || distance > (options.threshold ?? 3);
-    this.#drawBrush(brush.moved ? brushBox(plot, brush.from, brush.last, axes) : null);
+    // 没过阈值就什么都不做：一次不成立的拖拽不该把上一次的框抹掉（选择结果也还在）
+    if (!brush.moved && distance <= (options.threshold ?? 3)) return;
+    brush.moved = true;
+    this.#drawBrush(brushBox(plot, brush.from, brush.last, axes));
   }
 
   /** 松手收尾：算选中了哪些行并回调。框留在画布上，直到 `clearBrush()` */
@@ -194,7 +208,7 @@ export class InteractionController<T = Record<string, unknown>> {
     return selection;
   }
 
-  /** 收起刷选框与选择结果 */
+  /** 收起刷选框与选择结果（框只是隐藏，节点留在池里复用） */
   clearBrush() {
     this.#brushSelection = null;
     this.#drawBrush(null);
@@ -224,9 +238,14 @@ export class InteractionController<T = Record<string, unknown>> {
     for (const off of this.#cleanup) off();
     this.#cleanup = [];
     const overlay = this.#host.overlay();
-    for (const node of this.tooltipNodes) {
-      if (overlay && node.parent === overlay) overlay.remove(node);
-      node.dispose();
+    // 注意取字段而不是 `tooltipNodes`：那个 getter 只报「现在显示着的」，
+    // 收起状态的节点同样要摘掉、释放，否则它们会留在层上
+    const tip = this.#tip;
+    if (tip) {
+      for (const node of [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines]) {
+        if (overlay && node.parent === overlay) overlay.remove(node);
+        node.dispose();
+      }
     }
     if (this.#brushRect) {
       if (overlay && this.#brushRect.parent === overlay) overlay.remove(this.#brushRect);
@@ -251,9 +270,9 @@ export class InteractionController<T = Record<string, unknown>> {
     const tip = this.#tip;
     if (!tip) return;
     if (!tip.box.display) return;
-    tip.box.display = false;
-    if (tip.crosshair) tip.crosshair.display = false;
-    for (const line of tip.lines) line.display = false;
+    tip.box.setDisplay(false);
+    if (tip.crosshair) tip.crosshair.setDisplay(false);
+    for (const line of tip.lines) line.setDisplay(false);
     this.#host.kick();
   }
 
@@ -268,7 +287,7 @@ export class InteractionController<T = Record<string, unknown>> {
     const layout = tooltipLayout(options, plot, [hit.px, hit.py], lines);
     const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
 
-    tip.box.display = true;
+    tip.box.setDisplay(true);
     tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
     (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
 
@@ -276,17 +295,17 @@ export class InteractionController<T = Record<string, unknown>> {
       const node = tip.lines[i];
       const line = layout.lines[i];
       if (!line) {
-        node.display = false;
+        node.setDisplay(false);
         continue;
       }
-      node.display = true;
+      node.setDisplay(true);
       node.attrs.from({fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
       (node.shape as TextShape).from(line.text, line.x, line.y);
     }
 
     const crosshair = tip.crosshair;
     if (crosshair) {
-      crosshair.display = true;
+      crosshair.setDisplay(true);
       crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1});
       const shape = crosshair.shape as LineShape;
       if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
@@ -328,24 +347,34 @@ export class InteractionController<T = Record<string, unknown>> {
     return tip;
   }
 
+  /**
+   * 画 / 收刷选框。
+   *
+   * 与提示框、`connect` 的预览线、`selection` 的框选矩形同一条约定：节点建一次就
+   * 常驻 overlay 层，显隐只切 `display`，不摘层。摘层会让 `parent` 变 null 而
+   * `display` 仍是 true，外部按 `display` 判断“在不在”就会得到反的答案。
+   */
   #drawBrush(box: BrushBox | null) {
     const layer = this.#host.overlay();
     if (!layer) return;
     if (!box) {
-      if (this.#brushRect && this.#brushRect.parent === layer) layer.remove(this.#brushRect);
+      if (this.#brushRect?.display) this.#brushRect.setDisplay(false);
       this.#host.kick();
       return;
     }
     let node = this.#brushRect;
     if (!node) {
-      const options = this.#host.brush();
-      node = Node.create('rect', {fill: options?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: options?.stroke ?? '#5b8ff9', strokeWidth: 1});
+      node = Node.create('rect', {});
       node.setName('chart:brush');
       node.setPointerEvents(false);
       node.z = 0;
       this.#brushRect = node;
     }
     if (node.parent !== layer) layer.add(node);
+    // 样式每次取当前配置：池里的节点不缓存第一帧的样式，与提示框一致
+    const options = this.#host.brush();
+    node.attrs.from({fill: options?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: options?.stroke ?? '#5b8ff9', strokeWidth: 1});
+    node.setDisplay(true);
     (node.shape as RectShape).from(box.x, box.y, box.width, box.height);
     this.#host.kick();
   }

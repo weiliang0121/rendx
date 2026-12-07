@@ -13,6 +13,7 @@ const pluginGroup = {
   text: '插件',
   items: [
     {text: '插件的作用边界', link: '/guide/plugins/'},
+    {text: '覆盖层节点：复用与显隐', link: '/guide/overlay-nodes'},
     {text: 'Graph：元素与依赖', link: '/guide/plugins/graph'},
     {text: 'Selection：选中与框选', link: '/guide/plugins/selection'},
     {text: 'Drag：移动与约束', link: '/guide/plugins/drag'},

@@ -261,10 +261,12 @@ describe('tooltip', () => {
     expect(chart.tooltipNodes[0]).toBe(first);
     expect((texts[0].shape as TextShape).text).toBe('C');
 
-    // 收起：节点留着但不再绘制
+    // 收起：节点留着但不再绘制（池不改，getter 只说“现在没有”）
     chart.hoverAt(null);
     expect(chart.hover).toBeNull();
-    expect(chart.tooltipNodes[0].display).toBe(false);
+    expect(first.display).toBe(false);
+    expect(overlay(app).children.includes(first)).toBe(true);
+    expect(chart.tooltipNodes).toHaveLength(0);
   });
 
   it('盒子宽度、行高、内边距都是给定量：位置由它们算出来', () => {
@@ -440,9 +442,13 @@ describe('brush', () => {
     chart.startBrush(PLOT.x + 1, PLOT.y + 40);
     chart.brushTo(PLOT.x + 55, PLOT.y + 40);
     chart.endBrush();
-    expect(overlay(app).children.length).toBe(1);
+    const box = chart.brushNode as Node;
+    expect(overlay(app).children.includes(box)).toBe(true);
     chart.clearBrush();
-    expect(overlay(app).children.length).toBe(0);
+    // 不摘层：节点留在池里，下一次刷选还是它
+    expect(overlay(app).children.includes(box)).toBe(true);
+    expect(box.display).toBe(false);
+    expect(chart.brushNode).toBeNull();
     expect(chart.brushSelection).toBeNull();
   });
 

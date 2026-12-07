@@ -818,6 +818,17 @@ chart 再占 1–5 这五张；每张都是整幅大小，不是按内容裁过�
 `options.ts` 只放公开类型、零运行代码：子系统要读 `transition.stagger`、`transition.exitOnReflow`，
 而它们不该反过来 import 插件本体（那会绕成环）。
 
+### 覆盖层节点：常驻，显隐切 `display`
+
+提示框、准星、刷选框建一次就挂在 `chart:overlay` 上，收起是 `setDisplay(false)` 而不是摘层——
+与 `selection` 的框选矩形、`connect` 的预览线同一条约定（`docs/guide/overlay-nodes.md`）。
+两个理由：拖动时 `selection` 的覆盖层每帧刷新，建/拆是每帧分配；而离层的节点 `parent` 为 null、
+`display` 仍是 true，外部按 `display` 判断会得到反的答案。
+
+`interaction/controller.ts` 里因此有两个口径：字段（`#tip` / `#brushRect`）是池，
+`tooltipNodes` / `brushNode` 两个 getter 只报「现在画着」的节点。刷选框的样式每次绘制从
+当前 `brush` 配置取；一次没过阈值的手势不碰上一次留下的框。
+
 ## 双后端：同一份场景跑两遍
 
 `canvas` 与 `svg` 两套渲染器的**输入是同一批数字**（引擎逐节点调 `rect` / `path` / `text`…），

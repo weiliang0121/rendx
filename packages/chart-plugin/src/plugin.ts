@@ -809,12 +809,22 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this.#interaction.hover;
   }
 
-  /** tooltip 的节点（盒子 / 行文本 / 十字准线）；没弹提示时是空数组 */
+  /**
+   * 画面上正显示着的提示节点（盒子 / 行文本 / 十字准线）；没弹提示时是空数组。
+   *
+   * 节点是常驻池（收起只切 `display`），所以这里回答的是“现在画着什么”，
+   * 而不是“池里存了几个”。
+   */
   get tooltipNodes(): readonly Node[] {
     return this.#interaction.tooltipNodes;
   }
 
-  /** 刷选框的节点；没刷过就是 `null` */
+  /**
+   * 画面上正显示着的刷选框节点；没有就是 `null`。
+   *
+   * 框本身是常驻池：收起只切 `display`，下一次刷选复用同一个节点。
+   * 与 `brushSelection` 分开：那个是“选出了哪些行”，这个是“框画着没有”。
+   */
   get brushNode(): Node | null {
     return this.#interaction.brushNode;
   }

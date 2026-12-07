@@ -295,6 +295,34 @@ describe('ConnectPlugin — connectable:true mode', () => {
     expect(payload.source).toBe(src);
   });
 
+  it('预览线常驻 overlay 层：显隐只切 display，不摘层也不重建', () => {
+    const {app, graph} = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+
+    const src = addConnectableNode(graph, 'n1', 100, 100, 50, 50);
+    app.render();
+
+    const overlay = app.getLayer('selection')!;
+    const preview = overlay.find('connect-preview-line') as Node;
+    // 插件装上就挂在层里，默认隐藏
+    expect(preview).toBeTruthy();
+    expect(preview.parent).toBe(overlay);
+    expect(preview.display).toBe(false);
+
+    const srcChild = src.children[0];
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', srcChild, {worldX: 125, worldY: 125}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', srcChild, {worldX: 200, worldY: 200}));
+    expect(preview.display).toBe(true);
+
+    // 松手绑在 window 上（与 drag / chart 的刷选同一口径）
+    window.dispatchEvent(new Event('pointerup'));
+    // 松开在空白处：预览线只是隐藏，下一次连接还是它
+    expect(preview.display).toBe(false);
+    expect(preview.parent).toBe(overlay);
+    expect(overlay.find('connect-preview-line')).toBe(preview);
+  });
+
   it('should cancel on pointerup in empty space', () => {
     const {app, graph} = createGraphApp();
     const plugin = connectPlugin();

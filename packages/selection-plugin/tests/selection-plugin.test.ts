@@ -527,7 +527,7 @@ describe('SelectionPlugin', () => {
       expect(boxes.children.length).toBe(2);
     });
 
-    it('清空选中后 overlay rect 被移除', () => {
+    it('清空选中后 overlay rect 隐藏（节点留在池里复用）', () => {
       const {app} = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
@@ -535,9 +535,11 @@ describe('SelectionPlugin', () => {
       app.render();
 
       plugin.select([rect]);
-      plugin.clearSelection();
       const boxes = app.getLayer('selection')!.find('__sel_boxes__')!;
-      expect(boxes.children.length).toBe(0);
+      const box = boxes.children[0] as Node;
+      plugin.clearSelection();
+      expect(boxes.children).toContain(box);
+      expect(box.display).toBe(false);
     });
 
     it('overlay rect 的位置和大小正确（worldBBox + padding）', () => {
@@ -736,12 +738,93 @@ describe('SelectionPlugin', () => {
       // hover 节点
       app.scene.emit('pointermove', createSimEvent('pointermove', rect));
       expect(plugin.getHovering()).toBe(rect);
+      const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
+      const hoverBox = hoverGroup.children[0] as Node;
 
-      // hover 空白
+      // hover 空白：隐藏而不是摘层，节点留着复用
       app.scene.emit('pointermove', createSimEvent('pointermove', app.scene));
       expect(plugin.getHovering()).toBeNull();
-      const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
-      expect(hoverGroup.children.length).toBe(0);
+      expect(hoverGroup.children).toContain(hoverBox);
+      expect(hoverBox.display).toBe(false);
+    });
+  });
+
+  // ── 覆盖层节点池 ──────────────────────────────────────
+
+  describe('overlay node pool', () => {
+    it('反复刷新（拖动时每帧都调）不会新建节点：还是同一个矩形', () => {
+      const {app} = createApp();
+      const plugin = selectionPlugin({selectionStyle: {padding: 2}});
+      app.use(plugin);
+      const rect = addRect(app, 100, 100, 50, 50);
+      app.render();
+      const layer = app.getLayer('default')!;
+      layer.update();
+
+      plugin.select([rect]);
+      const boxes = app.getLayer('selection')!.find('__sel_boxes__')!;
+      const box = boxes.children[0] as Node;
+
+      for (let i = 1; i <= 20; i += 1) {
+        rect.translate(i, i);
+        layer.update();
+        plugin.refreshOverlay();
+      }
+
+      expect(boxes.children).toHaveLength(1);
+      expect(boxes.children[0]).toBe(box);
+      expect(box.display).toBe(true);
+      const shape = box.shape as unknown as {x: number; y: number};
+      expect([shape.x, shape.y]).toEqual([100 + 20 - 2, 100 + 20 - 2]);
+    });
+
+    it('选中数变小时多余的框隐藏而不是摘层，再变多时复用', () => {
+      const {app} = createApp();
+      const plugin = selectionPlugin();
+      app.use(plugin);
+      const r1 = addRect(app, 100, 100, 50, 50);
+      const r2 = addRect(app, 200, 200, 50, 50);
+      app.render();
+      app.getLayer('default')!.update();
+
+      plugin.select([r1, r2]);
+      const boxes = app.getLayer('selection')!.find('__sel_boxes__')!;
+      const first = boxes.children[0] as Node;
+      const second = boxes.children[1] as Node;
+
+      plugin.select([r1]);
+      expect(boxes.children).toHaveLength(2);
+      expect(first.display).toBe(true);
+      expect(second.display).toBe(false);
+
+      plugin.select([r1, r2]);
+      expect(boxes.children[0]).toBe(first);
+      expect(boxes.children[1]).toBe(second);
+      expect(second.display).toBe(true);
+    });
+
+    it('自定义 overlay 不进池：不再返回时被摘掉，默认矩形照旧复用', () => {
+      const {app} = createApp();
+      const custom = Node.create('rect', {stroke: '#00ff00'});
+      let customFor: unknown = null;
+      const plugin = selectionPlugin({renderOverlay: target => (target === customFor ? custom : null)});
+      app.use(plugin);
+      const r1 = addRect(app, 100, 100, 50, 50);
+      const r2 = addRect(app, 200, 200, 50, 50);
+      app.render();
+      app.getLayer('default')!.update();
+
+      customFor = r1;
+      plugin.select([r1]);
+      const boxes = app.getLayer('selection')!.find('__sel_boxes__')!;
+      expect(boxes.children).toContain(custom);
+
+      // 不再返回自定义节点：它被摘掉，默认矩形接上
+      customFor = null;
+      plugin.select([r2]);
+      expect(boxes.children).not.toContain(custom);
+      expect(boxes.children).toHaveLength(1);
+      expect((boxes.children[0] as Node).display).toBe(true);
     });
   });
 

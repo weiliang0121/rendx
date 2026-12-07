@@ -41,6 +41,11 @@ selection Layer
 └── marquee        (Node)     框选矩形（默认 display=false）
 ```
 
+**覆盖层节点是池**：`__sel_boxes__` / `__sel_hover__` 里的默认矩形按需扩池，这一帧用不到的只是
+`display = false`，仍然留在组里；拖动时 `drag-plugin` 每个 `pointermove` 都调 `refreshOverlay()`，
+池化后不再每帧 create/remove。`renderOverlay` 返回的自定义节点不进池，只按需挂/摘。
+与 `connect` 的预览线、`chart` 的提示框/刷选框同一条约定，见 `docs/guide/overlay-nodes.md`。
+
 ### 坐标转换
 
 - `getWorldBBox()` 返回画布像素坐标系的 AABB
