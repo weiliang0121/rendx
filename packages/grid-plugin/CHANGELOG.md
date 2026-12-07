@@ -1,5 +1,37 @@
 # @dye/grid-plugin
 
+## 0.1.4
+
+### Patch Changes
+
+- [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98) - fix(grid-plugin): `resize(w, h)` 之后点阵按新尺寸铺，而不是沿用旧尺寸
+
+  `draw()` 原来从 `app.cfg` 取宽高，`resize(w, h)` 只改位图尺寸：直接调用插件时，
+  `resize(200, 200)` 会把画布位图变成 200×200、点阵仍按旧的 100×100 铺。
+  经 `App.resize` 走时看不出问题，因为 App 会先改 `cfg` 再通知插件。
+
+  现在插件自己记着绘制尺寸（`install` 时取 `cfg`，`resize` 时换成入参），两条路径一致。
+  顺带删掉 `cfg.width ?? 800` 这类兜底：`AppConfig` 上是必填字段，App 构造时已由
+  Renderer 的默认值填满，那段分支永远走不到。
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- Updated dependencies [[`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40), [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-engine@0.6.0
+
 ## 0.1.3
 
 ### Patch Changes

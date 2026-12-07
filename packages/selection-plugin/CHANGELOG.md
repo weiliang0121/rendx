@@ -1,5 +1,43 @@
 # @weiliang0121/rendx-selection-plugin
 
+## 0.2.3
+
+### Patch Changes
+
+- [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5) - chore: 包名迁到 `@weiliang0121` scope
+
+  所有包从 `rendx-<name>` 改名为 `@weiliang0121/rendx-<name>`，内部依赖随之改名。API 没有因为这次改名发生变化。
+
+  ## 升级
+
+  把依赖与 import 里的包名换成带 scope 的：
+
+  ```diff
+  - import {App} from 'rendx-engine';
+  + import {App} from '@weiliang0121/rendx-engine';
+  ```
+
+  不带 scope 的 `rendx-*` 停在迁移前的版本，不再更新。新旧包不要混装：两份 engine 同时存在时，`instanceof` 与场景身份都会对不上。
+
+- [`11cb48c`](https://github.com/weiliang0121/rendx/commit/11cb48ccc750bd655012e33284a93421329466a8) - 覆盖层节点改为池化：选中框 / 悬停框的默认矩形按需扩池，多出来的用 `display = false` 隐藏，
+  不再每次 `refreshOverlay()` 都 `removeChildren()` + 重建（拖动时每帧都会刷新）。`renderOverlay`
+  返回的自定义节点仍按需挂/摘。读 `getLayer('selection')` 的组时注意：组内会保留已隐藏的池节点，
+  判断显隐看 `display`，不要用 `children.length`。
+
+- [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40) - `deserialize()` 不再清空整个 `selection` 层：只摘自己的三个覆盖层节点，并新增 `clear()`
+
+  这一层与 `connect-plugin` 共用。`restoreFromJSON()` 保留插件层之后，`deserialize()` 里的
+  `layer.removeChildren()` 会把同层别人的常驻节点一起删掉——连线预览线就是受害者，它只在
+  `install()` 时挂一次，于是「撤销一次之后再连线看不到预览线」。
+
+  - `deserialize()`：只移除 `__sel_boxes__` / `__sel_hover__` / 框选矩形，再重建容器与池
+  - `clear()`：`app.clear()` 清空各层之后调用，重建容器并清掉选中集（广播一次 `selection:change`）
+
+- Updated dependencies [[`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`043bc8b`](https://github.com/weiliang0121/rendx/commit/043bc8b57ab866a1da9a7889339d023d02771d40), [`989b24c`](https://github.com/weiliang0121/rendx/commit/989b24cc06d3b94f72c070dd12aedf3530566617), [`fd1da3c`](https://github.com/weiliang0121/rendx/commit/fd1da3c9a7de3d6660ad847c2f4184e8a2c5c568), [`eed6d92`](https://github.com/weiliang0121/rendx/commit/eed6d92d7e4acaa8cfbf866b2001047f9db25b98), [`a71136e`](https://github.com/weiliang0121/rendx/commit/a71136e70f8eea9b66b8b484c7e2aba55b609d03), [`cae8327`](https://github.com/weiliang0121/rendx/commit/cae8327c0e75335ca20a50bd5ab2cba8245669d5)]:
+  - @weiliang0121/rendx-bounding@0.2.0
+  - @weiliang0121/rendx-engine@0.6.0
+  - @weiliang0121/rendx-core@0.2.0
+
 ## 0.2.2
 
 ### Patch Changes
