@@ -202,6 +202,17 @@ class MinimapPlugin implements Plugin {
     this.draw();
   }
 
+  /**
+   * `app.clear()` 之后调用：场景空了，缩略图也要跟着空。
+   *
+   * 小地图画在自己的 canvas 上，那些像素不会因为层被清空而消失——不重画的话，
+   * 缩略图会一直停在清空前的那一张，直到有人手动 `draw()` 或触发 resize。
+   * 空场景下 `draw()` 只画视口框，成本可以忽略，所以这里直接重画而不是判空。
+   */
+  clear() {
+    this.draw();
+  }
+
   /** 更新配置并重绘 */
   update(options: Partial<MinimapPluginOptions>) {
     const needReposition = options.position !== undefined || options.margin !== undefined;

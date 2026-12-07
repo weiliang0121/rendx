@@ -118,4 +118,5 @@ const selected = app.getState<Graphics[]>('selection:selected');
 - 同名插件不会重复注册
 - `resize` 会在 `app.resize()` 时自动调用
 - `clear` 会在 `app.clear()` 清完所有层之后自动调用：层里的节点已经没了，插件手里那些常驻节点（选框 / 提示框 / 预览线这类池化对象）引用随之失效，应在这里丢掉它们，下次按需重建。不写的后果是继续往一个离层的组里加东西——不报错，也永远画不出来
+- 层里的节点还包括插件自己建的分组：`graph` 的 `__graph_nodes__` / `__graph_edges__` 也在 `default` 层，所以它在 `clear` 里会把两个分组重新挂回去。之后 `graph.add()` 能直接用，`graph:removed` 只发一次、不带参数（与 `batch()` 收尾一致）。哪些插件实现了 `clear`、各自清到什么程度，见[插件的作用边界](/guide/plugins/)。
 - `dispose` 会在 `app.dispose()` 时自动调用（不经过 `clear`：插件马上就要被释放，没必要先重建一遍）

@@ -162,6 +162,12 @@ graph.remove('n1');
 | `serialize()`               | 序列化所有元素数据           |
 | `deserialize(data)`         | 从序列化数据恢复元素         |
 | `getTraits(id)`             | 获取指定元素的特征           |
+| `clear()`                   | 清空所有元素并重建场景分组   |
+
+`clear()` 是给 `app.clear()` 用的：清空元素表和依赖追踪，再按名字摘掉场上同名的
+`__graph_nodes__` / `__graph_edges__` 分组、重创建两个新的挂回 `default` 层。分组
+本身也是层里的节点——只清元素不重建分组的话，之后 `add()` 会往一个不在画上的分组里
+塞节点（不报错、也永远画不出来）。已注册的类型定义保留：render fn 属于应用层。
 
 ## 图查询（GraphQuery）
 

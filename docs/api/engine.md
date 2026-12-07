@@ -57,6 +57,10 @@ const customApp = new App({width: 800, height: 600, renderer: myRenderer});
 > `clear()` 与 `dispose()` 不同：`clear()` 之后插件还活着，所以它会逐个调
 > `plugin.clear?.()`，让插件丢掉那些已经离层的常驻节点（选框、提示框、预览线……）；
 > `dispose()` 直接拆层，不叫 `clear`——插件马上就要被释放，没必要先重建一遍。
+>
+> 插件自己建的分组也在层里（比如 `graph` 的 `__graph_nodes__` / `__graph_edges__`），
+> 所以 `clear()` 之后新加的东西能不能画出来，取决于该插件的 `clear()` 有没有把分组
+> 挂回去。哪些插件实现了 `clear`、各自清到什么程度，见[插件的作用边界](/guide/plugins/)。
 
 帧循环另有两个入口：
 

@@ -62,6 +62,10 @@ app.requestRender();
 ```ts
 import {graphPlugin, createNode} from 'rendx-graph-plugin';
 
+// 装 graph 之前：第一帧那两张卡片是直接加进 default 层的，留在场上会和图里的节点重复一份。
+// 顺序很重要——graph 的两个分组也住在 default 层，等它装好之后再 clear() 会把分组一起清掉。
+app.getLayer('default')!.clear();
+
 const graph = graphPlugin();
 app.use(graph);
 
@@ -83,7 +87,7 @@ graph.add('card', {id: 'a', x: 80, y: 120, width: 180, height: 84, title: '开�
 graph.add('card', {id: 'b', x: 420, y: 120, width: 180, height: 84, title: '结束'});
 ```
 
-图插件会自己建分组，先把第一帧里直接加进 `default` 层的两个节点清掉，免得上图出现两份：`app.getLayer('default')!.clear();`。
+图插件会自己在 `default` 层建 `__graph_nodes__` / `__graph_edges__` 两个分组。它们也是层里的节点，所以「清掉示例内容」必须发生在 `app.use(graph)` 之前：装好之后再调 `clear()`，两个分组会一起被摘下来，之后 `graph.add()` 就变成往不在画上的分组里塞节点——不报错，也永远画不出来。（`app.clear()` 没这个问题：它会先清层、再让每个插件重建自己那份东西。）
 
 `graph.add()` 会为元素建一个 `Group`，把 `x` / `y` 写成它的 `translate`，再挂进隐藏的 `__graph_nodes__` 分组；边的分组是 `__graph_edges__`，永远在节点下方。渲染函数拿到的是 `ctx.group` 与元素数据，不需要关心自己挂在哪一层。
 

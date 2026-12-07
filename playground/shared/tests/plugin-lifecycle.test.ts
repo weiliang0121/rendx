@@ -22,6 +22,7 @@ HTMLCanvasElement.prototype.getContext = (() => mockCtx) as never;
 
 import {App, Node} from 'rendx-engine';
 import {connectPlugin} from 'rendx-connect-plugin';
+import {graphPlugin, createNode} from 'rendx-graph-plugin';
 import {historyPlugin} from 'rendx-history-plugin';
 import {selectionPlugin} from 'rendx-selection-plugin';
 
@@ -101,5 +102,60 @@ describe('撤销之后，共享层上的常驻节点还在', () => {
     expect(layer.find('__sel_hover__')).toBeTruthy();
     // 重做栈里那一份也是同一张画，别让它把预览线一起带走
     expect(layer.find('connect-preview-line')).toBeTruthy();
+  });
+});
+
+const Card = createNode<{id: string; x: number; y: number; width: number; height: number; title: string}>((ctx, data) => {
+  const bg = Node.create('rect', {fill: '#1f2430'});
+  bg.shape.from(0, 0, ctx.width, ctx.height);
+  bg.name = '__bg__';
+  ctx.group.add(bg);
+  void data;
+});
+
+/**
+ * `app.clear()` 会清空所有层——包括图插件自己建的那两个分组。分组也是层里的节点，
+ * 不重新挂回去的话，之后每一次 `graph.add()` 都往一个不在画上的分组里塞东西：
+ * 不报错、不显示、`find()` 也查不到。这是「clear 之后还能继续用」的关键一步。
+ */
+describe('app.clear() 之后图插件还能继续用', () => {
+  it('clear 之后 add 的元素仍挂在场景上', () => {
+    const {app} = createApp();
+    const graph = graphPlugin();
+    app.use(graph);
+    graph.register('card', Card);
+
+    graph.add('card', {id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A'});
+    app.render();
+
+    app.clear();
+
+    const el = graph.add('card', {id: 'b', x: 0, y: 0, width: 100, height: 40, title: 'B'});
+    app.render();
+
+    expect(graph.nodesGroup.parent).toBe(app.getLayer('default'));
+    expect(el.group.parent).toBe(graph.nodesGroup);
+    expect(app.getLayer('default')!.find('__graph_nodes__')).toBe(graph.nodesGroup);
+  });
+
+  it('graph + history：clear 之后 undo 能把图恢复回来', () => {
+    const {app} = createApp();
+    const graph = graphPlugin();
+    app.use(graph);
+    graph.register('card', Card);
+    const history = historyPlugin();
+    app.use(history);
+
+    graph.add('card', {id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A'});
+    app.render();
+    history.push();
+
+    app.clear();
+    expect(graph.count).toBe(0);
+
+    // 快照里存的是 JSON，恢复不依赖被 dispose 的那些节点对象
+    expect(() => history.undo()).not.toThrow();
+    expect(graph.has('a')).toBe(true);
+    expect(graph.nodesGroup.parent).not.toBeNull();
   });
 });

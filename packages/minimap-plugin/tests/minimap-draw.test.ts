@@ -409,4 +409,25 @@ describe('minimap 的生命周期', () => {
 
     expect(() => plugin.dispose()).not.toThrow();
   });
+
+  it('app.clear() 之后缩略图跟着空掉：不留下清空前那些节点矩形', () => {
+    const {app} = mountApp(800, 600);
+    const node = Node.create('rect', {fill: 'red'});
+    node.shape.from(100, 100, 200, 100);
+    app.scene.add(node);
+    app.render();
+
+    const plugin = minimapPlugin();
+    app.use(plugin);
+    rec.reset();
+    plugin.draw();
+    expect(rec.fills).toHaveLength(1);
+
+    // 小地图画在自己的 canvas 上：层被清空不会把那些像素抹掉，得自己重画
+    rec.reset();
+    app.clear();
+
+    expect(rec.fills).toHaveLength(0);
+    expect(rec.strokes).toHaveLength(1);
+  });
 });

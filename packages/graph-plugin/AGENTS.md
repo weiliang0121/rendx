@@ -136,6 +136,12 @@ app.interaction.registerTraitProvider('graph', (target: Graphics) => {
 | `notifyUpdate(id)`             | 通知某元素已更新，触发依赖链重绘                           |
 | `serialize()`                  | 序列化所有元素数据，返回 `{elements: [...]}`               |
 | `deserialize(data)`            | 从序列化数据恢复元素（清理旧状态、重建分组、批量重建元素） |
+| `clear()`                      | `app.clear()` 之后调用：清空元素并重建分组（保留类型注册） |
+
+`clear()` 与 `deserialize()` 共用 `#resetGroups()`：先按名字摘掉场上已有的
+`__graph_edges__` / `__graph_nodes__` 分组，再建一对新的挂回场景。两条路都需要它——
+`restoreFromJSON()` 会把分组当普通节点反序列化出来（那些副本没有 `ElementImpl` 记账），
+而 `App.clear()` 会把分组连同层内容一起摘掉。
 
 #### GraphQuery 接口
 

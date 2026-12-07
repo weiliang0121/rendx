@@ -82,6 +82,62 @@ export class GraphPlugin implements Plugin, GraphQuery {
     this.#types.clear();
   }
 
+  /**
+   * `app.clear()` 之后调用：丢掉所有元素，并把两个分组重新挂回场景。
+   *
+   * 分组本身也是 `default` 层里的节点，层被清空时会跟着离层。不重建的话，之后
+   * `add()` 会往一个不在画上的分组里塞节点：不报错，也永远画不出来（`find()` 同样
+   * 查不到）。类型注册属于应用层（render fn 无法序列化），这里保留。
+   *
+   * 事件：与 `batch()` 收尾一致——清掉内容发一次不带参的 `graph:removed`；
+   * 本来就是空图、分组也都在场上时什么都不做。
+   */
+  clear(): void {
+    const attached = !!this.#edgesGroup.parent && !!this.#nodesGroup.parent;
+    if (this.#elements.size === 0 && attached) return;
+
+    for (const el of this.#elements.values()) {
+      el.dispose();
+    }
+    this.#elements.clear();
+    this.#dependents.clear();
+
+    this.#resetGroups();
+    this.#syncState();
+    this.#app.bus.emit('graph:removed');
+  }
+
+  /**
+   * 重建 edges / nodes 分组并挂回场景。
+   *
+   * 先按名字摘掉场上已有的同名分组：`restoreFromJSON()` 会把它们当成普通节点
+   * 反序列化出来（那些副本没有 ElementImpl 记账），`clear()` 之后它们也可能已经离层。
+   * 两条路都走这里，免得两边各写一份、慢慢漂移。
+   */
+  #resetGroups(): void {
+    const scene = this.#app.scene;
+    for (const layer of scene.layers) {
+      if (layer.isEventLayer) continue;
+      const stale: Group[] = [];
+      for (const child of layer.children) {
+        if (child.name === '__graph_edges__' || child.name === '__graph_nodes__') {
+          stale.push(child as Group);
+        }
+      }
+      for (const g of stale) {
+        layer.remove(g);
+      }
+    }
+
+    this.#edgesGroup = new Group();
+    this.#edgesGroup.setName('__graph_edges__');
+    scene.add(this.#edgesGroup);
+
+    this.#nodesGroup = new Group();
+    this.#nodesGroup.setName('__graph_nodes__');
+    scene.add(this.#nodesGroup);
+  }
+
   // ── 序列化 / 反序列化 ──
 
   /**
@@ -121,30 +177,8 @@ export class GraphPlugin implements Plugin, GraphQuery {
     this.#elements.clear();
     this.#dependents.clear();
 
-    // 2. 移除 restoreFromJSON 反序列化出的静态分组
-    const scene = this.#app.scene;
-    for (const layer of scene.layers) {
-      if (layer.isEventLayer) continue;
-      // 逆序遍历 children，找到并移除名为 __graph_edges__ / __graph_nodes__ 的 Group
-      const toRemove: Group[] = [];
-      for (const child of layer.children) {
-        if (child.name === '__graph_edges__' || child.name === '__graph_nodes__') {
-          toRemove.push(child as Group);
-        }
-      }
-      for (const g of toRemove) {
-        layer.remove(g);
-      }
-    }
-
-    // 3. 重建分组
-    this.#edgesGroup = new Group();
-    this.#edgesGroup.setName('__graph_edges__');
-    scene.add(this.#edgesGroup);
-
-    this.#nodesGroup = new Group();
-    this.#nodesGroup.setName('__graph_nodes__');
-    scene.add(this.#nodesGroup);
+    // 2. 重建分组（顺带摘掉 restoreFromJSON 反序列化出的同名静态副本）
+    this.#resetGroups();
 
     // 4. 批量重建元素（先 node 后 edge，保证 edge 的 source/target 已存在）
     const nodes = saved.elements.filter(e => {
