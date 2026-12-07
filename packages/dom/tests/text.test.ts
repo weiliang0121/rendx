@@ -4,7 +4,8 @@ import {BoundingBox} from 'rendx-bounding';
 /**
  * omit / split 的判据只有「文本有多宽」，宽度从哪来与算法无关。
  * 这里把尺子换成「1 个字符 = 10px」，断言就落在「在哪里切」上，
- * 而不是某张字体表的宽度数据（那种断言换个字体就得改）。
+ * 而不是真实字体测量的宽度（那种断言换个字体就得改）。
+ * 真实测量与非 Canvas 环境下的行为在 measure.test.ts。
  */
 vi.mock('../src/measure', () => ({
   getTextBoundingBox: (_style: unknown, text: string) => BoundingBox.fromRect(0, 0, String(text).length * 10, 20),
@@ -12,7 +13,6 @@ vi.mock('../src/measure', () => ({
 
 const {omitText} = await import('../src/omit');
 const {splitText} = await import('../src/split');
-const {getTextBoundingBoxByStatic} = await import('../src/static');
 // canvas 那张表要在每个用例里重新载入（模块级缓存了 ctx），所以不用顶层解构
 
 describe('omitText（截断加省略号）', () => {
@@ -88,45 +88,8 @@ describe('splitText（按宽度折行）', () => {
   });
 });
 
-describe('getTextBoundingBoxByStatic（无 Canvas 时的字体表兜底）', () => {
-  it('空文本得到零宽：高度仍按 fontSize × lineHeight 算', () => {
-    // 空串不查表，是这条路径唯一能拿到正常返回值的输入
-    const box = getTextBoundingBoxByStatic({fontSize: 10, lineHeight: 1.5}, '');
-
-    expect(box.width).toBe(0);
-    expect(box.height).toBe(15);
-    expect(box.x).toBe(0);
-    expect(box.y).toBe(0);
-  });
-
-  it('不认识的字体抛错，并把字体名写进消息', () => {
-    expect(() => getTextBoundingBoxByStatic({fontFamily: 'Comic Sans'}, 'a')).toThrow('Font family "Comic Sans" is not supported.');
-  });
-
-  it('字体表里没有字形数据时明说没有，而不是抛 TypeError', () => {
-    // 三张表（PingFang / SimHei / YouSheBiaoTiHei）目前都是空的。
-    // 原来 fontMap[char][i] 直接抛 “Cannot read properties of undefined”，
-    // 把「没有数据」报成了「宽度算不了」。
-    expect(() => getTextBoundingBoxByStatic({fontSize: 10}, '中')).toThrow('has no glyph data for "中"');
-  });
-
-  it('字体名大小写不敏感：大写同样落到同一张表', () => {
-    const lower = () => getTextBoundingBoxByStatic({fontFamily: 'pingfang sc'}, 'a');
-    const upper = () => getTextBoundingBoxByStatic({fontFamily: 'PingFang SC'}, 'a');
-
-    expect(lower).toThrow('pingfang sc');
-    expect(upper).toThrow('pingfang sc');
-  });
-
-  it('三种字体都登记过（都不会报「不支持」）', () => {
-    for (const fontFamily of ['pingfang sc', 'simhei', 'youshebiaotihei']) {
-      expect(() => getTextBoundingBoxByStatic({fontFamily}, 'a')).toThrow('has no glyph data');
-    }
-  });
-});
-
 describe('getTextBoundingBoxByCanvas', () => {
-  it('没有 OffscreenCanvas 时返回 null，交给静态兜底', async () => {
+  it('没有 OffscreenCanvas 时返回 null（没有兜底，见 measure.test.ts）', async () => {
     vi.resetModules();
     vi.stubGlobal('OffscreenCanvas', undefined);
     const mod = await import('../src/canvas');

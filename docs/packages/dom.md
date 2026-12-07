@@ -19,8 +19,12 @@ DOM / SVG 元素操作工具集与文本测量功能。
 import {getTextBoundingBox} from 'rendx-dom';
 
 const box = getTextBoundingBox({fontSize: 14, fontFamily: 'sans-serif'}, 'Hello World');
-// { width, height, ... }
+// BoundingBox，或 null
 ```
+
+只有一条路：`OffscreenCanvas` + `measureText()`。**没有静态字体表兜底**，环境不支持时返回 `null`——
+本包不内置任何字体宽度数据，量不出来就明说量不出来。`omitText` / `splitText` 碰到 `null` 会原样
+返回文本，不截断也不折行。
 
 ## 文本处理
 
@@ -29,7 +33,3 @@ const box = getTextBoundingBox({fontSize: 14, fontFamily: 'sans-serif'}, 'Hello 
 | `omitText(text, w, style, position)` | 溢出省略       |
 | `splitText(text, w, style)`          | 按宽度换行     |
 | `convertFontOptionsToCSS(font)`      | 字体配置 → CSS |
-
-## 内置字体度量
-
-`pingfang sc`, `youshebiaotihei`, `simhei`

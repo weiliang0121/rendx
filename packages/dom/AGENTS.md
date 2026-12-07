@@ -15,16 +15,10 @@ src/
 ├── main.ts         入口，聚合导出 element/measure/font/canvas/omit/split
 ├── element.ts      DOM/SVG 元素操作（setAttrs, setStyles, createSvgEl 等）
 ├── canvas.ts       Canvas 文本测量（OffscreenCanvas）
-├── measure.ts      文本包围盒测量（Canvas 优先，静态 fallback）
+├── measure.ts      文本包围盒测量（只走 Canvas，量不了返回 null）
 ├── font.ts         FontOptions 接口与 CSS 字体字符串转换
 ├── omit.ts         文本截断（省略号处理）
-├── split.ts        文本换行拆分
-├── static.ts       静态字体度量表（SSR / 无 Canvas 环境 fallback）
-├── type.ts         FontMap 类型定义
-└── fonts/          内置字体度量数据
-    ├── pingfangsc.ts
-    ├── youshebiaotihei.ts
-    └── simhei.ts
+└── split.ts        文本换行拆分
 ```
 
 ## 公开 API
@@ -49,10 +43,13 @@ src/
 ### 文本测量 (`measure.ts`)
 
 ```typescript
-getTextBoundingBox(font: Partial<FontOptions>, text: string): BoundingBox
+getTextBoundingBox(font: Partial<FontOptions>, text: string): BoundingBox | null
 ```
 
-优先使用 Canvas (`OffscreenCanvas`) 测量，不可用时 fallback 到静态字体度量表。
+把 `convertFontOptionsToCSS()` 的结果交给 `getTextBoundingBoxByCanvas()`。**没有静态字体表兜底**：
+环境里没有 `OffscreenCanvas`（Node / SSR）时返回 `null`，与 `TextShape` 的
+`BoundingBox | null` 测量契约一致。量不出来就说量不出来——以前那把备用尺子里没有字形数据，
+任何真实文本走进去都只能抛错，反而把「没有尺子」伪装成「有尺子」。
 
 ### Canvas 测量 (`canvas.ts`)
 
@@ -61,14 +58,6 @@ getTextBoundingBoxByCanvas(font: string, text: string): BoundingBox | null
 ```
 
 使用 `OffscreenCanvas` + `measureText()` 获取精确文本边界。环境不支持 `OffscreenCanvas` 时返回 `null`。
-
-### 静态测量 (`static.ts`)
-
-```typescript
-getTextBoundingBoxByStatic(font: Partial<FontOptions>, text: string): BoundingBox
-```
-
-基于内置字体度量数据（每字符宽度百分比表）计算近似文本尺寸。支持 `bold`/`italic` 变体。内置字体：`pingfang sc`、`youshebiaotihei`、`simhei`。
 
 ### 字体 (`font.ts`)
 
@@ -92,6 +81,7 @@ omitText(text: string, w: number, style: Partial<FontOptions>, position: string)
 ```
 
 将文本截断到指定宽度 `w`，超出部分用 `...` 替代。`position` 支持 `'start'`、`'middle'`、`'end'`。
+量不出宽度（没有 `OffscreenCanvas`）时原样返回，不截断。
 
 ### 文本换行 (`split.ts`)
 
@@ -100,15 +90,11 @@ splitText(text: string, w: number, style: Partial<FontOptions>): string[]
 ```
 
 按宽度 `w` 将文本拆分为多行。支持空格、标点、中文字符处边界拆分。
-
-## 未导出模块
-
-- `static.ts` — 不在 `main.ts` 中直接导出，由 `measure.ts` 内部调用
-- `type.ts` — `FontMap` 类型定义，由 `static.ts` 内部使用
+量不出宽度时整段当成一行返回，不猜断点。
 
 ## 设计要点
 
-- **环境适配**：Canvas 测量依赖 `OffscreenCanvas`，Node.js/SSR 环境自动 fallback 到静态度量
+- **环境适配**：Canvas 测量依赖 `OffscreenCanvas`，没有它就返回 `null`；本包不内置任何字体宽度数据
 - **SVG 属性名转换**：通过白名单区分需保留驼峰的 SVG 属性（如 `gradientUnits`）和需转换的属性
-- **字体度量数据**：`fonts/` 目录下存储每个字符的宽度百分比数组 `[normal, bold, italic, boldItalic]`
 - **被依赖关系**：`rendx-canvas`、`rendx-svg`、`rendx-gradient` 都依赖本包的元素操作和 SVG 工具函数
+- **测试**：`tests/text.test.ts` 把尺子换成「1 字符 = 10px」，只断言「在哪里切」；`tests/measure.test.ts` 走真实模块，钉住 null（无 Canvas）与 Canvas 两条路径
