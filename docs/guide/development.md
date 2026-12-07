@@ -34,7 +34,8 @@ pnpm build
 | `pnpm build`                         | 全量构建（turbo）                                                                                                                       |
 | `pnpm test`                          | 跑单元测试（vitest run）                                                                                                                |
 | `pnpm test:watch`                    | 监听模式                                                                                                                                |
-| `pnpm test:coverage`                 | 覆盖率（v8，仅统计 `packages/engine/src`）                                                                                              |
+| `pnpm test:coverage`                 | 覆盖率（v8，统计所有包的 `src`，纯重导出文件不计）                                                                                      |
+| `pnpm coverage:packages`             | 上一步之后：按包汇总，最薄弱的排最前（`--min <n>` 可当阈值用）                                                                          |
 | `pnpm bench`                         | 性能基准，详见[性能基准](/benchmarks)                                                                                                   |
 | `pnpm bench:build`                   | 先构建再跑基准                                                                                                                          |
 | `pnpm lint` / `pnpm lint:fix`        | ESLint                                                                                                                                  |

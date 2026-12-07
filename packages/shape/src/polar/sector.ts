@@ -115,8 +115,9 @@ export const createSector = (path: Path, options: SectorOptions) => {
   const da = Math.abs(endAngle - startAngle) - padAngle;
   if (da <= 1e-4) return;
   const hp = padAngle / 2;
-  options.startAngle = startAngle + hp;
-  options.endAngle = endAngle - hp;
-  if (!isUndef(rc) && rc !== 0) createSectorRounded(path, options);
-  else createSectorNormal(path, options);
+  // padAngle 是「两边各让一半」，这里算成局部变量而不是写回 options：
+  // 写回会让调用方手里的 spec 每画一次就缩一点（第二次进来角度已经变了）
+  const spec = {...options, startAngle: startAngle + hp, endAngle: endAngle - hp};
+  if (!isUndef(rc) && rc !== 0) createSectorRounded(path, spec);
+  else createSectorNormal(path, spec);
 };

@@ -20,9 +20,15 @@ export class BoundingBox {
     return b;
   }
 
-  /** 从两个对角点 (x1,y1), (x2,y2) 创建包围盒 */
+  /**
+   * 从两个对角点 (x1,y1), (x2,y2) 创建包围盒
+   *
+   * 两个点的先后顺序不影响结果：宽高恒为非负。否则「从右往左画的线」
+   * 会得到负宽度，而 containsPoint 用 x <= px <= right 判断，负宽度下
+   * right < x，任何点都不在盒内（命中不到，裁剪也会把它当空盒丢掉）。
+   */
   static fromPoints(x1: number, y1: number, x2: number, y2: number) {
-    return BoundingBox.fromRect(x1, y1, x2 - x1, y2 - y1);
+    return BoundingBox.fromRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
   }
 
   // ── 计算属性 ────────────────────────────────────────

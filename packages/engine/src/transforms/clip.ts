@@ -78,6 +78,9 @@ export class ClipBoxTransform extends BaseTransform {
 
   override interpolate(time: number) {
     if (this.status === 'end') return;
+    // 没有 box() 过就没有可裁的矩形：#generatePath 会提前返回，
+    // 而下面的代码会解引用一个还空着的 #path。直接不动就是正确行为。
+    if (!this.boundingBox) return;
 
     if (this._time === -1) this._time = time;
     const elapsed = time - this._time;

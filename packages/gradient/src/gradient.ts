@@ -19,7 +19,9 @@ const parseDirection = (str: string): number[] => str.split(',').map(Number);
 const parseStops = (str: string): GradientStops =>
   (str.match(STOPS_RE) ?? []).map(s => {
     const [offset, color] = s.match(STOP_RE) ?? [];
-    return [Number(offset), color];
+    // 颜色在 DSL 里带单引号（'#000'），但写进 stop-color 时不能带着：
+    // 带引号的值浏览器当无效色，整个渐变的每个色标都会退回默认黑
+    return [Number(offset), String(color).replace(/^'|'$/g, '')];
   }) as GradientStops;
 
 /**

@@ -30,7 +30,9 @@ export const createArea = (path: Path, options: AreaOptions) => {
   if (Reflect.has(curveMap, upperCurve)) curveMap[upperCurve](path, upperPoints);
   const [x, y] = lowerPoints.at(-1) as [number, number];
   path.L(x, y);
-  if (Reflect.has(curveMap, lowerCurve)) curveMap[lowerCurve](path, lowerPoints.reverse(), false);
+  // 下边界要从右往左回描，但 reverse() 是原地操作：直接传会把调用方的数组翻过来，
+  // 同一个 points 复用第二次时（引擎的 AreaShape 就是这么复用的）边界方向就反了
+  if (Reflect.has(curveMap, lowerCurve)) curveMap[lowerCurve](path, [...lowerPoints].reverse(), false);
   path.Z();
 };
 
