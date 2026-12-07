@@ -1,0 +1,49 @@
+{
+  "name": "@weiliang0121/rendx-diagram",
+  "version": "0.1.0",
+  "description": "Document-ready flowcharts, architecture diagrams and sequence diagrams rendered with Rendx",
+  "license": "MIT",
+  "author": "wei.liang (https://github.com/weiliang0121)",
+  "type": "module",
+  "keywords": [
+    "rendx",
+    "diagrams",
+    "mermaid",
+    "flowchart",
+    "sequence",
+    "svg"
+  ],
+  "homepage": "https://weiliang0121.github.io/rendx/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weiliang0121/rendx.git",
+    "directory": "packages/diagram"
+  },
+  "main": "dist/main.cjs",
+  "module": "dist/main.js",
+  "types": "dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js",
+      "require": "./dist/main.cjs"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@mermaid-js/core": "13.0.0-beta.5",
+    "@mermaid-js/diagram-flowchart": "13.0.0-beta.5",
+    "@mermaid-js/diagram-sequence": "13.0.0-beta.5",
+    "@weiliang0121/rendx-engine": "workspace:^"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

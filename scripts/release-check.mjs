@@ -18,6 +18,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 
 const ROOT = process.cwd();
 const SCOPE = '@weiliang0121/';
@@ -77,9 +78,10 @@ for (const {dir, manifest} of manifests) {
 
   // 产物里的每个裸 import 都必须声明过：tsup 把 rendx-* 标成 external，漏声明的话装上就 MODULE_NOT_FOUND
   for (const entry of ['dist/main.js', 'dist/main.cjs']) {
-    // 先去掉注释：JSDoc 里的示例代码（`import {…} from '…'`）会原样留在产物里，不是真的依赖
-    const code = run('tar', ['-xOzf', file, `package/${entry}`]).replace(/\/\*[\s\S]*?\*\//g, '');
-    const specifiers = new Set([...code.matchAll(/(?:from\s*|require\(\s*|import\(\s*)["']([^."'][^"']*)["']/g)].map(m => m[1]));
+    // 识别产物里的 ESM 和 CJS 依赖，避免把普通字符串当成 import。
+    const code = fs.readFileSync(path.join(dir, entry), 'utf8');
+    const {importedFiles} = ts.preProcessFile(code, true, true);
+    const specifiers = new Set(importedFiles.map(({fileName}) => fileName).filter(fileName => !fileName.startsWith('.')));
     for (const specifier of specifiers) {
       const dep = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
       if (/^rendx-/.test(dep)) fail(name, `${entry} 里 import 了不带 scope 的 ${dep}`);

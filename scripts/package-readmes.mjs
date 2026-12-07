@@ -314,6 +314,17 @@ app.render();
 app.use(minimapPlugin({width: 160, height: 110}));`,
     docs: 'packages/minimap-plugin',
   },
+  '@weiliang0121/rendx-diagram': {
+    summary: '将 Mermaid 架构图、流程图和时序图排版为可配置主题的 Rendx 配图。',
+    api: 'createDiagram renderDiagram resolveDiagramTheme',
+    example: `import {renderDiagram} from '@weiliang0121/rendx-diagram';
+
+const svg = renderDiagram('flowchart LR\\nApp --> Scene --> Layer', {
+  theme: {preset: 'light', colors: {primary: '#256d61'}},
+});
+document.body.append(svg);`,
+    docs: 'packages/diagram',
+  },
   '@weiliang0121/rendx-chart-plugin': {
     summary: '将结构化数据映射为 Rendx 图表，支持标度、坐标系、标记、轴、分面与交互。',
     api: 'chartPlugin bandScale linearScale cartesian polar',

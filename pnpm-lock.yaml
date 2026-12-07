@@ -138,6 +138,21 @@ importers:
         specifier: workspace:^
         version: link:../path
 
+  packages/diagram:
+    dependencies:
+      '@mermaid-js/core':
+        specifier: 13.0.0-beta.5
+        version: 13.0.0-beta.5
+      '@mermaid-js/diagram-flowchart':
+        specifier: 13.0.0-beta.5
+        version: 13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))
+      '@mermaid-js/diagram-sequence':
+        specifier: 13.0.0-beta.5
+        version: 13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))
+      '@weiliang0121/rendx-engine':
+        specifier: workspace:^
+        version: link:../engine
+
   packages/dom:
     dependencies:
       '@weiliang0121/rendx-bounding':
@@ -1039,6 +1054,30 @@ packages:
   '@manypkg/tools@2.1.2':
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
+
+  '@mermaid-js/core@13.0.0-beta.5':
+    resolution: {integrity: sha512-iJTzH//bGyOgzkZpS3ZL9nyXYCYc/k0+avKaMkf+ALy0ktBB0G32tzZJN2+wM6kZtyM9RGVLlIuJ+ZroWwhjlA==}
+    engines: {node: '>=20'}
+
+  '@mermaid-js/diagram-flowchart@13.0.0-beta.5':
+    resolution: {integrity: sha512-PXDjD0u8lvXB8DZ+CtW5cVCQNma517j9+Wv7qhFDi6vmKBNGT1gZaKDtVNGqzFzeeMLwN/+AJQvXSUw0eVyfZw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/shared': 13.0.0-beta.2
+
+  '@mermaid-js/diagram-sequence@13.0.0-beta.5':
+    resolution: {integrity: sha512-Z4rSXE131xZ3xF1qwi741uz87/TGXzgfnq5ScMgAiiaQwZG0qsZP8lr8NmIVpAr9fw4C+DehWLub1icocvpx1g==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/shared': 13.0.0-beta.2
+
+  '@mermaid-js/shared@13.0.0-beta.2':
+    resolution: {integrity: sha512-um103BCfe2C4/KEjQrg/TxuPrMSR5n/9Spwei/FglXlcRdv7oOp6N/7kE4ff2kxqoTSbcEz/lGHqDBcBbExa/A==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -3505,6 +3544,22 @@ snapshots:
       jju: 1.4.0
       tinyglobby: 0.2.15
       yaml: 2.9.1
+
+  '@mermaid-js/core@13.0.0-beta.5': {}
+
+  '@mermaid-js/diagram-flowchart@13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))':
+    dependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/shared': 13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5)
+
+  '@mermaid-js/diagram-sequence@13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))':
+    dependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/shared': 13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5)
+
+  '@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5)':
+    dependencies:
+      '@mermaid-js/core': 13.0.0-beta.5
 
   '@oxc-project/types@0.160.0': {}
 
