@@ -32,9 +32,7 @@
 
 **粒度。** 用户操作是「改了个 encoding」或「滚了半屏」，快照粒度却是整场，撤销栈很快被无意义状态塞满。
 
-所以结论是**图表应用不装 history**；要撤销就由宿主或图表层按输入自己维护。这条不需要改引擎：`serialize` / `deserialize` 在 `Plugin` 上都是可选的，`app.toJSON()` 只收集实现了它们的插件，所以 chart 插件天然不进 `json.plugins`。
-
-需要注意的已知边界：**图层本身仍会被序列化**。`serialize()` 只跳过事件层，chart 的三个层会被逐节点写进 JSON。所以图表演示不要拿 `app.toJSON()` 做持久化或快照——它的用途是编辑器保存画布状态，不是保存图表。
+所以结论是**图表应用不装 history**；要撤销就由宿主或图表层按输入自己维护。`serialize` / `deserialize` 在 `Plugin` 上都是可选的，`app.toJSON()` 只收集实现了它们的插件，所以 chart 插件天然不进 `json.plugins`；`toJSON()` 还会跳过插件声明过的层（`Plugin.layers`），chart 的五层因此也不进 `json.layers`——快照里存的是「不带插件的画布」。对应地，`restoreFromJSON()` 不会删插件层，插件仍持有同一个 Layer 对象。
 
 ## 单帧预算是三个量，不是一个数
 

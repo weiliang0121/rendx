@@ -19,14 +19,14 @@ const app = new App({
 
 继承 `RendererConfig`，额外配置：
 
-| 属性         | 类型                                     | 说明                                            |
-| ------------ | ---------------------------------------- | ----------------------------------------------- |
-| `width`      | `number`                                 | 画布宽度（默认 800）                            |
-| `height`     | `number`                                 | 画布高度（默认 600）                            |
-| `renderer`   | `'canvas' \| 'svg' \| IGraphicsRenderer` | 渲染后端（默认 `'canvas'`），也可传入自定义实现 |
-| `viewport`   | `[number, number, number, number]`       | 逻辑视口 `[x, y, w, h]`，默认铺满画布           |
-| `layers`     | `string[]`                               | 额外渲染层名称                                  |
-| `autoResize` | `boolean`                                | 监听容器尺寸变化自动 resize                     |
+| 属性         | 类型                                     | 说明                                                             |
+| ------------ | ---------------------------------------- | ---------------------------------------------------------------- |
+| `width`      | `number`                                 | 画布宽度（默认 800）                                             |
+| `height`     | `number`                                 | 画布高度（默认 600）                                             |
+| `renderer`   | `'canvas' \| 'svg' \| IGraphicsRenderer` | 渲染后端（默认 `'canvas'`），也可传入自定义实现                  |
+| `viewport`   | `[number, number, number, number]`       | 逻辑视口 `[x, y, w, h]`，默认铺满画布（挂在 Scene 上，只乘一次） |
+| `layers`     | `string[]`                               | 额外渲染层名称                                                   |
+| `autoResize` | `boolean`                                | 监听容器尺寸变化自动 resize                                      |
 
 ### 切换渲染后端
 
@@ -98,12 +98,12 @@ app.bus.on('selection:change', e => {
 
 ## 导出与序列化
 
-| 方法                       | 说明                           |
-| -------------------------- | ------------------------------ |
-| `toCanvas()`               | 合成所有渲染层到单个 Canvas    |
-| `toJSON()`                 | 序列化场景图为 RendxJSON       |
-| `App.fromJSON(json, cfg?)` | 从 JSON 创建 App（静态工厂）   |
-| `restoreFromJSON(json)`    | 就地恢复场景（保留挂载和插件） |
+| 方法                       | 说明                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `toCanvas()`               | 合成所有渲染层到单个 Canvas（仅 canvas 后端；按位图尺寸导出，含 devicePixelRatio） |
+| `toJSON()`                 | 序列化场景图为 RendxJSON（插件声明过的层不进快照）                                 |
+| `App.fromJSON(json, cfg?)` | 从 JSON 创建 App（静态工厂）                                                       |
+| `restoreFromJSON(json)`    | 就地恢复场景（保留挂载和插件，不拆插件声明的层）                                   |
 
 ## 属性
 

@@ -123,6 +123,10 @@ export class ConnectPlugin implements Plugin {
     this.#overlayLayer = app.getLayer('selection')!;
     this.#overlayLayer.setPointerEvents(false);
     this.#overlayLayer.culling = false;
+    // 预览线用的是元素的 worldBBox（已含 scene 的缩放平移），也就是屏幕像素坐标，
+    // 而独立变换层不乘 scene.worldMatrix。单独装 connect（没装 selection-plugin）时
+    // 这个标记没人设，场景一旦缩放/平移预览线就会偏——所以自己负责置上。
+    this.#overlayLayer.independentTransform = true;
 
     // 创建预览线（默认隐藏，永久驻留在 overlay 层中）
     this.#createPreviewLine();

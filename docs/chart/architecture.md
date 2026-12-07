@@ -840,7 +840,7 @@ marks 的溢出——固定域之外的柱、`overscan` 多取的行、压在域
 
 **3. 缩放换 domain，不动矩阵。** 图表层的一切几何都由 `scale.map` 推出来，`layer.worldMatrix` 保持单位阵。验收里有一条就是断言它不变。
 
-**4. 不实现 `serialize` / `deserialize`。** 图表的节点是数据的投影，快照应当存输入而不是投影。这两个方法在 `Plugin` 上是可选的，`app.toJSON()` 只收集实现了的插件——所以「不进快照」不需要改引擎。
+**4. 不实现 `serialize` / `deserialize`。** 图表的节点是数据的投影，快照应当存输入而不是投影。这两个方法在 `Plugin` 上是可选的，`app.toJSON()` 只收集实现了的插件；引擎还会跳过插件声明过的层（`Plugin.layers`），所以这五层连同里面的节点都不进快照，`restoreFromJSON()` 也不会把它们拆掉。
 
 **5. 命中读 `offsetX` / `offsetY`。** 事件对象同时带 `offsetX`（renderer 本地像素）和 `worldX`（再过一遍 scene 的逆矩阵）。两者在矩阵为单位时相等，一旦 scene 被缩放就会不等，图表侧只读前者。
 

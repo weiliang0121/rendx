@@ -184,6 +184,15 @@ describe('ConnectPlugin basics', () => {
     expect(plugin.isConnecting()).toBe(false);
   });
 
+  it('单独装时也把 overlay 置成独立变换（锚点是屏幕坐标）', () => {
+    // 锚点取 worldBBox 中心，已经包含 scene 的缩放平移；overlay 若不独立变换，
+    // 预览线在场景缩放后会被再乘一次矩阵，画到别处去
+    const {app} = createApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    expect(app.getLayer('selection')!.independentTransform).toBe(true);
+  });
+
   it('should be idle after install', () => {
     const {app} = createApp();
     const plugin = connectPlugin();

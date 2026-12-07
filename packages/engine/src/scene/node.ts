@@ -80,7 +80,10 @@ export class Node extends Graphics {
     if (!bb || bb.empty) return null;
 
     const m = this.worldMatrix;
-    const x0 = bb.x, y0 = bb.y, x1 = bb.right, y1 = bb.bottom;
+    const x0 = bb.x,
+      y0 = bb.y,
+      x1 = bb.right,
+      y1 = bb.bottom;
 
     // 变换四角点，求世界空间 AABB
     let wx: number, wy: number;
@@ -116,12 +119,16 @@ export class Node extends Graphics {
   }
 
   /**
-   * 命中检测：将屏幕坐标通过逆世界矩阵变换为本地坐标，然后检测是否命中
+   * 命中检测：将屏幕坐标通过逆世界矩阵变换为本地坐标，然后检测是否命中。
+   *
+   * 不可见的节点不参与命中——`visible=false` 的语义是「没画出来」，
+   * 能点到一个看不见的东西只会让调用方困惑（`display` 与 `pointerEvents` 原本就拦了）。
+   *
    * @param point - 场景坐标 [x, y]
    * @returns 命中时返回自身，否则 undefined
    */
   hit(point: Point) {
-    if (!this.display || !this.pointerEvents) return;
+    if (!this.renderable() || !this.pointerEvents) return;
     if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
     const local = vec2.transformMat2d(vec2.create(), vec2.fromValues(...point), this.#invertWorldMatrix!) as Point;
     let flag = this.shape.hit(local);

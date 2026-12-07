@@ -269,8 +269,10 @@ class ZoomPlugin implements Plugin {
 
   /**
    * 场景变换后，标记所有层脏 + worldMatrix 需更新。
-   * Scene.translate/scale 只设置 Scene.needUpdate，不会自动传播到 Layer。
-   * 必须手动标记才能让 layer.sign() 返回 true → 触发重绘。
+   *
+   * 引擎现在会在 `render()` / `advance()` 里根据 `scene.updateMatrix()` 的返回值自动传播，
+   * 这里保留是因为 zoom 在同一个 tick 里会连续改 scene 再直接 `app.render()`，
+   * 多算一遍标记也不会錯，而且插件不依赖那个传播的时机。
    */
   #markLayersDirty() {
     const scene = this.#app!.scene;

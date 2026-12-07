@@ -14,7 +14,8 @@ export class RectShape extends Shape {
   height: number = 1;
 
   /**
-   * 设置矩形参数
+   * 设置矩形参数。
+   * 与 CircleShape.from() 同理：不标脏的话 `build()` 会沿用上一组参数的包围盒。
    * @param x - 左上角 X
    * @param y - 左上角 Y
    * @param width - 宽度
@@ -25,6 +26,7 @@ export class RectShape extends Shape {
     this.y = y;
     this.width = width;
     this.height = height;
+    if (this.autoNeedUpdate) this.needUpdate = true;
   }
 
   hit(point: Point) {

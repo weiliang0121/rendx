@@ -83,6 +83,8 @@ export class App {
   #resizeObserver: ResizeObserver | null = null;
   #plugins: Plugin[] = [];
   #frameHooks = new Set<FrameHook>();
+  /** 插件声明过的层名：这些层的内容由插件自己重建，不进快照 */
+  #pluginLayerNames = new Set<string>();
 
   // ========================
   // State Management
@@ -153,13 +155,13 @@ export class App {
     container.appendChild(this.#container);
 
     // 按 layerIndex 顺序挂载各层 Canvas
-    const viewMatrix = this.#eventLayer.renderer.viewMatrix as Mat2d;
     for (const layer of this.scene.layers) {
       this.#container.appendChild(layer.renderer.el);
-      layer.setMatrix(viewMatrix);
     }
 
-    this.scene.setMatrix(viewMatrix);
+    // 视口矩阵只挂在 Scene 上：节点 worldMatrix = scene × layer × node，
+    // 层再挂一次就会被乘两遍（viewport 一旦不是默认值，图形会被放大两次）
+    this.scene.setMatrix(this.#eventLayer.renderer.viewMatrix as Mat2d);
     this.observer.bindEvents();
     this.#mounted = true;
 
@@ -189,8 +191,6 @@ export class App {
 
     // 如果已挂载，动态插入 DOM (在事件层之前)
     if (this.#mounted && this.#container) {
-      const viewMatrix = this.#eventLayer.renderer.viewMatrix as Mat2d;
-      layer.setMatrix(viewMatrix);
       // 事件层始终在最上面，其他层按 z-index 排列
       this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
     }
@@ -274,6 +274,7 @@ export class App {
     if (plugin.layers) {
       const sorted = [...plugin.layers].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
       for (const decl of sorted) {
+        this.#pluginLayerNames.add(decl.name);
         this.acquireLayer(decl.name, decl.zIndex);
       }
     }
@@ -329,8 +330,11 @@ export class App {
   /** 同步渲染一帧。适用于静态内容，仅重绘脏层 */
   render() {
     // 确保 Scene 的 local/world matrix 已刷新（zoom-plugin 等外部修改 translate/scale 后需要）
-    this.scene.updateMatrix();
+    const sceneChanged = this.scene.updateMatrix();
     for (const layer of this.scene.layers) {
+      // scene 动了，层的 worldMatrix 就过期了：层自己不脏也得重算 + 重画。
+      // 独立变换层不吃 scene 变换，不必跟着走。
+      if (sceneChanged && !layer.independentTransform) layer.worldMatrixNeedUpdate = true;
       if (layer.sign()) {
         layer.draw();
       }
@@ -380,10 +384,11 @@ export class App {
       if (hook(time)) pending = true;
     }
 
-    this.scene.updateMatrix();
+    const sceneChanged = this.scene.updateMatrix();
 
     let anyDirty = false;
     for (const layer of this.scene.layers) {
+      if (sceneChanged && !layer.independentTransform) layer.worldMatrixNeedUpdate = true;
       if (layer.sign()) {
         layer.draw();
         anyDirty = true;
@@ -425,17 +430,20 @@ export class App {
       this.#container.style.height = `${height}px`;
     }
 
-    // 所有层共享同一 viewMatrix
-    const viewMatrix = this.#eventLayer.renderer.viewMatrix as Mat2d;
-    this.scene.setMatrix(viewMatrix);
+    // 所有层共享同一 viewMatrix（挂在 Scene 上，见 mount()）
+    this.scene.setMatrix(this.#eventLayer.renderer.viewMatrix as Mat2d);
+
+    // resize 已经清空了位图：不重画，静态场景就只剩一张白纸
     for (const layer of this.scene.layers) {
-      layer.setMatrix(viewMatrix);
+      layer.setDirty(true);
     }
 
     // 通知插件 resize
     for (const plugin of this.#plugins) {
       plugin.resize?.(width, height);
     }
+
+    this.requestRender();
   }
 
   // ========================
@@ -510,22 +518,41 @@ export class App {
   /** 将所有渲染层合成到一个 Canvas 上并返回 */
   toCanvas(): HTMLCanvasElement {
     this.render();
-    const width = this.cfg.width ?? 800;
-    const height = this.cfg.height ?? 600;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
+    const sources: HTMLCanvasElement[] = [];
     for (const layer of this.scene.layers) {
       if (layer.isEventLayer) continue;
-      ctx.drawImage(layer.renderer.el as HTMLCanvasElement, 0, 0);
+      const el = layer.renderer.el as HTMLCanvasElement;
+      // 用能力探测而不是 instanceof：worker 里的 OffscreenCanvas 没有 tagName，SVG 元素没有 getContext
+      if (typeof el?.getContext !== 'function') {
+        throw new Error(`toCanvas() 只能导出 canvas 后端的层："${layer.layerName}" 的渲染器不是 <canvas>。` + '（SVG 后端是矢量 DOM，同步合成需要在 canvas 之外先把它光栅化）');
+      }
+      sources.push(el);
+    }
+    if (sources.length === 0) throw new Error('toCanvas() 没有可导出的渲染层');
+
+    const canvas = document.createElement('canvas');
+    // 按源 canvas 的位图尺寸导出：它已经乘过 devicePixelRatio，
+    // 写逻辑尺寸会把高分屏下的内容裁掉一半。
+    canvas.width = sources[0].width;
+    canvas.height = sources[0].height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('toCanvas() 拿不到 2D 上下文');
+    for (const src of sources) {
+      if (src.width === canvas.width && src.height === canvas.height) {
+        ctx.drawImage(src, 0, 0);
+      } else {
+        ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, canvas.width, canvas.height);
+      }
     }
     return canvas;
   }
 
   /** 序列化所有渲染层的场景图为 JSON，可用于保存/回放 */
   toJSON(): RendxJSON {
-    const json = serialize(this.scene.layers, this.cfg.width ?? 800, this.cfg.height ?? 600);
+    // 插件自己的层不进快照：这些层的内容是插件状态的投影，由插件的 serialize() 负责重建。
+    // 把它们当普通节点存下来，恢复时既会和插件重建的东西重叠，又会把插件持有的层换掉。
+    const layers = this.scene.layers.filter(l => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName));
+    const json = serialize(layers, this.cfg.width ?? 800, this.cfg.height ?? 600);
 
     // 收集插件状态
     const pluginsData: Record<string, Record<string, unknown>> = {};
@@ -571,19 +598,17 @@ export class App {
    * 与静态 fromJSON 不同，此方法不创建新 App，保留挂载状态和插件。
    */
   restoreFromJSON(json: RendxJSON) {
-    // 收集需要移除的渲染层名称（跳过事件层）
-    const names = this.scene.layers.filter(l => !l.isEventLayer).map(l => l.layerName);
+    // 收集需要移除的渲染层名称（跳过事件层与插件自己的层）
+    const names = this.scene.layers.filter(l => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName)).map(l => l.layerName);
     for (const name of names) {
       this.scene.removeLayer(name);
     }
 
     // 反序列化新层并注册
     const layers = deserialize(json, this.cfg);
-    const viewMatrix = this.#eventLayer.renderer.viewMatrix as Mat2d;
     for (const layer of layers) {
       this.scene.registerLayer(layer);
       if (this.#mounted && this.#container) {
-        layer.setMatrix(viewMatrix);
         this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
       }
     }

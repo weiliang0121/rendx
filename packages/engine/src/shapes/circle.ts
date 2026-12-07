@@ -13,7 +13,9 @@ export class CircleShape extends Shape {
   r: number = 1;
 
   /**
-   * 设置圆形参数
+   * 设置圆形参数。
+   * 修改参数就把 `needUpdate` 标记回去——`build()` 只在标记为脏时重算包围盒，
+   * 不标记的话 bbox 会停在上一组参数上（命中、裁剪、getWorldBBox 就全错了）。
    * @param cx - 圆心 X
    * @param cy - 圆心 Y
    * @param r - 半径
@@ -22,6 +24,7 @@ export class CircleShape extends Shape {
     this.cx = cx;
     this.cy = cy;
     this.r = r;
+    if (this.autoNeedUpdate) this.needUpdate = true;
   }
 
   hit(point: Point) {

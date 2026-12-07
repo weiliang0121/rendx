@@ -74,9 +74,27 @@ export class Graphics extends EventTarget {
   matrix: mat2d = mat2d.create();
   worldMatrix: mat2d = mat2d.create();
 
+  /**
+   * `setMatrix()` 写入的基准矩阵。TRS 在它之上叠加，见 `#updateMat2d()`。
+   * 用途：视口映射这类「不是靠 translate/rotate/scale 表达」的变换。
+   */
+  #baseMatrix: mat2d | null = null;
+
   transform: GraphicsTransform | null = null;
 
+  /**
+   * 重命名。父节点的名称索引会跟着改——否则 `find()` 会一直返回旧名字，
+   * 而新名字永远查不到（`#nameMap` 不会自己发现 `name` 字段变了）。
+   */
   setName(name: string) {
+    if (this.name === name) return this;
+    const parent = this.parent;
+    if (parent) {
+      const existing = parent.#nameMap.get(name);
+      if (existing && existing !== this) throw new Error(`The name "${name}" is already used.`);
+      parent.#removeFromNameMap(this);
+      if (name) parent.#nameMap.set(name, this);
+    }
     this.name = name;
     return this;
   }
@@ -144,7 +162,8 @@ export class Graphics extends EventTarget {
   }
 
   #removeFromNameMap(g: Graphics) {
-    if (this.#nameMap.has(g.name)) this.#nameMap.delete(g.name);
+    // 同名只可能指向一个节点，但仍要比一次身份：改名时旧名字可能已经被别的节点占用
+    if (this.#nameMap.get(g.name) === g) this.#nameMap.delete(g.name);
   }
 
   /**
@@ -182,6 +201,8 @@ export class Graphics extends EventTarget {
     if (this.#nameMap.has(child.name)) throw new Error(`The name "${child.name}" is already used.`);
     if (child.name) this.#nameMap.set(child.name, child);
     this.#inheritState(child);
+    // 换了父节点 = 换了一条变换链，之前算出来的 worldMatrix 对新父级不成立
+    child.worldMatrixNeedUpdate = true;
     this.setDirty(true);
     return this;
   }
@@ -190,8 +211,11 @@ export class Graphics extends EventTarget {
     if (child.parent) child.parent.remove(child);
     child.parent = this;
     this.children.unshift(child);
-    this.#removeFromNameMap(child);
+    // 与 add() 同一条规矩：进来就登记进名称索引（之前这里只删不登记，unshift 之后 find() 永远拿不到）
+    if (this.#nameMap.has(child.name)) throw new Error(`The name "${child.name}" is already used.`);
+    if (child.name) this.#nameMap.set(child.name, child);
     this.#inheritState(child);
+    child.worldMatrixNeedUpdate = true;
     this.setDirty(true);
     return this;
   }
@@ -287,8 +311,14 @@ export class Graphics extends EventTarget {
     }
   }
 
+  /**
+   * 设置层级。渲染队列按 `ez` 排序，所以改 z 必须让上层重新排队：
+   * `getQueue()` 带缓存，不标脏的话新 z 要等到下一次别的原因重排才生效。
+   */
   setZ(z: number) {
     this.z = z;
+    if (this.parent) this.#updateEZ();
+    this.setDirty(true);
     return this;
   }
 
@@ -297,13 +327,20 @@ export class Graphics extends EventTarget {
   }
 
   /**
-   * 设置本地矩阵（直接覆盖 translate/rotate/scale 计算的结果）
+   * 设置本地矩阵，作为 TRS 的基准（之后的 translate/scale 在它之上叠加）。
+   *
+   * 这里刻意不动 `needUpdate`：它表示「local matrix 需要由 TRS 重算」，而传进来的矩阵
+   * 已经算好了。写成 `this.needUpdate = needUpdate` 会让下一次 `update()` 把矩阵按
+   * TRS（默认全零/单位）重算一遍，等于丢掉这次设置——之前 viewport 映射就是这样静默失效的。
+   *
    * @param matrix - [a, b, c, d, e, f] 2x3 仿射矩阵
    * @param needUpdate - 是否触发世界矩阵更新（默认 true）
    */
   setMatrix(matrix: Mat2d, needUpdate: boolean = true) {
+    this.#baseMatrix = mat2d.fromValues(...matrix);
     this.matrix = mat2d.fromValues(...matrix);
-    this.needUpdate = needUpdate;
+    this.needUpdate = false;
+    this.worldMatrixNeedUpdate = needUpdate;
     return this;
   }
 
@@ -431,6 +468,8 @@ export class Graphics extends EventTarget {
     mat2d.translate(this.matrix, this.matrix, this._translate);
     mat2d.rotate(this.matrix, this.matrix, this._rotate);
     mat2d.scale(this.matrix, this.matrix, this._scale);
+    // 有基准矩阵时（如 Scene 的 viewport 映射），TRS 是叠在它之上的场景变换
+    if (this.#baseMatrix) mat2d.multiply(this.matrix, this.#baseMatrix, this.matrix);
     this.needUpdate = false;
     this.worldMatrixNeedUpdate = true;
   }
@@ -450,10 +489,15 @@ export class Graphics extends EventTarget {
    *
    * 典型场景：Scene 的 translate/scale 被外部（如 zoom-plugin）修改后，
    * 需要在 render 前刷新 Scene 的矩阵，以便子层读取到最新的 worldMatrix。
+   *
+   * @returns 这一趟是否重算了矩阵。调用方（App.render / advance）据此决定要不要让
+   * 子层跟着重算 worldMatrix——方法本身不递归，正是因为「要不要往下传」由调用方知道。
    */
-  updateMatrix() {
+  updateMatrix(): boolean {
+    const changed = this.needUpdate || this.worldMatrixNeedUpdate;
     this.#updateMat2d();
     this.#updateWorldMatrix();
+    return changed;
   }
 
   #updateEZ() {
@@ -489,7 +533,9 @@ export class Graphics extends EventTarget {
 
     for (let i = 0; i < this.children.length; i++) {
       const child = this.children[i];
-      child.worldMatrixNeedUpdate = needUpdateWorldMatrix;
+      // 用或、不要直接赋值：子节点自己也可能有未处理的变化（刚挂上来、刚 setMatrix），
+      // 一律写成父节点的状态会把这些标记抹掉
+      child.worldMatrixNeedUpdate = child.worldMatrixNeedUpdate || needUpdateWorldMatrix;
       child.update();
     }
   }

@@ -75,12 +75,12 @@ export * from './interaction'; // InteractionManager, PluginRegistration, TraitP
 **变换**：
 
 - 增量变换：`translate(tx,ty)`, `translateX/Y/XY`, `rotate(r)`, `rotateZ`, `scale(sx,sy)`, `scaleX/Y/XY`
-- 矩阵设置：`setMatrix(mat2d)`, `setWorldMatrix(mat2d)`
+- 矩阵设置：`setMatrix(mat2d)`（作为 TRS 的基准，之后的 `translate`/`scale` 在它之上叠加），`setWorldMatrix(mat2d)`
 - 只读 getter：`translation`, `rotation`, `scaling`
 
-**Z 排序**：`setZ(z)`, `getZIndex()`
+**Z 排序**：`setZ(z)`, `getZIndex()` — setZ 会标脏，队列（按 `ez` 排序、带缓存）下次取时会重排
 
-**世界矩阵**：`update()` 递归计算 `localMatrix × parentWorldMatrix`
+**世界矩阵**：`update()` 递归计算 `localMatrix × parentWorldMatrix`；`updateMatrix()` 只算自己一级，返回「这一级是否变了」，子层的传播由调用方（`App.render` / `advance`）决定
 
 **脏标记**：`dirty`（结构变化，向上传播）, `needUpdate`（局部矩阵变化）, `worldMatrixNeedUpdate`
 
@@ -261,25 +261,25 @@ DOM → SimulatedEvent 桥接。3 组原生事件（去重绑定）：
 
 **App** 类：
 
-| 方法                          | 说明                                         |
-| ----------------------------- | -------------------------------------------- |
-| `constructor(cfg: AppConfig)` | 创建 Scene + 事件层 + 默认层 + EventObserver |
-| `mount(container)`            | 挂载 DOM、堆叠各层 Canvas、绑定事件          |
-| `render()`                    | 同步渲染一帧（仅重绘脏层）                   |
-| `requestRender()`             | rAF 异步渲染循环                             |
-| `resize(w, h)`                | 更新所有层、容器和视口矩阵                   |
-| `setCursor(cursor)`           | 设置容器鼠标光标样式（CSS cursor 值）        |
-| `resetCursor()`               | 重置鼠标光标为默认值                         |
-| `addLayer(name, index)`       | 动态添加渲染层                               |
-| `getLayer(name)`              | 获取层                                       |
-| `use(plugin)`                 | 注册插件（同名不重复）                       |
-| `getPlugin(name)`             | 获取已注册插件                               |
-| `toCanvas()`                  | 合成所有层到单个 Canvas                      |
-| `toJSON()`                    | 序列化场景图为 RendxJSON                     |
-| `App.fromJSON(json, cfg?)`    | 静态工厂：从 JSON 创建 App                   |
-| `restoreFromJSON(json)`       | 就地恢复场景（保留挂载和插件）               |
-| `container` / `mounted`       | getter                                       |
-| `clear()` / `dispose()`       | 清理和销毁                                   |
+| 方法                          | 说明                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `constructor(cfg: AppConfig)` | 创建 Scene + 事件层 + 默认层 + EventObserver                                       |
+| `mount(container)`            | 挂载 DOM、堆叠各层 Canvas、绑定事件                                                |
+| `render()`                    | 同步渲染一帧（仅重绘脏层）                                                         |
+| `requestRender()`             | rAF 异步渲染循环                                                                   |
+| `resize(w, h)`                | 更新所有层、容器和视口矩阵，标脏并请求重绘                                         |
+| `setCursor(cursor)`           | 设置容器鼠标光标样式（CSS cursor 值）                                              |
+| `resetCursor()`               | 重置鼠标光标为默认值                                                               |
+| `addLayer(name, index)`       | 动态添加渲染层                                                                     |
+| `getLayer(name)`              | 获取层                                                                             |
+| `use(plugin)`                 | 注册插件（同名不重复）                                                             |
+| `getPlugin(name)`             | 获取已注册插件                                                                     |
+| `toCanvas()`                  | 合成所有渲染层到单个 Canvas（仅 canvas 后端；按位图尺寸导出，含 devicePixelRatio） |
+| `toJSON()`                    | 序列化场景图为 RendxJSON（跳过插件声明过的层）                                     |
+| `App.fromJSON(json, cfg?)`    | 静态工厂：从 JSON 创建 App                                                         |
+| `restoreFromJSON(json)`       | 就地恢复场景（保留挂载和插件；不拆插件层）                                         |
+| `container` / `mounted`       | getter                                                                             |
+| `clear()` / `dispose()`       | 清理和销毁                                                                         |
 
 **AppConfig** 扩展 `RendererConfig`，新增 `layers?: string[]` 和 `autoResize?: boolean`。
 

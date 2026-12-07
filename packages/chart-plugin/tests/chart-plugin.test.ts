@@ -184,13 +184,13 @@ describe('chart-plugin / P0 骨架', () => {
     expect(rectAt(layer, 0).height).toBe(20);
   });
 
-  it('不参与快照：插件态不进 app.toJSON()，但图层本身会被序列化', () => {
+  it('不参与快照：插件态与插件图层都不进 app.toJSON()', () => {
     const {app} = setup();
     const json = app.toJSON();
 
     // 没有实现 serialize → 没有插件状态
     expect(json.plugins).toBeUndefined();
-    // 已知边界：图层里的节点仍会被逐层写进 JSON，所以图表演示不要接入 history
-    expect(json.layers.some(layer => layer.name === CHART_LAYERS.marks)).toBe(true);
+    // 插件声明过的层（`Plugin.layers`）被跳过：层里的节点是数据的投影，不入快照
+    expect(json.layers.some(layer => layer.name === CHART_LAYERS.marks)).toBe(false);
   });
 });

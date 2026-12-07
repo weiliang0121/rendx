@@ -116,10 +116,13 @@ export class Scene extends Graphics {
   /**
    * 更新 Scene 自身的 local/world matrix，并清除逆矩阵缓存。
    * 由 App.render() / App.#frame() 在每帧渲染前调用。
+   *
+   * 返回值传回 App：Scene 变了，所有非独立变换层的 worldMatrix 都过期了。
    */
-  override updateMatrix() {
-    super.updateMatrix();
+  override updateMatrix(): boolean {
+    const changed = super.updateMatrix();
     this.#invertWorldMatrix = null;
+    return changed;
   }
 
   override setMatrix(matrix: Mat2d, needUpdate?: boolean) {
