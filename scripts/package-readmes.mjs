@@ -314,6 +314,19 @@ app.render();
 app.use(minimapPlugin({width: 160, height: 110}));`,
     docs: 'packages/minimap-plugin',
   },
+  '@weiliang0121/rendx-mini-chart': {
+    summary: '为表格和指标卡片绘制无轴折线、柱状图、面积图、进度条、分段条、箱线图和二维码。更新时复用同一张 SVG。',
+    api: 'createMiniChart',
+    example: `import {createMiniChart} from '@weiliang0121/rendx-mini-chart';
+
+const chart = createMiniChart(
+  {width: 120, height: 24},
+  {type: 'line', values: [4, 7, null, 6, 11, 13], domain: [0, 16], label: '最近六期订单数'},
+);
+document.body.append(chart.el);
+chart.update({type: 'line', values: [7, null, 6, 11, 13, 15], domain: [0, 16], label: '最近六期订单数'});`,
+    docs: 'packages/mini-chart',
+  },
   '@weiliang0121/rendx-diagram': {
     summary: '将 Mermaid 架构图、流程图和时序图排版为可配置主题的 Rendx 配图。',
     api: 'createDiagram renderDiagram resolveDiagramTheme',

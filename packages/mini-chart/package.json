@@ -1,0 +1,47 @@
+{
+  "name": "@weiliang0121/rendx-mini-chart",
+  "version": "0.1.0",
+  "description": "Reusable inline SVG charts for table cells",
+  "license": "MIT",
+  "author": "wei.liang (https://github.com/weiliang0121)",
+  "type": "module",
+  "keywords": [
+    "rendx",
+    "svg",
+    "mini-chart",
+    "table",
+    "visualization"
+  ],
+  "homepage": "https://weiliang0121.github.io/rendx/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weiliang0121/rendx.git",
+    "directory": "packages/mini-chart"
+  },
+  "main": "dist/main.cjs",
+  "module": "dist/main.js",
+  "types": "dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js",
+      "require": "./dist/main.cjs"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@weiliang0121/rendx-path": "workspace:^",
+    "@weiliang0121/rendx-shape": "workspace:^",
+    "@weiliang0121/rendx-svg": "workspace:^"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

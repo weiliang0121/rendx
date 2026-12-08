@@ -29,6 +29,7 @@ const PACKAGE_NAMES = [
   'zoom-plugin',
   'chart-plugin',
   'diagram',
+  'mini-chart',
 ] as const;
 
 /** 以仓库根为基准，返回 `@weiliang0121/rendx-*` → 源码入口 的 alias 表。 */

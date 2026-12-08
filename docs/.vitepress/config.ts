@@ -58,6 +58,7 @@ const packagesGroup = {
   text: '包参考',
   items: [
     {text: '@weiliang0121/rendx-diagram', link: '/packages/diagram'},
+    {text: '@weiliang0121/rendx-mini-chart', link: '/packages/mini-chart'},
     {text: '@weiliang0121/rendx-core', link: '/packages/core'},
     {text: '@weiliang0121/rendx-bounding', link: '/packages/bounding'},
     {text: '@weiliang0121/rendx-path', link: '/packages/path'},

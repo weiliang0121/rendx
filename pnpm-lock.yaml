@@ -253,6 +253,18 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4
 
+  packages/mini-chart:
+    dependencies:
+      '@weiliang0121/rendx-path':
+        specifier: workspace:^
+        version: link:../path
+      '@weiliang0121/rendx-shape':
+        specifier: workspace:^
+        version: link:../shape
+      '@weiliang0121/rendx-svg':
+        specifier: workspace:^
+        version: link:../svg
+
   packages/minimap-plugin:
     dependencies:
       '@weiliang0121/rendx-engine':
