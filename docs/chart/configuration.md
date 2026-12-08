@@ -34,7 +34,9 @@
 
 - `cartesian(plot)` 将标度空间平移到绘图区。轴带和图例留白由调用方留出。
 - `polar({plot, ...})` 将 x 作为弧度，y 作为半径像素。饼图的角度区间可来自 `x0` 和 `x`，雷达图可用闭合折线。极轴和极坐标网格由宿主绘制。
+- 圆环可用 `createArcMark({gap: 4, cornerRadius: 6})` 设置 4 像素平行缝。窄扇区会自动收小缝宽。内半径大于 0 时正值 `gap` 优先采用，`padAngle` 仍以弧度设置间隙。
 - `guides` 声明 `axis`、`grid`、`legend` 或 `custom`。可用显式刻度值、最大标签数和格式化函数控制轴。自定义 guide 的输出可落在 grid、labels 或 guides 层。
+- 启用 `transition.enter` 时，轴、网格和图例会随标记淡入。自定义 guide 可在 `attrs.opacity` 指定淡入终点，省略时淡入至完全不透明。
 - `facet` 按字段分组并按 `columns` 排成网格。配置 `gap`、`titleHeight` 和 `title` 控制面板布局。`scales: 'shared'` 共用域，`'free'` 按面板计算域。标度工厂应使用传入的面板尺寸作为 range。`guides: 'edge'` 让轴沿外围排列，网格仍逐面板绘制。
 
 ## 窗口、过渡与交互

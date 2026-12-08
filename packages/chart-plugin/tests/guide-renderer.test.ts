@@ -73,6 +73,25 @@ describe('chart / guide 渲染器', () => {
     expect({text: textOf(node).text, x: textOf(node).x, y: textOf(node).y}).toEqual({text: 'hi', x: 5, y: 6});
   });
 
+  it('淡入使用 guide 配置的透明度，样式更新后也保持输入对象原样', () => {
+    const initial = {fill: '#123456', opacity: 0.6};
+    const updated = {fill: '#abcdef', opacity: 0.4};
+    const {app, chart} = setup([probe(initial)]);
+    const node = chart.guideNodes.get('probe:x') as Node;
+
+    app.advance(0);
+    app.advance(50);
+    expect(node.attrs.get('opacity')).toBeCloseTo(0.3);
+    expect(initial.opacity).toBe(0.6);
+
+    chart.setGuides([probe(updated)]).render();
+    expect(chart.guideNodes.get('probe:x')).toBe(node);
+    expect(node.attrs.get('opacity')).toBeCloseTo(0.3);
+    app.advance(100);
+    expect(node.attrs.get('opacity')).toBe(0.4);
+    expect(updated.opacity).toBe(0.4);
+  });
+
   it('同一个 id 只改样式：复用同一个节点，不重建', () => {
     const {chart, guides} = setup([probe({fill: '#123456'})]);
     const before = chart.guideNodes.get('probe:x') as Node;

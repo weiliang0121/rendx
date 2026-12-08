@@ -223,13 +223,13 @@ export interface SeriesUpdateTween<T> {
 /** 一个 guide 节点的进出过渡：只动 opacity，节点仍留在原来的层上 */
 export interface GuideFade {
   readonly node: Node;
-  readonly restore: {had: boolean; value: unknown};
+  restore: {had: boolean; value: unknown};
   /** 首帧用帧时间戳确定；-1 表示还没开始 */
   start: number;
   readonly duration: number;
   readonly from: number;
-  readonly to: number;
-  /** 当前写到节点上的值：`#applyGuide` 会整份换掉属性，之后要把它补回去 */
+  to: number;
+  /** 当前不透明度，重算 guide 样式后重新写入节点。 */
   value: number;
   readonly ease: (t: number) => number;
   /** 淡完就摘下来销毁（退场） */

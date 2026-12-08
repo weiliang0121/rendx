@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from '@weiliang0121/rendx-chart-plugin';
+import {bandScale, cartesian, chartPlugin, createArcMark, domainKeys, linearScale, polar} from '@weiliang0121/rendx-chart-plugin';
 
 import {EMPTY, cleanup, mountApp, snapshot} from './helpers';
 
@@ -54,6 +54,59 @@ function topOf(shot: {at(x: number, y: number): number[]}, x: number) {
 }
 
 describe.each(['canvas', 'svg'] as const)('%s 后端：图表', renderer => {
+  it('折线图的多条网格线淡入后保持可见', async () => {
+    const app = mountApp({width: 200, height: 200, renderer});
+    const chart = chartPlugin({
+      data: [{x: 0}, {x: 1}],
+      channels: {
+        x: {field: 'x', scale: linearScale({domain: [0, 1], range: [0, 200]})},
+        y: {field: () => 1, scale: linearScale({domain: [0, 1], range: [200, 0]})},
+      },
+      coord: cartesian({x: 0, y: 0, width: 200, height: 200}),
+      markType: 'line',
+      guides: [{type: 'grid', axis: 'y', tick: {values: [0.25, 0.5, 0.75]}, stroke: '#ff0000', strokeWidth: 4}],
+      transition: {enter: {duration: 100}},
+    });
+    app.use(chart);
+    app.advance(0);
+    app.advance(50);
+    const mid = await snapshot(app);
+    app.advance(100);
+    const end = await snapshot(app);
+
+    for (const y of [50, 100, 150]) {
+      expect(mid.at(100, y)[3]).toBeCloseTo(127.5, -1);
+      expect(end.at(100, y)).toEqual([255, 0, 0, 255]);
+    }
+  });
+
+  it('圆环的平行缝在内沿和外沿拥有相同像素宽度', async () => {
+    const app = mountApp({width: 200, height: 200, renderer});
+    const chart = chartPlugin<{start: number; end: number}>({
+      data: [
+        {start: 0, end: Math.PI},
+        {start: Math.PI, end: 2 * Math.PI},
+      ],
+      channels: {
+        x0: {field: 'start'},
+        x: {field: 'end', scale: () => linearScale({domain: [0, 2 * Math.PI], range: [0, 2 * Math.PI]})},
+        y: {field: () => 1, scale: () => linearScale({domain: [0, 1], range: [40, 94]})},
+      },
+      coord: polar({plot: {x: 0, y: 0, width: 200, height: 200}}),
+      markType: 'arc',
+      marks: [createArcMark({gap: 8, fill: '#ff0000'})],
+    });
+    app.use(chart);
+    app.render();
+    const shot = await snapshot(app);
+
+    for (const x of [145, 188]) {
+      expect(Array.from({length: 8}, (_, index) => shot.at(x, 96 + index))).toEqual(Array.from({length: 8}, () => EMPTY));
+      expect(shot.at(x, 95)).toEqual([255, 0, 0, 255]);
+      expect(shot.at(x, 104)).toEqual([255, 0, 0, 255]);
+    }
+  });
+
   it('柱子的高度与数据成比例，柱间是空的', async () => {
     const {app} = barChart(renderer, DATA);
     const shot = await snapshot(app);

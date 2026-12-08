@@ -1,5 +1,12 @@
 # @weiliang0121/rendx-chart-plugin
 
+## 0.1.2
+
+### Patch Changes
+
+- `createArcMark({gap})` 为圆环扇区绘制像素等宽的平行缝。窄扇区按角宽缩小间隙，圆角沿切边计算。
+- 修复轴、网格和图例在淡入后意外透明的问题。辅助元素的动画状态独立于配置样式，自定义 guide 淡入到指定的不透明度。
+
 ## 0.1.1
 
 ### Patch Changes

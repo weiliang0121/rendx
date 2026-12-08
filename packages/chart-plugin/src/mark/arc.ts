@@ -26,17 +26,17 @@ interface Corner {
   readonly along: number;
 }
 
-/** 外角：圆弧与此处的径向直线成 90°，圆角圆心离圆心 `R - r`，于是 `sin(shift) = r / (R - r)` */
-function outerCorner(radius: number, corner: number): Corner {
+/** 外角的圆心落在半径 R - r 上，距分界半径 inset + r。 */
+function outerCorner(radius: number, corner: number, inset: number): Corner {
   const rho = radius - corner;
-  const shift = Math.asin(rho > 0 ? Math.min(1, corner / rho) : 1);
+  const shift = Math.asin((inset + corner) / rho);
   return {shift, along: rho * Math.cos(shift)};
 }
 
-/** 内角：弧在另一侧，圆角圆心在 `R + r` 处（`corner / (radius + corner)` 恒小于 1） */
-function innerCorner(radius: number, corner: number): Corner {
+/** 内角的圆心在半径 R + r 上，切边偏移相同。 */
+function innerCorner(radius: number, corner: number, inset: number): Corner {
   const rho = radius + corner;
-  const shift = Math.asin(corner / rho);
+  const shift = Math.asin((inset + corner) / rho);
   return {shift, along: rho * Math.cos(shift)};
 }
 
@@ -47,20 +47,19 @@ function centerCorner(corner: number, span: number): number {
 
 /**
  * 这个圆角放不放得下。四个角要同时成立：弧上让出的角度不超过半个扇区，
- * 两个切点之间那段径向直线不能变成负长。
+ * 两个切点之间的直线须保留非负长度。
  */
-function fitsCorner(corner: number, span: number, radii: Radii): boolean {
+function fitsCorner(corner: number, span: number, radii: Radii, inset: number): boolean {
   const {inner, outer} = radii;
   const rho = outer - corner;
-  // r ≥ R/2 时外角已经没有地方放圆角了
-  if (rho <= 0 || corner / rho >= 1) return false;
-  const o = outerCorner(outer, corner);
+  if (inset + corner >= rho) return false;
+  const o = outerCorner(outer, corner, inset);
   if (o.shift > span / 2) return false;
   if (inner <= 0) {
     // 圆心那个角在内角 > 180° 时是反向的，不切；否则切点不能越过外角
     return span >= Math.PI || centerCorner(corner, span) <= o.along;
   }
-  const i = innerCorner(inner, corner);
+  const i = innerCorner(inner, corner, inset);
   return i.shift <= span / 2 && o.along >= i.along;
 }
 
@@ -70,11 +69,11 @@ function fitsCorner(corner: number, span: number, radii: Radii): boolean {
  * 放不下就按比例缩，缩到 0 就是直角——与 `padAngle` 比扇区还宽时不画是同一个口径：
  * 几何上行不通的事不做，也不悄悄画到扇区外面去。每次乘 0.75，24 次足够收到 1e-3 以下。
  */
-function fitCorner(requested: number, span: number, radii: Radii): number {
+function fitCorner(requested: number, span: number, radii: Radii, inset: number): number {
   if (!(requested > 0)) return 0;
   let corner = requested;
   for (let i = 0; i < 24 && corner > EPS; i += 1) {
-    if (fitsCorner(corner, span, radii)) return corner;
+    if (fitsCorner(corner, span, radii, inset)) return corner;
     corner *= 0.75;
   }
   return 0;
@@ -83,42 +82,46 @@ function fitCorner(requested: number, span: number, radii: Radii): number {
 /**
  * 一片扇区的路径。
  *
- * 直角版：外弧 → 径向直线 → 内弧反向（没有内半径时走回圆心）→ 闭合。
- * 圆角版把每个角换成半径 `corner` 的小圆弧，弧上的切点让开 `shift` 弧度、直线上的切点退到
- * `along` 半径处，两个切点之间仍是直线（这一段必须留着：整条边都圆掉就不再是同一个扇区）。
+ * 直角版：外弧 → 切边 → 内弧反向（没有内半径时走回圆心）→ 闭合。
+ * 圆角版把每个角换成半径 `corner` 的小圆弧，弧上的切点让开 `shift` 弧度，
+ * 切边上的切点沿分界半径投影到 `along`，并保持垂直偏移 `inset`。
  *
  * 圆角是**像素**半径，直接写进 `A` 的 `rx`/`ry`——极坐标的 `map` 是刚性变换（旋转 + 平移，
  * 不缩放），屏幕上的圆在参数空间里仍是圆。
  */
-function sectorPath(segment: Segment, from: number, to: number, radii: Radii, requested: number): string {
+function sectorPath(segment: Segment, from: number, to: number, radii: Radii, requested: number, inset: number): string {
   const {inner, outer} = radii;
   const span = to - from;
   // 第三个参数是这一条弧**实际画过**的角度：`largeArc` 只看它，不看整片的 span
   const arc = (radius: number, drawn: number, sweep: 0 | 1, end: string) => `A${round(radius)} ${round(radius)} 0 ${drawn > Math.PI ? 1 : 0} ${sweep} ${end}`;
-  const corner = fitCorner(requested, span, radii);
+  const corner = fitCorner(requested, span, radii, inset);
 
   if (corner <= 0) {
-    // 角度递增在屏幕上是逆时针，SVG 的 sweep=1 是顺时针
-    let d = `M${segment(from, outer)}` + arc(outer, span, 0, segment(to, outer));
-    d += inner > 0 ? `L${segment(to, inner)}` + arc(inner, span, 1, segment(from, inner)) + 'Z' : `L${segment(0, 0)}Z`;
+    // 同一切边和内外弧的交点拥有同样的垂直偏移，弧上的让角随半径变化。
+    const outerShift = Math.asin(inset / outer);
+    let d = `M${segment(from + outerShift, outer)}` + arc(outer, span - 2 * outerShift, 0, segment(to - outerShift, outer));
+    if (inner <= 0) return d + `L${segment(0, 0)}Z`;
+    const innerShift = Math.asin(inset / inner);
+    d += `L${segment(to - innerShift, inner)}` + arc(inner, span - 2 * innerShift, 1, segment(from + innerShift, inner)) + 'Z';
     return d;
   }
 
+  const side = (angle: number, along: number, direction: 1 | -1) => (inset === 0 ? segment(angle, along) : segment(angle + direction * Math.atan2(inset, along), Math.hypot(along, inset)));
   const fillet = (end: string) => `A${round(corner)} ${round(corner)} 0 0 0 ${end}`;
-  const o = outerCorner(outer, corner);
+  const o = outerCorner(outer, corner, inset);
   const outerFrom = from + o.shift;
   const outerTo = to - o.shift;
 
   let d = `M${segment(outerFrom, outer)}`;
-  d += arc(outer, outerTo - outerFrom, 0, segment(outerTo, outer)) + fillet(segment(to, o.along));
+  d += arc(outer, outerTo - outerFrom, 0, segment(outerTo, outer)) + fillet(side(to, o.along, -1));
 
   if (inner > 0) {
-    const i = innerCorner(inner, corner);
+    const i = innerCorner(inner, corner, inset);
     const innerFrom = from + i.shift;
     const innerTo = to - i.shift;
-    d += `L${segment(to, i.along)}` + fillet(segment(innerTo, inner));
-    d += arc(inner, innerTo - innerFrom, 1, segment(innerFrom, inner)) + fillet(segment(from, i.along));
-    d += `L${segment(from, o.along)}`;
+    d += `L${side(to, i.along, -1)}` + fillet(segment(innerTo, inner));
+    d += arc(inner, innerTo - innerFrom, 1, segment(innerFrom, inner)) + fillet(side(from, i.along, 1));
+    d += `L${side(from, o.along, 1)}`;
   } else if (span >= Math.PI) {
     // 圆心那个角的内角 > 180°，切了会往扇区外面鼓：直接走到圆心再出去
     d += `L${segment(to, 0)}L${segment(from, o.along)}`;
@@ -146,10 +149,11 @@ export interface ArcMarkOptions {
   /**
    * 扇区之间的缝隙（弧度），默认 0。
    *
-   * 它是**角度**而不是像素：同一圈上内窄外宽，用像素给会让每个扇区各缺一块。
-   * 缝隙比扇区本身还宽时那个扇区不画——画出反向的扇形比空着更难解释。
+   * 扇区两侧各内缩一半，剩余角宽为零时隐藏扇区。
    */
   readonly padAngle?: number;
+  /** 圆环扇区的等宽间隙（像素）。为正且内半径大于 0 时优先于 padAngle，窄扇区会减小间隙。 */
+  readonly gap?: number;
   readonly fill?: string;
   /**
    * 逐片配色，按行的**原始下标**取（`row.index % palette.length`）。
@@ -208,7 +212,7 @@ function radiiOf(options: ArcMarkOptions, ctx: MarkContext, values: Readonly<Rec
  * 而 SVG 的 sweep=1 是顺时针，所以正向扇区的 sweep 是 0。
  */
 export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptions = {}): MarkDefinition<T> {
-  const {padAngle = 0, fill = DEFAULT_MARK_COLOR, palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
+  const {padAngle = 0, gap = 0, fill = DEFAULT_MARK_COLOR, palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
 
   return {
     type: 'arc',
@@ -227,7 +231,9 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
         return;
       }
 
-      const half = Math.max(0, padAngle) / 2;
+      const {inner, outer} = radii;
+      const pixelGap = gap > 0 && inner > 0;
+      const half = pixelGap ? 0 : Math.max(0, padAngle) / 2;
       const from = Math.min(start, end) + half;
       const to = Math.max(start, end) - half;
       const span = to - from;
@@ -245,7 +251,6 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
         if (node.attrs.get('fill') !== color) node.attrs.set('fill', color);
       }
 
-      const {inner, outer} = radii;
       const segment = (angle: number, radius: number) => at(ctx.coord.map(angle, radius));
 
       let d: string;
@@ -260,7 +265,9 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
           d += `M${innerEast}A${round(inner)} ${round(inner)} 0 1 1 ${innerWest}A${round(inner)} ${round(inner)} 0 1 1 ${innerEast}Z`;
         }
       } else {
-        d = sectorPath(segment, from, to, radii, cornerRadius);
+        // 在最窄的内弧上至少保留原角宽的一半；沿整条切边使用同一个偏移。
+        const inset = pixelGap ? Math.min(gap / 2, inner * Math.sin(Math.min(span, Math.PI) / 4)) : 0;
+        d = sectorPath(segment, from, to, radii, cornerRadius, inset);
       }
 
       (node.shape as PathShape).from(d);

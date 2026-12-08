@@ -143,7 +143,7 @@ export class GuideRenderer {
       }
       if (existing) this.#drop(spec.id);
 
-      const node = Node.create(spec.geometry.kind, spec.attrs);
+      const node = Node.create(spec.geometry.kind);
       node.setName(spec.id);
       layer.add(node);
       this.#nodes.set(spec.id, {node, layer, kind: spec.geometry.kind, leaving: false});
@@ -255,7 +255,8 @@ export class GuideRenderer {
 
   /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
   #apply(node: Node, spec: GuideNodeSpec) {
-    node.attrs.from(spec.attrs);
+    // 多条网格线可以共用样式。每个节点独立持有属性，避免淡入写入同一个对象。
+    node.attrs.from({...spec.attrs});
     const g = spec.geometry;
 
     if (g.kind === 'rect') {
@@ -277,9 +278,13 @@ export class GuideRenderer {
         node.rotate((rotate * Math.PI) / 180);
       }
     }
-    // `attrs.from` 是整份替换，淡入淡出中的 guide 要把当前不透明度补回去
+    // 正在淡入的节点沿用这一帧的值，后续淡向刚应用的样式。
     const fade = this.#fades.get(node);
-    if (fade) node.attrs.set('opacity', fade.value);
+    if (fade) {
+      fade.restore = snapshotOpacity(node);
+      fade.to = opacityOf(node);
+      writeOpacity(node, fade.value);
+    }
   }
 
   #drop(id: string) {
@@ -312,7 +317,7 @@ export class GuideRenderer {
     }
 
     const from = fromOverride ?? (phase === 'enter' ? (step?.from ?? 0) : opacityOf(node));
-    const to = phase === 'enter' ? 1 : (step?.to ?? 0);
+    const to = phase === 'enter' ? opacityOf(node) : (step?.to ?? 0);
     this.#fades.set(node, {
       node,
       restore,

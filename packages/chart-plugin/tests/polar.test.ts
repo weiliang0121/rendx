@@ -98,6 +98,21 @@ describe('arc mark（扇形：饼 / 环 / 玫瑰）', () => {
     expect(pathOf(chart, 'a')).toBe(`M${Math.round(x * 1000) / 1000},${Math.round(y * 1000) / 1000}A100 100 0 0 0 ${Math.round(x2 * 1000) / 1000},${Math.round(y2 * 1000) / 1000}L100,100Z`);
   });
 
+  it('gap 在圆环内外沿保持相同的垂直偏移', () => {
+    const {chart} = makePie(slices([0.25, 0.25, 0.25, 0.25]), 40, {gap: 8, padAngle: 0.2});
+    expect(pathOf(chart, 'a')).toBe('M199.92,96A100 100 0 0 0 104,0.08L104,60.201A40 40 0 0 1 139.799,96Z');
+    expect(pathOf(chart, 'd')).toContain('199.92,104L139.799,104');
+  });
+
+  it('像素缝与圆角可同时绘制，窄扇区会保留内弧', () => {
+    const {chart} = makePie(slices([0.01, 0.99]), 40, {gap: 12, cornerRadius: 6});
+    const path = pathOf(chart, 'a');
+    expect(nodeOf(chart, 'a').visible).toBe(true);
+    expect(path).toMatch(/A40 40 0 0 1 /);
+    expect(path).toMatch(/Z$/);
+    expect(path).not.toMatch(/NaN|Infinity/);
+  });
+
   it('整圆（只剩一片）拆成两个半圆：一条 A 命令画不出 360°', () => {
     const {chart} = makePie([{name: 'a', start: 0, end: 1, value: 1}]);
     expect(pathOf(chart, 'a')).toBe('M200,100A100 100 0 1 0 0,100A100 100 0 1 0 200,100Z');
