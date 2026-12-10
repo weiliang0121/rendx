@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // 避开 OffscreenCanvas / Canvas2D 依赖：这里测的是 App 的编排，不是绘制结果
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -18,8 +18,8 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-const {App, Node} = await import('../src/main');
-const {imageLoader} = await import('../src/core/image-loader');
+const { App, Node } = await import('../src/main');
+const { imageLoader } = await import('../src/core/image-loader');
 
 /**
  * App 的对外编排：层名、挂载、光标、rAF 链、导出与快照。
@@ -28,7 +28,7 @@ const {imageLoader} = await import('../src/core/image-loader');
  * 这里把「重复调用」「装配不全」「插件参与快照」这些分支走掉。
  */
 
-const makeApp = (cfg: Record<string, unknown> = {}) => new App({width: 100, height: 60, ...cfg});
+const makeApp = (cfg: Record<string, unknown> = {}) => new App({ width: 100, height: 60, ...cfg });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,11 +36,11 @@ afterEach(() => {
 
 describe('App：层名的装配', () => {
   it('cfg.layers 里写 default 不会建成第二个 default 层', () => {
-    const app = makeApp({layers: ['default', 'extra']});
+    const app = makeApp({ layers: ['default', 'extra'] });
 
     expect(app.scene.getLayer('default')!.layerIndex).toBe(0);
     expect(app.scene.getLayer('extra')!.layerIndex).toBe(2);
-    expect(app.scene.layers.filter(l => l.layerName === 'default')).toHaveLength(1);
+    expect(app.scene.layers.filter((l) => l.layerName === 'default')).toHaveLength(1);
 
     app.dispose();
   });
@@ -82,7 +82,7 @@ describe('App：mount 的幂等与容器尺寸', () => {
   });
 
   it('容器尺寸取自 cfg', () => {
-    const app = makeApp({width: 320, height: 240});
+    const app = makeApp({ width: 320, height: 240 });
     const host = document.createElement('div');
     app.mount(host);
 
@@ -164,15 +164,15 @@ describe('App：rAF 链', () => {
 
 describe('App：自定义渲染后端', () => {
   it('每个层各拿各的后端实例，不共用同一个元素', () => {
-    const made: {el: HTMLCanvasElement}[] = [];
+    const made: { el: HTMLCanvasElement }[] = [];
     const factory = () => {
-      const backend = {el: document.createElement('canvas'), resize() {}, dispose() {}, clear() {}};
+      const backend = { el: document.createElement('canvas'), resize() {}, dispose() {}, clear() {} };
       made.push(backend);
       return backend as never;
     };
-    const app = new App({width: 100, height: 100, renderer: factory, layers: ['top']});
+    const app = new App({ width: 100, height: 100, renderer: factory, layers: ['top'] });
 
-    const els = app.scene.layers.map(l => l.renderer.el);
+    const els = app.scene.layers.map((l) => l.renderer.el);
     expect(new Set(els).size).toBe(els.length);
     expect(made).toHaveLength(app.scene.layers.length);
 
@@ -180,11 +180,11 @@ describe('App：自定义渲染后端', () => {
   });
 
   it('resize 不改调用方传进来的配置对象', () => {
-    const cfg = {width: 100, height: 100};
+    const cfg = { width: 100, height: 100 };
     const app = new App(cfg);
     app.resize(300, 200);
 
-    expect(cfg).toEqual({width: 100, height: 100});
+    expect(cfg).toEqual({ width: 100, height: 100 });
     expect(app.cfg.width).toBe(300);
 
     app.dispose();
@@ -194,7 +194,7 @@ describe('App：自定义渲染后端', () => {
 describe('App：图片加载完成后自动续帧', () => {
   /** 用假的 Image 触发一次「加载完成」 */
   function loadOne() {
-    const created: {onload: (() => void) | null}[] = [];
+    const created: { onload: (() => void) | null }[] = [];
     vi.stubGlobal(
       'Image',
       class {
@@ -239,15 +239,15 @@ describe('App：图片加载完成后自动续帧', () => {
 });
 
 describe('App：restoreFromJSON 的层对账', () => {
-  const emptyLayer = (name: string, index: number) => ({name, index, children: []});
+  const emptyLayer = (name: string, index: number) => ({ name, index, children: [] });
 
   it('快照里没有的用户层被移除；多出来的层新建并插进容器（事件层之前）', () => {
     const host = document.createElement('div');
-    const app = new App({width: 100, height: 60, layers: ['extra']});
+    const app = new App({ width: 100, height: 60, layers: ['extra'] });
     app.mount(host);
     const kept = app.getLayer('default');
 
-    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('added', 3)]});
+    app.restoreFromJSON({ version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('added', 3)] });
 
     expect(app.getLayer('extra')).toBeUndefined();
     expect(app.getLayer('default')).toBe(kept);
@@ -262,10 +262,10 @@ describe('App：restoreFromJSON 的层对账', () => {
   });
 
   it('同名但层级变了的层按快照重建', () => {
-    const app = new App({width: 100, height: 60, layers: ['extra']});
+    const app = new App({ width: 100, height: 60, layers: ['extra'] });
     const before = app.getLayer('extra');
 
-    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('extra', 7)]});
+    app.restoreFromJSON({ version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('extra', 7)] });
 
     expect(app.getLayer('extra')).not.toBe(before);
     expect(app.getLayer('extra')!.layerIndex).toBe(7);
@@ -275,12 +275,12 @@ describe('App：restoreFromJSON 的层对账', () => {
 
   it('快照里出现插件声明的层名时不碰它：那一层归插件管', () => {
     const app = makeApp();
-    app.use({name: 'p', layers: [{name: 'p:overlay', zIndex: 5}], install: () => {}});
+    app.use({ name: 'p', layers: [{ name: 'p:overlay', zIndex: 5 }], install: () => {} });
     const layer = app.getLayer('p:overlay')!;
     const pooled = Node.create('rect');
     layer.add(pooled);
 
-    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('p:overlay', 5)]});
+    app.restoreFromJSON({ version: 1, width: 100, height: 60, layers: [emptyLayer('default', 0), emptyLayer('p:overlay', 5)] });
 
     expect(app.getLayer('p:overlay')).toBe(layer);
     expect(layer.children).toEqual([pooled]);
@@ -291,7 +291,7 @@ describe('App：restoreFromJSON 的层对账', () => {
 
 describe('imageLoader：失败与丢弃', () => {
   function stubImage() {
-    const created: {onload: (() => void) | null; onerror: (() => void) | null}[] = [];
+    const created: { onload: (() => void) | null; onerror: (() => void) | null }[] = [];
     vi.stubGlobal(
       'Image',
       class {
@@ -349,7 +349,7 @@ describe('App：toCanvas 的边界', () => {
   it('没有可导出的层时抛错', () => {
     const app = makeApp();
     // 只留事件层（它不参与导出）
-    for (const layer of app.scene.layers.filter(l => !l.isEventLayer)) {
+    for (const layer of app.scene.layers.filter((l) => !l.isEventLayer)) {
       app.scene.removeLayer(layer.layerName);
     }
 
@@ -377,7 +377,7 @@ describe('App：toCanvas 的边界', () => {
     app.toCanvas();
 
     // 尺寸相同的一次是 3 参数，不同的一次是 9 参数
-    expect(draws.some(args => args.length === 9)).toBe(true);
+    expect(draws.some((args) => args.length === 9)).toBe(true);
 
     vi.restoreAllMocks();
     app.dispose();
@@ -386,7 +386,7 @@ describe('App：toCanvas 的边界', () => {
   it('SVG 后端的层给出明确错误，而不是导出一张空图', () => {
     const app = makeApp();
     // 把第一层的 el 换成没有 getContext 的元素（SVG 就是这样）
-    Object.defineProperty(app.scene.layers.find(l => !l.isEventLayer)!.renderer, 'el', {
+    Object.defineProperty(app.scene.layers.find((l) => !l.isEventLayer)!.renderer, 'el', {
       value: document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
     });
 
@@ -399,19 +399,19 @@ describe('App：toCanvas 的边界', () => {
 describe('App：快照里的插件', () => {
   it('toJSON 带上插件的 serialize()，restore 时回灌给 deserialize()', () => {
     const app = makeApp();
-    const state: Record<string, unknown> = {mode: 'light'};
+    const state: Record<string, unknown> = { mode: 'light' };
     const restored: unknown[] = [];
     app.use({
       name: 'fake',
       install: () => {},
       serialize: () => state,
-      deserialize: data => {
+      deserialize: (data) => {
         restored.push(data);
       },
     });
 
     const json = app.toJSON();
-    expect(json.plugins).toEqual({fake: state});
+    expect(json.plugins).toEqual({ fake: state });
 
     app.restoreFromJSON(json);
     expect(restored).toEqual([state]);
@@ -421,7 +421,7 @@ describe('App：快照里的插件', () => {
 
   it('插件没有 serialize 时快照里不放这个键', () => {
     const app = makeApp();
-    app.use({name: 'quiet', install: () => {}});
+    app.use({ name: 'quiet', install: () => {} });
 
     expect(app.toJSON().plugins).toBeUndefined();
 
@@ -431,14 +431,14 @@ describe('App：快照里的插件', () => {
   it('恢复时插件没注册、或快照里没有它的数据，都不抛', () => {
     const app = makeApp();
     const seen: unknown[] = [];
-    app.use({name: 'a', install: () => {}});
+    app.use({ name: 'a', install: () => {} });
     app.use({
       name: 'b',
       install: () => {},
-      deserialize: d => seen.push(d),
+      deserialize: (d) => seen.push(d),
     });
 
-    app.restoreFromJSON({version: 1, width: 100, height: 60, layers: [], plugins: {unknown: {x: 1}}});
+    app.restoreFromJSON({ version: 1, width: 100, height: 60, layers: [], plugins: { unknown: { x: 1 } } });
 
     expect(seen).toEqual([]);
 
@@ -450,15 +450,15 @@ describe('App：快照里的插件', () => {
     app.use({
       name: 'own',
       install: () => {},
-      layers: [{name: 'mine', zIndex: 10}],
+      layers: [{ name: 'mine', zIndex: 10 }],
     });
     const mine = app.scene.getLayer('mine');
-    if (mine) mine.add(Node.create('rect', {fill: 'red'}));
+    if (mine) mine.add(Node.create('rect', { fill: 'red' }));
 
     const json = app.toJSON();
 
-    expect(json.layers.map(l => l.name)).not.toContain('mine');
-    expect(json.layers.map(l => l.name)).not.toContain('__event__');
+    expect(json.layers.map((l) => l.name)).not.toContain('mine');
+    expect(json.layers.map((l) => l.name)).not.toContain('__event__');
 
     app.dispose();
   });

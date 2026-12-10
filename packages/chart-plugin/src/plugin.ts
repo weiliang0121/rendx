@@ -1,38 +1,38 @@
-import type {App, Layer, Node, Plugin} from '@weiliang0121/rendx-engine';
+import type { App, Layer, Node, Plugin } from '@weiliang0121/rendx-engine';
 
-import {channelDomain, channelValue, toKey, toNumber} from './channel/channel';
-import {Join} from './channel/join';
-import {indexByValue, windowIndices} from './channel/window';
-import type {JoinResult, SortedIndex, WindowRange} from './channel';
-import {cartesian} from './coord';
-import {GuideRenderer} from './guide/renderer';
-import {defaultDpr} from './internal/dpr';
-import {containsPoint, logicalHit} from './interaction';
-import {InteractionController} from './interaction/controller';
-import {builtinMarks} from './mark';
-import {project} from './mark';
-import {lerpScales} from './scale/lerp';
-import {scaleResolution} from './scale/resolution';
-import type {ResolutionOptions, ScaleResolution} from './scale/resolution';
-import {TransitionEngine} from './transition/engine';
-import {samePlot, scaleSignature} from './transition/layout';
+import { channelDomain, channelValue, toKey, toNumber } from './channel/channel';
+import { Join } from './channel/join';
+import { indexByValue, windowIndices } from './channel/window';
+import type { JoinResult, SortedIndex, WindowRange } from './channel';
+import { cartesian } from './coord';
+import { GuideRenderer } from './guide/renderer';
+import { defaultDpr } from './internal/dpr';
+import { containsPoint, logicalHit } from './interaction';
+import { InteractionController } from './interaction/controller';
+import { builtinMarks } from './mark';
+import { project } from './mark';
+import { lerpScales } from './scale/lerp';
+import { scaleResolution } from './scale/resolution';
+import type { ResolutionOptions, ScaleResolution } from './scale/resolution';
+import { TransitionEngine } from './transition/engine';
+import { samePlot, scaleSignature } from './transition/layout';
 
-import type {ClipPath} from '@weiliang0121/rendx-core';
+import type { ClipPath } from '@weiliang0121/rendx-core';
 
-import type {BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions} from './interaction';
-import type {GuideLayerName, GuideSpec} from './guide';
-import type {FacetPanel, MarkCell, MarkSpecEntry} from './internal/state';
-import type {ChartPluginOptions, ChartTransitionOptions, ChartWindowOptions, FacetOptions, MarkSpec} from './options';
-import type {AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, ScaleFactory, SeriesMarkDefinition} from './types';
+import type { BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions } from './interaction';
+import type { GuideLayerName, GuideSpec } from './guide';
+import type { FacetPanel, MarkCell, MarkSpecEntry } from './internal/state';
+import type { ChartPluginOptions, ChartTransitionOptions, ChartWindowOptions, FacetOptions, MarkSpec } from './options';
+import type { AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, ScaleFactory, SeriesMarkDefinition } from './types';
 
 // 公开的选项面搬到 `options.ts`：子系统要读它们，而不该反过来 import 插件本体
-export type {ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec} from './options';
+export type { ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec } from './options';
 
 /** 没有系列通道时，整张图算一个系列 */
 const ALL_SERIES = '__all__';
 
 /** 还没有坐标系时用的空 plot：只让标度工厂拿到一个形状，不会真画 */
-const DRAWABLE: PlotRect = {x: 0, y: 0, width: 0, height: 0};
+const DRAWABLE: PlotRect = { x: 0, y: 0, width: 0, height: 0 };
 
 /** 超过这个数量就走 `removeChildren` 批量摘，否则逐个删（省一次全层扫描） */
 const BATCH_REMOVE = 32;
@@ -60,7 +60,7 @@ export const CHART_LAYERS = {
   overlay: 'chart:overlay',
 } as const;
 
-const NO_JOIN: JoinResult<Key> = {keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: []};
+const NO_JOIN: JoinResult<Key> = { keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: [] };
 const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
 
 /** 逻辑命中的查询条件；字段说明在 `HitOptions` 上 */
@@ -82,11 +82,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   // 五层分开的目的不只是 z 序：每层的脏标记独立，改标签颜色时 marks 层不会重绘
   layers = [
-    {name: CHART_LAYERS.grid, zIndex: 0},
-    {name: CHART_LAYERS.marks, zIndex: 1},
-    {name: CHART_LAYERS.labels, zIndex: 2},
-    {name: CHART_LAYERS.guides, zIndex: 3},
-    {name: CHART_LAYERS.overlay, zIndex: 4},
+    { name: CHART_LAYERS.grid, zIndex: 0 },
+    { name: CHART_LAYERS.marks, zIndex: 1 },
+    { name: CHART_LAYERS.labels, zIndex: 2 },
+    { name: CHART_LAYERS.guides, zIndex: 3 },
+    { name: CHART_LAYERS.overlay, zIndex: 4 },
   ];
 
   #marksLayer: Layer | null = null;
@@ -124,9 +124,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /** 这一帧的面板（目标布局） */
   #panels: FacetPanel[] = [];
   /** 面板计算结果：与数据 / 配置版本绑定，`render()` 每帧都问它 */
-  #panelCache: {dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]>} | null = null;
+  #panelCache: { dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]> } | null = null;
   /** 面板自己的标度（`scales: 'free'` 时与图级那份不同） */
-  #panelResolved = new Map<string, {dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number>}>();
+  #panelResolved = new Map<string, { dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number> }>();
   /** 上一帧各面板的 plot：格 rect 变没变靠它判断 */
   #lastPlots: Readonly<Record<string, PlotRect>> | null = null;
   #seriesChannel = 'series';
@@ -164,9 +164,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #dataVersion = 0;
   #configVersion = 0;
   #rowVersion = -1;
-  #sorted: {dataVersion: number; configVersion: number; index: SortedIndex} | null = null;
-  #resolved: {dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number>} | null = null;
-  #domains = new Map<string, {dataVersion: number; field: ChannelSpec<T>['field']; domain: ChannelDomain}>();
+  #sorted: { dataVersion: number; configVersion: number; index: SortedIndex } | null = null;
+  #resolved: { dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number> } | null = null;
+  #domains = new Map<string, { dataVersion: number; field: ChannelSpec<T>['field']; domain: ChannelDomain }>();
   #windowRange: WindowRange | null = null;
 
   constructor(options: ChartPluginOptions<T> = {}) {
@@ -189,7 +189,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (options.warnings !== undefined) this.#warnings = options.warnings;
     this.#mergeChannels();
     // 单 mark 就是「只有一个子层」：两种写法走同一套代码，不存在第二份 render
-    const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{type: this.#markType}];
+    const specs: readonly MarkSpec<T>[] = options.children?.length ? options.children : [{ type: this.#markType }];
     for (const spec of specs) this.#mount(spec);
     // facet 的面板与 cell 要等数据来才定得下来，这里只把面板算出来，render() 里再对齐 cell
     this.#panelCache = this.#computePanelCache();
@@ -202,12 +202,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#engine = new TransitionEngine<T>({
       options: () => this.#transition,
       cells: () => this.#cells,
-      coordFor: plot => this.#coordFor(plot),
-      detach: nodes => this.#detach(nodes),
-      forgetRank: node => {
+      coordFor: (plot) => this.#coordFor(plot),
+      detach: (nodes) => this.#detach(nodes),
+      forgetRank: (node) => {
         this.#rank.delete(node);
       },
-      onLayoutFrame: plotsMoved => {
+      onLayoutFrame: (plotsMoved) => {
         // 格 rect 也在动：裁剪框跟着换（同一个 ClipPath 对象，改 path 即全层生效）
         if (plotsMoved) this.#activeClip = this.#ensureClip();
         // 轴、网格、图例按混合标度重算：那几帧里刻度与柱高必须对得上
@@ -217,11 +217,11 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#guideRenderer = new GuideRenderer({
       coord: () => this.#coord,
       panels: () => this.#panels,
-      plotOf: panel => this.#plotOf(panel),
-      coordFor: plot => this.#coordFor(plot),
-      panelScales: panel => this.#guideScales(panel),
-      childScales: panel => this.#guideScalesFor(panel),
-      layer: name => this.#guideLayers[name] ?? null,
+      plotOf: (panel) => this.#plotOf(panel),
+      coordFor: (plot) => this.#coordFor(plot),
+      panelScales: (panel) => this.#guideScales(panel),
+      childScales: (panel) => this.#guideScalesFor(panel),
+      layer: (name) => this.#guideLayers[name] ?? null,
       guides: () => this.#guides,
       transition: () => this.#transition,
       edge: () => this.#facet?.guides === 'edge',
@@ -234,7 +234,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       brush: () => this.#brushOptions,
       hitTest: (px, py, hitOptions) => this.hitTest(px, py, hitOptions),
       panelAt: (px, py) => this.#panelAt(px, py),
-      plotAt: panel => this.#plotAt(panel),
+      plotAt: (panel) => this.#plotAt(panel),
       queryOf: (panel, hitOptions) => this.#queryOf(panel, hitOptions),
       panels: () => this.#panels,
       kick: () => this.#kick(),
@@ -263,7 +263,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
     this.#app = app;
     // 刷选占用指针通道：同一 App 里装了 drag / selection 也要让路，优先级写在注册里
-    if (this.#brushOptions) app.interaction.register('chart', {channels: ['pointer-exclusive'], priority: 25});
+    if (this.#brushOptions) app.interaction.register('chart', { channels: ['pointer-exclusive'], priority: 25 });
     this.#interaction.bind(app);
     // 逐帧推进过渡：引擎在 tick 之后、绘制之前调它，改完 opacity 当帧就画出来
     this.#offFrame = app.onFrame(this.#step);
@@ -364,7 +364,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 这正是“子层不能共用节点表”的直接后果：共用一份就只能整张图一起清。
    */
   removeMark(id: string): this {
-    const index = this.#specs.findIndex(decl => decl.id === id);
+    const index = this.#specs.findIndex((decl) => decl.id === id);
     if (index < 0) return this;
     const decl = this.#specs[index];
     // 一个声明在 facet 下有几份运行态，必须整批卸：只卸第一格会让其余格的节点变成孤儿
@@ -373,7 +373,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       this.#unmount(cell);
       this.#cellIndex.delete(key);
     }
-    this.#cells = this.#cells.filter(cell => cell.decl !== decl);
+    this.#cells = this.#cells.filter((cell) => cell.decl !== decl);
     this.#specs.splice(index, 1);
     return this;
   }
@@ -421,9 +421,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const coord = this.#coord;
     if (!this.#clip || !coord) return null;
     // 一格一个矩形子路径：一个 ClipPath 对象、一条 path，节点不用按格换引用
-    const plots = this.#panels.length === 0 ? [coord.plot] : this.#panels.map(panel => this.#plotOf(panel));
-    const path = plots.map(({x, y, width, height}) => `M${x} ${y} L${x + width} ${y} L${x + width} ${y + height} L${x} ${y + height} Z`).join(' ');
-    if (!this.#clipPath) this.#clipPath = {id: `rendx-chart-clip-${(clipSeq += 1)}`, path};
+    const plots = this.#panels.length === 0 ? [coord.plot] : this.#panels.map((panel) => this.#plotOf(panel));
+    const path = plots.map(({ x, y, width, height }) => `M${x} ${y} L${x + width} ${y} L${x + width} ${y + height} L${x} ${y + height} Z`).join(' ');
+    if (!this.#clipPath) this.#clipPath = { id: `rendx-chart-clip-${(clipSeq += 1)}`, path };
     else if (this.#clipPath.path !== path) this.#clipPath.path = path;
     return this.#clipPath;
   }
@@ -452,7 +452,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 组合里的子层 id，按声明顺序；第一个是默认子层 */
   get children(): readonly string[] {
-    return this.#specs.map(decl => decl.id);
+    return this.#specs.map((decl) => decl.id);
   }
 
   /**
@@ -461,7 +461,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 空串在这里不会出现：没开 facet 就没有「面板」这个概念，而不是有一个名字为空的面板。
    */
   get panels(): readonly string[] {
-    return this.#facet ? this.#panels.map(panel => panel.id) : [];
+    return this.#facet ? this.#panels.map((panel) => panel.id) : [];
   }
 
   /** 还在跑过渡的节点数：全淡完就回到 0，可用来判断「动画是否结束」 */
@@ -471,7 +471,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 重排过渡是否还在跑：与淡入淡出分开计，`follow` 期间为 true */
   get reflowing(): boolean {
-    return this.#engine.reflowing || this.#cells.some(cell => cell.layout !== null);
+    return this.#engine.reflowing || this.#cells.some((cell) => cell.layout !== null);
   }
 
   /** 当前存活的节点：key → 节点（含池里待命的），用于命中后的反查 */
@@ -546,7 +546,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 于是格子的排列顺序与类别轴上的顺序是同一件事，不需要再排一次。
    * 缺值的行不进任何一格——给它一个「空面板」等于把「没填」画成一种分类。
    */
-  #computePanelCache(): {dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]>} {
+  #computePanelCache(): { dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]> } {
     const coord = this.#coord;
     const facet = this.#facet;
     const ofKey = new Map<Key, string>();
@@ -555,7 +555,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     if (coord && !facet) {
       // 没开 facet：外层 plot 就是它自己的 plot，与以前逐值一致
-      panels.push({id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null});
+      panels.push({ id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null });
     } else if (coord && facet) {
       const outer = coord.plot;
       const data = this.#data;
@@ -564,7 +564,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const idOf = new Map<Key, string>();
       const taken = new Set<string>();
       for (let i = 0; i < data.length; i += 1) {
-        const raw = channelValue({field: facet.field}, data[i], i);
+        const raw = channelValue({ field: facet.field }, data[i], i);
         if (raw === null || raw === undefined) continue;
         const key = toKey(raw);
         let id = idOf.get(key);
@@ -591,15 +591,15 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       order.forEach((id, index) => {
         const col = index % columns;
         const row = Math.floor(index / columns);
-        const cell = {x: outer.x + col * (width + gapX), y: outer.y + row * (height + gapY), width, height};
-        const plot = {x: cell.x, y: cell.y + titleHeight, width, height: Math.max(0, height - titleHeight)};
+        const cell = { x: outer.x + col * (width + gapX), y: outer.y + row * (height + gapY), width, height };
+        const plot = { x: cell.x, y: cell.y + titleHeight, width, height: Math.max(0, height - titleHeight) };
         const value = valueOf.get(id);
         const title = titleHeight > 0 ? (facet.title ? facet.title(value, index) : String(id)) : null;
-        panels.push({id, value, index, cell, plot, title});
+        panels.push({ id, value, index, cell, plot, title });
       });
     }
 
-    return {dataVersion: this.#dataVersion, configVersion: this.#configVersion, panels, ofKey, rows};
+    return { dataVersion: this.#dataVersion, configVersion: this.#configVersion, panels, ofKey, rows };
   }
 
   /** 面板 → cell 对齐：多了面板就补 cell，少了就整批卸掉 */
@@ -670,7 +670,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (panel === null) return visible;
     const ofKey = this.#panelCache?.ofKey;
     if (!ofKey) return visible;
-    return visible.filter(key => ofKey.get(key) === panel);
+    return visible.filter((key) => ofKey.get(key) === panel);
   }
 
   /**
@@ -686,7 +686,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // `shared` 共用的是**域**，不是标度实例：每格的 plot 不同，位置标度的 range 也就不一样
     const free = this.#facet.scales === 'free';
     const data = free ? (this.#panelCache?.rows.get(panel) ?? []) : this.#data;
-    const found = this.#panels.find(item => item.id === panel);
+    const found = this.#panels.find((item) => item.id === panel);
     const next = this.#resolveWith(this.#merged, free ? `panel\u0000${panel}` : '', data, found?.plot ?? this.#coord?.plot ?? DRAWABLE);
     this.#panelResolved.set(panel, next);
     return next;
@@ -730,7 +730,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#syncRows();
     const dpr = options.dpr ?? defaultDpr();
     const out: Record<string, ScaleResolution> = {};
-    for (const [name, scale] of Object.entries(this.#resolve().scales)) out[name] = scaleResolution(scale, {...options, dpr});
+    for (const [name, scale] of Object.entries(this.#resolve().scales)) out[name] = scaleResolution(scale, { ...options, dpr });
     return out;
   }
 
@@ -777,7 +777,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const resolved = this.#resolveOf(cell);
       // 重排记录按 cell 算一次：marks 与读这一格的 guides 共用它，进度自然一致
       cell.layout = this.#engine.layoutFor(cell.lastScales, resolved.scales, null, null);
-      const ctx: MarkContext = {coord: cell.coord as Coord, scales: resolved.scales, encoding: this.#encodingOf(cell.decl), baselines: resolved.baselines};
+      const ctx: MarkContext = { coord: cell.coord as Coord, scales: resolved.scales, encoding: this.#encodingOf(cell.decl), baselines: resolved.baselines };
       const keys = this.#visibleOf(cell, visible);
       const order = this.#specs.indexOf(cell.decl);
       if (def.series) this.#renderSeries(layer, cell, order, def as SeriesMarkDefinition<T>, ctx, keys);
@@ -870,7 +870,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       panel: context.panel.id === '' ? null : context.panel.id,
       axis,
       key: primary.key,
-      keys: hit.rows.map(row => row.key),
+      keys: hit.rows.map((row) => row.key),
       datum,
       x: hit.x,
       y: hit.y,
@@ -917,21 +917,21 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #panelAt(px: number, py: number): FacetPanel | undefined {
     this.#syncRows();
     this.#syncPanels();
-    return this.#panels.find(item => containsPoint(this.#plotOf(item), px, py));
+    return this.#panels.find((item) => containsPoint(this.#plotOf(item), px, py));
   }
 
   #plotAt(panel: string | null): PlotRect | null {
-    const found = this.#panels.find(item => (item.id === '' ? null : item.id) === panel);
+    const found = this.#panels.find((item) => (item.id === '' ? null : item.id) === panel);
     return found ? this.#plotOf(found) : null;
   }
 
-  #hitContext(px: number, py: number, options: ChartHitOptions): {panel: FacetPanel; query: HitQuery} | null {
+  #hitContext(px: number, py: number, options: ChartHitOptions): { panel: FacetPanel; query: HitQuery } | null {
     this.#syncRows();
     this.#syncPanels();
-    const panel = options.panel === undefined ? this.#panelAt(px, py) : this.#panels.find(item => item.id === options.panel);
+    const panel = options.panel === undefined ? this.#panelAt(px, py) : this.#panels.find((item) => item.id === options.panel);
     if (!panel) return null;
     const query = this.#queryOf(panel, options);
-    return query ? {panel, query} : null;
+    return query ? { panel, query } : null;
   }
 
   /**
@@ -942,8 +942,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    */
   #queryOf(panel: FacetPanel, options: ChartHitOptions): HitQuery | null {
     const axis = options.axis ?? 'x';
-    const inPanel = this.#cells.filter(cell => (cell.panel ?? '') === panel.id);
-    const cell = options.by === undefined ? inPanel.find(item => this.#resolveOf(item).scales[axis]) : inPanel.find(item => item.childId === options.by);
+    const inPanel = this.#cells.filter((cell) => (cell.panel ?? '') === panel.id);
+    const cell = options.by === undefined ? inPanel.find((item) => this.#resolveOf(item).scales[axis]) : inPanel.find((item) => item.childId === options.by);
     if (!cell) return null;
 
     const resolved = this.#resolveOf(cell);
@@ -965,7 +965,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
       rows = picked;
     }
-    return {coord: this.#coordFor(plot), scales, rows, axis, radius: options.radius};
+    return { coord: this.#coordFor(plot), scales, rows, axis, radius: options.radius };
   }
 
   /**
@@ -974,7 +974,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * facet 下每格只收属于自己那一段：判定用的是面板缓存里那份 `ofKey`，
    * 与绘制时的 `#visibleOf` 同一套口径，所以「点得到的那批行」与「画出来的那批行」始终一致。
    */
-  #hitRowsOf(cell: MarkCell<T>): {dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow>} {
+  #hitRowsOf(cell: MarkCell<T>): { dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow> } {
     const cached = cell.hitRows;
     if (cached && cached.dataVersion === this.#dataVersion && cached.configVersion === this.#configVersion) return cached;
 
@@ -987,12 +987,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const datum = this.#rows.get(key);
       const index = this.#indexOf.get(key);
       if (datum === undefined || index === undefined) continue;
-      const row: HitRow = {key, index, values: this.#valuesOf(datum, index, merged)};
+      const row: HitRow = { key, index, values: this.#valuesOf(datum, index, merged) };
       all.push(row);
       byKey.set(key, row);
     }
 
-    const next = {dataVersion: this.#dataVersion, configVersion: this.#configVersion, all, byKey};
+    const next = { dataVersion: this.#dataVersion, configVersion: this.#configVersion, all, byKey };
     cell.hitRows = next;
     return next;
   }
@@ -1107,13 +1107,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
     // 淡出还没画完就同 key 回来：先把节点抢回来，身份不变
     this.#engine.resurrect(child, visible);
-    const join = child.rows.join.compare(visible, key => this.#rows.has(key));
+    const join = child.rows.join.compare(visible, (key) => this.#rows.has(key));
 
     this.#engine.exit(child, 'rows', join.remove, 'remove', def);
     this.#engine.exit(child, 'rows', join.park, 'park', def);
     // 这一帧还在的 key 才有「上一次的值」；出场的一律丢掉，回来时从目标值开始
     const live = new Set(join.keys);
-    this.#engine.dropUpdatesOf(child, key => !live.has(key));
+    this.#engine.dropUpdatesOf(child, (key) => !live.has(key));
 
     // 游标一次性算好：池里回来的节点也按这个位置往后排，不会被追加到上层子层之上
     let at = this.#insertPoint(layer, order);
@@ -1141,7 +1141,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const target = this.#valuesOf(datum, index, merged);
       // 新节点没有「上一次的值」：直接画目标值，出现这件事交给 enter 淡入
       const next = this.#engine.startUpdate(child, key, node, target, ctx, def, datum, index, created, plotMoved);
-      def.update(node, {key, datum, index, values: next.values}, next.ctx);
+      def.update(node, { key, datum, index, values: next.values }, next.ctx);
       this.#attachClip(node, child.decl.spec.clip);
     }
     // 指纹在整轮画完之后才落账：重排插值要拿「上一次」当起点
@@ -1162,13 +1162,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     const groups = this.#groupRows(child, visible);
     this.#engine.resurrect(child, [...groups.keys()]);
-    const join = child.series.join.compare([...groups.keys()], key => groups.has(key));
+    const join = child.series.join.compare([...groups.keys()], (key) => groups.has(key));
 
     this.#engine.exit(child, 'series', join.remove, 'remove', def);
     this.#engine.exit(child, 'series', join.park, 'park', def);
     // 这一帧还在的系列才有「上一次的值」：整条走了的丢掉，回来时从目标值开始
     const live = new Set(join.keys);
-    this.#engine.dropSeriesUpdatesOf(child, key => !live.has(key));
+    this.#engine.dropSeriesUpdatesOf(child, (key) => !live.has(key));
 
     let at = this.#insertPoint(layer, order);
     const stagger = this.#transition?.stagger ?? 0;
@@ -1218,7 +1218,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
         bucket = [];
         groups.set(seriesKey, bucket);
       }
-      bucket.push({key, datum, index, values: this.#valuesOf(datum, index, merged)});
+      bucket.push({ key, datum, index, values: this.#valuesOf(datum, index, merged) });
     }
 
     return groups;
@@ -1295,9 +1295,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    */
   #warnMissingScales() {
     if (!this.#warnings) return;
-    const tables = this.#cells.length === 0 ? [this.#merged] : this.#cells.map(cell => this.#mergeFor(cell.decl));
-    const declared = (name: 'x' | 'y') => tables.some(table => table[name] !== undefined);
-    const mapped = (name: 'x' | 'y') => tables.some(table => table[name]?.scale !== undefined);
+    const tables = this.#cells.length === 0 ? [this.#merged] : this.#cells.map((cell) => this.#mergeFor(cell.decl));
+    const declared = (name: 'x' | 'y') => tables.some((table) => table[name] !== undefined);
+    const mapped = (name: 'x' | 'y') => tables.some((table) => table[name]?.scale !== undefined);
     if (!declared('x') && !declared('y')) {
       this.#warn('channels', '没有 x / y 通道：数据没有映射到画布。写 channels.x / channels.y（或 encoding + scales）。');
       return;
@@ -1318,7 +1318,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const layer = this.#marksLayer;
     if (!layer || nodes.length === 0) return;
 
-    const onLayer = nodes.filter(node => node.parent === layer).length;
+    const onLayer = nodes.filter((node) => node.parent === layer).length;
     if (onLayer === 0) return;
 
     if (onLayer < BATCH_REMOVE) {
@@ -1327,7 +1327,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     }
 
     const doomed = new Set<Node>(nodes);
-    const keep = layer.children.filter(child => !doomed.has(child as Node)) as Node[];
+    const keep = layer.children.filter((child) => !doomed.has(child as Node)) as Node[];
     // 层上有来路不明的节点时退回逐个删：宁可慢，也不能动别人的东西
     if (keep.length + onLayer !== layer.children.length) {
       for (const node of nodes) if (node.parent === layer) layer.remove(node);
@@ -1382,8 +1382,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #mount(spec: MarkSpec<T>): MarkSpecEntry<T> {
     const base = spec.id ?? spec.type;
     let id = base;
-    for (let n = 2; this.#specs.some(decl => decl.id === id); n += 1) id = `${base}#${n}`;
-    const decl: MarkSpecEntry<T> = {id, type: spec.type, spec, merged: null};
+    for (let n = 2; this.#specs.some((decl) => decl.id === id); n += 1) id = `${base}#${n}`;
+    const decl: MarkSpecEntry<T> = { id, type: spec.type, spec, merged: null };
     this.#specs.push(decl);
     return decl;
   }
@@ -1396,8 +1396,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       id: panel.id === '' ? decl.id : `${decl.id}@${panel.id}`,
       decl,
       kind: null,
-      rows: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
-      series: {join: new Join<Key>({maxParked: this.#maxParked}), nodes: new Map<Key, Node>()},
+      rows: { join: new Join<Key>({ maxParked: this.#maxParked }), nodes: new Map<Key, Node>() },
+      series: { join: new Join<Key>({ maxParked: this.#maxParked }), nodes: new Map<Key, Node>() },
       exiting: new Map(),
       values: new Map(),
       seriesValues: new Map(),
@@ -1472,12 +1472,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    */
   #mergeChannels() {
     const merged: Record<string, ChannelSpec<T>> = {};
-    for (const [name, field] of Object.entries(this.#encoding)) merged[name] = {field};
+    for (const [name, field] of Object.entries(this.#encoding)) merged[name] = { field };
     for (const [name, spec] of Object.entries(this.#channels)) {
-      merged[name] = {...merged[name], ...spec};
+      merged[name] = { ...merged[name], ...spec };
     }
     for (const [name, scale] of Object.entries(this.#scalesIn)) {
-      merged[name] = {...(merged[name] ?? {field: name}), scale};
+      merged[name] = { ...(merged[name] ?? { field: name }), scale };
     }
     this.#merged = merged;
   }
@@ -1494,18 +1494,18 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const cache = decl.merged;
     if (cache && cache.version === this.#configVersion) return cache.channels;
 
-    const merged: Record<string, ChannelSpec<T>> = {...this.#merged};
-    for (const [name, field] of Object.entries(spec.encoding ?? {})) merged[name] = {...(merged[name] ?? {}), field};
-    for (const [name, channel] of Object.entries(spec.channels ?? {})) merged[name] = {...(merged[name] ?? {field: name}), ...channel};
-    for (const [name, scale] of Object.entries(spec.scales ?? {})) merged[name] = {...(merged[name] ?? {field: name}), scale};
-    decl.merged = {version: this.#configVersion, channels: merged};
+    const merged: Record<string, ChannelSpec<T>> = { ...this.#merged };
+    for (const [name, field] of Object.entries(spec.encoding ?? {})) merged[name] = { ...(merged[name] ?? {}), field };
+    for (const [name, channel] of Object.entries(spec.channels ?? {})) merged[name] = { ...(merged[name] ?? { field: name }), ...channel };
+    for (const [name, scale] of Object.entries(spec.scales ?? {})) merged[name] = { ...(merged[name] ?? { field: name }), scale };
+    decl.merged = { version: this.#configVersion, channels: merged };
     return merged;
   }
 
   /** 子层的 encoding 表：mark 读 `ctx.encoding` 时看到的是自己那一份 */
   #encodingOf(decl: MarkSpecEntry<T>): Readonly<Record<string, string>> {
     const spec = decl.spec;
-    return spec.encoding ? {...this.#encoding, ...spec.encoding} : this.#encoding;
+    return spec.encoding ? { ...this.#encoding, ...spec.encoding } : this.#encoding;
   }
 
   /** 数据 → 有序 key、下标、行。重复 key 保留首次出现（与 join 的策略一致）。 */
@@ -1555,9 +1555,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const cache = cell.resolved;
     if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache;
 
-    const scales: Record<string, Scale> = {...base.scales};
-    const domains: Record<string, ChannelDomain> = {...base.domains};
-    const baselines: Record<string, number> = {...base.baselines};
+    const scales: Record<string, Scale> = { ...base.scales };
+    const domains: Record<string, ChannelDomain> = { ...base.domains };
+    const baselines: Record<string, number> = { ...base.baselines };
 
     const spec = cell.decl.spec;
     const owned = new Set([...Object.keys(spec.encoding ?? {}), ...Object.keys(spec.channels ?? {}), ...Object.keys(spec.scales ?? {})]);
@@ -1581,7 +1581,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
     }
 
-    const next = {dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines};
+    const next = { dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines };
     cell.resolved = next;
     return next;
   }
@@ -1605,7 +1605,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
     }
 
-    return {dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines};
+    return { dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines };
   }
 
   /** 按通道缓存域：域只跟数据与字段有关，与标度怎么建无关 */
@@ -1618,7 +1618,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       this.#domains.delete(key);
       return undefined;
     }
-    this.#domains.set(key, {dataVersion: this.#dataVersion, field: spec.field, domain});
+    this.#domains.set(key, { dataVersion: this.#dataVersion, field: spec.field, domain });
     return domain;
   }
 
@@ -1635,7 +1635,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (typeof x.bandwidth === 'function') {
       const keys: Key[] = [];
       for (const key of x.domain as readonly Key[]) if (this.#rows.has(key)) keys.push(key);
-      this.#windowRange = {start: 0, end: keys.length};
+      this.#windowRange = { start: 0, end: keys.length };
       return keys;
     }
 
@@ -1658,15 +1658,15 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const cache = this.#sorted;
     if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache.index;
 
-    const spec = this.#merged.x ?? {field: 'x'};
+    const spec = this.#merged.x ?? { field: 'x' };
     const rows = this.#rows;
     const indexOf = this.#indexOf;
-    const index = indexByValue(this.#order, key => {
+    const index = indexByValue(this.#order, (key) => {
       const datum = rows.get(key);
       if (datum === undefined) return undefined;
       return toNumber(channelValue(spec, datum, indexOf.get(key) ?? 0));
     });
-    this.#sorted = {dataVersion: this.#dataVersion, configVersion: this.#configVersion, index};
+    this.#sorted = { dataVersion: this.#dataVersion, configVersion: this.#configVersion, index };
     return index;
   }
 

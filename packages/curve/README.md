@@ -11,8 +11,8 @@ npm install @weiliang0121/rendx-curve @weiliang0121/rendx-path
 ## 用法
 
 ```ts
-import {natural} from '@weiliang0121/rendx-curve';
-import {Path} from '@weiliang0121/rendx-path';
+import { natural } from '@weiliang0121/rendx-curve';
+import { Path } from '@weiliang0121/rendx-path';
 
 const path = new Path();
 natural(path, [

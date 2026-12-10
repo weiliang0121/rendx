@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {createCanvasGradient, createSVGGradient} from '../src/main';
+import { describe, expect, it } from 'vitest';
+import { createCanvasGradient, createSVGGradient } from '../src/main';
 
 interface Recorder {
   kind: string;
@@ -13,7 +13,7 @@ const fakeCtx = () => {
   const make =
     (kind: string) =>
     (...args: number[]) => {
-      const record: Recorder = {kind, args, stops: []};
+      const record: Recorder = { kind, args, stops: [] };
       created.push(record);
       return {
         addColorStop: (offset: number, color: string) => record.stops.push([offset, color]),
@@ -23,7 +23,7 @@ const fakeCtx = () => {
     createLinearGradient: make('linear'),
     createRadialGradient: make('radial'),
   } as unknown as CanvasRenderingContext2D;
-  return {ctx, created};
+  return { ctx, created };
 };
 
 const stops: [number, string][] = [
@@ -40,9 +40,9 @@ const fresh = () => ++seq * 1000;
 
 describe('createCanvasGradient', () => {
   it('线性渐变按给定的两点创建，色标顺序原样传入', () => {
-    const {ctx, created} = fakeCtx();
+    const { ctx, created } = fakeCtx();
     const direction = [fresh(), 20, 110, 20];
-    createCanvasGradient(ctx, {id: 'g', type: 'linear', direction, stops});
+    createCanvasGradient(ctx, { id: 'g', type: 'linear', direction, stops });
 
     expect(created).toHaveLength(1);
     expect(created[0].kind).toBe('linear');
@@ -55,19 +55,19 @@ describe('createCanvasGradient', () => {
   });
 
   it('径向渐变取 (x1,y1,r1,x2,y2,r2)', () => {
-    const {ctx, created} = fakeCtx();
+    const { ctx, created } = fakeCtx();
     const direction = [fresh(), 50, 0, 50, 50, 40];
-    createCanvasGradient(ctx, {id: 'g', type: 'radial', direction, stops});
+    createCanvasGradient(ctx, { id: 'g', type: 'radial', direction, stops });
 
     expect(created[0].kind).toBe('radial');
     expect(created[0].args).toEqual(direction);
   });
 
   it('同参数第二次直接命中缓存，不再调用 Canvas API', () => {
-    const {ctx, created} = fakeCtx();
+    const { ctx, created } = fakeCtx();
     const direction = [fresh(), 0, 100, 0];
-    const first = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction, stops});
-    const second = createCanvasGradient(ctx, {id: 'another-id', type: 'linear', direction, stops});
+    const first = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction, stops });
+    const second = createCanvasGradient(ctx, { id: 'another-id', type: 'linear', direction, stops });
 
     // 缓存键里没有 id：同样的几何与色标画出来就是同一个渐变
     expect(second).toBe(first);
@@ -75,18 +75,18 @@ describe('createCanvasGradient', () => {
   });
 
   it('方向不同就是不同的渐变', () => {
-    const {ctx, created} = fakeCtx();
-    const a = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction: [fresh(), 0, 100, 0], stops});
-    const b = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction: [fresh(), 0, 0, 100], stops});
+    const { ctx, created } = fakeCtx();
+    const a = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction: [fresh(), 0, 100, 0], stops });
+    const b = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction: [fresh(), 0, 0, 100], stops });
 
     expect(b).not.toBe(a);
     expect(created).toHaveLength(2);
   });
 
   it('色标不同就是不同的渐变', () => {
-    const {ctx, created} = fakeCtx();
+    const { ctx, created } = fakeCtx();
     const direction = [fresh(), 0, 1, 0];
-    const a = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction, stops});
+    const a = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction, stops });
     const b = createCanvasGradient(ctx, {
       id: 'g',
       type: 'linear',
@@ -102,20 +102,20 @@ describe('createCanvasGradient', () => {
   });
 
   it('缓存上限 32：最早的那条会被挤出去', () => {
-    const {ctx} = fakeCtx();
+    const { ctx } = fakeCtx();
     const direction = [fresh(), 0, 0, 0];
-    const first = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction, stops});
+    const first = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction, stops });
     // 再灌 32 条不同的，足够把 first 挤出去
     for (let i = 0; i < 32; i++) {
-      createCanvasGradient(ctx, {id: 'g', type: 'linear', direction: [fresh(), 0, i, 0], stops});
+      createCanvasGradient(ctx, { id: 'g', type: 'linear', direction: [fresh(), 0, i, 0], stops });
     }
-    const again = createCanvasGradient(ctx, {id: 'g', type: 'linear', direction, stops});
+    const again = createCanvasGradient(ctx, { id: 'g', type: 'linear', direction, stops });
 
     expect(again).not.toBe(first);
   });
 
   it('DSL 字符串同样可以创建', () => {
-    const {ctx, created} = fakeCtx();
+    const { ctx, created } = fakeCtx();
     const x = fresh();
     createCanvasGradient(ctx, `l(g, [${x},0,100,0], [[0, '#111111'],[1, '#eeeeee']])`);
 
@@ -128,8 +128,8 @@ describe('createCanvasGradient', () => {
   });
 
   it('未知类型既不是 linear 也不是 radial 时返回 undefined', () => {
-    const {ctx, created} = fakeCtx();
-    const gradient = createCanvasGradient(ctx, {id: 'g', type: 'conic' as 'linear', direction: [fresh(), 0, 1, 0], stops});
+    const { ctx, created } = fakeCtx();
+    const gradient = createCanvasGradient(ctx, { id: 'g', type: 'conic' as 'linear', direction: [fresh(), 0, 1, 0], stops });
 
     expect(gradient).toBeUndefined();
     expect(created).toHaveLength(0);
@@ -138,7 +138,7 @@ describe('createCanvasGradient', () => {
 
 describe('createSVGGradient 的径向与默认值', () => {
   it('径向渐变的六个属性按 fx/fy/fr/cx/cy/r 落位', () => {
-    const el = createSVGGradient({id: 'rg', type: 'radial', direction: [0.5, 0.5, 0.25, 0.5, 0.5, 0.5], stops});
+    const el = createSVGGradient({ id: 'rg', type: 'radial', direction: [0.5, 0.5, 0.25, 0.5, 0.5, 0.5], stops });
 
     expect(el!.getAttribute('cx')).toBe('0.5');
     expect(el!.getAttribute('cy')).toBe('0.5');
@@ -150,7 +150,7 @@ describe('createSVGGradient 的径向与默认值', () => {
   });
 
   it('方向数组缺项时按默认值补齐（线性 0,0,1,0）', () => {
-    const el = createSVGGradient({id: 'lg', type: 'linear', direction: [], stops});
+    const el = createSVGGradient({ id: 'lg', type: 'linear', direction: [], stops });
 
     expect(el!.getAttribute('x1')).toBe('0');
     expect(el!.getAttribute('y1')).toBe('0');
@@ -159,7 +159,7 @@ describe('createSVGGradient 的径向与默认值', () => {
   });
 
   it('给了 region 时把归一化坐标映射到像素，径向半径用长边', () => {
-    const el = createSVGGradient({id: 'rg', type: 'radial', direction: [0.5, 0.5, 0.5, 0.5, 0.5, 0], stops, region: [10, 20, 100, 50]});
+    const el = createSVGGradient({ id: 'rg', type: 'radial', direction: [0.5, 0.5, 0.5, 0.5, 0.5, 0], stops, region: [10, 20, 100, 50] });
 
     // 中心 (10 + 100*0.5, 20 + 50*0.5) = (60, 45)，半径 0.5 * max(100, 50) = 50
     expect(el!.getAttribute('cx')).toBe('60');

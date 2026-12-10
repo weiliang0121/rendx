@@ -1,4 +1,4 @@
-import type {App, Plugin, Node} from '@weiliang0121/rendx-engine';
+import type { App, Plugin, Node } from '@weiliang0121/rendx-engine';
 
 export interface MinimapPluginOptions {
   /** 小地图宽度（px），默认 150 */
@@ -41,7 +41,7 @@ class MinimapPlugin implements Plugin {
   #ratio = 1;
 
   constructor(options: MinimapPluginOptions = {}) {
-    this.#options = {...DEFAULTS, ...options};
+    this.#options = { ...DEFAULTS, ...options };
   }
 
   install(app: App) {
@@ -56,7 +56,7 @@ class MinimapPlugin implements Plugin {
   }
 
   #createElements(container: HTMLDivElement) {
-    const {width, height, position, margin, background, borderColor} = this.#options;
+    const { width, height, position, margin, background, borderColor } = this.#options;
 
     // 外层包装
     const wrapper = document.createElement('div');
@@ -123,11 +123,11 @@ class MinimapPlugin implements Plugin {
     const app = this.#app;
     if (!ctx || !app) return;
 
-    const {width, height, nodeFill, viewportColor} = this.#options;
+    const { width, height, nodeFill, viewportColor } = this.#options;
     ctx.clearRect(0, 0, width, height);
 
     // 收集所有节点及其世界包围盒
-    const entries: {node: Node; minX: number; minY: number; maxX: number; maxY: number}[] = [];
+    const entries: { node: Node; minX: number; minY: number; maxX: number; maxY: number }[] = [];
     let sceneMinX = Infinity,
       sceneMinY = Infinity;
     let sceneMaxX = -Infinity,
@@ -143,7 +143,7 @@ class MinimapPlugin implements Plugin {
           minY = bb.y,
           maxX = bb.right,
           maxY = bb.bottom;
-        entries.push({node, minX, minY, maxX, maxY});
+        entries.push({ node, minX, minY, maxX, maxY });
         if (minX < sceneMinX) sceneMinX = minX;
         if (minY < sceneMinY) sceneMinY = minY;
         if (maxX > sceneMaxX) sceneMaxX = maxX;
@@ -184,7 +184,7 @@ class MinimapPlugin implements Plugin {
     const ty = (y: number) => offsetY + (y - sceneMinY) * scale;
 
     // 绘制节点简化矩形
-    for (const {node, minX, minY, maxX, maxY} of entries) {
+    for (const { node, minX, minY, maxX, maxY } of entries) {
       const fill = (node.attrs.values.fill as string) || nodeFill;
       ctx.fillStyle = fill;
       ctx.globalAlpha = 0.6;
@@ -228,7 +228,7 @@ class MinimapPlugin implements Plugin {
       if (options.borderColor) wrapper.style.border = `1px solid ${options.borderColor}`;
 
       if (options.width !== undefined || options.height !== undefined) {
-        const {width, height} = this.#options;
+        const { width, height } = this.#options;
         wrapper.style.width = `${width}px`;
         wrapper.style.height = `${height}px`;
         canvas.width = width * this.#ratio;
@@ -240,7 +240,7 @@ class MinimapPlugin implements Plugin {
       }
 
       if (needReposition) {
-        const {position, margin} = this.#options;
+        const { position, margin } = this.#options;
         // 清除所有方向
         wrapper.style.top = '';
         wrapper.style.right = '';

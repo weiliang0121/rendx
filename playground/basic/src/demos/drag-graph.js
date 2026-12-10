@@ -1,11 +1,11 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-const app = new App({width: 700, height: 450});
+const app = new App({ width: 700, height: 450 });
 app.mount(container);
 
 // ── 1. 定义 Node 类型 ──
@@ -68,7 +68,7 @@ const BezierEdge = createEdge((ctx, data) => {
 
 // ── 3. hitDelegate（共享函数，三个插件复用） ──
 
-const hitDelegate = target => {
+const hitDelegate = (target) => {
   let node = target;
   while (node && node.type !== 4) {
     if (node.hasClassName('graph-node')) return node;
@@ -88,7 +88,7 @@ app.use(
     enableHover: true,
     enableMarquee: true,
     hitDelegate,
-    selectionStyle: {stroke: '#1890ff', strokeWidth: 2, fill: 'rgba(24,144,255,0.06)', padding: 4},
+    selectionStyle: { stroke: '#1890ff', strokeWidth: 2, fill: 'rgba(24,144,255,0.06)', padding: 4 },
   }),
 );
 
@@ -98,7 +98,7 @@ app.use(
     hitDelegate,
     enableGroupDrag: true, // 多选联动
     constraint: {
-      bounds: {minX: 0, minY: 0, maxX: 700, maxY: 450},
+      bounds: { minX: 0, minY: 0, maxX: 700, maxY: 450 },
     },
   }),
 );
@@ -108,30 +108,30 @@ app.use(
 graph.register('card', Card);
 graph.register('edge', BezierEdge);
 
-graph.add('card', {id: 'A', x: 60, y: 60, width: 120, height: 50, label: 'Input', color: '#e3fafc', borderColor: '#1098ad'});
-graph.add('card', {id: 'B', x: 280, y: 40, width: 120, height: 50, label: 'Process', color: '#fff3bf', borderColor: '#e67700'});
-graph.add('card', {id: 'C', x: 280, y: 180, width: 120, height: 50, label: 'Validate', color: '#d3f9d8', borderColor: '#2b8a3e'});
-graph.add('card', {id: 'D', x: 500, y: 110, width: 120, height: 50, label: 'Output', color: '#e8d3f9', borderColor: '#862e9c'});
-graph.add('card', {id: 'E', x: 500, y: 260, width: 120, height: 50, label: 'Log', color: '#ffe3e3', borderColor: '#c92a2a'});
+graph.add('card', { id: 'A', x: 60, y: 60, width: 120, height: 50, label: 'Input', color: '#e3fafc', borderColor: '#1098ad' });
+graph.add('card', { id: 'B', x: 280, y: 40, width: 120, height: 50, label: 'Process', color: '#fff3bf', borderColor: '#e67700' });
+graph.add('card', { id: 'C', x: 280, y: 180, width: 120, height: 50, label: 'Validate', color: '#d3f9d8', borderColor: '#2b8a3e' });
+graph.add('card', { id: 'D', x: 500, y: 110, width: 120, height: 50, label: 'Output', color: '#e8d3f9', borderColor: '#862e9c' });
+graph.add('card', { id: 'E', x: 500, y: 260, width: 120, height: 50, label: 'Log', color: '#ffe3e3', borderColor: '#c92a2a' });
 
-graph.add('edge', {id: 'e1', source: 'A', target: 'B'});
-graph.add('edge', {id: 'e2', source: 'A', target: 'C'});
-graph.add('edge', {id: 'e3', source: 'B', target: 'D'});
-graph.add('edge', {id: 'e4', source: 'C', target: 'D'});
-graph.add('edge', {id: 'e5', source: 'C', target: 'E'});
+graph.add('edge', { id: 'e1', source: 'A', target: 'B' });
+graph.add('edge', { id: 'e2', source: 'A', target: 'C' });
+graph.add('edge', { id: 'e3', source: 'B', target: 'D' });
+graph.add('edge', { id: 'e4', source: 'C', target: 'D' });
+graph.add('edge', { id: 'e5', source: 'C', target: 'E' });
 
 app.render();
 
 // ── 6. 事件监听 ──
 
-app.bus.on('drag:start', e => {
-  const names = e.targets.map(t => t.name).join(', ');
+app.bus.on('drag:start', (e) => {
+  const names = e.targets.map((t) => t.name).join(', ');
   console.log(`🔵 开始拖拽: [${names}]`);
 });
 
-app.bus.on('drag:end', e => {
-  const delta = e.totalDelta.map(v => Math.round(v));
-  const names = e.targets.map(t => t.name).join(', ');
+app.bus.on('drag:end', (e) => {
+  const delta = e.totalDelta.map((v) => Math.round(v));
+  const names = e.targets.map((t) => t.name).join(', ');
   console.log(`🟢 拖拽结束: [${names}] 移动 (${delta[0]}, ${delta[1]})`);
 });
 
@@ -139,13 +139,13 @@ app.bus.on('drag:cancel', () => {
   console.log('🔴 拖拽取消 — 位置已回滚');
 });
 
-app.bus.on('selection:change', e => {
+app.bus.on('selection:change', (e) => {
   const count = e.selected.length;
   console.log(`选中 ${count} 个节点  (+${e.added.length} -${e.removed.length})`);
 });
 
 // ── 提示 ──
-const hint = Node.create('text', {fill: '#999', fontSize: 12, fontFamily: 'sans-serif'});
+const hint = Node.create('text', { fill: '#999', fontSize: 12, fontFamily: 'sans-serif' });
 hint.shape.from('拖拽节点移动(边自动跟随) | Shift 多选后拖拽联动 | Escape 取消', 20, 430);
 app.scene.add(hint);
 app.render();

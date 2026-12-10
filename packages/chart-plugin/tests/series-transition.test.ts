@@ -1,12 +1,12 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, domainKeys, linearScale} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, domainKeys, linearScale } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {AreaShape, CurveShape, Node} from '@weiliang0121/rendx-engine';
-import type {ChartPluginOptions} from '../src/main';
+import type { AreaShape, CurveShape, Node } from '@weiliang0121/rendx-engine';
+import type { ChartPluginOptions } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
 interface Row {
   m: string;
@@ -33,39 +33,39 @@ interface Row {
  * y 是线性的 [0,100] → [100,0]，所以值 v 的像素是 `100 - v`。
  */
 function makeFixed(data: readonly Row[], options: ChartPluginOptions<Row> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<Row>({
     data,
-    key: row => `${row.s ?? ''}/${row.m}`,
+    key: (row) => `${row.s ?? ''}/${row.m}`,
     channels: {
-      x: {field: 'm', scale: bandScale({domain: ['a', 'b', 'c'], range: [0, 100], paddingInner: 0})},
-      y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
+      x: { field: 'm', scale: bandScale({ domain: ['a', 'b', 'c'], range: [0, 100], paddingInner: 0 }) },
+      y: { field: 'v', baseline: 0, scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     markType: 'line',
     ...options,
   });
   app.use(chart);
-  return {app, chart};
+  return { app, chart };
 }
 
 /** 域跟着数据走：换数据就换布局，用来验证系列 mark 也吃 reflow */
 function makeAuto(data: readonly Row[], options: ChartPluginOptions<Row> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<Row>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100], paddingInner: 0})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100], paddingInner: 0 }) },
       // y 固定：只有 x 会重排，像素才好算
-      y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
+      y: { field: 'v', baseline: 0, scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     markType: 'line',
     ...options,
   });
   app.use(chart);
-  return {app, chart};
+  return { app, chart };
 }
 
 /** 唯一的那个系列节点 */
@@ -87,19 +87,19 @@ const xsOf = (node: Node): number[] => pointsOf(node).map(([x]) => x);
 
 describe('chart-plugin / 系列 mark 的数据过渡', () => {
   it('折线：起步帧还是旧折线，中途是真实中间值，收尾到目标值', () => {
-    const {app, chart} = makeFixed(
+    const { app, chart } = makeFixed(
       [
-        {m: 'a', v: 20},
-        {m: 'b', v: 40},
+        { m: 'a', v: 20 },
+        { m: 'b', v: 40 },
       ],
-      {transition: {update: {duration: 100, easing: 'linear'}}},
+      { transition: { update: { duration: 100, easing: 'linear' } } },
     );
     const node = lineOf(chart);
     expect(ysOf(node)).toEqual([80, 60]);
 
     chart.setData([
-      {m: 'a', v: 80},
-      {m: 'b', v: 60},
+      { m: 'a', v: 80 },
+      { m: 'b', v: 60 },
     ]);
     chart.render();
     // 若这一帧就写目标值，会先跳到新形状再插回去
@@ -119,14 +119,14 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
   });
 
   it('新来的点直接画目标值，不借邻居的值；走了的点当场离开路径', () => {
-    const {app, chart} = makeFixed([{m: 'a', v: 20}], {transition: {update: {duration: 100, easing: 'linear'}}});
+    const { app, chart } = makeFixed([{ m: 'a', v: 20 }], { transition: { update: { duration: 100, easing: 'linear' } } });
     const node = lineOf(chart);
     expect(ysOf(node)).toEqual([80]);
 
     // a 的值没变，只多一个 c：没有可插的值，也没有标度变化 → 一帧都不跑
     chart.setData([
-      {m: 'a', v: 20},
-      {m: 'c', v: 70},
+      { m: 'a', v: 20 },
+      { m: 'c', v: 70 },
     ]);
     chart.render();
     expect(ysOf(node)).toHaveLength(2);
@@ -136,18 +136,18 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
     expect(app.advance(50)).toBe(false);
 
     // 少一个点同理：路径当场变短，不做「长度插值」
-    chart.setData([{m: 'a', v: 20}]);
+    chart.setData([{ m: 'a', v: 20 }]);
     chart.render();
     expect(ysOf(node)).toEqual([80]);
   });
 
   it('有值在动时新点一起入场：动的点插值，新点从目标值起', () => {
-    const {app, chart} = makeFixed([{m: 'a', v: 20}], {transition: {update: {duration: 100, easing: 'linear'}}});
+    const { app, chart } = makeFixed([{ m: 'a', v: 20 }], { transition: { update: { duration: 100, easing: 'linear' } } });
     const node = lineOf(chart);
 
     chart.setData([
-      {m: 'a', v: 60},
-      {m: 'c', v: 70},
+      { m: 'a', v: 60 },
+      { m: 'c', v: 70 },
     ]);
     chart.render();
     // a 还在旧高度上，c 已经是目标值（它没有过去）
@@ -165,12 +165,12 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
   });
 
   it('标度变了但值没变：折线跟着重排逐帧移动（系列也吃 reflow）', () => {
-    const {app, chart} = makeAuto(
+    const { app, chart } = makeAuto(
       [
-        {m: 'a', v: 20},
-        {m: 'b', v: 40},
+        { m: 'a', v: 20 },
+        { m: 'b', v: 40 },
       ],
-      {transition: {update: {duration: 100, easing: 'linear'}}},
+      { transition: { update: { duration: 100, easing: 'linear' } } },
     );
     const node = lineOf(chart);
     // 两档：中心 25 / 75
@@ -179,9 +179,9 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
 
     // 多一档：中心 16.667 / 50 / 83.333，值一个都没变
     chart.setData([
-      {m: 'a', v: 20},
-      {m: 'b', v: 40},
-      {m: 'c', v: 60},
+      { m: 'a', v: 20 },
+      { m: 'b', v: 40 },
+      { m: 'c', v: 60 },
     ]);
     chart.render();
     // 起步帧仍是旧布局：新点在新标度里没有位置，这一帧画不出来
@@ -204,16 +204,16 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
   });
 
   it('过渡中途再换数据：从当前画到的位置接着走，不跳回去', () => {
-    const {app, chart} = makeFixed([{m: 'a', v: 20}], {transition: {update: {duration: 100, easing: 'linear'}}});
+    const { app, chart } = makeFixed([{ m: 'a', v: 20 }], { transition: { update: { duration: 100, easing: 'linear' } } });
     const node = lineOf(chart);
 
-    chart.setData([{m: 'a', v: 80}]);
+    chart.setData([{ m: 'a', v: 80 }]);
     chart.render();
     app.advance(0);
     app.advance(50);
     expect(ysOf(node)[0]).toBeCloseTo(50, 6);
 
-    chart.setData([{m: 'a', v: 100}]);
+    chart.setData([{ m: 'a', v: 100 }]);
     chart.render();
     // 重新出发的那一帧画的是「现在到哪」，不是上一轮的目标
     expect(ysOf(node)[0]).toBeCloseTo(50, 6);
@@ -227,31 +227,31 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
   });
 
   it('整条线走了再回来：从目标值开始，不从上次的值补间', () => {
-    const {app, chart} = makeFixed(
+    const { app, chart } = makeFixed(
       [
-        {m: 'a', v: 20, s: 'one'},
-        {m: 'a', v: 90, s: 'two'},
+        { m: 'a', v: 20, s: 'one' },
+        { m: 'a', v: 90, s: 'two' },
       ],
       {
         channels: {
-          x: {field: 'm', scale: bandScale({domain: ['a', 'b', 'c'], range: [0, 100], paddingInner: 0})},
-          y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
-          s: {field: 's'},
+          x: { field: 'm', scale: bandScale({ domain: ['a', 'b', 'c'], range: [0, 100], paddingInner: 0 }) },
+          y: { field: 'v', baseline: 0, scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
+          s: { field: 's' },
         },
         series: 's',
-        transition: {update: {duration: 100, easing: 'linear'}},
+        transition: { update: { duration: 100, easing: 'linear' } },
       },
     );
     expect(chart.seriesNodes.size).toBe(2);
 
     // 去掉 one 这条线：没有 exit 过渡，节点立刻销毁，逐点值一起丢掉
-    chart.setData([{m: 'a', v: 90, s: 'two'}]);
+    chart.setData([{ m: 'a', v: 90, s: 'two' }]);
     chart.render();
     expect(chart.seriesNodes.size).toBe(1);
 
     chart.setData([
-      {m: 'a', v: 90, s: 'two'},
-      {m: 'a', v: 30, s: 'one'},
+      { m: 'a', v: 90, s: 'two' },
+      { m: 'a', v: 30, s: 'one' },
     ]);
     chart.render();
     const back = chart.seriesNodes.get('one');
@@ -262,20 +262,20 @@ describe('chart-plugin / 系列 mark 的数据过渡', () => {
   });
 
   it('面积 mark 同一条路径：起步帧是旧形状', () => {
-    const {app, chart} = makeFixed(
+    const { app, chart } = makeFixed(
       [
-        {m: 'a', v: 20},
-        {m: 'b', v: 40},
+        { m: 'a', v: 20 },
+        { m: 'b', v: 40 },
       ],
-      {markType: 'area', transition: {update: {duration: 100, easing: 'linear'}}},
+      { markType: 'area', transition: { update: { duration: 100, easing: 'linear' } } },
     );
     const node = lineOf(chart);
     const upper = (): number[] => (node.shape as AreaShape).upperSegments[0].map(([, y]) => y);
     expect(upper()).toEqual([80, 60]);
 
     chart.setData([
-      {m: 'a', v: 40},
-      {m: 'b', v: 40},
+      { m: 'a', v: 40 },
+      { m: 'b', v: 40 },
     ]);
     chart.render();
     expect(upper()).toEqual([80, 60]);

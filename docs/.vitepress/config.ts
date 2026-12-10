@@ -1,100 +1,100 @@
-import {defineConfig} from 'vitepress';
+import { defineConfig } from 'vitepress';
 
 const readingGroup = {
   text: '引擎入门',
   items: [
-    {text: '快速开始', link: '/guide/getting-started'},
-    {text: '场景图、坐标与帧', link: '/guide/concepts'},
-    {text: '适用场景', link: '/guide/why-rendx'},
-    {text: 'Mermaid 配图', link: '/guide/mermaid'},
+    { text: '快速开始', link: '/guide/getting-started' },
+    { text: '场景图、坐标与帧', link: '/guide/concepts' },
+    { text: '适用场景', link: '/guide/why-rendx' },
+    { text: 'Mermaid 配图', link: '/guide/mermaid' },
   ],
 };
 const pluginGroup = {
   text: '交互图编辑器',
   items: [
-    {text: '插件总览', link: '/guide/plugins/'},
-    {text: '构建交互图编辑器', link: '/guide/interactive-editor'},
-    {text: 'Graph：元素与依赖', link: '/guide/plugins/graph'},
-    {text: 'Selection：选中与框选', link: '/guide/plugins/selection'},
-    {text: 'Drag：移动与约束', link: '/guide/plugins/drag'},
-    {text: 'Connect：端口连线', link: '/guide/plugins/connect'},
-    {text: 'Grid：点阵背景', link: '/guide/plugins/grid'},
-    {text: 'History：快照撤销', link: '/guide/plugins/history'},
-    {text: 'Minimap：场景缩略图', link: '/guide/plugins/minimap'},
-    {text: 'Zoom：缩放与平移', link: '/guide/plugins/zoom'},
-    {text: '覆盖层节点的复用', link: '/guide/overlay-nodes'},
+    { text: '插件总览', link: '/guide/plugins/' },
+    { text: '构建交互图编辑器', link: '/guide/interactive-editor' },
+    { text: 'Graph：元素与依赖', link: '/guide/plugins/graph' },
+    { text: 'Selection：选中与框选', link: '/guide/plugins/selection' },
+    { text: 'Drag：移动与约束', link: '/guide/plugins/drag' },
+    { text: 'Connect：端口连线', link: '/guide/plugins/connect' },
+    { text: 'Grid：点阵背景', link: '/guide/plugins/grid' },
+    { text: 'History：快照撤销', link: '/guide/plugins/history' },
+    { text: 'Minimap：场景缩略图', link: '/guide/plugins/minimap' },
+    { text: 'Zoom：缩放与平移', link: '/guide/plugins/zoom' },
+    { text: '覆盖层节点的复用', link: '/guide/overlay-nodes' },
   ],
 };
 const engineeringGroup = {
   text: '开发与维护',
   items: [
-    {text: '本地开发', link: '/guide/development'},
-    {text: 'npm 发布', link: '/guide/publishing'},
-    {text: '性能基准', link: '/benchmarks'},
-    {text: '路线图', link: '/roadmap'},
+    { text: '本地开发', link: '/guide/development' },
+    { text: 'npm 发布', link: '/guide/publishing' },
+    { text: '性能基准', link: '/benchmarks' },
+    { text: '路线图', link: '/roadmap' },
   ],
 };
 const exampleGroup = {
   text: '示例',
   items: [
-    {text: 'Playground', link: '/playground'},
-    {text: '图编辑器', link: '/graph-editor'},
+    { text: 'Playground', link: '/playground' },
+    { text: '图编辑器', link: '/graph-editor' },
   ],
 };
 const apiGroup = {
   text: 'API 参考',
   items: [
-    {text: '参考索引', link: '/reference'},
-    {text: 'App', link: '/api/engine'},
-    {text: 'Scene、Layer 与 Node', link: '/api/scene'},
-    {text: 'Shapes', link: '/api/shapes'},
-    {text: 'Transforms 与动画', link: '/api/transforms'},
-    {text: 'Events', link: '/api/events'},
-    {text: 'InteractionManager', link: '/api/interaction'},
-    {text: 'Serialization', link: '/api/serialization'},
-    {text: 'Plugin', link: '/api/plugin'},
+    { text: '参考索引', link: '/reference' },
+    { text: 'App', link: '/api/engine' },
+    { text: 'Scene、Layer 与 Node', link: '/api/scene' },
+    { text: 'Shapes', link: '/api/shapes' },
+    { text: 'Transforms 与动画', link: '/api/transforms' },
+    { text: 'Events', link: '/api/events' },
+    { text: 'InteractionManager', link: '/api/interaction' },
+    { text: 'Serialization', link: '/api/serialization' },
+    { text: 'Plugin', link: '/api/plugin' },
   ],
 };
 const packagesGroup = {
   text: '包参考',
   items: [
-    {text: '@weiliang0121/rendx-diagram', link: '/packages/diagram'},
-    {text: '@weiliang0121/rendx-mini-chart', link: '/packages/mini-chart'},
-    {text: '@weiliang0121/rendx-core', link: '/packages/core'},
-    {text: '@weiliang0121/rendx-bounding', link: '/packages/bounding'},
-    {text: '@weiliang0121/rendx-path', link: '/packages/path'},
-    {text: '@weiliang0121/rendx-shape', link: '/packages/shape'},
-    {text: '@weiliang0121/rendx-ease', link: '/packages/ease'},
-    {text: '@weiliang0121/rendx-curve', link: '/packages/curve'},
-    {text: '@weiliang0121/rendx-interpolate', link: '/packages/interpolate'},
-    {text: '@weiliang0121/rendx-canvas', link: '/packages/canvas'},
-    {text: '@weiliang0121/rendx-svg', link: '/packages/svg'},
-    {text: '@weiliang0121/rendx-gradient', link: '/packages/gradient'},
-    {text: '@weiliang0121/rendx-dom', link: '/packages/dom'},
+    { text: '@weiliang0121/rendx-diagram', link: '/packages/diagram' },
+    { text: '@weiliang0121/rendx-mini-chart', link: '/packages/mini-chart' },
+    { text: '@weiliang0121/rendx-core', link: '/packages/core' },
+    { text: '@weiliang0121/rendx-bounding', link: '/packages/bounding' },
+    { text: '@weiliang0121/rendx-path', link: '/packages/path' },
+    { text: '@weiliang0121/rendx-shape', link: '/packages/shape' },
+    { text: '@weiliang0121/rendx-ease', link: '/packages/ease' },
+    { text: '@weiliang0121/rendx-curve', link: '/packages/curve' },
+    { text: '@weiliang0121/rendx-interpolate', link: '/packages/interpolate' },
+    { text: '@weiliang0121/rendx-canvas', link: '/packages/canvas' },
+    { text: '@weiliang0121/rendx-svg', link: '/packages/svg' },
+    { text: '@weiliang0121/rendx-gradient', link: '/packages/gradient' },
+    { text: '@weiliang0121/rendx-dom', link: '/packages/dom' },
   ],
 };
 const pluginPackagesGroup = {
   text: '插件包',
   items: [
-    {text: '@weiliang0121/rendx-graph-plugin', link: '/packages/graph-plugin'},
-    {text: '@weiliang0121/rendx-grid-plugin', link: '/packages/grid-plugin'},
-    {text: '@weiliang0121/rendx-history-plugin', link: '/packages/history-plugin'},
-    {text: '@weiliang0121/rendx-minimap-plugin', link: '/packages/minimap-plugin'},
-    {text: '@weiliang0121/rendx-selection-plugin', link: '/packages/selection-plugin'},
-    {text: '@weiliang0121/rendx-drag-plugin', link: '/packages/drag-plugin'},
-    {text: '@weiliang0121/rendx-connect-plugin', link: '/packages/connect-plugin'},
-    {text: '@weiliang0121/rendx-zoom-plugin', link: '/packages/zoom-plugin'},
+    { text: '@weiliang0121/rendx-graph-plugin', link: '/packages/graph-plugin' },
+    { text: '@weiliang0121/rendx-grid-plugin', link: '/packages/grid-plugin' },
+    { text: '@weiliang0121/rendx-history-plugin', link: '/packages/history-plugin' },
+    { text: '@weiliang0121/rendx-minimap-plugin', link: '/packages/minimap-plugin' },
+    { text: '@weiliang0121/rendx-selection-plugin', link: '/packages/selection-plugin' },
+    { text: '@weiliang0121/rendx-drag-plugin', link: '/packages/drag-plugin' },
+    { text: '@weiliang0121/rendx-connect-plugin', link: '/packages/connect-plugin' },
+    { text: '@weiliang0121/rendx-zoom-plugin', link: '/packages/zoom-plugin' },
   ],
 };
 const chartGroup = {
   text: '图表',
   items: [
-    {text: '快速开始', link: '/chart/getting-started'},
-    {text: '图表配置', link: '/chart/configuration'},
-    {text: '自定义 mark 与 guide', link: '/chart/custom'},
-    {text: '图表架构', link: '/chart/architecture'},
-    {text: '插件协作与持久化', link: '/chart/boundaries'},
-    {text: '色卡与配色', link: '/chart/palette'},
+    { text: '快速开始', link: '/chart/getting-started' },
+    { text: '图表配置', link: '/chart/configuration' },
+    { text: '自定义 mark 与 guide', link: '/chart/custom' },
+    { text: '图表架构', link: '/chart/architecture' },
+    { text: '插件协作与持久化', link: '/chart/boundaries' },
+    { text: '色卡与配色', link: '/chart/palette' },
   ],
 };
 
@@ -112,18 +112,18 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      {text: '指南', link: '/guide/getting-started'},
-      {text: '图编辑器', link: '/guide/interactive-editor'},
-      {text: '图表', link: '/chart/getting-started'},
-      {text: '参考', link: '/reference'},
+      { text: '指南', link: '/guide/getting-started' },
+      { text: '图编辑器', link: '/guide/interactive-editor' },
+      { text: '图表', link: '/chart/getting-started' },
+      { text: '参考', link: '/reference' },
       {
         text: '示例',
         items: [
-          {text: 'Playground', link: '/playground'},
-          {text: '图编辑器', link: '/graph-editor'},
+          { text: 'Playground', link: '/playground' },
+          { text: '图编辑器', link: '/graph-editor' },
         ],
       },
-      {text: '开发', link: '/guide/development'},
+      { text: '开发', link: '/guide/development' },
     ],
 
     sidebar: {
@@ -138,11 +138,11 @@ export default defineConfig({
       '/graph-editor': [exampleGroup, engineeringGroup],
     },
 
-    socialLinks: [{icon: 'github', link: 'https://github.com/weiliang0121/rendx'}],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/weiliang0121/rendx' }],
 
-    search: {provider: 'local'},
-    outline: {level: [2, 3], label: '本页目录'},
-    docFooter: {prev: '上一篇', next: '下一篇'},
+    search: { provider: 'local' },
+    outline: { level: [2, 3], label: '本页目录' },
+    docFooter: { prev: '上一篇', next: '下一篇' },
     sidebarMenuLabel: '目录',
     returnToTopLabel: '返回顶部',
     darkModeSwitchLabel: '切换主题',
@@ -151,7 +151,7 @@ export default defineConfig({
   },
 
   markdown: {
-    theme: {light: 'github-light', dark: 'github-dark-default'},
+    theme: { light: 'github-light', dark: 'github-dark-default' },
     codeCopyButtonTitle: '复制代码',
     config(md) {
       const defaultFence = md.renderer.rules.fence!;

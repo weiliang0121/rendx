@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ── Mock canvas 2d context (happy-dom doesn't support Canvas2D) ──
 const mockCtx = {
@@ -23,9 +23,9 @@ const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: document.createElement('canvas'),
   globalAlpha: 1,
@@ -62,19 +62,19 @@ beforeEach(() => {
   };
 });
 
-import {selectionPlugin, SelectionPlugin, getWorldBBox} from '../src/main';
-import {App, Node, Group, SimulatedEvent, Graphics, type RectShape} from '@weiliang0121/rendx-engine';
+import { selectionPlugin, SelectionPlugin, getWorldBBox } from '../src/main';
+import { App, Node, Group, SimulatedEvent, Graphics, type RectShape } from '@weiliang0121/rendx-engine';
 
 // ── 测试工具 ──
 
 function createApp() {
   const container = document.createElement('div');
-  const app = new App({width: 600, height: 400});
+  const app = new App({ width: 600, height: 400 });
   app.mount(container);
-  return {app, container};
+  return { app, container };
 }
 
-function createSimEvent(type: string, target: Graphics, opts?: {offsetX?: number; offsetY?: number; shiftKey?: boolean; metaKey?: boolean}) {
+function createSimEvent(type: string, target: Graphics, opts?: { offsetX?: number; offsetY?: number; shiftKey?: boolean; metaKey?: boolean }) {
   const native = new PointerEvent(type, {
     shiftKey: opts?.shiftKey ?? false,
     metaKey: opts?.metaKey ?? false,
@@ -86,14 +86,14 @@ function createSimEvent(type: string, target: Graphics, opts?: {offsetX?: number
 }
 
 function addRect(app: App, x: number, y: number, w: number, h: number): Node {
-  const rect = Node.create('rect', {fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2});
+  const rect = Node.create('rect', { fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2 });
   rect.shape.from(x, y, w, h);
   app.scene.add(rect);
   return rect;
 }
 
 function addCircle(app: App, cx: number, cy: number, r: number): Node {
-  const circle = Node.create('circle', {fill: '#ff6b6b', stroke: '#c92a2a', strokeWidth: 2});
+  const circle = Node.create('circle', { fill: '#ff6b6b', stroke: '#c92a2a', strokeWidth: 2 });
   circle.shape.from(cx, cy, r);
   app.scene.add(circle);
   return circle;
@@ -120,7 +120,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('默认 enableMarquee = false（不绑定 pointerdown）', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       // 无 pointerdown → window 上无 pointerup 监听（难以直接测试，用行为间接验证）
@@ -129,17 +129,17 @@ describe('SelectionPlugin', () => {
 
     it('声明 selection 层', () => {
       const plugin = selectionPlugin();
-      expect(plugin.layers).toEqual([{name: 'selection', zIndex: 10}]);
+      expect(plugin.layers).toEqual([{ name: 'selection', zIndex: 10 }]);
     });
 
     it('自定义 zIndex', () => {
-      const plugin = selectionPlugin({zIndex: 5});
-      expect(plugin.layers).toEqual([{name: 'selection', zIndex: 5}]);
+      const plugin = selectionPlugin({ zIndex: 5 });
+      expect(plugin.layers).toEqual([{ name: 'selection', zIndex: 5 }]);
     });
 
     it('state 声明包含 selected 和 hovering', () => {
       const plugin = selectionPlugin();
-      const keys = plugin.state.map(s => s.key);
+      const keys = plugin.state.map((s) => s.key);
       expect(keys).toContain('selection:selected');
       expect(keys).toContain('selection:hovering');
     });
@@ -149,27 +149,27 @@ describe('SelectionPlugin', () => {
 
   describe('install', () => {
     it('安装后创建 selection 层', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       app.use(selectionPlugin());
       expect(app.getLayer('selection')).toBeDefined();
     });
 
     it('selection 层 pointerEvents = false', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       app.use(selectionPlugin());
       const layer = app.getLayer('selection')!;
       expect(layer.pointerEvents).toBe(false);
     });
 
     it('selection 层 culling = false', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       app.use(selectionPlugin());
       const layer = app.getLayer('selection')!;
       expect(layer.culling).toBe(false);
     });
 
     it('安装后有 __sel_boxes__ 和 __sel_hover__ 子 group', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       app.use(selectionPlugin());
       const layer = app.getLayer('selection')!;
       const boxes = layer.find('__sel_boxes__');
@@ -183,7 +183,7 @@ describe('SelectionPlugin', () => {
 
   describe('click selection', () => {
     it('点击节点 → 选中该节点', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -196,7 +196,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('点击空白 → 清空选中', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -212,7 +212,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('重复点击同一节点不触发变更', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -231,7 +231,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('点击不同节点 → 替换选中', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
@@ -250,58 +250,58 @@ describe('SelectionPlugin', () => {
 
   describe('multi-select', () => {
     it('Shift+点击 → 加选', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableMultiSelect: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableMultiSelect: true });
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
       const r2 = addRect(app, 200, 200, 50, 50);
       app.render();
 
       app.scene.emit('click', createSimEvent('click', r1));
-      app.scene.emit('click', createSimEvent('click', r2, {shiftKey: true}));
+      app.scene.emit('click', createSimEvent('click', r2, { shiftKey: true }));
 
       expect(plugin.getSelected()).toEqual([r1, r2]);
     });
 
     it('Shift+点击已选中节点 → 取消选中', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableMultiSelect: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableMultiSelect: true });
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
       const r2 = addRect(app, 200, 200, 50, 50);
       app.render();
 
       app.scene.emit('click', createSimEvent('click', r1));
-      app.scene.emit('click', createSimEvent('click', r2, {shiftKey: true}));
-      app.scene.emit('click', createSimEvent('click', r1, {shiftKey: true}));
+      app.scene.emit('click', createSimEvent('click', r2, { shiftKey: true }));
+      app.scene.emit('click', createSimEvent('click', r1, { shiftKey: true }));
 
       expect(plugin.getSelected()).toEqual([r2]);
     });
 
     it('Meta+点击 等同 Shift+点击', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableMultiSelect: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableMultiSelect: true });
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
       const r2 = addRect(app, 200, 200, 50, 50);
       app.render();
 
       app.scene.emit('click', createSimEvent('click', r1));
-      app.scene.emit('click', createSimEvent('click', r2, {metaKey: true}));
+      app.scene.emit('click', createSimEvent('click', r2, { metaKey: true }));
 
       expect(plugin.getSelected()).toEqual([r1, r2]);
     });
 
     it('enableMultiSelect=false → Shift+点击无效，仍为单选', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableMultiSelect: false});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableMultiSelect: false });
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
       const r2 = addRect(app, 200, 200, 50, 50);
       app.render();
 
       app.scene.emit('click', createSimEvent('click', r1));
-      app.scene.emit('click', createSimEvent('click', r2, {shiftKey: true}));
+      app.scene.emit('click', createSimEvent('click', r2, { shiftKey: true }));
 
       expect(plugin.getSelected()).toEqual([r2]); // 替换而非加选
     });
@@ -311,7 +311,7 @@ describe('SelectionPlugin', () => {
 
   describe('events', () => {
     it('selection:change 事件包含 added / removed / selected', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -332,7 +332,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('清空选中时 removed 包含之前的节点', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -355,8 +355,8 @@ describe('SelectionPlugin', () => {
     });
 
     it('selection:hover-change 事件（需开启 enableHover）', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -364,7 +364,7 @@ describe('SelectionPlugin', () => {
       const hoverFn = vi.fn();
       app.bus.on('selection:hover-change', hoverFn);
 
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 125, offsetY: 125}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 125, offsetY: 125 }));
 
       expect(hoverFn).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -379,11 +379,11 @@ describe('SelectionPlugin', () => {
 
   describe('hitDelegate', () => {
     it('hitDelegate 将叶子节点映射到祖先 Group', () => {
-      const {app} = createApp();
+      const { app } = createApp();
 
       const group = new Group();
       group.addClassName('selectable');
-      const childRect = Node.create('rect', {fill: '#f00'});
+      const childRect = Node.create('rect', { fill: '#f00' });
       childRect.shape.from(100, 100, 50, 50);
       group.add(childRect);
       app.scene.add(group);
@@ -407,7 +407,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('hitDelegate 返回 null → 忽略命中', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
 
@@ -425,14 +425,14 @@ describe('SelectionPlugin', () => {
 
   describe('filter', () => {
     it('filter 返回 false → 节点不可选中', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const r1 = addRect(app, 100, 100, 50, 50);
       r1.addClassName('no-select');
       const r2 = addRect(app, 200, 200, 50, 50);
       app.render();
 
       const plugin = selectionPlugin({
-        filter: t => !t.hasClassName('no-select'),
+        filter: (t) => !t.hasClassName('no-select'),
       });
       app.use(plugin);
 
@@ -448,7 +448,7 @@ describe('SelectionPlugin', () => {
 
   describe('programmatic API', () => {
     it('select() 编程式设置选中', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
@@ -460,7 +460,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('select() 触发 selection:change 事件', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -474,7 +474,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('clearSelection() 清空', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -486,7 +486,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('clearSelection() 空列表时不触发事件', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
 
@@ -502,7 +502,7 @@ describe('SelectionPlugin', () => {
 
   describe('overlay generation', () => {
     it('选中后 __sel_boxes__ group 中有子节点', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -515,7 +515,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('选中多个节点 → 对应数量的 overlay rect', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
@@ -528,7 +528,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('清空选中后 overlay rect 隐藏（节点留在池里复用）', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -543,8 +543,8 @@ describe('SelectionPlugin', () => {
     });
 
     it('overlay rect 的位置和大小正确（worldBBox + padding）', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({selectionStyle: {padding: 2}});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ selectionStyle: { padding: 2 } });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -568,7 +568,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('overlay rect 不参与命中检测 (pointerEvents=false)', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -582,9 +582,9 @@ describe('SelectionPlugin', () => {
     });
 
     it('overlay rect 有正确的 strokeDasharray 属性', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin({
-        selectionStyle: {strokeDasharray: '8, 4'},
+        selectionStyle: { strokeDasharray: '8, 4' },
       });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -598,11 +598,11 @@ describe('SelectionPlugin', () => {
     });
 
     it('renderOverlay 自定义选中 overlay', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin({
         renderOverlay: (_target, type) => {
           if (type === 'selection') {
-            const overlay = Node.create('rect', {stroke: '#ff0000', strokeWidth: 4, fill: 'none'});
+            const overlay = Node.create('rect', { stroke: '#ff0000', strokeWidth: 4, fill: 'none' });
             overlay.shape.from(0, 0, 10, 10);
             return overlay;
           }
@@ -622,7 +622,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('renderOverlay 返回 null 回退到默认矩形', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin({
         renderOverlay: () => null,
       });
@@ -639,12 +639,12 @@ describe('SelectionPlugin', () => {
     });
 
     it('renderOverlay 对 hover 也生效', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin({
         enableHover: true,
         renderOverlay: (_target, type) => {
           if (type === 'hover') {
-            const overlay = Node.create('rect', {stroke: '#00ff00', strokeWidth: 3, fill: 'none'});
+            const overlay = Node.create('rect', { stroke: '#00ff00', strokeWidth: 3, fill: 'none' });
             overlay.shape.from(0, 0, 5, 5);
             return overlay;
           }
@@ -656,7 +656,7 @@ describe('SelectionPlugin', () => {
       app.render();
       app.getLayer('default')!.update();
 
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 125, offsetY: 125}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 125, offsetY: 125 }));
       const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
       expect(hoverGroup.children.length).toBe(1);
       const overlayNode = hoverGroup.children[0] as Node;
@@ -668,8 +668,8 @@ describe('SelectionPlugin', () => {
 
   describe('hover', () => {
     it('enableHover=false 时 pointermove 不产生 hover overlay', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: false});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: false });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -679,8 +679,8 @@ describe('SelectionPlugin', () => {
     });
 
     it('enableHover=true 时 hover 创建 overlay', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -688,7 +688,7 @@ describe('SelectionPlugin', () => {
       // 需要先 update 计算 worldMatrix
       app.getLayer('default')!.update();
 
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 125, offsetY: 125}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 125, offsetY: 125 }));
 
       expect(plugin.getHovering()).toBe(rect);
       const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
@@ -696,8 +696,8 @@ describe('SelectionPlugin', () => {
     });
 
     it('hover 同一节点不重复触发', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -705,15 +705,15 @@ describe('SelectionPlugin', () => {
       const hoverFn = vi.fn();
       app.bus.on('selection:hover-change', hoverFn);
 
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 110, offsetY: 110}));
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 120, offsetY: 120}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 110, offsetY: 110 }));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 120, offsetY: 120 }));
 
       expect(hoverFn).toHaveBeenCalledTimes(1); // 只触发一次
     });
 
     it('已选中的节点不显示 hover overlay', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -721,15 +721,15 @@ describe('SelectionPlugin', () => {
       // 先选中
       plugin.select([rect]);
       // 再 hover
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 125, offsetY: 125}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 125, offsetY: 125 }));
 
       const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
       expect(hoverGroup.children.length).toBe(0); // 不显示 hover
     });
 
     it('hover 空白区域 → 清除 hover overlay', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -753,8 +753,8 @@ describe('SelectionPlugin', () => {
 
   describe('overlay node pool', () => {
     it('反复刷新（拖动时每帧都调）不会新建节点：还是同一个矩形', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({selectionStyle: {padding: 2}});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ selectionStyle: { padding: 2 } });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -774,12 +774,12 @@ describe('SelectionPlugin', () => {
       expect(boxes.children).toHaveLength(1);
       expect(boxes.children[0]).toBe(box);
       expect(box.display).toBe(true);
-      const shape = box.shape as unknown as {x: number; y: number};
+      const shape = box.shape as unknown as { x: number; y: number };
       expect([shape.x, shape.y]).toEqual([100 + 20 - 2, 100 + 20 - 2]);
     });
 
     it('选中数变小时多余的框隐藏而不是摘层，再变多时复用', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
@@ -804,10 +804,10 @@ describe('SelectionPlugin', () => {
     });
 
     it('自定义 overlay 不进池：不再返回时被摘掉，默认矩形照旧复用', () => {
-      const {app} = createApp();
-      const custom = Node.create('rect', {stroke: '#00ff00'});
+      const { app } = createApp();
+      const custom = Node.create('rect', { stroke: '#00ff00' });
       let customFor: unknown = null;
-      const plugin = selectionPlugin({renderOverlay: target => (target === customFor ? custom : null)});
+      const plugin = selectionPlugin({ renderOverlay: (target) => (target === customFor ? custom : null) });
       app.use(plugin);
       const r1 = addRect(app, 100, 100, 50, 50);
       const r2 = addRect(app, 200, 200, 50, 50);
@@ -832,7 +832,7 @@ describe('SelectionPlugin', () => {
 
   describe('default styles', () => {
     it('选中框默认 2px 虚线', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -847,8 +847,8 @@ describe('SelectionPlugin', () => {
     });
 
     it('hover 框默认 1px 虚线', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
       app.render();
@@ -867,7 +867,7 @@ describe('SelectionPlugin', () => {
 
   describe('state sync', () => {
     it('选中后 app.getState 包含选中列表', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -884,7 +884,7 @@ describe('SelectionPlugin', () => {
 
   describe('dispose', () => {
     it('dispose 清理选中和 overlay', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
       const rect = addRect(app, 100, 100, 50, 50);
@@ -898,7 +898,7 @@ describe('SelectionPlugin', () => {
     });
 
     it('dispose 不抛错', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const plugin = selectionPlugin();
       app.use(plugin);
 
@@ -910,7 +910,7 @@ describe('SelectionPlugin', () => {
 
   describe('getWorldBBox', () => {
     it('Node 节点返回 worldBBox', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const rect = addRect(app, 50, 50, 100, 80);
       app.render();
       app.getLayer('default')!.update();
@@ -924,11 +924,11 @@ describe('SelectionPlugin', () => {
     });
 
     it('Group 节点返回所有子 Node 的并集 worldBBox', () => {
-      const {app} = createApp();
+      const { app } = createApp();
       const group = new Group();
-      const r1 = Node.create('rect', {fill: '#f00'});
+      const r1 = Node.create('rect', { fill: '#f00' });
       r1.shape.from(10, 10, 20, 20);
-      const r2 = Node.create('rect', {fill: '#0f0'});
+      const r2 = Node.create('rect', { fill: '#0f0' });
       r2.shape.from(50, 50, 30, 30);
       group.add(r1);
       group.add(r2);
@@ -956,25 +956,25 @@ describe('SelectionPlugin', () => {
 
   describe('marquee invalidation', () => {
     it('拖动只改几何就够：包围盒跟上、selection 层重画', () => {
-      const {app} = createApp();
-      const plugin = selectionPlugin({enableMarquee: true});
+      const { app } = createApp();
+      const plugin = selectionPlugin({ enableMarquee: true });
       app.use(plugin);
       app.render();
 
       const layer = app.getLayer('selection')!;
       // marquee 是层里唯一的 Node，另两个子节点是 __sel_boxes__ / __sel_hover__ 组
-      const marquee = layer.children.find(child => child.type === 3) as Node;
+      const marquee = layer.children.find((child) => child.type === 3) as Node;
       const shape = marquee.shape as RectShape;
 
-      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 100, offsetY: 100}));
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 10, offsetY: 10 }));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 100, offsetY: 100 }));
       app.render();
       expect([shape.x, shape.y, shape.width, shape.height]).toEqual([10, 10, 90, 90]);
       expect([shape.boundingBox.x, shape.boundingBox.width]).toEqual([10, 90]);
 
       // 第二段拖动：节点本身没变脏，只有形状参数变了
       const draw = vi.spyOn(layer.renderer, 'draw');
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 160}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 200, offsetY: 160 }));
       app.render();
 
       expect(draw).toHaveBeenCalled();
@@ -985,65 +985,65 @@ describe('SelectionPlugin', () => {
 
   describe('cursor styles', () => {
     it('悬停到可选节点时设置 pointer 光标', () => {
-      const {app, container} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app, container } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 50, 50, 100, 80);
       app.render();
       app.getLayer('default')!.update();
 
       // 移到节点上
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 80, offsetY: 80}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 80, offsetY: 80 }));
       // 容器的 wrapper div
       const wrapperDiv = container.firstElementChild as HTMLDivElement;
       expect(wrapperDiv.style.cursor).toBe('pointer');
     });
 
     it('离开可选节点时重置光标', () => {
-      const {app, container} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app, container } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 50, 50, 100, 80);
       app.render();
       app.getLayer('default')!.update();
 
       // 先移到节点上
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 80, offsetY: 80}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 80, offsetY: 80 }));
       const wrapperDiv = container.firstElementChild as HTMLDivElement;
       expect(wrapperDiv.style.cursor).toBe('pointer');
 
       // 移到空白区域（target = scene）
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 300, offsetY: 300}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 300, offsetY: 300 }));
       expect(wrapperDiv.style.cursor).toBe('');
     });
 
     it('框选拖拽开始时设置 crosshair 光标', () => {
-      const {app, container} = createApp();
-      const plugin = selectionPlugin({enableMarquee: true});
+      const { app, container } = createApp();
+      const plugin = selectionPlugin({ enableMarquee: true });
       app.use(plugin);
       app.render();
 
       const wrapperDiv = container.firstElementChild as HTMLDivElement;
 
       // pointerdown 在空白区域
-      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 10, offsetY: 10 }));
       // 拖拽超过阈值
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 100, offsetY: 100}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 100, offsetY: 100 }));
 
       expect(wrapperDiv.style.cursor).toBe('crosshair');
     });
 
     it('框选结束时重置光标', () => {
-      const {app, container} = createApp();
-      const plugin = selectionPlugin({enableMarquee: true});
+      const { app, container } = createApp();
+      const plugin = selectionPlugin({ enableMarquee: true });
       app.use(plugin);
       app.render();
 
       const wrapperDiv = container.firstElementChild as HTMLDivElement;
 
       // 开始框选
-      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 100, offsetY: 100}));
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 10, offsetY: 10 }));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 100, offsetY: 100 }));
       expect(wrapperDiv.style.cursor).toBe('crosshair');
 
       // pointerup 结束框选
@@ -1052,15 +1052,15 @@ describe('SelectionPlugin', () => {
     });
 
     it('dispose 时重置光标', () => {
-      const {app, container} = createApp();
-      const plugin = selectionPlugin({enableHover: true});
+      const { app, container } = createApp();
+      const plugin = selectionPlugin({ enableHover: true });
       app.use(plugin);
       const rect = addRect(app, 50, 50, 100, 80);
       app.render();
       app.getLayer('default')!.update();
 
       // 设置 pointer 光标
-      app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 80, offsetY: 80}));
+      app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 80, offsetY: 80 }));
       const wrapperDiv = container.firstElementChild as HTMLDivElement;
       expect(wrapperDiv.style.cursor).toBe('pointer');
 
@@ -1077,7 +1077,7 @@ describe('SelectionPlugin', () => {
 
 describe('SelectionPlugin — 安装与快照', () => {
   it('绕过 app.use 直接 install → 报清楚的错，而不是空指针', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = new SelectionPlugin();
 
     // use() 负责按 plugin.layers 建层；直接 install 时层还不存在
@@ -1085,7 +1085,7 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('serialize() 返回空对象：选中是临时交互态，不进快照', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     addRect(app, 10, 10, 50, 50);
@@ -1095,8 +1095,8 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('deserialize() 清空交互状态并重建 overlay 容器', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableHover: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableHover: true });
     app.use(plugin);
     const rect = addRect(app, 50, 50, 100, 80);
     app.render();
@@ -1106,7 +1106,7 @@ describe('SelectionPlugin — 安装与快照', () => {
     expect(plugin.getSelected()).toHaveLength(1);
 
     const changes: unknown[] = [];
-    app.bus.on('selection:change', e => changes.push(e));
+    app.bus.on('selection:change', (e) => changes.push(e));
 
     plugin.deserialize({});
 
@@ -1120,7 +1120,7 @@ describe('SelectionPlugin — 安装与快照', () => {
     const layer = app.getLayer('selection')!;
     expect(layer.find('__sel_boxes__')).not.toBeNull();
     expect(layer.find('__sel_hover__')).not.toBeNull();
-    const marquee = layer.children.find(child => child.type === 3) as Node;
+    const marquee = layer.children.find((child) => child.type === 3) as Node;
     expect(marquee.display).toBe(false);
 
     // 重建之后还能正常用
@@ -1129,7 +1129,7 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('dispose 之后再 deserialize 不报错（没 app 就直接返回）', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
 
@@ -1138,7 +1138,7 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('select() 同一批目标不重复发事件', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 50, 50);
@@ -1154,8 +1154,8 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('select() 先过 filter：被挡掉的不进选中集', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({filter: (t: Graphics) => t === allowed});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ filter: (t: Graphics) => t === allowed });
     app.use(plugin);
     const allowed = addRect(app, 10, 10, 50, 50);
     const blocked = addRect(app, 100, 100, 50, 50);
@@ -1166,7 +1166,7 @@ describe('SelectionPlugin — 安装与快照', () => {
   });
 
   it('refreshOverlay() 按目标当前位置重建选框', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 50, 50);
@@ -1193,21 +1193,21 @@ describe('SelectionPlugin — 安装与快照', () => {
 
 describe('SelectionPlugin — 事件门禁', () => {
   it('开了框选但没开 hover：pointermove 不产生 hover', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true, enableHover: false});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true, enableHover: false });
     app.use(plugin);
     const rect = addRect(app, 50, 50, 100, 80);
     app.render();
     app.getLayer('default')!.update();
 
-    app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 80, offsetY: 80}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 80, offsetY: 80 }));
 
     expect(plugin.getHovering()).toBeNull();
   });
 
   it('hover 到空包围盒的组：不画 hover 框', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableHover: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableHover: true });
     app.use(plugin);
 
     const empty = new Group();
@@ -1216,7 +1216,7 @@ describe('SelectionPlugin — 事件门禁', () => {
     app.render();
     app.getLayer('default')!.update();
 
-    app.scene.emit('pointermove', createSimEvent('pointermove', empty, {offsetX: 5, offsetY: 5}));
+    app.scene.emit('pointermove', createSimEvent('pointermove', empty, { offsetX: 5, offsetY: 5 }));
 
     expect(plugin.getHovering()).toBe(empty);
     const hoverGroup = app.getLayer('selection')!.find('__sel_hover__')!;
@@ -1224,58 +1224,58 @@ describe('SelectionPlugin — 事件门禁', () => {
   });
 
   it('pointerdown 落在节点上不开始框选', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     const rect = addRect(app, 10, 10, 100, 100);
     app.render();
     app.getLayer('default')!.update();
 
-    app.scene.emit('pointerdown', createSimEvent('pointerdown', rect, {offsetX: 50, offsetY: 50}));
-    app.scene.emit('pointermove', createSimEvent('pointermove', rect, {offsetX: 200, offsetY: 200}));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', rect, { offsetX: 50, offsetY: 50 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', rect, { offsetX: 200, offsetY: 200 }));
 
-    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    const marquee = app.getLayer('selection')!.children.find((child) => child.type === 3) as Node;
     expect(marquee.display).toBe(false);
   });
 
   it('通道被别的插件占着：pointerdown 与 pointermove 都让路', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     addRect(app, 10, 10, 100, 100);
     app.render();
 
-    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 99});
+    app.interaction.register('grabby', { channels: ['pointer-exclusive'], priority: 99 });
     app.interaction.acquire('pointer-exclusive', 'grabby');
 
-    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 10, offsetY: 10}));
-    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 300, offsetY: 300}));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 10, offsetY: 10 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 300, offsetY: 300 }));
 
-    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    const marquee = app.getLayer('selection')!.children.find((child) => child.type === 3) as Node;
     expect(marquee.display).toBe(false);
     expect(plugin.getSelected()).toHaveLength(0);
   });
 
   it('位移小于阈值不算框选，松手也不结算', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     addRect(app, 10, 10, 100, 100);
     app.render();
     app.getLayer('default')!.update();
 
-    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 200, offsetY: 200}));
-    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 202, offsetY: 202}));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 200, offsetY: 200 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 202, offsetY: 202 }));
     window.dispatchEvent(new PointerEvent('pointerup'));
 
     expect(plugin.getSelected()).toHaveLength(0);
-    const marquee = app.getLayer('selection')!.children.find(child => child.type === 3) as Node;
+    const marquee = app.getLayer('selection')!.children.find((child) => child.type === 3) as Node;
     expect(marquee.display).toBe(false);
   });
 
   it('没有 pointerdown 的 pointerup 是空操作', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     app.render();
 
@@ -1284,54 +1284,54 @@ describe('SelectionPlugin — 事件门禁', () => {
   });
 
   it('框选之后的第一次 click 不会把选区清掉', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     const rect = addRect(app, 10, 10, 100, 100);
     app.render();
     app.getLayer('default')!.update();
 
     // 框选把它圈进来
-    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 0, offsetY: 0}));
-    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 200}));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 0, offsetY: 0 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 200, offsetY: 200 }));
     window.dispatchEvent(new PointerEvent('pointerup'));
     expect(plugin.getSelected()).toEqual([rect]);
 
     // 松手后浏览器跟着发的那次 click 落在空白处：不能因此清空
-    app.scene.emit('click', createSimEvent('click', app.scene, {offsetX: 500, offsetY: 380}));
+    app.scene.emit('click', createSimEvent('click', app.scene, { offsetX: 500, offsetY: 380 }));
     expect(plugin.getSelected()).toEqual([rect]);
 
     // 再下一次 click 照常生效
-    app.scene.emit('click', createSimEvent('click', app.scene, {offsetX: 500, offsetY: 380}));
+    app.scene.emit('click', createSimEvent('click', app.scene, { offsetX: 500, offsetY: 380 }));
     expect(plugin.getSelected()).toHaveLength(0);
   });
 
   it('通道被别人占着时 click 不改选中', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 100, 100);
     app.render();
     app.getLayer('default')!.update();
 
-    app.interaction.register('grabby', {channels: ['pointer-exclusive'], priority: 99});
+    app.interaction.register('grabby', { channels: ['pointer-exclusive'], priority: 99 });
     app.interaction.acquire('pointer-exclusive', 'grabby');
 
-    app.scene.emit('click', createSimEvent('click', rect, {offsetX: 50, offsetY: 50}));
+    app.scene.emit('click', createSimEvent('click', rect, { offsetX: 50, offsetY: 50 }));
 
     expect(plugin.getSelected()).toHaveLength(0);
   });
 
   it('声明 selectable:false 的元素点不中', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 100, 100);
     app.render();
     app.getLayer('default')!.update();
 
-    app.interaction.registerTraitProvider('guard', target => (target === rect ? {selectable: false} : null));
-    app.scene.emit('click', createSimEvent('click', rect, {offsetX: 50, offsetY: 50}));
+    app.interaction.registerTraitProvider('guard', (target) => (target === rect ? { selectable: false } : null));
+    app.scene.emit('click', createSimEvent('click', rect, { offsetX: 50, offsetY: 50 }));
 
     expect(plugin.getSelected()).toHaveLength(0);
   });
@@ -1343,14 +1343,14 @@ describe('SelectionPlugin — 事件门禁', () => {
 
 describe('SelectionPlugin — 框选结算', () => {
   function marquee(app: App, x1: number, y1: number, x2: number, y2: number) {
-    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: x1, offsetY: y1}));
-    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: x2, offsetY: y2}));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: x1, offsetY: y1 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: x2, offsetY: y2 }));
     window.dispatchEvent(new PointerEvent('pointerup'));
   }
 
   it('跳过组、空包围盒、不相交的；同一结果不发事件', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
 
     const inside = addRect(app, 60, 60, 20, 20);
@@ -1380,8 +1380,8 @@ describe('SelectionPlugin — 框选结算', () => {
   });
 
   it('框选到空处会把已有选中移除（removed 非空）', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     const rect = addRect(app, 10, 10, 20, 20);
     app.render();
@@ -1390,8 +1390,8 @@ describe('SelectionPlugin — 框选结算', () => {
     marquee(app, 0, 0, 100, 100);
     expect(plugin.getSelected()).toEqual([rect]);
 
-    const changes: {added: Graphics[]; removed: Graphics[]}[] = [];
-    app.bus.on('selection:change', (e: {added: Graphics[]; removed: Graphics[]}) => changes.push(e));
+    const changes: { added: Graphics[]; removed: Graphics[] }[] = [];
+    app.bus.on('selection:change', (e: { added: Graphics[]; removed: Graphics[] }) => changes.push(e));
 
     marquee(app, 300, 300, 400, 400);
     expect(plugin.getSelected()).toHaveLength(0);
@@ -1399,11 +1399,11 @@ describe('SelectionPlugin — 框选结算', () => {
   });
 
   it('hitDelegate 把多个子节点映射到同一个组时只留一份', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const group = new Group();
     group.setName('g');
 
-    const plugin = selectionPlugin({enableMarquee: true, hitDelegate: () => group});
+    const plugin = selectionPlugin({ enableMarquee: true, hitDelegate: () => group });
     app.use(plugin);
 
     // 两个节点都落在框里，但都映射到同一个组
@@ -1424,7 +1424,7 @@ describe('SelectionPlugin — 框选结算', () => {
 
 describe('SelectionPlugin — zoom:change', () => {
   it('场景变换后按新的 worldBBox 重建选框', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 50, 50);
@@ -1445,7 +1445,7 @@ describe('SelectionPlugin — zoom:change', () => {
   });
 
   it('没有选中也没有 hover 时不做任何事', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     app.render();
@@ -1462,7 +1462,7 @@ describe('SelectionPlugin — zoom:change', () => {
 
 describe('SelectionPlugin — 生命周期细节', () => {
   it('resize() 是空实现：层的尺寸由 App 统一处理', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
 
@@ -1470,8 +1470,8 @@ describe('SelectionPlugin — 生命周期细节', () => {
   });
 
   it('开了框选后 dispose：pointerdown / pointerup 监听都被摘掉', () => {
-    const {app} = createApp();
-    const plugin = selectionPlugin({enableMarquee: true});
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
     app.use(plugin);
     addRect(app, 10, 10, 100, 100);
     app.render();
@@ -1480,15 +1480,15 @@ describe('SelectionPlugin — 生命周期细节', () => {
 
     // 摘干净了：再派发事件不会有任何反应（也不会抛）
     expect(() => {
-      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, {offsetX: 0, offsetY: 0}));
-      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, {offsetX: 200, offsetY: 200}));
+      app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: 0, offsetY: 0 }));
+      app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 200, offsetY: 200 }));
       window.dispatchEvent(new PointerEvent('pointerup'));
     }).not.toThrow();
     expect(plugin.getSelected()).toHaveLength(0);
   });
 
   it('getWorldBBox(组)：只有空包围盒的子节点时返回 null', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const group = new Group();
     const zero = Node.create('rect');
     zero.shape.from(10, 10, 0, 0);
@@ -1507,12 +1507,12 @@ describe('SelectionPlugin — 生命周期细节', () => {
 
 describe('SelectionPlugin — 共享层上的生命周期', () => {
   it('deserialize() 只摘自己的节点，同层里别人的节点留在原地', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
 
     const layer = app.getLayer('selection')!;
-    const foreign = Node.create('path', {stroke: '#000'});
+    const foreign = Node.create('path', { stroke: '#000' });
     foreign.setName('other-plugin-line');
     layer.add(foreign);
 
@@ -1526,7 +1526,7 @@ describe('SelectionPlugin — 共享层上的生命周期', () => {
   });
 
   it('deserialize() 换掉旧的容器与池，选中状态归零', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const rect = addRect(app, 10, 10, 50, 50);
@@ -1546,7 +1546,7 @@ describe('SelectionPlugin — 共享层上的生命周期', () => {
   });
 
   it('app.clear() 之后重建容器：再选仍然画得出来', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const first = addRect(app, 10, 10, 50, 50);
@@ -1573,7 +1573,7 @@ describe('SelectionPlugin — 共享层上的生命周期', () => {
   });
 
   it('app.clear() 广播一次 selection:change，removed 是清空前的选中集', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const plugin = selectionPlugin();
     app.use(plugin);
     const node = addRect(app, 10, 10, 50, 50);
@@ -1585,7 +1585,7 @@ describe('SelectionPlugin — 共享层上的生命周期', () => {
     app.clear();
 
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0][0]).toEqual({selected: [], added: [], removed: [node]});
+    expect(spy.mock.calls[0][0]).toEqual({ selected: [], added: [], removed: [node] });
     expect(plugin.getSelected()).toEqual([]);
   });
 });

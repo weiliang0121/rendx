@@ -27,11 +27,11 @@
 
 ```typescript
 // 圆形
-const circle = Node.create('circle', {fill: '#ff0000'});
+const circle = Node.create('circle', { fill: '#ff0000' });
 circle.shape.from(200, 200, 50);
 
 // 矩形
-const rect = Node.create('rect', {fill: '#0066ff', opacity: 0.8});
+const rect = Node.create('rect', { fill: '#0066ff', opacity: 0.8 });
 rect.shape.from(100, 100, 200, 150);
 
 // 文本
@@ -43,7 +43,7 @@ const text = Node.create('text', {
 text.shape.from('Hello Rendx!', 100, 50);
 
 // 线段
-const line = Node.create('line', {stroke: '#999', strokeWidth: 2});
+const line = Node.create('line', { stroke: '#999', strokeWidth: 2 });
 line.shape.from(0, 0, 200, 200);
 
 // 图片
@@ -85,8 +85,8 @@ img.shape.from('/path/to/image.png', 0, 0, 200, 150);
 
 ```typescript
 // 设置方式
-const node = Node.create('rect', {fill: '#ff0000'}); // 创建时
+const node = Node.create('rect', { fill: '#ff0000' }); // 创建时
 node.attrs.set('fill', '#00ff00'); // 单独设置
-node.attrs.from({fill: '#ff0000', opacity: 0.5}); // 批量设置
-node.attrs.merge({stroke: '#000'}); // 合并
+node.attrs.from({ fill: '#ff0000', opacity: 0.5 }); // 批量设置
+node.attrs.merge({ stroke: '#000' }); // 合并
 ```

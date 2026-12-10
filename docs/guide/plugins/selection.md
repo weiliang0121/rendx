@@ -11,15 +11,15 @@ Selection 将点击、Shift 多选、框选和悬停转换为选择状态与覆�
 ## 基本使用
 
 ```typescript
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
 
 const sel = selectionPlugin({
   enableHover: true,
   enableMarquee: true,
   enableMultiSelect: true,
-  selectionStyle: {stroke: '#1890ff', padding: 2},
-  hoverStyle: {stroke: '#91d5ff'},
-  marqueeStyle: {fill: 'rgba(24,144,255,0.08)'},
+  selectionStyle: { stroke: '#1890ff', padding: 2 },
+  hoverStyle: { stroke: '#91d5ff' },
+  marqueeStyle: { fill: 'rgba(24,144,255,0.08)' },
 });
 app.use(sel);
 ```

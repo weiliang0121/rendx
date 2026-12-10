@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
@@ -19,13 +19,13 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-const {App} = await import('../src/main');
-const {Layer} = await import('../src/scene/layer');
-const {Node} = await import('../src/scene');
-const {EventObserver} = await import('../src/events/observer');
-const {EventDispatcher} = await import('../src/events/dispatcher');
-const {SimulatedEvent} = await import('../src/events/event');
-const {Graphics} = await import('../src/core/graphics');
+const { App } = await import('../src/main');
+const { Layer } = await import('../src/scene/layer');
+const { Node } = await import('../src/scene');
+const { EventObserver } = await import('../src/events/observer');
+const { EventDispatcher } = await import('../src/events/dispatcher');
+const { SimulatedEvent } = await import('../src/events/event');
+const { Graphics } = await import('../src/core/graphics');
 
 /**
  * 事件链路与视口裁剪里「只走另一条分支」的路径。
@@ -40,21 +40,21 @@ afterEach(() => {
 });
 
 const makePointer = (type: string, x: number, y: number) => {
-  const evt = new Event(type) as Event & {clientX: number; clientY: number};
-  Object.defineProperty(evt, 'clientX', {value: x});
-  Object.defineProperty(evt, 'clientY', {value: y});
+  const evt = new Event(type) as Event & { clientX: number; clientY: number };
+  Object.defineProperty(evt, 'clientX', { value: x });
+  Object.defineProperty(evt, 'clientY', { value: y });
   return evt;
 };
 
 describe('EventObserver：绑定与转发', () => {
   it('mount 之后原生事件会走 scene.pick → dispatchEvent', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(document.createElement('div'));
 
     const hits: string[] = [];
     app.scene.on('pointermove', () => hits.push('move'));
 
-    const el = app.scene.layers.find(l => l.isEventLayer)!.renderer.el;
+    const el = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
     el.dispatchEvent(makePointer('pointermove', 10, 10));
 
     expect(hits).toEqual(['move']);
@@ -63,8 +63,8 @@ describe('EventObserver：绑定与转发', () => {
   });
 
   it('bindEvents 幂等；unbind 之后再派发就没有监听器了', () => {
-    const app = new App({width: 100, height: 100});
-    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const app = new App({ width: 100, height: 100 });
+    const entry = app.scene.layers.find((l) => l.isEventLayer)!;
     const observer = new EventObserver(app.scene, entry.renderer);
     let calls = 0;
     app.scene.on('pointermove', () => (calls += 1));
@@ -83,10 +83,10 @@ describe('EventObserver：绑定与转发', () => {
   });
 
   it('feats 关掉某个特性后不再监听对应原生事件', () => {
-    const app = new App({width: 100, height: 100});
-    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const app = new App({ width: 100, height: 100 });
+    const entry = app.scene.layers.find((l) => l.isEventLayer)!;
     const observer = new EventObserver(app.scene, entry.renderer);
-    observer.feats = {move: false, click: false, wheel: false};
+    observer.feats = { move: false, click: false, wheel: false };
     let calls = 0;
     app.scene.on('pointermove', () => (calls += 1));
 
@@ -140,7 +140,7 @@ describe('EventDispatcher：没有专门处理器的类型走 normal()', () => {
 
 describe('Renderer.position：扣掉画布偏移', () => {
   it('clientX/Y 减去元素的矩形左/上边界', () => {
-    const layer = new Layer('t', 0, {width: 100, height: 100});
+    const layer = new Layer('t', 0, { width: 100, height: 100 });
     vi.spyOn(layer.renderer.el, 'getBoundingClientRect').mockReturnValue({
       left: 20,
       top: 30,
@@ -159,13 +159,13 @@ describe('Renderer.position：扣掉画布偏移', () => {
 
 describe('Layer 裁剪：镜像与旋转后的角点', () => {
   const createRect = (x: number, y: number, w: number, h: number) => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(x, y, w, h);
     return node;
   };
 
   it('层被水平镜像后，视口外的节点仍被剔除', () => {
-    const layer = new Layer('mirror', 0, {width: 100, height: 100});
+    const layer = new Layer('mirror', 0, { width: 100, height: 100 });
     // 镜像之后必须补一个平移，否则整层跑到负坐标上去
     layer.scale(-1, 1);
     layer.translate(100, 0);
@@ -184,7 +184,7 @@ describe('Layer 裁剪：镜像与旋转后的角点', () => {
   });
 
   it('层旋转 180° 后坐标翻转，视口判定仍成立', () => {
-    const layer = new Layer('rot', 0, {width: 100, height: 100});
+    const layer = new Layer('rot', 0, { width: 100, height: 100 });
     layer.rotate(Math.PI);
     layer.translate(100, 100);
     const inside = createRect(10, 10, 20, 20);

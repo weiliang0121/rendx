@@ -1,11 +1,11 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {declareTextSize, declareTextWidth, estimateTextWidth} from '../src/main';
+import { declareTextSize, declareTextWidth, estimateTextWidth } from '../src/main';
 
 describe('text / 声明尺寸', () => {
   it('宽度 = 字符数 × 字号 × 比例，高度 = 字号 × 行高', () => {
     expect(declareTextWidth(10, 12)).toBeCloseTo(10 * 12 * 0.62, 10);
-    expect(declareTextSize({maxChars: 10, fontSize: 12})).toEqual({
+    expect(declareTextSize({ maxChars: 10, fontSize: 12 })).toEqual({
       width: 10 * 12 * 0.62,
       height: 12 * 1.2,
     });
@@ -13,7 +13,7 @@ describe('text / 声明尺寸', () => {
 
   it('比例与行高可显式覆盖', () => {
     expect(declareTextWidth(10, 10, 1)).toBe(100);
-    expect(declareTextSize({maxChars: 10, fontSize: 10, ratio: 1, lineHeight: 2}).height).toBe(20);
+    expect(declareTextSize({ maxChars: 10, fontSize: 10, ratio: 1, lineHeight: 2 }).height).toBe(20);
   });
 
   it('负数或零字符数得到 0 宽，不出现负盒', () => {
@@ -22,8 +22,8 @@ describe('text / 声明尺寸', () => {
   });
 
   it('同一个声明在任何环境下给出同样的盒：不依赖字体', () => {
-    const a = declareTextSize({maxChars: 5, fontSize: 14});
-    const b = declareTextSize({maxChars: 5, fontSize: 14});
+    const a = declareTextSize({ maxChars: 5, fontSize: 14 });
+    const b = declareTextSize({ maxChars: 5, fontSize: 14 });
     expect(a).toEqual(b);
   });
 });

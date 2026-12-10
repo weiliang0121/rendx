@@ -1,8 +1,8 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {uid8} from '@weiliang0121/rendx-core';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { uid8 } from '@weiliang0121/rendx-core';
 
-import type {AO, Point} from '@weiliang0121/rendx-core';
-import type {Path} from '@weiliang0121/rendx-path';
+import type { AO, Point } from '@weiliang0121/rendx-core';
+import type { Path } from '@weiliang0121/rendx-path';
 
 export type ShapeCommand = 'text' | 'circle' | 'rect' | 'line' | 'path' | 'image' | '';
 
@@ -36,7 +36,7 @@ export class Shape {
   getProps(keys: string[]): unknown[] {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const self = this as Record<string, any>;
-    return keys.map(k => self[k]);
+    return keys.map((k) => self[k]);
   }
 
   /** 接收节点属性（子类按需 override，如 TextShape 用于文本测量） */

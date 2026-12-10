@@ -1,6 +1,6 @@
-import {App, Node, Group} from '@weiliang0121/rendx-engine';
+import { App, Node, Group } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Create a group and apply transform
@@ -23,7 +23,7 @@ for (let i = 0; i < 6; i++) {
 }
 
 // Center circle
-const center = Node.create('circle', {fill: '#333', stroke: '#fff', strokeWidth: 2});
+const center = Node.create('circle', { fill: '#333', stroke: '#fff', strokeWidth: 2 });
 center.shape.from(0, 0, 30);
 group.add(center);
 

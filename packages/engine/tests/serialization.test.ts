@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -18,39 +18,39 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {Node, Group, Layer} from '../src/scene';
-import {App} from '../src/app';
-import {serialize, deserialize, serializeLayer} from '../src/serialization';
+import { Node, Group, Layer } from '../src/scene';
+import { App } from '../src/app';
+import { serialize, deserialize, serializeLayer } from '../src/serialization';
 
-import type {RendxJSON, NodeJSON, GroupJSON} from '../src/serialization';
+import type { RendxJSON, NodeJSON, GroupJSON } from '../src/serialization';
 
 // ========================
 // Helpers
 // ========================
 
 function createRect(name: string, x = 0, y = 0, w = 100, h = 50) {
-  const node = Node.create('rect', {fill: 'red'});
+  const node = Node.create('rect', { fill: 'red' });
   node.shape.from(x, y, w, h);
   node.setName(name);
   return node;
 }
 
 function createCircle(name: string, cx = 0, cy = 0, r = 10) {
-  const node = Node.create('circle', {fill: 'blue', stroke: '#000'});
+  const node = Node.create('circle', { fill: 'blue', stroke: '#000' });
   node.shape.from(cx, cy, r);
   node.setName(name);
   return node;
 }
 
 function createLine(name: string) {
-  const node = Node.create('line', {stroke: 'black', lineWidth: 2});
+  const node = Node.create('line', { stroke: 'black', lineWidth: 2 });
   node.shape.from(0, 0, 100, 100);
   node.setName(name);
   return node;
 }
 
 function createText(name: string) {
-  const node = Node.create('text', {fill: 'black', fontSize: 14});
+  const node = Node.create('text', { fill: 'black', fontSize: 14 });
   node.shape.from('hello', 10, 20);
   node.setName(name);
   return node;
@@ -74,7 +74,7 @@ describe('Serialization - 序列化', () => {
 
   describe('serializeLayer()', () => {
     it('序列化空层', () => {
-      const layer = new Layer('test', 0, {width: 800, height: 600});
+      const layer = new Layer('test', 0, { width: 800, height: 600 });
       const json = serializeLayer(layer);
       expect(json.name).toBe('test');
       expect(json.index).toBe(0);
@@ -83,7 +83,7 @@ describe('Serialization - 序列化', () => {
     });
 
     it('序列化含节点的层', () => {
-      const layer = new Layer('main', 1, {width: 800, height: 600});
+      const layer = new Layer('main', 1, { width: 800, height: 600 });
       layer.add(createRect('r1', 10, 20, 100, 50));
       const json = serializeLayer(layer);
       expect(json.children.length).toBe(1);
@@ -92,11 +92,11 @@ describe('Serialization - 序列化', () => {
       expect(child.shapeType).toBe('rect');
       expect(child.args).toEqual([10, 20, 100, 50]);
       expect(child.name).toBe('r1');
-      expect(child.attrs).toEqual({fill: 'red'});
+      expect(child.attrs).toEqual({ fill: 'red' });
     });
 
     it('序列化 culling=false', () => {
-      const layer = new Layer('text-layer', 2, {width: 800, height: 600});
+      const layer = new Layer('text-layer', 2, { width: 800, height: 600 });
       layer.culling = false;
       const json = serializeLayer(layer);
       expect(json.culling).toBe(false);
@@ -105,7 +105,7 @@ describe('Serialization - 序列化', () => {
 
   describe('各种 Shape 类型', () => {
     it('circle', () => {
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(createCircle('c1', 50, 60, 25));
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -114,7 +114,7 @@ describe('Serialization - 序列化', () => {
     });
 
     it('line', () => {
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(createLine('l1'));
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -123,7 +123,7 @@ describe('Serialization - 序列化', () => {
     });
 
     it('text', () => {
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(createText('t1'));
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -132,10 +132,10 @@ describe('Serialization - 序列化', () => {
     });
 
     it('path', () => {
-      const node = Node.create('path', {fill: 'green'});
+      const node = Node.create('path', { fill: 'green' });
       node.shape.from('M0 0 L100 100 Z');
       node.setName('p1');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -144,7 +144,7 @@ describe('Serialization - 序列化', () => {
     });
 
     it('polygon with options', () => {
-      const node = Node.create('polygon', {fill: 'orange'});
+      const node = Node.create('polygon', { fill: 'orange' });
       node.shape.from([
         [0, 0],
         [100, 0],
@@ -152,7 +152,7 @@ describe('Serialization - 序列化', () => {
       ]);
       node.shape.options('cardinal', false);
       node.setName('pg1');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -175,10 +175,10 @@ describe('Serialization - 序列化', () => {
           [30, 10],
         ],
       ];
-      const node = Node.create('curve', {stroke: 'red'});
+      const node = Node.create('curve', { stroke: 'red' });
       node.shape.from(segments);
       node.shape.options('basis', true);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -188,10 +188,10 @@ describe('Serialization - 序列化', () => {
     });
 
     it('symbol with options', () => {
-      const node = Node.create('symbol', {fill: 'purple'});
+      const node = Node.create('symbol', { fill: 'purple' });
       node.shape.from(5);
       node.shape.options('star');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -201,10 +201,10 @@ describe('Serialization - 序列化', () => {
     });
 
     it('round with options', () => {
-      const node = Node.create('round', {fill: 'pink'});
+      const node = Node.create('round', { fill: 'pink' });
       node.shape.from(10, 20, 100, 50);
       node.shape.options(5, 5);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -216,7 +216,7 @@ describe('Serialization - 序列化', () => {
     it('image', () => {
       const node = Node.create('image', {});
       node.shape.from('https://example.com/img.png', 0, 0, 200, 150);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -225,9 +225,9 @@ describe('Serialization - 序列化', () => {
     });
 
     it('arc', () => {
-      const node = Node.create('arc', {stroke: 'blue'});
+      const node = Node.create('arc', { stroke: 'blue' });
       node.shape.from(50, 0, Math.PI, 30);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -236,10 +236,10 @@ describe('Serialization - 序列化', () => {
     });
 
     it('sector with options', () => {
-      const node = Node.create('sector', {fill: 'gold'});
+      const node = Node.create('sector', { fill: 'gold' });
       node.shape.from(50, 0, Math.PI, 10, 40);
       node.shape.options(3);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -261,10 +261,10 @@ describe('Serialization - 序列化', () => {
           [100, 50],
         ],
       ];
-      const node = Node.create('area', {fill: 'lightblue'});
+      const node = Node.create('area', { fill: 'lightblue' });
       node.shape.from(upper, lower);
       node.shape.options('monotoneX');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -277,7 +277,7 @@ describe('Serialization - 序列化', () => {
   describe('Graphics 属性序列化', () => {
     it('跳过默认值', () => {
       const node = createRect('r1');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -294,7 +294,7 @@ describe('Serialization - 序列化', () => {
     it('保存 translate', () => {
       const node = createRect('r1');
       node.translate(100, 200);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -304,7 +304,7 @@ describe('Serialization - 序列化', () => {
     it('保存 rotate', () => {
       const node = createRect('r1');
       node.rotate(Math.PI / 4);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -314,7 +314,7 @@ describe('Serialization - 序列化', () => {
     it('保存 scale', () => {
       const node = createRect('r1');
       node.scale(2, 3);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -324,7 +324,7 @@ describe('Serialization - 序列化', () => {
     it('保存 z', () => {
       const node = createRect('r1');
       node.setZ(5);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -334,7 +334,7 @@ describe('Serialization - 序列化', () => {
     it('保存 visible=false', () => {
       const node = createRect('r1');
       node.setVisible(false);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -344,7 +344,7 @@ describe('Serialization - 序列化', () => {
     it('保存 display=false', () => {
       const node = createRect('r1');
       node.setDisplay(false);
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -354,7 +354,7 @@ describe('Serialization - 序列化', () => {
     it('保存 className', () => {
       const node = createRect('r1');
       node.setClassName('foo bar');
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -363,12 +363,12 @@ describe('Serialization - 序列化', () => {
 
     it('保存 data', () => {
       const node = createRect('r1');
-      node.data = {key: 'value', num: 42};
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      node.data = { key: 'value', num: 42 };
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
-      expect(child.data).toEqual({key: 'value', num: 42});
+      expect(child.data).toEqual({ key: 'value', num: 42 });
     });
   });
 
@@ -379,7 +379,7 @@ describe('Serialization - 序列化', () => {
       group.add(createRect('r1', 10, 20, 100, 50));
       group.add(createCircle('c1', 30, 40, 15));
 
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(group);
       const json = serializeLayer(layer);
 
@@ -400,7 +400,7 @@ describe('Serialization - 序列化', () => {
       inner.add(createRect('r1'));
       outer.add(inner);
 
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(outer);
       const json = serializeLayer(layer);
 
@@ -418,7 +418,7 @@ describe('Serialization - 序列化', () => {
       group.rotate(Math.PI / 6);
       group.scale(1.5, 1.5);
 
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(group);
       const json = serializeLayer(layer);
       const g = json.children[0] as GroupJSON;
@@ -430,7 +430,7 @@ describe('Serialization - 序列化', () => {
 
   describe('Gradient 和 ClipPath', () => {
     it('序列化 gradient', () => {
-      const node = Node.create('rect', {fill: 'url(#grad)'});
+      const node = Node.create('rect', { fill: 'url(#grad)' });
       node.shape.from(0, 0, 100, 50);
       node.attrs.gradient({
         id: 'grad',
@@ -442,7 +442,7 @@ describe('Serialization - 序列化', () => {
         ],
       });
 
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -455,11 +455,11 @@ describe('Serialization - 序列化', () => {
     });
 
     it('序列化 clipPath', () => {
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 100, 50);
-      node.attrs.clip({id: 'clip1', path: 'M0 0 L100 0 L100 50 Z'});
+      node.attrs.clip({ id: 'clip1', path: 'M0 0 L100 0 L100 50 Z' });
 
-      const layer = new Layer('l', 0, {width: 800, height: 600});
+      const layer = new Layer('l', 0, { width: 800, height: 600 });
       layer.add(node);
       const json = serializeLayer(layer);
       const child = json.children[0] as NodeJSON;
@@ -470,11 +470,11 @@ describe('Serialization - 序列化', () => {
 });
 
 describe('Deserialization - 反序列化', () => {
-  const cfg = {width: 800, height: 600};
+  const cfg = { width: 800, height: 600 };
 
   describe('基本反序列化', () => {
     it('反序列化空场景', () => {
-      const json: RendxJSON = {version: 1, width: 800, height: 600, layers: []};
+      const json: RendxJSON = { version: 1, width: 800, height: 600, layers: [] };
       const layers = deserialize(json, cfg);
       expect(layers).toEqual([]);
     });
@@ -494,7 +494,7 @@ describe('Deserialization - 反序列化', () => {
                 shapeType: 'rect',
                 args: [10, 20, 100, 50],
                 name: 'r1',
-                attrs: {fill: 'red'},
+                attrs: { fill: 'red' },
               },
             ],
           },
@@ -521,7 +521,7 @@ describe('Deserialization - 反序列化', () => {
         version: 1,
         width: 800,
         height: 600,
-        layers: [{name: 'text', index: 0, culling: false, children: []}],
+        layers: [{ name: 'text', index: 0, culling: false, children: [] }],
       };
       const layers = deserialize(json, cfg);
       expect(layers[0].culling).toBe(false);
@@ -538,7 +538,7 @@ describe('Deserialization - 反序列化', () => {
           {
             name: 'l',
             index: 0,
-            children: [{type: 'node', shapeType: 'circle', args: [50, 60, 25], attrs: {fill: 'blue'}}],
+            children: [{ type: 'node', shapeType: 'circle', args: [50, 60, 25], attrs: { fill: 'blue' } }],
           },
         ],
       };
@@ -641,7 +641,7 @@ describe('Deserialization - 反序列化', () => {
                 visible: false,
                 display: false,
                 className: 'foo bar',
-                data: {x: 1},
+                data: { x: 1 },
               },
             ],
           },
@@ -653,7 +653,7 @@ describe('Deserialization - 反序列化', () => {
       expect(node.visible).toBe(false);
       expect(node.display).toBe(false);
       expect(node.className).toBe('foo bar');
-      expect(node.data).toEqual({x: 1});
+      expect(node.data).toEqual({ x: 1 });
     });
   });
 
@@ -673,8 +673,8 @@ describe('Deserialization - 反序列化', () => {
                 name: 'g1',
                 translate: [10, 20],
                 children: [
-                  {type: 'node', shapeType: 'rect', args: [0, 0, 50, 30], name: 'r1'},
-                  {type: 'node', shapeType: 'circle', args: [25, 15, 10], name: 'c1'},
+                  { type: 'node', shapeType: 'rect', args: [0, 0, 50, 30], name: 'r1' },
+                  { type: 'node', shapeType: 'circle', args: [25, 15, 10], name: 'c1' },
                 ],
               },
             ],
@@ -709,7 +709,7 @@ describe('Deserialization - 反序列化', () => {
                   {
                     type: 'group',
                     name: 'inner',
-                    children: [{type: 'node', shapeType: 'rect', args: [0, 0, 10, 10]}],
+                    children: [{ type: 'node', shapeType: 'rect', args: [0, 0, 10, 10] }],
                   },
                 ],
               },
@@ -728,7 +728,7 @@ describe('Deserialization - 反序列化', () => {
 });
 
 describe('Round-trip - 序列化/反序列化往返', () => {
-  const cfg = {width: 1024, height: 768};
+  const cfg = { width: 1024, height: 768 };
 
   it('简单场景往返', () => {
     const layer = new Layer('default', 0, cfg);
@@ -737,7 +737,7 @@ describe('Round-trip - 序列化/反序列化往返', () => {
     rect.rotate(0.5);
     rect.scale(1.5, 2);
     rect.setZ(3);
-    rect.data = {tag: 'important'};
+    rect.data = { tag: 'important' };
     layer.add(rect);
 
     const circle = createCircle('c1', 50, 60, 25);
@@ -768,7 +768,7 @@ describe('Round-trip - 序列化/反序列化往返', () => {
     expect(rn._scale[0]).toBe(1.5);
     expect(rn._scale[1]).toBe(2);
     expect(rn.z).toBe(3);
-    expect(rn.data).toEqual({tag: 'important'});
+    expect(rn.data).toEqual({ tag: 'important' });
     expect(rn.attrs.values.fill).toBe('red');
 
     const cn = restored[0].children[1] as InstanceType<typeof Node>;
@@ -839,7 +839,7 @@ describe('Round-trip - 序列化/反序列化往返', () => {
 
 describe('App.toJSON / App.fromJSON', () => {
   it('App 序列化和反序列化', () => {
-    const app = new App({width: 800, height: 600});
+    const app = new App({ width: 800, height: 600 });
     const defaultLayer = app.getLayer('default')!;
     const rect = createRect('r1', 10, 20, 100, 50);
     defaultLayer.add(rect);
@@ -862,7 +862,7 @@ describe('App.toJSON / App.fromJSON', () => {
   });
 
   it('App.fromJSON 支持多层', () => {
-    const app = new App({width: 800, height: 600, layers: ['bg', 'fg']});
+    const app = new App({ width: 800, height: 600, layers: ['bg', 'fg'] });
     app.getLayer('bg')!.add(createRect('bg-r', 0, 0, 800, 600));
     app.getLayer('fg')!.add(createCircle('fg-c', 400, 300, 50));
 

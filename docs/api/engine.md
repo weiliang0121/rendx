@@ -5,7 +5,7 @@
 ## 创建 App
 
 ```typescript
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
 const app = new App({
   width: 800,
@@ -32,13 +32,13 @@ const app = new App({
 
 ```typescript
 // Canvas2D（默认）
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 
 // SVG：每一层是一个 <svg>，绘制结果是真实 DOM 元素
-const svgApp = new App({width: 800, height: 600, renderer: 'svg'});
+const svgApp = new App({ width: 800, height: 600, renderer: 'svg' });
 
 // MyRenderer 是调用方实现的 IGraphicsRenderer，每个层创建一个实例
-const customApp = new App({width: 800, height: 600, renderer: size => new MyRenderer(size)});
+const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyRenderer(size) });
 ```
 
 ## 生命周期
@@ -104,7 +104,7 @@ App 初始化时自动创建：
 app.bus.emit('editor:ready');
 
 // 其他插件/业务代码订阅
-app.bus.on('selection:change', e => {
+app.bus.on('selection:change', (e) => {
   /* ... */
 });
 ```

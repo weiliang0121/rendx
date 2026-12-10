@@ -13,18 +13,18 @@ npm install @weiliang0121/rendx-minimap-plugin @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { minimapPlugin } from '@weiliang0121/rendx-minimap-plugin';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(document.getElementById('container')!);
 
-const node = Node.create('rect', {fill: '#2563eb'});
+const node = Node.create('rect', { fill: '#2563eb' });
 node.shape.from(80, 80, 140, 72);
 app.scene.add(node);
 app.render();
 
-app.use(minimapPlugin({width: 160, height: 110}));
+app.use(minimapPlugin({ width: 160, height: 110 }));
 ```
 
 ## 参考

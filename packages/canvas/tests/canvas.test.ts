@@ -1,5 +1,5 @@
-import {describe, it, expect, beforeEach, vi} from 'vitest';
-import {CanvasRenderer} from '../src/main';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { CanvasRenderer } from '../src/main';
 
 // happy-dom does not support getContext('2d') / Path2D, so we mock them
 class Path2DStub {
@@ -8,7 +8,7 @@ class Path2DStub {
     this.path = path;
   }
 }
-(globalThis as unknown as {Path2D: typeof Path2DStub}).Path2D = Path2DStub;
+(globalThis as unknown as { Path2D: typeof Path2DStub }).Path2D = Path2DStub;
 
 const mockCtx = {
   save: vi.fn(),
@@ -30,9 +30,9 @@ const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: document.createElement('canvas'),
   globalAlpha: 1,
@@ -67,7 +67,7 @@ describe('CanvasRenderer', () => {
   let renderer: CanvasRenderer;
 
   beforeEach(() => {
-    renderer = new CanvasRenderer({width: 800, height: 600});
+    renderer = new CanvasRenderer({ width: 800, height: 600 });
   });
 
   describe('constructor', () => {
@@ -93,7 +93,7 @@ describe('CanvasRenderer', () => {
 
   describe('resize', () => {
     it('updates size', () => {
-      renderer.resize({width: 1024, height: 768});
+      renderer.resize({ width: 1024, height: 768 });
       const size = renderer.getSize();
       expect(size.width).toBe(1024);
       expect(size.height).toBe(768);
@@ -144,7 +144,7 @@ describe('CanvasRenderer', () => {
 
   describe('setAttributes', () => {
     it('strokeWidth 落到 ctx.lineWidth：画布没有 strokeWidth 这个属性', () => {
-      renderer.setAttributes({stroke: 'red', strokeWidth: 2});
+      renderer.setAttributes({ stroke: 'red', strokeWidth: 2 });
       renderer.rect(0, 0, 10, 10);
 
       expect(mockCtx.strokeStyle).toBe('red');
@@ -155,14 +155,14 @@ describe('CanvasRenderer', () => {
 
   describe('drawing operations', () => {
     it('rect does not throw', () => {
-      renderer.setAttributes({fill: 'red'});
+      renderer.setAttributes({ fill: 'red' });
       // 几何由参数给：接口是 rect(x, y, width, height)，0 参数调用测的是别的东西
       expect(() => renderer.rect(10, 20, 100, 50)).not.toThrow();
       expect(mockCtx.rect).toHaveBeenCalledWith(10, 20, 100, 50);
     });
 
     it('path does not throw', () => {
-      renderer.setAttributes({fill: 'blue'});
+      renderer.setAttributes({ fill: 'blue' });
       expect(() => renderer.path('M0 0 L100 0 L100 100 Z')).not.toThrow();
     });
   });

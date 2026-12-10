@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -16,10 +16,10 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {Renderer} from '../src/renderers/renderer';
-import {Node} from '../src/scene/node';
+import { Renderer } from '../src/renderers/renderer';
+import { Node } from '../src/scene/node';
 
-import type {IGraphicsRenderer} from '@weiliang0121/rendx-core';
+import type { IGraphicsRenderer } from '@weiliang0121/rendx-core';
 
 /** 模拟 IGraphicsRenderer */
 interface MockRenderer extends IGraphicsRenderer {
@@ -34,7 +34,7 @@ function createMockRenderer(): MockRenderer {
     get el() {
       return el;
     },
-    getSize: vi.fn(() => ({width: 800, height: 600})),
+    getSize: vi.fn(() => ({ width: 800, height: 600 })),
     clear: vi.fn(() => calls.push('clear')),
     save: vi.fn(() => calls.push('save')),
     restore: vi.fn(() => calls.push('restore')),
@@ -60,19 +60,19 @@ describe('Renderer', () => {
   describe('后端工厂', () => {
     it('工厂按层的尺寸被调用', () => {
       const factory = vi.fn(() => createMockRenderer());
-      new Renderer({renderer: factory, width: 320, height: 240});
-      expect(factory).toHaveBeenCalledWith({width: 320, height: 240});
+      new Renderer({ renderer: factory, width: 320, height: 240 });
+      expect(factory).toHaveBeenCalledWith({ width: 320, height: 240 });
     });
 
     it('传渲染器实例会报错：多个层共用一个后端只会互相清掉', () => {
-      expect(() => new Renderer({renderer: createMockRenderer() as never})).toThrow('工厂');
+      expect(() => new Renderer({ renderer: createMockRenderer() as never })).toThrow('工厂');
     });
   });
 
   describe('构造与配置', () => {
     it('支持注入外部 IGraphicsRenderer', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock, width: 400, height: 300});
+      const renderer = new Renderer({ renderer: () => mock, width: 400, height: 300 });
       expect(renderer.el).toBe(mock.el);
     });
 
@@ -85,7 +85,7 @@ describe('Renderer', () => {
 
   describe('viewMatrix 视口矩阵', () => {
     it('默认 viewport = 全画布, 矩阵为 identity', () => {
-      const renderer = new Renderer({width: 800, height: 600});
+      const renderer = new Renderer({ width: 800, height: 600 });
       const m = renderer.viewMatrix;
       // sx=1, sy=1, tx=0, ty=0
       expect(m[0]).toBeCloseTo(1);
@@ -96,7 +96,7 @@ describe('Renderer', () => {
 
     it('自定义 viewport 计算正确的缩放和偏移', () => {
       // viewport [0, 0, 400, 300] → 800x600 canvas: sx=2, sy=2
-      const renderer = new Renderer({width: 800, height: 600, viewport: [0, 0, 400, 300]});
+      const renderer = new Renderer({ width: 800, height: 600, viewport: [0, 0, 400, 300] });
       const m = renderer.viewMatrix;
       expect(m[0]).toBeCloseTo(2); // sx
       expect(m[3]).toBeCloseTo(2); // sy
@@ -106,7 +106,7 @@ describe('Renderer', () => {
 
     it('viewport 带偏移', () => {
       // viewport [100, 50, 400, 300] → 800x600 canvas
-      const renderer = new Renderer({width: 800, height: 600, viewport: [100, 50, 400, 300]});
+      const renderer = new Renderer({ width: 800, height: 600, viewport: [100, 50, 400, 300] });
       const m = renderer.viewMatrix;
       expect(m[0]).toBeCloseTo(2); // sx = 800/400
       expect(m[3]).toBeCloseTo(2); // sy = 600/300
@@ -116,8 +116,8 @@ describe('Renderer', () => {
 
     it('resize 重新计算 viewMatrix', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock, width: 800, height: 600});
-      renderer.resize({width: 400, height: 300});
+      const renderer = new Renderer({ renderer: () => mock, width: 800, height: 600 });
+      renderer.resize({ width: 400, height: 300 });
       expect(renderer.cfg.width).toBe(400);
       expect(renderer.cfg.height).toBe(300);
       // 默认 viewport = 全画布, 所以矩阵仍为 identity
@@ -128,7 +128,7 @@ describe('Renderer', () => {
   describe('draw() 渲染队列', () => {
     it('空队列只调用 clear', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
+      const renderer = new Renderer({ renderer: () => mock });
       renderer.draw([]);
       expect(mock.clear).toHaveBeenCalledOnce();
       expect(mock.save).not.toHaveBeenCalled();
@@ -136,8 +136,8 @@ describe('Renderer', () => {
 
     it('渲染圆形节点', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
-      const node = Node.create('circle', {fill: 'red'});
+      const renderer = new Renderer({ renderer: () => mock });
+      const node = Node.create('circle', { fill: 'red' });
       node.shape.from(50, 50, 25);
       node.update();
       renderer.draw([node]);
@@ -148,8 +148,8 @@ describe('Renderer', () => {
 
     it('渲染矩形节点', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
-      const node = Node.create('rect', {fill: 'blue'});
+      const renderer = new Renderer({ renderer: () => mock });
+      const node = Node.create('rect', { fill: 'blue' });
       node.shape.from(10, 20, 100, 50);
       node.update();
       renderer.draw([node]);
@@ -159,8 +159,8 @@ describe('Renderer', () => {
 
     it('不可见节点被跳过', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
-      const node = Node.create('rect', {fill: 'red'});
+      const renderer = new Renderer({ renderer: () => mock });
+      const node = Node.create('rect', { fill: 'red' });
       node.setVisible(false);
       node.update();
       renderer.draw([node]);
@@ -170,10 +170,10 @@ describe('Renderer', () => {
 
     it('gradient 和 clipPath 在 setTransform 之前设置', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
-      const node = Node.create('rect', {fill: 'red'});
-      node.attrs.gradient({id: 'g1', type: 'linear', direction: [0, 0, 1, 1], stops: []});
-      node.attrs.clip({id: 'clip1', path: 'M0 0'});
+      const renderer = new Renderer({ renderer: () => mock });
+      const node = Node.create('rect', { fill: 'red' });
+      node.attrs.gradient({ id: 'g1', type: 'linear', direction: [0, 0, 1, 1], stops: [] });
+      node.attrs.clip({ id: 'clip1', path: 'M0 0' });
       node.update();
       renderer.draw([node]);
 
@@ -186,7 +186,7 @@ describe('Renderer', () => {
 
     it('渲染 image 节点（source 已加载）', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
+      const renderer = new Renderer({ renderer: () => mock });
       const node = Node.create('image', {});
       // 模拟已加载的图片：直接设置 source
       const fakeImg = document.createElement('img');
@@ -201,7 +201,7 @@ describe('Renderer', () => {
 
     it('image source 未加载时跳过绘制', () => {
       const mock = createMockRenderer();
-      const renderer = new Renderer({renderer: () => mock});
+      const renderer = new Renderer({ renderer: () => mock });
       const node = Node.create('image', {});
       // shape.source 默认为 null，不应调用 r.image()
       node.update();

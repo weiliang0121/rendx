@@ -1,5 +1,5 @@
-import {describe, expect, it, vi} from 'vitest';
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { describe, expect, it, vi } from 'vitest';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 // happy-dom 没有 Path2D：path2d() 只在 canvas 命中有用，这里给它一个记录 d 的桩
 vi.stubGlobal(
@@ -12,19 +12,19 @@ vi.stubGlobal(
   },
 );
 
-const {Shape} = await import('../src/core/shape');
-const {ArcShape} = await import('../src/shapes/arc');
-const {SectorShape} = await import('../src/shapes/sector');
-const {AreaShape} = await import('../src/shapes/area');
-const {CurveShape} = await import('../src/shapes/curve');
-const {PolygonShape} = await import('../src/shapes/polygon');
-const {RoundShape} = await import('../src/shapes/round');
-const {SymbolShape} = await import('../src/shapes/symbol');
-const {LineShape} = await import('../src/shapes/line');
-const {RectBufferShape} = await import('../src/shapes/rect-buffer');
+const { Shape } = await import('../src/core/shape');
+const { ArcShape } = await import('../src/shapes/arc');
+const { SectorShape } = await import('../src/shapes/sector');
+const { AreaShape } = await import('../src/shapes/area');
+const { CurveShape } = await import('../src/shapes/curve');
+const { PolygonShape } = await import('../src/shapes/polygon');
+const { RoundShape } = await import('../src/shapes/round');
+const { SymbolShape } = await import('../src/shapes/symbol');
+const { LineShape } = await import('../src/shapes/line');
+const { RectBufferShape } = await import('../src/shapes/rect-buffer');
 
 /** 路径与包围盒都在 build() 里算：读完 from() 必须 build() 一次 */
-const trimmed = (shape: {path(): string}) => shape.path().trim();
+const trimmed = (shape: { path(): string }) => shape.path().trim();
 
 describe('Shape 基类', () => {
   it('build() 只跑一次：第二次进来 needUpdate 已清', () => {
@@ -79,7 +79,7 @@ describe('Shape 基类', () => {
     const shape = new Shape();
 
     expect(() => {
-      shape.setAttrs({fill: 'red'});
+      shape.setAttrs({ fill: 'red' });
       shape.options(1, 2);
       shape.from(1, 2, 3);
       shape.tick(10);
@@ -414,7 +414,7 @@ describe('RoundShape / SymbolShape / LineShape', () => {
     shape.from(5, 5, 6, 6);
 
     expect(shape.path2d()).not.toBe(first);
-    expect((shape.path2d() as unknown as {d: string}).d).toBe('M5 5 L6 6');
+    expect((shape.path2d() as unknown as { d: string }).d).toBe('M5 5 L6 6');
   });
 });
 

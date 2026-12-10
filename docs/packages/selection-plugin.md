@@ -44,11 +44,11 @@ interface SelectionPluginOptions {
 ## 事件
 
 ```typescript
-app.bus.on('selection:change', e => {
+app.bus.on('selection:change', (e) => {
   console.log('选中:', e.selected, '新增:', e.added, '移除:', e.removed);
 });
 
-app.bus.on('selection:hover-change', e => {
+app.bus.on('selection:hover-change', (e) => {
   console.log('悬停:', e.current, '上一个:', e.previous);
 });
 ```
@@ -97,7 +97,7 @@ app.bus.on('selection:hover-change', e => {
 ## 工具函数
 
 ```typescript
-import {getWorldBBox} from '@weiliang0121/rendx-selection-plugin';
+import { getWorldBBox } from '@weiliang0121/rendx-selection-plugin';
 
 getWorldBBox(node); // Node → worldBBox
 getWorldBBox(group); // Group → 子节点并集 BBox

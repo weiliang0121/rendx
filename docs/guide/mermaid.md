@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-diagram
 在浏览器入口导入 `renderDiagram()`，把返回的 SVG 挂载到页面。
 
 ```ts
-import {renderDiagram} from '@weiliang0121/rendx-diagram';
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
 
 const source = `flowchart TD
 accTitle: 判断是否需要重绘
@@ -19,7 +19,7 @@ accTitle: 判断是否需要重绘
   B -->|有| C[绘制脏层]
   B -. 无 .-> D([等待下一帧])`;
 
-const svg = renderDiagram(source, {theme: 'light'});
+const svg = renderDiagram(source, { theme: 'light' });
 document.body.append(svg);
 ```
 

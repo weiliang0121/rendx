@@ -1,4 +1,4 @@
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 /**
  * 两张标度之间的**像素级**插值。

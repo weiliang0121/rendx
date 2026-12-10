@@ -261,10 +261,10 @@ const measuredPalettes: readonly PaletteDef[] = [
 /** 全部色卡，顺序即页面上的顺序 */
 export const palettes: readonly PaletteDef[] = [...d3Palettes, ...monoSchemes, ...measuredPalettes];
 
-const byId = new Map(palettes.map(def => [def.id, def]));
+const byId = new Map(palettes.map((def) => [def.id, def]));
 
 /** 全部 id，报错时列给调用方看 */
-export const paletteIds: readonly string[] = palettes.map(def => def.id);
+export const paletteIds: readonly string[] = palettes.map((def) => def.id);
 
 /**
  * 按 id 取一张色卡。

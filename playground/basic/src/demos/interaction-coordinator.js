@@ -13,16 +13,16 @@
  * - 红色节点：不可拖拽 + 不可连线（traits: { draggable: false, connectable: false }）
  * - 边：不可拖拽 + 位置派生（Edge 默认 traits）
  */
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
-import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { zoomPlugin } from '@weiliang0121/rendx-zoom-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-const app = new App({width: 800, height: 550});
+const app = new App({ width: 800, height: 550 });
 app.mount(container);
 
 // ══════════════════════════════════════════════════════════════
@@ -64,21 +64,21 @@ const StandardNode = createNode({
 
     // 连线端口 — 通过 data.role 标记，无需 className
     const portR = 4;
-    const leftPort = Node.create('circle', {fill: '#fff', stroke: data.borderColor ?? '#2b8a3e', strokeWidth: 2});
+    const leftPort = Node.create('circle', { fill: '#fff', stroke: data.borderColor ?? '#2b8a3e', strokeWidth: 2 });
     leftPort.shape.from(0, ctx.height / 2, portR);
-    leftPort.data = {role: 'port', side: 'left'};
+    leftPort.data = { role: 'port', side: 'left' };
     ctx.group.add(leftPort);
 
-    const rightPort = Node.create('circle', {fill: '#fff', stroke: data.borderColor ?? '#2b8a3e', strokeWidth: 2});
+    const rightPort = Node.create('circle', { fill: '#fff', stroke: data.borderColor ?? '#2b8a3e', strokeWidth: 2 });
     rightPort.shape.from(ctx.width, ctx.height / 2, portR);
-    rightPort.data = {role: 'port', side: 'right'};
+    rightPort.data = { role: 'port', side: 'right' };
     ctx.group.add(rightPort);
 
     ctx.group.addClassName('graph-node');
   },
   traits: {
     // ✅ PortResolver — 函数声明端口，不可变、类型安全、无 className 依赖
-    connectable: group => group.children.filter(c => c.data?.role === 'port'),
+    connectable: (group) => group.children.filter((c) => c.data?.role === 'port'),
   },
 });
 
@@ -116,7 +116,7 @@ const DragOnlyNode = createNode({
     ctx.group.addClassName('graph-node');
   },
   // 声明不可连线 — connect-plugin 自动读取此 trait
-  traits: {connectable: false},
+  traits: { connectable: false },
 });
 
 // 🔴 固定节点 — 不可拖拽、不可连线
@@ -154,7 +154,7 @@ const FixedNode = createNode({
     ctx.group.addClassName('graph-node');
   },
   // 声明不可拖拽、不可连线 — drag-plugin / connect-plugin 自动读取
-  traits: {draggable: false, connectable: false},
+  traits: { draggable: false, connectable: false },
 });
 
 // 边 — 默认 Edge traits（draggable=false, positionDerived=true）
@@ -179,7 +179,7 @@ const BezierEdge = createEdge((ctx, data) => {
     [tx, ty],
   ]);
 
-  const pathNode = Node.create('path', {stroke: data.edgeColor ?? '#aaa', strokeWidth: 2, fill: 'none'});
+  const pathNode = Node.create('path', { stroke: data.edgeColor ?? '#aaa', strokeWidth: 2, fill: 'none' });
   pathNode.shape.from(p.toString());
   ctx.group.add(pathNode);
 
@@ -199,7 +199,7 @@ graph.register('fixed', FixedNode);
 graph.register('edge', BezierEdge);
 
 // hitDelegate — 将叶子节点映射到 element group（这是路由逻辑，不是能力判断）
-const hitDelegate = target => {
+const hitDelegate = (target) => {
   let node = target;
   while (node && node.type !== 4) {
     if (node.hasClassName('graph-node') || node.hasClassName('graph-edge')) return node;
@@ -216,7 +216,7 @@ app.use(
     enableMarquee: true,
     enableMultiSelect: true,
     hitDelegate,
-    selectionStyle: {stroke: '#1890ff', strokeWidth: 2, fill: 'rgba(24,144,255,0.06)', padding: 4},
+    selectionStyle: { stroke: '#1890ff', strokeWidth: 2, fill: 'rgba(24,144,255,0.06)', padding: 4 },
   }),
 );
 
@@ -260,22 +260,22 @@ app.use(
 // ══════════════════════════════════════════════════════════════
 
 // 🟢 标准节点
-graph.add('standard', {id: 'A', x: 60, y: 80, width: 140, height: 55, label: 'Source', color: '#d3f9d8', borderColor: '#2b8a3e'});
-graph.add('standard', {id: 'B', x: 310, y: 50, width: 140, height: 55, label: 'Transform', color: '#d0ebff', borderColor: '#1c7ed6'});
-graph.add('standard', {id: 'C', x: 560, y: 80, width: 140, height: 55, label: 'Output', color: '#e8d3f9', borderColor: '#862e9c'});
+graph.add('standard', { id: 'A', x: 60, y: 80, width: 140, height: 55, label: 'Source', color: '#d3f9d8', borderColor: '#2b8a3e' });
+graph.add('standard', { id: 'B', x: 310, y: 50, width: 140, height: 55, label: 'Transform', color: '#d0ebff', borderColor: '#1c7ed6' });
+graph.add('standard', { id: 'C', x: 560, y: 80, width: 140, height: 55, label: 'Output', color: '#e8d3f9', borderColor: '#862e9c' });
 
 // 🟡 仅可拖拽节点
-graph.add('drag-only', {id: 'D', x: 310, y: 200, width: 140, height: 55, label: 'Cache'});
-graph.add('drag-only', {id: 'E', x: 560, y: 230, width: 140, height: 55, label: 'Logger'});
+graph.add('drag-only', { id: 'D', x: 310, y: 200, width: 140, height: 55, label: 'Cache' });
+graph.add('drag-only', { id: 'E', x: 560, y: 230, width: 140, height: 55, label: 'Logger' });
 
 // 🔴 固定节点
-graph.add('fixed', {id: 'F', x: 60, y: 250, width: 140, height: 55, label: 'Config (固定)'});
-graph.add('fixed', {id: 'G', x: 310, y: 360, width: 140, height: 55, label: 'Constants (固定)'});
+graph.add('fixed', { id: 'F', x: 60, y: 250, width: 140, height: 55, label: 'Config (固定)' });
+graph.add('fixed', { id: 'G', x: 310, y: 360, width: 140, height: 55, label: 'Constants (固定)' });
 
 // 边
-graph.add('edge', {id: 'e1', source: 'A', target: 'B', sourcePort: {side: 'right'}, targetPort: {side: 'left'}});
-graph.add('edge', {id: 'e2', source: 'B', target: 'C', sourcePort: {side: 'right'}, targetPort: {side: 'left'}});
-graph.add('edge', {id: 'e3', source: 'B', target: 'D', sourcePort: {side: 'right'}, targetPort: {side: 'left'}});
+graph.add('edge', { id: 'e1', source: 'A', target: 'B', sourcePort: { side: 'right' }, targetPort: { side: 'left' } });
+graph.add('edge', { id: 'e2', source: 'B', target: 'C', sourcePort: { side: 'right' }, targetPort: { side: 'left' } });
+graph.add('edge', { id: 'e3', source: 'B', target: 'D', sourcePort: { side: 'right' }, targetPort: { side: 'left' } });
 
 app.render();
 
@@ -284,15 +284,15 @@ app.render();
 // ══════════════════════════════════════════════════════════════
 
 // 监听通道锁变化
-app.interaction.events.on('interaction:acquired', ({channel, owner}) => {
+app.interaction.events.on('interaction:acquired', ({ channel, owner }) => {
   console.log(`🔒 [${channel}] acquired by: ${owner}`);
 });
 
-app.interaction.events.on('interaction:released', ({channel, owner}) => {
+app.interaction.events.on('interaction:released', ({ channel, owner }) => {
   console.log(`🔓 [${channel}] released by: ${owner}`);
 });
 
-app.interaction.events.on('interaction:preempted', ({channel, preempted, by}) => {
+app.interaction.events.on('interaction:preempted', ({ channel, preempted, by }) => {
   console.log(`⚡ [${channel}] ${preempted} preempted by ${by}`);
 });
 
@@ -313,22 +313,22 @@ for (const name of ['connect', 'drag', 'selection', 'graph']) {
 }
 
 // 事件日志
-app.bus.on('drag:start', e => {
-  console.log(`📦 拖拽: [${e.targets.map(t => t.name).join(', ')}]`);
+app.bus.on('drag:start', (e) => {
+  console.log(`📦 拖拽: [${e.targets.map((t) => t.name).join(', ')}]`);
 });
 
-app.bus.on('drag:end', e => {
-  const d = e.totalDelta.map(v => Math.round(v));
+app.bus.on('drag:end', (e) => {
+  const d = e.totalDelta.map((v) => Math.round(v));
   console.log(`📦 拖拽结束 Δ(${d[0]}, ${d[1]})`);
 });
 
-app.bus.on('connect:complete', e => {
+app.bus.on('connect:complete', (e) => {
   console.log(`🔗 连线: ${e.source.parent?.name} → ${e.target.parent?.name}`);
 });
 
-app.bus.on('selection:change', e => {
+app.bus.on('selection:change', (e) => {
   if (e.selected.length) {
-    const info = e.selected.map(g => {
+    const info = e.selected.map((g) => {
       const traits = app.interaction.queryTraits(g);
       const prefix = traits.draggable ? '📦' : '🔒';
       return `${prefix}${g.name}`;
@@ -338,7 +338,7 @@ app.bus.on('selection:change', e => {
 });
 
 // ── 提示 ──
-const hint = Node.create('text', {fill: '#888', fontSize: 11, fontFamily: 'sans-serif'});
+const hint = Node.create('text', { fill: '#888', fontSize: 11, fontFamily: 'sans-serif' });
 hint.shape.from('🟢 可拖拽+连线  🟡 可拖拽  🔴 固定 | Shift多选 | 端口连线 | 滚轮缩放 | 控制台查看 Trait/Lock', 20, 530);
 app.scene.add(hint);
 app.render();

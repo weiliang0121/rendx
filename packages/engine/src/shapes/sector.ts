@@ -1,11 +1,11 @@
-import {createShape} from '@weiliang0121/rendx-shape';
-import {Path} from '@weiliang0121/rendx-path';
+import { createShape } from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
 
-import {Shape} from '../core';
-import {SectorTransform} from '../transforms';
-import {arcExtremes, boxOfPoints} from './extent';
+import { Shape } from '../core';
+import { SectorTransform } from '../transforms';
+import { arcExtremes, boxOfPoints } from './extent';
 
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Point } from '@weiliang0121/rendx-core';
 
 export class SectorShape extends Shape {
   command = 'path' as const;
@@ -45,8 +45,8 @@ export class SectorShape extends Shape {
     if (!this.needUpdate) return;
     if (!this.creator) this.creator = new Path();
     else this.creator.clear();
-    const {r, startAngle, endAngle, innerRadius, outerRadius, padAngle, rc} = this;
-    createShape(this.creator, 'sector', {cx: 0, cy: 0, r, startAngle, endAngle, innerRadius, outerRadius, padAngle, rc});
+    const { r, startAngle, endAngle, innerRadius, outerRadius, padAngle, rc } = this;
+    createShape(this.creator, 'sector', { cx: 0, cy: 0, r, startAngle, endAngle, innerRadius, outerRadius, padAngle, rc });
     this.d = this.creator.toString();
     this.p = null;
     this.box();
@@ -58,7 +58,7 @@ export class SectorShape extends Shape {
   }
 
   box() {
-    const {r, startAngle, endAngle, innerRadius, outerRadius} = this;
+    const { r, startAngle, endAngle, innerRadius, outerRadius } = this;
     const points: Point[] = [[0, 0]];
     arcExtremes(outerRadius * r, startAngle, endAngle, points);
     arcExtremes(innerRadius * r, startAngle, endAngle, points);
@@ -68,8 +68,8 @@ export class SectorShape extends Shape {
 
   useTransform() {
     if (this.transform) return this;
-    const {startAngle, endAngle, innerRadius, outerRadius} = this;
-    this.transform = new SectorTransform({startAngle, endAngle, innerRadius, outerRadius});
+    const { startAngle, endAngle, innerRadius, outerRadius } = this;
+    this.transform = new SectorTransform({ startAngle, endAngle, innerRadius, outerRadius });
     return this;
   }
 
@@ -77,7 +77,7 @@ export class SectorShape extends Shape {
     if (this.transform) {
       this.transform.interpolate(time);
       if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const {startAngle, endAngle, innerRadius, outerRadius} = this.transform.values;
+        const { startAngle, endAngle, innerRadius, outerRadius } = this.transform.values;
         if (startAngle) this.startAngle = startAngle;
         if (endAngle) this.endAngle = endAngle;
         if (innerRadius) this.innerRadius = innerRadius;

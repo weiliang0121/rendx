@@ -13,11 +13,11 @@ npm install @weiliang0121/rendx-graph-plugin @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import type {NodeBase} from '@weiliang0121/rendx-graph-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import type { NodeBase } from '@weiliang0121/rendx-graph-plugin';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(document.getElementById('container')!);
 
 interface CardData extends NodeBase {
@@ -25,7 +25,7 @@ interface CardData extends NodeBase {
 }
 
 const card = createNode<CardData>((ctx, data) => {
-  const text = Node.create('text', {fill: '#172554', fontSize: 16});
+  const text = Node.create('text', { fill: '#172554', fontSize: 16 });
   text.shape.from(data.title, 0, 16);
   ctx.group.add(text);
 });
@@ -33,7 +33,7 @@ const card = createNode<CardData>((ctx, data) => {
 const graph = graphPlugin();
 app.use(graph);
 graph.register('card', card);
-graph.add('card', {id: 'c1', x: 24, y: 32, title: 'A'});
+graph.add('card', { id: 'c1', x: 24, y: 32, title: 'A' });
 app.render();
 ```
 

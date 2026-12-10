@@ -1,9 +1,9 @@
-import {isNone, isNil, isStr, isNum} from '@weiliang0121/rendx-core';
-import {convertFontOptionsToCSS} from '@weiliang0121/rendx-dom';
-import {createCanvasGradient} from '@weiliang0121/rendx-gradient';
+import { isNone, isNil, isStr, isNum } from '@weiliang0121/rendx-core';
+import { convertFontOptionsToCSS } from '@weiliang0121/rendx-dom';
+import { createCanvasGradient } from '@weiliang0121/rendx-gradient';
 
-import type {FontOptions} from '@weiliang0121/rendx-dom';
-import type {GradientOptions, AO} from '@weiliang0121/rendx-core';
+import type { FontOptions } from '@weiliang0121/rendx-dom';
+import type { GradientOptions, AO } from '@weiliang0121/rendx-core';
 
 export type Gradients = Map<string, GradientOptions>;
 
@@ -32,7 +32,7 @@ const getRef = (url: string) => {
  * @param attrs 属性对象
  */
 const setCompositeOperation = (ctx: CanvasRenderingContext2D, attrs: AO): void => {
-  const {globalCompositeOperation: gco} = attrs;
+  const { globalCompositeOperation: gco } = attrs;
   if (isStr(gco)) ctx.globalCompositeOperation = gco as GlobalCompositeOperation;
 };
 
@@ -77,10 +77,10 @@ const setGlobalAlpha = (ctx: CanvasRenderingContext2D, fillOrStrokeOpacity: numb
  * @param ctx CanvasRenderingContext2D 上下文
  * @param attrs 属性对象
  */
-let _dashCache: {key: string; dash: number[]} | null = null;
+let _dashCache: { key: string; dash: number[] } | null = null;
 
 const setStrokeAttributes = (ctx: CanvasRenderingContext2D, attrs: AO): void => {
-  const {strokeWidth, strokeLinecap, strokeLinejoin, strokeMiterlimit, strokeDasharray, strokeDashoffset} = attrs;
+  const { strokeWidth, strokeLinecap, strokeLinejoin, strokeMiterlimit, strokeDasharray, strokeDashoffset } = attrs;
   if (isNum(strokeWidth)) ctx.lineWidth = strokeWidth;
   if (isStr(strokeLinecap)) ctx.lineCap = strokeLinecap as CanvasLineCap;
   if (isStr(strokeLinejoin)) ctx.lineJoin = strokeLinejoin as CanvasLineJoin;
@@ -88,7 +88,7 @@ const setStrokeAttributes = (ctx: CanvasRenderingContext2D, attrs: AO): void => 
   if (isNum(strokeDashoffset)) ctx.lineDashOffset = strokeDashoffset;
   if (isStr(strokeDasharray)) {
     if (!_dashCache || _dashCache.key !== strokeDasharray) {
-      _dashCache = {key: strokeDasharray, dash: strokeDasharray.split(',').map((x: string) => Number(x.trim()))};
+      _dashCache = { key: strokeDasharray, dash: strokeDasharray.split(',').map((x: string) => Number(x.trim())) };
     }
     ctx.setLineDash(_dashCache.dash);
   }
@@ -103,7 +103,7 @@ const setStrokeAttributes = (ctx: CanvasRenderingContext2D, attrs: AO): void => 
  * @returns 是否成功设置填充或描边
  */
 const setFillOrStroke = (ctx: CanvasRenderingContext2D, gradients: Gradients, isFill: boolean, attrs: AO): boolean => {
-  const {fill, stroke, fillOpacity, strokeOpacity, opacity} = attrs;
+  const { fill, stroke, fillOpacity, strokeOpacity, opacity } = attrs;
   const value = isFill ? fill : stroke;
   const opacityValue = isFill ? fillOpacity : strokeOpacity;
   // tips: 如果填充或描边值为 none 或者 undefined，则不进行绘制
@@ -140,14 +140,14 @@ const DOMINANT_BASELINE_MAP: Record<string, CanvasTextBaseline> = {
  * @param ctx CanvasRenderingContext2D 上下文
  * @param attrs 属性对象
  */
-let _fontCache: {key: string; css: string} | null = null;
+let _fontCache: { key: string; css: string } | null = null;
 
 const setFont = (ctx: CanvasRenderingContext2D, attrs: AO) => {
-  const {fontFamily, fontSize, fontStyle, fontWeight, textAnchor, dominantBaseline} = attrs;
+  const { fontFamily, fontSize, fontStyle, fontWeight, textAnchor, dominantBaseline } = attrs;
   const fontKey = `${fontStyle}|${fontWeight}|${fontSize}|${fontFamily}`;
   if (!_fontCache || _fontCache.key !== fontKey) {
-    const fontOpts: Partial<FontOptions> = {fontFamily, fontSize, fontStyle, fontWeight};
-    _fontCache = {key: fontKey, css: convertFontOptionsToCSS(fontOpts)};
+    const fontOpts: Partial<FontOptions> = { fontFamily, fontSize, fontStyle, fontWeight };
+    _fontCache = { key: fontKey, css: convertFontOptionsToCSS(fontOpts) };
   }
   ctx.font = _fontCache.css;
   if (isStr(textAnchor)) ctx.textAlign = TEXT_ALIGN_MAP[textAnchor];
@@ -162,13 +162,13 @@ interface DrawOps {
 }
 
 const FILL_OPS: DrawOps = {
-  shape: ctx => ctx.fill(),
+  shape: (ctx) => ctx.fill(),
   path: (ctx, path) => ctx.fill(path),
   text: (ctx, text, x, y) => ctx.fillText(text, x, y),
 };
 
 const STROKE_OPS: DrawOps = {
-  shape: ctx => ctx.stroke(),
+  shape: (ctx) => ctx.stroke(),
   path: (ctx, path) => ctx.stroke(path),
   text: (ctx, text, x, y) => ctx.strokeText(text, x, y),
 };

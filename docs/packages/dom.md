@@ -16,9 +16,9 @@ DOM / SVG 元素操作工具集与文本测量功能。
 ## 文本测量
 
 ```typescript
-import {getTextBoundingBox} from '@weiliang0121/rendx-dom';
+import { getTextBoundingBox } from '@weiliang0121/rendx-dom';
 
-const box = getTextBoundingBox({fontSize: 14, fontFamily: 'sans-serif'}, 'Hello World');
+const box = getTextBoundingBox({ fontSize: 14, fontFamily: 'sans-serif' }, 'Hello World');
 // BoundingBox，或 null
 ```
 

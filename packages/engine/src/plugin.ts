@@ -1,4 +1,4 @@
-import type {App} from './app';
+import type { App } from './app';
 
 /**
  * 插件 state 声明 — 每个插件声明自己管理的 state key、描述和初始值。

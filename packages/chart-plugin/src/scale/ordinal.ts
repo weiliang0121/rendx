@@ -1,4 +1,4 @@
-import type {Key, OrdinalScale} from '../types';
+import type { Key, OrdinalScale } from '../types';
 
 export interface OrdinalScaleOptions<R> {
   domain: readonly Key[];
@@ -15,7 +15,7 @@ export interface OrdinalScaleOptions<R> {
  * 颜色，这里返回 `undefined`。隐式扩域会让“同一份配置画出不同颜色”，而且映射结果依赖调用顺序，
  * 很难测；未知 key 应当是调用方的配置问题，早暴露比悄悄上色好。
  */
-export function ordinalScale<R>({domain, range}: OrdinalScaleOptions<R>): OrdinalScale<R> {
+export function ordinalScale<R>({ domain, range }: OrdinalScaleOptions<R>): OrdinalScale<R> {
   const index = new Map<Key, number>();
   for (let i = 0; i < domain.length; i += 1) index.set(domain[i], i);
 

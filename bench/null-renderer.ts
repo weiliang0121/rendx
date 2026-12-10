@@ -5,7 +5,7 @@
  */
 export class NullRenderer {
   #el = document.createElement('canvas');
-  #size = {width: 1920, height: 1080};
+  #size = { width: 1920, height: 1080 };
 
   /** 本轮 clear 之后真正下发的绘制命令数，便于断言基准确实画了东西 */
   draws = 0;
@@ -18,7 +18,7 @@ export class NullRenderer {
     return this.#size;
   }
 
-  resize(size: {width: number; height: number}) {
+  resize(size: { width: number; height: number }) {
     this.#size = size;
   }
 

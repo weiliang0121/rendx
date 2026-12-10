@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {formatTime, timeInterval, timeScale, timeTickInterval, timeTicks} from '../src/main';
+import { formatTime, timeInterval, timeScale, timeTickInterval, timeTicks } from '../src/main';
 
 import fixtures from './fixtures/d3-scales.json';
 
@@ -19,7 +19,7 @@ describe('time / 标度', () => {
         range: testCase.range as [number, number],
       });
 
-      const ticks = (scale.ticks?.(testCase.count) ?? []).map(value => value as Date);
+      const ticks = (scale.ticks?.(testCase.count) ?? []).map((value) => value as Date);
       expect(ticks.map(iso)).toEqual(testCase.ticks);
 
       testCase.values.forEach((value, i) => expectClose(scale.map(new Date(value)), testCase.map[i]));

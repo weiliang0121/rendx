@@ -1,10 +1,10 @@
-import {App, Node, Group} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node, Group } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-const app = new App({width: 700, height: 450});
+const app = new App({ width: 700, height: 450 });
 app.mount(container);
 
 // ── 1. 定义 Node 类型 ──
@@ -88,7 +88,7 @@ app.use(
   selectionPlugin({
     enableHover: true,
     enableMarquee: true,
-    hitDelegate: target => {
+    hitDelegate: (target) => {
       let node = target;
       while (node && node.type !== 4) {
         if (node.hasClassName('selectable')) return node;
@@ -113,7 +113,7 @@ app.use(
       if (!target.hasClassName('graph-edge')) return null;
 
       // 找到边 Group 内的 visual path（第二个子节点）
-      const visualPath = target.children.find(c => c.type === 3 && c.pointerEvents === false);
+      const visualPath = target.children.find((c) => c.type === 3 && c.pointerEvents === false);
       if (!visualPath) return null;
 
       const isSelection = type === 'selection';
@@ -180,31 +180,31 @@ graph.add('card', {
   borderColor: '#862e9c',
 });
 
-graph.add('edge', {id: 'e1', source: 'A', target: 'B'});
-graph.add('edge', {id: 'e2', source: 'A', target: 'C'});
-graph.add('edge', {id: 'e3', source: 'B', target: 'D'});
-graph.add('edge', {id: 'e4', source: 'C', target: 'D'});
+graph.add('edge', { id: 'e1', source: 'A', target: 'B' });
+graph.add('edge', { id: 'e2', source: 'A', target: 'C' });
+graph.add('edge', { id: 'e3', source: 'B', target: 'D' });
+graph.add('edge', { id: 'e4', source: 'C', target: 'D' });
 
 app.render();
 
 // ── 6. 监听事件 ──
 
-app.bus.on('selection:change', e => {
-  const info = e.selected.map(g => {
+app.bus.on('selection:change', (e) => {
+  const info = e.selected.map((g) => {
     const isEdge = g.hasClassName('graph-edge');
     return (isEdge ? '🔗' : '📦') + ' ' + (g.name || g.uid);
   });
   console.log(`选中: [${info.join(', ')}]  (+${e.added.length} -${e.removed.length})`);
 });
 
-app.bus.on('selection:hover-change', e => {
+app.bus.on('selection:hover-change', (e) => {
   if (e.current) {
     const isEdge = e.current.hasClassName('graph-edge');
     console.log(`悬停: ${isEdge ? '🔗 Edge' : '📦 Node'} ${e.current.name}`);
   }
 });
 
-const hint = Node.create('text', {fill: '#999', fontSize: 12, fontFamily: 'sans-serif'});
+const hint = Node.create('text', { fill: '#999', fontSize: 12, fontFamily: 'sans-serif' });
 hint.shape.from('点击卡片/边选中 | Shift+点击多选 | 拖拽框选 | 点击空白清空', 20, 430);
 app.scene.add(hint);
 app.render();

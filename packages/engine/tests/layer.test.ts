@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -18,11 +18,11 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {Layer} from '../src/scene/layer';
-import {Scene, Node, Group} from '../src/scene';
+import { Layer } from '../src/scene/layer';
+import { Scene, Node, Group } from '../src/scene';
 
 function createNode(name: string, z = 0) {
-  const node = Node.create('rect', {fill: 'red'});
+  const node = Node.create('rect', { fill: 'red' });
   node.setName(name);
   node.z = z;
   return node;
@@ -104,7 +104,7 @@ describe('Layer - 分层渲染', () => {
       layer.add(n3);
       layer.update();
       const queue = layer.getQueue();
-      expect(queue.map(n => n.name)).toEqual(['n2', 'n1', 'n3']);
+      expect(queue.map((n) => n.name)).toEqual(['n2', 'n1', 'n3']);
     });
   });
 
@@ -148,7 +148,7 @@ describe('Scene - 多层管理', () => {
       const l2 = new Layer('fg', 5, {});
       scene.registerLayer(l1);
       scene.registerLayer(l2);
-      expect(scene.layers.map(l => l.layerName)).toEqual(['fg', 'bg']);
+      expect(scene.layers.map((l) => l.layerName)).toEqual(['fg', 'bg']);
     });
 
     it('getLayer 查找', () => {
@@ -214,7 +214,7 @@ describe('Scene - 多层管理', () => {
 
       const queue = scene.getQueue();
       expect(queue.length).toBe(2);
-      expect(queue.map(n => n.name)).toEqual(['n1', 'n2']);
+      expect(queue.map((n) => n.name)).toEqual(['n1', 'n2']);
     });
 
     it('事件层不加入队列', () => {
@@ -237,12 +237,12 @@ describe('Scene - 多层管理', () => {
       scene.registerLayer(low);
       scene.registerLayer(high);
 
-      const nLow = Node.create('rect', {fill: 'red'});
+      const nLow = Node.create('rect', { fill: 'red' });
       nLow.setName('low');
       nLow.shape.from(0, 0, 100, 100);
       low.add(nLow);
 
-      const nHigh = Node.create('rect', {fill: 'blue'});
+      const nHigh = Node.create('rect', { fill: 'blue' });
       nHigh.setName('high');
       nHigh.shape.from(0, 0, 100, 100);
       high.add(nHigh);
@@ -263,13 +263,13 @@ describe('Scene - 多层管理', () => {
       scene.registerLayer(low);
       scene.registerLayer(high);
 
-      const nLow = Node.create('rect', {fill: 'red'});
+      const nLow = Node.create('rect', { fill: 'red' });
       nLow.setName('low');
       nLow.shape.from(0, 0, 100, 100);
       low.add(nLow);
 
       // 高层有节点但不在点击位置
-      const nHigh = Node.create('rect', {fill: 'blue'});
+      const nHigh = Node.create('rect', { fill: 'blue' });
       nHigh.setName('high');
       nHigh.shape.from(200, 200, 50, 50);
       high.add(nHigh);
@@ -290,12 +290,12 @@ describe('Scene - 多层管理', () => {
       scene.registerLayer(evt);
 
       // 事件层也加了节点（虽然现实中不会），应被跳过
-      const nEvt = Node.create('rect', {fill: 'red'});
+      const nEvt = Node.create('rect', { fill: 'red' });
       nEvt.shape.from(0, 0, 100, 100);
       evt.add(nEvt);
 
       // 渲染层有节点
-      const nRender = Node.create('rect', {fill: 'blue'});
+      const nRender = Node.create('rect', { fill: 'blue' });
       nRender.setName('render');
       nRender.shape.from(0, 0, 100, 100);
       render.add(nRender);
@@ -313,7 +313,7 @@ describe('Scene - 多层管理', () => {
       const layer = new Layer('main', 0, {});
       scene.registerLayer(layer);
 
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 10, 10);
       layer.add(node);
 

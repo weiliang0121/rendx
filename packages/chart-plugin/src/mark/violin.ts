@@ -1,12 +1,12 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {toNumber} from '../channel/channel';
-import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
+import { toNumber } from '../channel/channel';
+import { DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR } from '../palette/series';
 
-import {project} from './base';
+import { project } from './base';
 
-import type {MarkContext, MarkDefinition, MarkRow, Scale} from '../types';
-import type {PathShape} from '@weiliang0121/rendx-engine';
+import type { MarkContext, MarkDefinition, MarkRow, Scale } from '../types';
+import type { PathShape } from '@weiliang0121/rendx-engine';
 
 /** 小提琴的密度轮廓在通道表里的名字 */
 export interface ViolinChannelNames {
@@ -16,7 +16,7 @@ export interface ViolinChannelNames {
   readonly maxDensity: string;
 }
 
-export const DEFAULT_VIOLIN_CHANNELS: ViolinChannelNames = {points: 'points', maxDensity: 'maxDensity'};
+export const DEFAULT_VIOLIN_CHANNELS: ViolinChannelNames = { points: 'points', maxDensity: 'maxDensity' };
 
 export interface ViolinMarkOptions {
   /** 值轴，默认 `'y'`（竖琴）。横躺的小提琴用 `'x'` */
@@ -67,14 +67,14 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * - 采样点是给定的（`steps`），轮廓的折点数不随画布宽度变——那要先量宽度，而宽度是给定量。
  */
 export function createViolinMark<T = Record<string, unknown>>(options: ViolinMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.9, fill = DEFAULT_MARK_COLOR, stroke = DEFAULT_OUTLINE_COLOR, strokeWidth = 1} = options;
-  const names: ViolinChannelNames = {...DEFAULT_VIOLIN_CHANNELS, ...options.channels};
+  const { valueAxis = 'y', width = 0.9, fill = DEFAULT_MARK_COLOR, stroke = DEFAULT_OUTLINE_COLOR, strokeWidth = 1 } = options;
+  const names: ViolinChannelNames = { ...DEFAULT_VIOLIN_CHANNELS, ...options.channels };
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'violin',
     create() {
-      return Node.create('path', {fill, stroke, strokeWidth});
+      return Node.create('path', { fill, stroke, strokeWidth });
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const categoryScale = ctx.scales[categoryAxis];
@@ -94,16 +94,16 @@ export function createViolinMark<T = Record<string, unknown>>(options: ViolinMar
       }
 
       // 先算出两侧的折点：任何一点缺值就跳过它（而不是把整根隐掉——轮廓上少一个采样点仍然可读）
-      const spine: {at: number; density: number}[] = [];
+      const spine: { at: number; density: number }[] = [];
       let ownPeak = 0;
       for (const point of raw) {
         if (!point || typeof point !== 'object') continue;
-        const value = toNumber((point as {value?: unknown}).value);
-        const density = toNumber((point as {density?: unknown}).density);
+        const value = toNumber((point as { value?: unknown }).value);
+        const density = toNumber((point as { density?: unknown }).density);
         const at = project(valueScale, value);
         if (at === undefined || density === undefined) continue;
         if (density > ownPeak) ownPeak = density;
-        spine.push({at, density});
+        spine.push({ at, density });
       }
 
       // `own` 直接用自己的采样点算峰高：多声明一个通道就多一个能写错的地方

@@ -1,8 +1,8 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {cartesian, polar, polarRadiusRange} from '../src/main';
+import { cartesian, polar, polarRadiusRange } from '../src/main';
 
-const PLOT = {x: 20, y: 10, width: 300, height: 200};
+const PLOT = { x: 20, y: 10, width: 300, height: 200 };
 
 describe('coord / cartesian', () => {
   it('把 plot 内的像素平移到画布坐标，反向能还原', () => {
@@ -19,7 +19,7 @@ describe('coord / cartesian', () => {
 });
 
 describe('coord / polar', () => {
-  const coord = polar({plot: PLOT});
+  const coord = polar({ plot: PLOT });
   const cx = PLOT.x + PLOT.width / 2;
   const cy = PLOT.y + PLOT.height / 2;
 
@@ -44,7 +44,7 @@ describe('coord / polar', () => {
   });
 
   it('支持自定义扫掠区间，反解也按该区间折算', () => {
-    const half = polar({plot: PLOT, startAngle: -Math.PI / 2, endAngle: Math.PI / 2});
+    const half = polar({ plot: PLOT, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 });
     // 起点在正下方，终点在正上方
     const [startX, startY] = half.map(-Math.PI / 2, 30);
     expect(startX).toBeCloseTo(cx, 10);
@@ -55,8 +55,8 @@ describe('coord / polar', () => {
   });
 
   it('半径范围默认取短边一半，可显式挖洞', () => {
-    expect(polarRadiusRange({plot: PLOT})).toEqual([0, 100]);
-    expect(polarRadiusRange({plot: PLOT, innerRadius: 30})).toEqual([30, 100]);
-    expect(polarRadiusRange({plot: PLOT, innerRadius: 30, outerRadius: 80})).toEqual([30, 80]);
+    expect(polarRadiusRange({ plot: PLOT })).toEqual([0, 100]);
+    expect(polarRadiusRange({ plot: PLOT, innerRadius: 30 })).toEqual([30, 100]);
+    expect(polarRadiusRange({ plot: PLOT, innerRadius: 30, outerRadius: 80 })).toEqual([30, 80]);
   });
 });

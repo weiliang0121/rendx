@@ -1,17 +1,17 @@
-import {EventEmitter} from 'eventemitter3';
+import { EventEmitter } from 'eventemitter3';
 
-import {Scene} from './scene';
-import {Layer} from './scene/layer';
-import {EventObserver} from './events';
-import {Scheduler} from './scheduler';
-import {InteractionManager} from './interaction';
-import {serialize, deserialize, deserializeLayerInto, assertJSONVersion} from './serialization';
-import {imageLoader} from './core/image-loader';
+import { Scene } from './scene';
+import { Layer } from './scene/layer';
+import { EventObserver } from './events';
+import { Scheduler } from './scheduler';
+import { InteractionManager } from './interaction';
+import { serialize, deserialize, deserializeLayerInto, assertJSONVersion } from './serialization';
+import { imageLoader } from './core/image-loader';
 
-import type {Mat2d} from '@weiliang0121/rendx-core';
-import type {RendererConfig} from './renderers/renderer';
-import type {RendxJSON} from './serialization';
-import type {Plugin} from './plugin';
+import type { Mat2d } from '@weiliang0121/rendx-core';
+import type { RendererConfig } from './renderers/renderer';
+import type { RendxJSON } from './serialization';
+import type { Plugin } from './plugin';
 
 export interface AppConfig extends RendererConfig {
   layers?: string[];
@@ -109,11 +109,11 @@ export class App {
    */
   constructor(cfg: Partial<AppConfig> = {}) {
     // 拷一份：resize() 会改 width / height，不该改到调用方手里那个对象上
-    this.cfg = {...cfg} as AppConfig;
+    this.cfg = { ...cfg } as AppConfig;
     this.scene = new Scene();
 
     // 调度器：batch state 通知到微任务
-    this.#scheduler = new Scheduler(keys => {
+    this.#scheduler = new Scheduler((keys) => {
       for (const key of keys) {
         this.bus.emit(`state:${key}`);
       }
@@ -169,10 +169,10 @@ export class App {
 
     // 自动 resize
     if (this.cfg.autoResize) {
-      this.#resizeObserver = new ResizeObserver(entries => {
+      this.#resizeObserver = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (!entry) return;
-        const {width, height} = entry.contentRect;
+        const { width, height } = entry.contentRect;
         if (width > 0 && height > 0) {
           this.resize(width, height);
         }
@@ -228,7 +228,7 @@ export class App {
    * 保证返回值不会与任何已有层的 layerIndex 冲突。
    */
   #resolveIndex(desired: number): number {
-    const used = new Set(this.scene.layers.map(l => l.layerIndex));
+    const used = new Set(this.scene.layers.map((l) => l.layerIndex));
     while (used.has(desired)) desired++;
     return desired;
   }
@@ -255,7 +255,7 @@ export class App {
    * @param plugin - 实现 Plugin 接口的插件实例
    */
   use(plugin: Plugin) {
-    if (this.#plugins.some(p => p.name === plugin.name)) {
+    if (this.#plugins.some((p) => p.name === plugin.name)) {
       console.warn(`Plugin "${plugin.name}" is already registered.`);
       return this;
     }
@@ -267,7 +267,7 @@ export class App {
           const owner = this.#stateMeta.get(decl.key)!.owner;
           throw new Error(`State key "${decl.key}" already declared by plugin "${owner}". ` + `Plugin "${plugin.name}" cannot redeclare it.`);
         }
-        this.#stateMeta.set(decl.key, {owner: plugin.name, description: decl.description});
+        this.#stateMeta.set(decl.key, { owner: plugin.name, description: decl.description });
         this.#state.set(decl.key, decl.initial);
       }
     }
@@ -288,7 +288,7 @@ export class App {
 
   /** 获取已注册的插件 */
   getPlugin(name: string): Plugin | undefined {
-    return this.#plugins.find(p => p.name === name);
+    return this.#plugins.find((p) => p.name === name);
   }
 
   // ========================
@@ -320,11 +320,11 @@ export class App {
    * 导出完整 state 快照（调试/devtools 用）。
    * 返回每个 key 的当前值、所属插件和描述信息。
    */
-  dumpState(): Record<string, {value: unknown; owner: string; description: string}> {
-    const result: Record<string, {value: unknown; owner: string; description: string}> = {};
+  dumpState(): Record<string, { value: unknown; owner: string; description: string }> {
+    const result: Record<string, { value: unknown; owner: string; description: string }> = {};
     for (const [key, value] of this.#state) {
       const meta = this.#stateMeta.get(key)!;
-      result[key] = {value, owner: meta.owner, description: meta.description};
+      result[key] = { value, owner: meta.owner, description: meta.description };
     }
     return result;
   }
@@ -347,7 +347,7 @@ export class App {
   requestRender() {
     this.#renderDirty = true;
     if (this.#rafId === null) {
-      this.#rafId = requestAnimationFrame(t => this.#frame(t));
+      this.#rafId = requestAnimationFrame((t) => this.#frame(t));
     }
   }
 
@@ -406,7 +406,7 @@ export class App {
 
   #frame(time: number) {
     if (this.advance(time)) {
-      this.#rafId = requestAnimationFrame(t => this.#frame(t));
+      this.#rafId = requestAnimationFrame((t) => this.#frame(t));
     } else {
       this.#rafId = null;
     }
@@ -423,7 +423,7 @@ export class App {
 
     // 同步 resize 所有层
     for (const layer of this.scene.layers) {
-      layer.resize({width, height});
+      layer.resize({ width, height });
     }
 
     // 更新容器尺寸
@@ -572,7 +572,7 @@ export class App {
   toJSON(): RendxJSON {
     // 插件自己的层不进快照：这些层的内容是插件状态的投影，由插件的 serialize() 负责重建。
     // 把它们当普通节点存下来，恢复时既会和插件重建的东西重叠，又会把插件持有的层换掉。
-    const layers = this.scene.layers.filter(l => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName));
+    const layers = this.scene.layers.filter((l) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName));
     const json = serialize(layers, this.cfg.width ?? 800, this.cfg.height ?? 600);
 
     // 收集插件状态
@@ -626,7 +626,7 @@ export class App {
 
     // 就地恢复：名字与层级都对得上的层留着（层对象、画布元素都不换），只换内容。
     // 整层删了重建的话，外面拿着的 `getLayer()` 引用全部指向一张已经不在页面上的画布。
-    const incoming = new Map(json.layers.map(l => [l.name, l]));
+    const incoming = new Map(json.layers.map((l) => [l.name, l]));
     const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName);
 
     for (const layer of this.scene.layers.filter(isUserLayer)) {

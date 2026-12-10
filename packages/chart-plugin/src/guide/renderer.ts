@@ -1,18 +1,18 @@
-import {easeMap} from '@weiliang0121/rendx-ease';
-import {Node} from '@weiliang0121/rendx-engine';
+import { easeMap } from '@weiliang0121/rendx-ease';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {buildGuides} from './index';
-import {defaultDpr} from '../internal/dpr';
-import {opacityOf, restoreOpacity, snapshotOpacity, writeOpacity} from '../internal/node';
+import { buildGuides } from './index';
+import { defaultDpr } from '../internal/dpr';
+import { opacityOf, restoreOpacity, snapshotOpacity, writeOpacity } from '../internal/node';
 
-import type {Layer} from '@weiliang0121/rendx-engine';
+import type { Layer } from '@weiliang0121/rendx-engine';
 
-import type {GuideLayerName, GuideNodeSpec, GuideSpec} from './index';
-import type {OpacityRestore} from '../internal/node';
-import type {FacetPanel, GuideEntry, GuideFade} from '../internal/state';
-import type {ChartTransitionOptions} from '../options';
-import type {Coord, PlotRect, Scale} from '../types';
-import type {LineShape, PathShape, RectShape, TextShape} from '@weiliang0121/rendx-engine';
+import type { GuideLayerName, GuideNodeSpec, GuideSpec } from './index';
+import type { OpacityRestore } from '../internal/node';
+import type { FacetPanel, GuideEntry, GuideFade } from '../internal/state';
+import type { ChartTransitionOptions } from '../options';
+import type { Coord, PlotRect, Scale } from '../types';
+import type { LineShape, PathShape, RectShape, TextShape } from '@weiliang0121/rendx-engine';
 
 /**
  * 插件交给 guide 渲染器的那一面。
@@ -99,7 +99,7 @@ export class GuideRenderer {
     this.#scalesCache.clear();
     const wanted: GuideNodeSpec[] = [];
     // 空数据时没有面板，但仍要把轴画出来：退回外层 plot，刻度由标度自己给
-    const panels = host.panels().length === 0 ? [{id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null}] : host.panels();
+    const panels = host.panels().length === 0 ? [{ id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null }] : host.panels();
     const edge = host.edge();
     const guides = host.guides();
     for (const panel of panels) {
@@ -111,10 +111,10 @@ export class GuideRenderer {
         // 图例是整张图一份：每格都画一遍会叠在同一个位置，看起来像加粗了
         if (spec.type === 'legend' && panel.index > 0) continue;
         if (edge && !this.#onEdge(spec, panel, panels.length)) continue;
-        for (const node of buildGuides([spec], {coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr()})) {
+        for (const node of buildGuides([spec], { coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr() })) {
           // 图例是整张图的一份，不挂面板前缀：否则某格消失时它会被当成新节点重建
           const global = panel.id === '' || spec.type === 'legend';
-          wanted.push(global ? node : {...node, id: `${panel.id}/${node.id}`});
+          wanted.push(global ? node : { ...node, id: `${panel.id}/${node.id}` });
         }
       }
       if (panel.title !== null) wanted.push(this.#title(panel, plot));
@@ -146,7 +146,7 @@ export class GuideRenderer {
       const node = Node.create(spec.geometry.kind);
       node.setName(spec.id);
       layer.add(node);
-      this.#nodes.set(spec.id, {node, layer, kind: spec.geometry.kind, leaving: false});
+      this.#nodes.set(spec.id, { node, layer, kind: spec.geometry.kind, leaving: false });
       this.#apply(node, spec);
       this.#startFade(node, 'enter');
     }
@@ -248,15 +248,15 @@ export class GuideRenderer {
     return {
       id: panel.id === '' ? 'facet:title' : `${panel.id}/facet:title`,
       layer: 'labels',
-      attrs: {fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto'},
-      geometry: {kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6},
+      attrs: { fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto' },
+      geometry: { kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6 },
     };
   }
 
   /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
   #apply(node: Node, spec: GuideNodeSpec) {
     // 多条网格线可以共用样式。每个节点独立持有属性，避免淡入写入同一个对象。
-    node.attrs.from({...spec.attrs});
+    node.attrs.from({ ...spec.attrs });
     const g = spec.geometry;
 
     if (g.kind === 'rect') {

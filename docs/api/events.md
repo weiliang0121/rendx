@@ -19,30 +19,30 @@ Rendx 将原生指针事件转换为场景图事件，并沿命中目标的祖�
 ## 使用方式
 
 ```typescript
-const node = Node.create('rect', {fill: '#0066ff'});
+const node = Node.create('rect', { fill: '#0066ff' });
 node.shape.from(100, 100, 200, 150);
 
 // 冒泡阶段监听
-node.on('click', e => {
+node.on('click', (e) => {
   console.log('clicked', e.worldX, e.worldY);
 });
 
 // 捕获阶段监听
 node.on(
   'pointerdown',
-  e => {
+  (e) => {
     console.log('capture pointerdown');
   },
-  {capture: true},
+  { capture: true },
 );
 
 // 一次性监听
 node.on(
   'pointerup',
-  e => {
+  (e) => {
     console.log('only once');
   },
-  {once: true},
+  { once: true },
 );
 
 // 移入/移出
@@ -90,7 +90,7 @@ node.on('pointerleave', () => {
 `app.observer.feats` 决定监听哪几类原生事件，默认三个都开：
 
 ```typescript
-app.observer.feats = {move: true, click: true, wheel: false}; // 不监听滚轮
+app.observer.feats = { move: true, click: true, wheel: false }; // 不监听滚轮
 ```
 
 `move → pointermove`、`click → pointerdown/pointerup/click`、`wheel → wheel`；

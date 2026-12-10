@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {createSVGGradient} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { createSVGGradient } from '../src/main';
 
 describe('createSVGGradient', () => {
   describe('linear gradient', () => {

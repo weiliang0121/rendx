@@ -5,7 +5,7 @@
 ## Path
 
 ```typescript
-import {Path} from '@weiliang0121/rendx-path';
+import { Path } from '@weiliang0121/rendx-path';
 
 const p = new Path();
 p.M(10, 10).L(100, 10).L(100, 100).Z();
@@ -41,7 +41,7 @@ console.log(p.toString()); // "M10 10 L100 10 L100 100 Z "
 从 SVG path `d` 字符串中解析轴对齐包围盒 (AABB)。
 
 ```typescript
-import {pathBBox} from '@weiliang0121/rendx-path';
+import { pathBBox } from '@weiliang0121/rendx-path';
 
 const bbox = pathBBox('M10 20 L110 20 L110 80 L10 80 Z');
 // [10, 20, 110, 80]  →  [minX, minY, maxX, maxY]

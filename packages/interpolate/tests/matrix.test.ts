@@ -1,7 +1,7 @@
-import {describe, expect, it} from 'vitest';
-import {mat2d, vec2} from 'gl-matrix';
-import {decompose, interpolateMat2d} from '../src/matrix';
-import {interpolateRotate, interpolateVec2, slerp} from '../src/vector';
+import { describe, expect, it } from 'vitest';
+import { mat2d, vec2 } from 'gl-matrix';
+import { decompose, interpolateMat2d } from '../src/matrix';
+import { interpolateRotate, interpolateVec2, slerp } from '../src/vector';
 
 /**
  * gl-matrix 的 vec2 / mat2d 是 Float32Array，精度只到 ~1e-7，
@@ -14,7 +14,7 @@ const approx = (actual: ArrayLike<number>, expected: number[]) => {
 
 describe('decompose', () => {
   it('单位矩阵：无平移、无旋转、缩放为 1', () => {
-    const {translation, rotation, scale} = decompose(mat2d.create());
+    const { translation, rotation, scale } = decompose(mat2d.create());
 
     approx(translation, [0, 0]);
     approx(scale, [1, 1]);
@@ -22,7 +22,7 @@ describe('decompose', () => {
   });
 
   it('只有平移时旋转与缩放不受影响', () => {
-    const {translation, rotation, scale} = decompose(mat2d.fromValues(1, 0, 0, 1, 30, 40));
+    const { translation, rotation, scale } = decompose(mat2d.fromValues(1, 0, 0, 1, 30, 40));
 
     approx(translation, [30, 40]);
     expect(rotation).toBe(0);
@@ -31,13 +31,13 @@ describe('decompose', () => {
 
   it('非等比缩放按列长度取模', () => {
     // 第一列 (3,0) 长 3、第二列 (0,0.5) 长 0.5
-    const {scale} = decompose(mat2d.fromValues(3, 0, 0, 0.5, 0, 0));
+    const { scale } = decompose(mat2d.fromValues(3, 0, 0, 0.5, 0, 0));
 
     approx(scale, [3, 0.5]);
   });
 
   it('旋转 90° 时旋转角是 atan2(b, a)', () => {
-    const {rotation, scale} = decompose(mat2d.fromValues(0, 1, -1, 0, 0, 0));
+    const { rotation, scale } = decompose(mat2d.fromValues(0, 1, -1, 0, 0, 0));
 
     expect(rotation).toBeCloseTo(Math.PI / 2, 5);
     approx(scale, [1, 1]);
@@ -51,7 +51,7 @@ describe('decompose', () => {
     mat2d.translate(m, m, [11, 12]);
     mat2d.rotate(m, m, angle);
     mat2d.scale(m, m, [sx, sy]);
-    const {translation, rotation, scale} = decompose(m);
+    const { translation, rotation, scale } = decompose(m);
 
     approx(translation, [11, 12]);
     expect(rotation).toBeCloseTo(angle, 5);

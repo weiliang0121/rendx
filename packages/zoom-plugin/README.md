@@ -13,17 +13,17 @@ npm install @weiliang0121/rendx-zoom-plugin @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { zoomPlugin } from '@weiliang0121/rendx-zoom-plugin';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(document.getElementById('container')!);
 
-const node = Node.create('rect', {fill: '#2563eb'});
+const node = Node.create('rect', { fill: '#2563eb' });
 node.shape.from(80, 80, 140, 72);
 app.scene.add(node);
 app.render();
-app.use(zoomPlugin({minZoom: 0.25, maxZoom: 4}));
+app.use(zoomPlugin({ minZoom: 0.25, maxZoom: 4 }));
 ```
 
 ## 参考

@@ -1,6 +1,6 @@
-import {SimulatedEvent} from './event';
+import { SimulatedEvent } from './event';
 
-import type {Graphics} from '../core';
+import type { Graphics } from '../core';
 
 const POINTERENTER = ['capture-pointerenter', 'pointerenter'];
 const POINTERLEAVE = ['capture-pointerleave', 'pointerleave'];
@@ -70,7 +70,7 @@ export class EventDispatcher {
 
   simulateEnter(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target, nativeEvent} = event;
+    const { target, nativeEvent } = event;
     const evt = new SimulatedEvent('pointerenter', target, nativeEvent);
     evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
     evt.truth = false;
@@ -79,8 +79,8 @@ export class EventDispatcher {
 
   simulateLeave(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target: last} = this.last || {};
-    const {target: hit} = event;
+    const { target: last } = this.last || {};
+    const { target: hit } = event;
     if (last && !hit.equals(last)) {
       const evt = new SimulatedEvent('pointerleave', last, event.nativeEvent);
       evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
@@ -91,7 +91,7 @@ export class EventDispatcher {
 
   simulateOver(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target, nativeEvent} = event;
+    const { target, nativeEvent } = event;
     const evt = new SimulatedEvent('pointerover', target, nativeEvent);
     evt.truth = false;
     this.flow(evt);
@@ -99,8 +99,8 @@ export class EventDispatcher {
 
   simulateOut(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target: last} = this.last || {};
-    const {target: hit} = event;
+    const { target: last } = this.last || {};
+    const { target: hit } = event;
     if (last && !hit.equals(last)) {
       const evt = new SimulatedEvent('pointerout', last, event.nativeEvent);
       evt.truth = false;
@@ -109,18 +109,18 @@ export class EventDispatcher {
   }
 
   normal(event: SimulatedEvent) {
-    const {type, captureType, eventPhase, currentTarget} = event;
+    const { type, captureType, eventPhase, currentTarget } = event;
     const name = eventPhase === 1 ? captureType : type;
     if (currentTarget.hasEvent(name)) currentTarget.emit(name, event);
   }
 
   onPointerEnter(event: SimulatedEvent) {
     const [t0, t1] = POINTERENTER;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: last} = this.last || {};
-      const {target: hit} = event;
+      const { target: last } = this.last || {};
+      const { target: hit } = event;
       if ((!last || !hit.equals(last)) && hit.equals(cur)) {
         cur.emit(name, event);
       }
@@ -129,10 +129,10 @@ export class EventDispatcher {
 
   onPointerLeave(event: SimulatedEvent) {
     const [t0, t1] = POINTERLEAVE;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: hit} = event;
+      const { target: hit } = event;
       if (hit.equals(cur)) {
         cur.emit(name, event);
       }
@@ -141,11 +141,11 @@ export class EventDispatcher {
 
   onPointerOver(event: SimulatedEvent) {
     const [t0, t1] = POINTEROVER;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: last} = this.last || {};
-      const {target: hit} = event;
+      const { target: last } = this.last || {};
+      const { target: hit } = event;
       if ((!last || !last.equals(hit)) && hit.source(cur)) {
         cur.emit(name, event);
       }
@@ -154,10 +154,10 @@ export class EventDispatcher {
 
   onPointerOut(event: SimulatedEvent) {
     const [t0, t1] = POINTEROUT;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: hit} = event;
+      const { target: hit } = event;
       if (hit.source(cur)) {
         cur.emit(name, event);
       }

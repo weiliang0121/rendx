@@ -1,5 +1,5 @@
-import {FontOptions, convertFontOptionsToCSS} from './font';
-import {getTextBoundingBoxByCanvas} from './canvas';
+import { FontOptions, convertFontOptionsToCSS } from './font';
+import { getTextBoundingBoxByCanvas } from './canvas';
 
 /**
  * 文本包围盒。环境里没有 `OffscreenCanvas`（Node / SSR / 老浏览器）时返回 `null`。

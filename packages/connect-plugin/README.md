@@ -13,27 +13,27 @@ npm install @weiliang0121/rendx-connect-plugin @weiliang0121/rendx-engine @weili
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
-import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { createNode, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
 
-const app = new App({width: 320, height: 180});
+const app = new App({ width: 320, height: 180 });
 app.mount(document.getElementById('container')!);
 
 const graph = graphPlugin();
 app.use(graph);
 graph.register(
   'dot',
-  createNode(({group}) => {
-    const dot = Node.create('circle', {fill: '#2563eb'});
+  createNode(({ group }) => {
+    const dot = Node.create('circle', { fill: '#2563eb' });
     dot.shape.from(0, 0, 16);
     group.add(dot);
   }),
 );
-graph.add('dot', {id: 'a', x: 80, y: 90});
-graph.add('dot', {id: 'b', x: 240, y: 90});
+graph.add('dot', { id: 'a', x: 80, y: 90 });
+graph.add('dot', { id: 'b', x: 240, y: 90 });
 
-app.use(connectPlugin({snapRadius: 24}));
+app.use(connectPlugin({ snapRadius: 24 }));
 app.render();
 ```
 

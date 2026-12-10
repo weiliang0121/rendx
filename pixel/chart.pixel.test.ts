@@ -1,7 +1,7 @@
-import {afterEach, describe, expect, it} from 'vitest';
-import {bandScale, cartesian, chartPlugin, createArcMark, domainKeys, linearScale, polar} from '@weiliang0121/rendx-chart-plugin';
+import { afterEach, describe, expect, it } from 'vitest';
+import { bandScale, cartesian, chartPlugin, createArcMark, domainKeys, linearScale, polar } from '@weiliang0121/rendx-chart-plugin';
 
-import {EMPTY, cleanup, mountApp, snapshot} from './helpers';
+import { EMPTY, cleanup, mountApp, snapshot } from './helpers';
 
 afterEach(cleanup);
 
@@ -12,34 +12,34 @@ interface Row {
 
 const WIDTH = 300;
 const HEIGHT = 200;
-const plot = {x: 20, y: 10, width: 260, height: 180};
+const plot = { x: 20, y: 10, width: 260, height: 180 };
 
 /**
  * 四根柱子的柱状图。不配 `transition`，默认就没有动画（过渡的时间轴由单元测试管）。
  * 四个类别在 x 方向各占 65px，柱子居中占 39px；y 轴 0–100 映射到 180px 高。
  */
 function barChart(renderer: 'canvas' | 'svg', data: Row[]) {
-  const app = mountApp({width: WIDTH, height: HEIGHT, renderer});
+  const app = mountApp({ width: WIDTH, height: HEIGHT, renderer });
   const chart = chartPlugin<Row>({
     data,
-    key: row => row.k,
+    key: (row) => row.k,
     channels: {
-      x: {field: 'k', scale: domain => bandScale({domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.4, paddingOuter: 0.2})},
-      y: {field: 'v', baseline: 0, scale: () => linearScale({domain: [0, 100], range: [plot.height, 0]})},
+      x: { field: 'k', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.4, paddingOuter: 0.2 }) },
+      y: { field: 'v', baseline: 0, scale: () => linearScale({ domain: [0, 100], range: [plot.height, 0] }) },
     },
     coord: cartesian(plot),
     markType: 'bar',
   });
   app.use(chart);
   app.render();
-  return {app, chart};
+  return { app, chart };
 }
 
 const DATA: Row[] = [
-  {k: 'a', v: 100},
-  {k: 'b', v: 50},
-  {k: 'c', v: 20},
-  {k: 'd', v: 80},
+  { k: 'a', v: 100 },
+  { k: 'b', v: 50 },
+  { k: 'c', v: 20 },
+  { k: 'd', v: 80 },
 ];
 
 /** 第 i 根柱子的中线 x */
@@ -48,24 +48,24 @@ const barX = (i: number) => Math.round(plot.x + (plot.width / 4) * (i + 0.5));
 const valueY = (v: number) => plot.y + plot.height * (1 - v / 100);
 
 /** 沿一根柱子的中线从上往下找第一个有颜色的像素 */
-function topOf(shot: {at(x: number, y: number): number[]}, x: number) {
+function topOf(shot: { at(x: number, y: number): number[] }, x: number) {
   for (let y = 0; y < HEIGHT; y++) if (shot.at(x, y)[3] > 200) return y;
   return -1;
 }
 
-describe.each(['canvas', 'svg'] as const)('%s 后端：图表', renderer => {
+describe.each(['canvas', 'svg'] as const)('%s 后端：图表', (renderer) => {
   it('折线图的多条网格线淡入后保持可见', async () => {
-    const app = mountApp({width: 200, height: 200, renderer});
+    const app = mountApp({ width: 200, height: 200, renderer });
     const chart = chartPlugin({
-      data: [{x: 0}, {x: 1}],
+      data: [{ x: 0 }, { x: 1 }],
       channels: {
-        x: {field: 'x', scale: linearScale({domain: [0, 1], range: [0, 200]})},
-        y: {field: () => 1, scale: linearScale({domain: [0, 1], range: [200, 0]})},
+        x: { field: 'x', scale: linearScale({ domain: [0, 1], range: [0, 200] }) },
+        y: { field: () => 1, scale: linearScale({ domain: [0, 1], range: [200, 0] }) },
       },
-      coord: cartesian({x: 0, y: 0, width: 200, height: 200}),
+      coord: cartesian({ x: 0, y: 0, width: 200, height: 200 }),
       markType: 'line',
-      guides: [{type: 'grid', axis: 'y', tick: {values: [0.25, 0.5, 0.75]}, stroke: '#ff0000', strokeWidth: 4}],
-      transition: {enter: {duration: 100}},
+      guides: [{ type: 'grid', axis: 'y', tick: { values: [0.25, 0.5, 0.75] }, stroke: '#ff0000', strokeWidth: 4 }],
+      transition: { enter: { duration: 100 } },
     });
     app.use(chart);
     app.advance(0);
@@ -81,34 +81,34 @@ describe.each(['canvas', 'svg'] as const)('%s 后端：图表', renderer => {
   });
 
   it('圆环的平行缝在内沿和外沿拥有相同像素宽度', async () => {
-    const app = mountApp({width: 200, height: 200, renderer});
-    const chart = chartPlugin<{start: number; end: number}>({
+    const app = mountApp({ width: 200, height: 200, renderer });
+    const chart = chartPlugin<{ start: number; end: number }>({
       data: [
-        {start: 0, end: Math.PI},
-        {start: Math.PI, end: 2 * Math.PI},
+        { start: 0, end: Math.PI },
+        { start: Math.PI, end: 2 * Math.PI },
       ],
       channels: {
-        x0: {field: 'start'},
-        x: {field: 'end', scale: () => linearScale({domain: [0, 2 * Math.PI], range: [0, 2 * Math.PI]})},
-        y: {field: () => 1, scale: () => linearScale({domain: [0, 1], range: [40, 94]})},
+        x0: { field: 'start' },
+        x: { field: 'end', scale: () => linearScale({ domain: [0, 2 * Math.PI], range: [0, 2 * Math.PI] }) },
+        y: { field: () => 1, scale: () => linearScale({ domain: [0, 1], range: [40, 94] }) },
       },
-      coord: polar({plot: {x: 0, y: 0, width: 200, height: 200}}),
+      coord: polar({ plot: { x: 0, y: 0, width: 200, height: 200 } }),
       markType: 'arc',
-      marks: [createArcMark({gap: 8, fill: '#ff0000'})],
+      marks: [createArcMark({ gap: 8, fill: '#ff0000' })],
     });
     app.use(chart);
     app.render();
     const shot = await snapshot(app);
 
     for (const x of [145, 188]) {
-      expect(Array.from({length: 8}, (_, index) => shot.at(x, 96 + index))).toEqual(Array.from({length: 8}, () => EMPTY));
+      expect(Array.from({ length: 8 }, (_, index) => shot.at(x, 96 + index))).toEqual(Array.from({ length: 8 }, () => EMPTY));
       expect(shot.at(x, 95)).toEqual([255, 0, 0, 255]);
       expect(shot.at(x, 104)).toEqual([255, 0, 0, 255]);
     }
   });
 
   it('柱子的高度与数据成比例，柱间是空的', async () => {
-    const {app} = barChart(renderer, DATA);
+    const { app } = barChart(renderer, DATA);
     const shot = await snapshot(app);
 
     DATA.forEach((row, i) => {
@@ -119,11 +119,11 @@ describe.each(['canvas', 'svg'] as const)('%s 后端：图表', renderer => {
   });
 
   it('换数据后画面跟上：变矮的柱子上方不留残影，删掉的类别整根消失', async () => {
-    const {app, chart} = barChart(renderer, DATA);
+    const { app, chart } = barChart(renderer, DATA);
     chart
       .setData([
-        {k: 'a', v: 30},
-        {k: 'b', v: 90},
+        { k: 'a', v: 30 },
+        { k: 'b', v: 90 },
       ])
       .render(); // 重算几何
     app.render(); // 画出来

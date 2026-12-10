@@ -1,7 +1,7 @@
-import {isArr, isFunc, isNil, isObj, isUndef} from '../guards';
-import {lowercase} from './string';
+import { isArr, isFunc, isNil, isObj, isUndef } from '../guards';
+import { lowercase } from './string';
 
-import type {AO, GF} from '../types';
+import type { AO, GF } from '../types';
 
 /** 过滤出指定前缀开头的属性 */
 export const startsWith = (obj: AO, prefix: string): AO => {
@@ -58,7 +58,7 @@ export const groupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
   }, {} as AO);
 
   if (remainingKeys.length) {
-    Object.keys(grouped).forEach(group => {
+    Object.keys(grouped).forEach((group) => {
       grouped[group] = groupBy(grouped[group], ...remainingKeys);
     });
   }
@@ -69,7 +69,7 @@ export const groupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
 /** 扁平化分组（多 key 拼接为单层 key） */
 export const flatGroupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
   return arr.reduce((acc, item) => {
-    const group = keys.map(key => attrOf(item, key)).join('-');
+    const group = keys.map((key) => attrOf(item, key)).join('-');
     if (!acc[group]) acc[group] = [];
     acc[group].push(item);
     return acc;

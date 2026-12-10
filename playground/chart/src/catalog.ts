@@ -1,5 +1,5 @@
-import {mountCatalog} from '../../shared/src/example/catalog';
-import {chartExamples} from './registry';
+import { mountCatalog } from '../../shared/src/example/catalog';
+import { chartExamples } from './registry';
 
 /**
  * chart 的目录页：只排卡片，不画图。

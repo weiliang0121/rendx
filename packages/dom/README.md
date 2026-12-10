@@ -11,11 +11,11 @@ npm install @weiliang0121/rendx-dom
 ## 用法
 
 ```ts
-import {createSvgEl, setAttrs, setStyles} from '@weiliang0121/rendx-dom';
+import { createSvgEl, setAttrs, setStyles } from '@weiliang0121/rendx-dom';
 
 const circle = createSvgEl('circle');
-setAttrs(circle, {cx: 50, cy: 50, r: 20, fill: '#0a0a0a'});
-setStyles(circle, {'pointer-events': 'none'});
+setAttrs(circle, { cx: 50, cy: 50, r: 20, fill: '#0a0a0a' });
+setStyles(circle, { 'pointer-events': 'none' });
 ```
 
 ## 参考

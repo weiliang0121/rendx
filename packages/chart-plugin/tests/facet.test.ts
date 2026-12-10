@@ -1,12 +1,12 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, linearScale} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, linearScale } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Layer, Node, RectShape} from '@weiliang0121/rendx-engine';
-import type {ChartPluginOptions} from '../src/main';
+import type { Layer, Node, RectShape } from '@weiliang0121/rendx-engine';
+import type { ChartPluginOptions } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PLOT = {x: 0, y: 0, width: 200, height: 100};
+const PLOT = { x: 0, y: 0, width: 200, height: 100 };
 
 interface Row {
   q: string;
@@ -28,28 +28,28 @@ interface Row {
 
 /** 两格、每格两个类别：格与格之间只有数值不同，形状一样 */
 const DATA: Row[] = [
-  {q: 'A', m: '1月', v: 10},
-  {q: 'A', m: '2月', v: 20},
-  {q: 'B', m: '1月', v: 30},
-  {q: 'B', m: '2月', v: 40},
+  { q: 'A', m: '1月', v: 10 },
+  { q: 'A', m: '2月', v: 20 },
+  { q: 'B', m: '1月', v: 30 },
+  { q: 'B', m: '2月', v: 40 },
 ];
 
 function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) {
-  const app = new App({width: 300, height: 200});
+  const app = new App({ width: 300, height: 200 });
   const chart = chartPlugin<Row>({
     data,
-    key: row => `${row.q}/${row.m}`,
+    key: (row) => `${row.q}/${row.m}`,
     channels: {
       // range 跟着这一格的 plot 走：facet 下每格宽度不同，写死就溢到格间距里
-      x: {field: 'm', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, plot.width]})},
-      y: {field: 'v', baseline: 0, scale: (domain, plot) => linearScale({domain: [0, domainRange(domain)[1]], range: [plot.height, 0]})},
+      x: { field: 'm', scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width] }) },
+      y: { field: 'v', baseline: 0, scale: (domain, plot) => linearScale({ domain: [0, domainRange(domain)[1]], range: [plot.height, 0] }) },
     },
     coord: cartesian(PLOT),
-    facet: {field: 'q', columns: 2, gap: {x: 20, y: 0}},
+    facet: { field: 'q', columns: 2, gap: { x: 20, y: 0 } },
     ...options,
   });
   app.use(chart);
-  return {app, chart};
+  return { app, chart };
 }
 
 function rectOf(chart: ReturnType<typeof makeChart>['chart'], panel: string, key: string): RectShape {
@@ -64,7 +64,7 @@ const guideIds = (chart: Chart): string[] => [...chart.guideNodes.keys()];
 
 describe('chart-plugin / facet 矩形网格', () => {
   it('按字段切格：顺序是首次出现顺序，每格均分外层 plot', () => {
-    const {chart} = makeChart(DATA);
+    const { chart } = makeChart(DATA);
 
     expect(chart.panels).toEqual(['A', 'B']);
     // 两列、间隙 20：每格宽 (200 - 20) / 2 = 90，占满整高
@@ -77,7 +77,7 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('每格只画自己那段数据：同一个类别在两格是两套节点', () => {
-    const {chart} = makeChart(DATA);
+    const { chart } = makeChart(DATA);
 
     expect([...chart.nodesOf('bar', 'A').keys()]).toEqual(['A/1月', 'A/2月']);
     expect([...chart.nodesOf('bar', 'B').keys()]).toEqual(['B/1月', 'B/2月']);
@@ -89,8 +89,8 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('facet 字段缺值的行不进任何一格', () => {
-    const withBlank = [...DATA, {q: null as unknown as string, m: '3月', v: 50}];
-    const {chart} = makeChart(withBlank);
+    const withBlank = [...DATA, { q: null as unknown as string, m: '3月', v: 50 }];
+    const { chart } = makeChart(withBlank);
 
     expect(chart.panels).toEqual(['A', 'B']);
     // 给它一个「空面板」等于把「没填」画成一种分类，所以直接丢掉
@@ -99,14 +99,14 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('默认 shared：两格共用图级标度，格与格可比', () => {
-    const {chart} = makeChart(DATA);
+    const { chart } = makeChart(DATA);
 
     expect(chart.scalesOf('bar', 'A').y.domain).toEqual([0, 40]);
     expect(chart.scalesOf('bar', 'B').y.domain).toEqual([0, 40]);
   });
 
   it("scales: 'free'：每格按自己那段数据算域", () => {
-    const {chart} = makeChart(DATA, {facet: {field: 'q', columns: 2, gap: {x: 20, y: 0}, scales: 'free'}});
+    const { chart } = makeChart(DATA, { facet: { field: 'q', columns: 2, gap: { x: 20, y: 0 }, scales: 'free' } });
 
     expect(chart.scalesOf('bar', 'A').y.domain).toEqual([0, 20]);
     expect(chart.scalesOf('bar', 'B').y.domain).toEqual([0, 40]);
@@ -116,10 +116,10 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('guide 每格一份，id 带面板前缀；刻度按这一格的标度算', () => {
-    const {chart} = makeChart(DATA, {
+    const { chart } = makeChart(DATA, {
       guides: [
-        {type: 'axis', axis: 'y', size: 30, tick: {interval: 20}},
-        {type: 'grid', axis: 'y', tick: {interval: 20}},
+        { type: 'axis', axis: 'y', size: 30, tick: { interval: 20 } },
+        { type: 'grid', axis: 'y', tick: { interval: 20 } },
       ],
     });
 
@@ -133,23 +133,23 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('面板标题按标题带高度画，标题带扣在 plot 之外', () => {
-    const {chart} = makeChart(DATA, {facet: {field: 'q', columns: 2, gap: {x: 20, y: 0}, titleHeight: 16}});
+    const { chart } = makeChart(DATA, { facet: { field: 'q', columns: 2, gap: { x: 20, y: 0 }, titleHeight: 16 } });
 
     const title = chart.guideNodes.get('A/facet:title');
     expect(title).toBeDefined();
     // 标题贴在画图区上方 6px：plot.y = 0 + 16，所以标题 y = 10
-    expect((title?.shape as unknown as {y: number}).y).toBe(10);
+    expect((title?.shape as unknown as { y: number }).y).toBe(10);
     expect(chart.guideNodes.has('B/facet:title')).toBe(true);
     // 标题带把画图区压到 100 - 16 = 84 高：柱高仍是按 plot.height 算的
-    expect((chart.scalesOf('bar', 'A').y as {range: readonly number[]}).range).toEqual([84, 0]);
+    expect((chart.scalesOf('bar', 'A').y as { range: readonly number[] }).range).toEqual([84, 0]);
   });
 
   it("guides: 'edge' 只画外圈：x 轴落在最后一行，y 轴落在第一列", () => {
     const guides: ChartPluginOptions<Row>['guides'] = [
-      {type: 'axis', axis: 'x', size: 20, tick: {interval: 1}},
-      {type: 'axis', axis: 'y', size: 30, tick: {interval: 20}},
+      { type: 'axis', axis: 'x', size: 20, tick: { interval: 1 } },
+      { type: 'axis', axis: 'y', size: 30, tick: { interval: 20 } },
     ];
-    const {chart} = makeChart(DATA, {guides, facet: {field: 'q', columns: 2, gap: {x: 20, y: 0}, guides: 'edge'}});
+    const { chart } = makeChart(DATA, { guides, facet: { field: 'q', columns: 2, gap: { x: 20, y: 0 }, guides: 'edge' } });
 
     const ids = guideIds(chart);
     // 只有一行，所以两格都有 x 轴
@@ -161,14 +161,14 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('图例只有一份：每格各画一遍会叠在同一个位置上', () => {
-    const {chart} = makeChart(DATA, {guides: [{type: 'legend', items: [{label: '甲'}], x: 0, y: 0}]});
+    const { chart } = makeChart(DATA, { guides: [{ type: 'legend', items: [{ label: '甲' }], x: 0, y: 0 }] });
 
-    const ids = guideIds(chart).filter(id => id.includes('item:0:label'));
+    const ids = guideIds(chart).filter((id) => id.includes('item:0:label'));
     expect(ids).toEqual(['legend:item:0:label']);
   });
 
   it('裁剪路径是所有格拼成的多矩形', () => {
-    const {chart} = makeChart(DATA);
+    const { chart } = makeChart(DATA);
 
     const path = chart.plotClip?.path ?? '';
     expect(path.split('M').length - 1).toBe(2);
@@ -177,11 +177,11 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('面板数变化：格 rect 与标度走同一段时长，逐帧插值', () => {
-    const {app, chart} = makeChart(DATA, {transition: {update: {duration: 100, easing: 'linear'}}});
+    const { app, chart } = makeChart(DATA, { transition: { update: { duration: 100, easing: 'linear' } } });
     const path = (): string => chart.plotClip?.path ?? '';
 
     // 加第三类：2 列 → 2 行，每格高 100 → 50
-    chart.setData([...DATA, {q: 'C', m: '1月', v: 50}]).render();
+    chart.setData([...DATA, { q: 'C', m: '1月', v: 50 }]).render();
     expect(chart.panels).toEqual(['A', 'B', 'C']);
     expect(chart.reflowing).toBe(true);
     // 起步帧必须是上一帧的画面
@@ -197,7 +197,7 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('关掉 facet 回到一块 plot：guide id 去掉前缀，裁剪只剩一个矩形', () => {
-    const {chart} = makeChart(DATA, {guides: [{type: 'axis', axis: 'y', size: 30, tick: {interval: 20}}]});
+    const { chart } = makeChart(DATA, { guides: [{ type: 'axis', axis: 'y', size: 30, tick: { interval: 20 } }] });
     expect(guideIds(chart)).toContain('A/axis-y:line');
 
     chart.setFacet(null).render();
@@ -211,16 +211,16 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('SVG 后端：多矩形裁剪写成一条 path，节点仍共用同一个 url', () => {
-    const app = new App({width: 300, height: 200, renderer: 'svg'});
+    const app = new App({ width: 300, height: 200, renderer: 'svg' });
     const chart = chartPlugin<Row>({
       data: DATA,
-      key: row => `${row.q}/${row.m}`,
+      key: (row) => `${row.q}/${row.m}`,
       channels: {
-        x: {field: 'm', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, plot.width]})},
-        y: {field: 'v', baseline: 0, scale: (domain, plot) => linearScale({domain: [0, domainRange(domain)[1]], range: [plot.height, 0]})},
+        x: { field: 'm', scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width] }) },
+        y: { field: 'v', baseline: 0, scale: (domain, plot) => linearScale({ domain: [0, domainRange(domain)[1]], range: [plot.height, 0] }) },
       },
       coord: cartesian(PLOT),
-      facet: {field: 'q', columns: 2, gap: {x: 20, y: 0}},
+      facet: { field: 'q', columns: 2, gap: { x: 20, y: 0 } },
     });
     app.use(chart);
     app.render();
@@ -236,8 +236,8 @@ describe('chart-plugin / facet 矩形网格', () => {
   });
 
   it('多子层：每个子层在每格各有一套节点，绘制顺序仍是声明顺序', () => {
-    const {chart} = makeChart(DATA, {
-      children: [{type: 'bar'}, {type: 'point', channels: {y: {field: 'v', baseline: 0}}}],
+    const { chart } = makeChart(DATA, {
+      children: [{ type: 'bar' }, { type: 'point', channels: { y: { field: 'v', baseline: 0 } } }],
     });
 
     expect(chart.children).toEqual(['bar', 'point']);

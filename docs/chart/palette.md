@@ -29,13 +29,13 @@
 ## 用法
 
 ```js
-import {chartPlugin, createArcMark, getPalette, sampleRamp} from '@weiliang0121/rendx-chart-plugin';
+import { chartPlugin, createArcMark, getPalette, sampleRamp } from '@weiliang0121/rendx-chart-plugin';
 
 // 定性色：palette 是 mark 定义的选项，按行下标取模
 const chart = chartPlugin({
   // …数据、通道、坐标系
-  marks: [createArcMark({palette: getPalette('d3.tableau10').steps})],
-  children: [{type: 'arc'}],
+  marks: [createArcMark({ palette: getPalette('d3.tableau10').steps })],
+  children: [{ type: 'arc' }],
 });
 
 // 单色阶：按索引等距取 5 档（挑原表里存在的值，不插值）

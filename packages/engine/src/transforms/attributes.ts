@@ -1,8 +1,8 @@
-import {interpolateColor} from '@weiliang0121/rendx-interpolate';
+import { interpolateColor } from '@weiliang0121/rendx-interpolate';
 
-import {BaseTransform} from './base';
+import { BaseTransform } from './base';
 
-import type {AO} from '@weiliang0121/rendx-core';
+import type { AO } from '@weiliang0121/rendx-core';
 
 interface TransformAttrs {
   opacity?: [number, number];
@@ -33,7 +33,7 @@ export class AttributeTransform extends BaseTransform {
   }
 
   protected apply(t: number) {
-    const {opacity, fill, fillOpacity, stroke, strokeOpacity} = this.attrs;
+    const { opacity, fill, fillOpacity, stroke, strokeOpacity } = this.attrs;
     if (opacity) this.V.opacity = opacity[0] + (opacity[1] - opacity[0]) * t;
     if (fill) this.V.fill = interpolateColor(fill[0], fill[1])(t);
     if (fillOpacity) this.V.fillOpacity = fillOpacity[0] + (fillOpacity[1] - fillOpacity[0]) * t;

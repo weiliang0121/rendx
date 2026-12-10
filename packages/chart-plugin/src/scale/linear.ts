@@ -1,6 +1,6 @@
-import {continuousScale} from './continuous';
+import { continuousScale } from './continuous';
 
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 export interface LinearScaleOptions {
   domain: readonly [number, number];
@@ -14,6 +14,6 @@ export interface LinearScaleOptions {
  *
  * 只有 `domain` 参与放缩：窗口化就是把 domain 换成可见区间的端点，`map` / `invert` 不变。
  */
-export function linearScale({domain, range, clamp = false}: LinearScaleOptions): Scale {
-  return continuousScale({domain, range, clamp});
+export function linearScale({ domain, range, clamp = false }: LinearScaleOptions): Scale {
+  return continuousScale({ domain, range, clamp });
 }

@@ -1,9 +1,9 @@
-import type {SymbolCreator} from './types';
+import type { SymbolCreator } from './types';
 
 const sin = 0.5;
 const cos = Math.sqrt(3) / 2;
 
-export const createWyeSymbol: SymbolCreator = (path, {cx, cy, r}) => {
+export const createWyeSymbol: SymbolCreator = (path, { cx, cy, r }) => {
   const lineWidth = r * (1 - 0.618);
   const r1 = r;
   const r2 = (1 / cos) * lineWidth;

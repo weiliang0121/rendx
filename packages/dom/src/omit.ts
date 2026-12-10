@@ -1,5 +1,5 @@
-import {getTextBoundingBox} from './measure';
-import {FontOptions} from './font';
+import { getTextBoundingBox } from './measure';
+import { FontOptions } from './font';
 
 const PLACEHOLDER = '...';
 

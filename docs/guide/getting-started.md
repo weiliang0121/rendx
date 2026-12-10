@@ -23,9 +23,9 @@ npm install @weiliang0121/rendx-engine
 在浏览器入口中创建 `App`。尺寸使用 CSS 像素。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 480, height: 280});
+const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('stage')!);
 ```
 
@@ -36,7 +36,7 @@ app.mount(document.getElementById('stage')!);
 把以下代码接在同一个模块中。
 
 ```ts
-const circle = Node.create('circle', {fill: '#2563eb'});
+const circle = Node.create('circle', { fill: '#2563eb' });
 circle.shape.from(240, 140, 48);
 app.scene.add(circle);
 app.render();

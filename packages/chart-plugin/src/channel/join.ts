@@ -1,4 +1,4 @@
-import type {Key} from '../types';
+import type { Key } from '../types';
 
 /**
  * 一次 join 的结果。
@@ -64,7 +64,7 @@ export class Join<K extends Key = Key> {
   #maxParked: number;
   #last: JoinResult<K> = EMPTY as JoinResult<K>;
 
-  constructor({maxParked = Infinity}: JoinOptions = {}) {
+  constructor({ maxParked = Infinity }: JoinOptions = {}) {
     this.#maxParked = maxParked;
   }
 
@@ -167,7 +167,7 @@ export class Join<K extends Key = Key> {
 
     this.#keys = next;
     this.#index = index;
-    this.#last = {keys: next, enter, reenter, update, park, remove, duplicate};
+    this.#last = { keys: next, enter, reenter, update, park, remove, duplicate };
     return this.#last;
   }
 

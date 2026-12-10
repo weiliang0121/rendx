@@ -1,4 +1,4 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
 export interface IndicatorBoxOptions {
   anchor: 'top' | 'bottom' | 'left' | 'right';
@@ -8,7 +8,7 @@ export interface IndicatorBoxOptions {
 }
 
 export const createIndicatorBox = (path: Path, options: IndicatorBoxOptions) => {
-  const {anchor, anchorSize: s, width: w, height: h} = options;
+  const { anchor, anchorSize: s, width: w, height: h } = options;
   const s2 = s / 2;
   const w2 = w / 2;
   const h2 = h / 2;

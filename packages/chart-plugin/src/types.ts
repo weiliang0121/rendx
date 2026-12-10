@@ -1,4 +1,4 @@
-import type {Node} from '@weiliang0121/rendx-engine';
+import type { Node } from '@weiliang0121/rendx-engine';
 
 /**
  * 数据行的身份。
@@ -89,7 +89,7 @@ export interface Channel<T = Record<string, unknown>> {
  * 连续域只留 `min` / `max` / 有效值个数；类别域留下**首次出现顺序**的 key 列表，
  * 顺序就是绘制顺序，所以不能换成 Set。
  */
-export type ChannelDomain = {readonly type: 'continuous'; readonly min: number; readonly max: number; readonly count: number} | {readonly type: 'ordinal'; readonly keys: readonly Key[]};
+export type ChannelDomain = { readonly type: 'continuous'; readonly min: number; readonly max: number; readonly count: number } | { readonly type: 'ordinal'; readonly keys: readonly Key[] };
 
 /**
  * 标度工厂：拿到聚合后的 domain 再造标度。传实例就是固定域，传工厂就是域随数据走。

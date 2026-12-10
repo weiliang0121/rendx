@@ -1,5 +1,5 @@
-import type {Graphics, Node} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Graphics, Node } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
 
 // ── 连接快照 ──────────────────────────────────────────
 

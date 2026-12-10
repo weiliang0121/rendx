@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, afterEach} from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -18,11 +18,11 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {TextShape} from '../src/shapes/text';
-import {Node} from '../src/scene/node';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { TextShape } from '../src/shapes/text';
+import { Node } from '../src/scene/node';
 
-import type {TextMeasureFn} from '../src/shapes/text';
+import type { TextMeasureFn } from '../src/shapes/text';
 
 describe('TextShape - 文本测量注入', () => {
   afterEach(() => {
@@ -46,7 +46,7 @@ describe('TextShape - 文本测量注入', () => {
 
   describe('全局注入 defaultMeasure', () => {
     it('设置 defaultMeasure 后 box() 生成包围盒', () => {
-      const mockMeasure: TextMeasureFn = text => {
+      const mockMeasure: TextMeasureFn = (text) => {
         return BoundingBox.fromRect(0, 0, text.length * 8, 14);
       };
       TextShape.defaultMeasure = mockMeasure;
@@ -69,11 +69,11 @@ describe('TextShape - 文本测量注入', () => {
       TextShape.defaultMeasure = spy;
 
       const shape = new TextShape();
-      shape.setAttrs({fontSize: 16, fontFamily: 'Arial'});
+      shape.setAttrs({ fontSize: 16, fontFamily: 'Arial' });
       shape.from('test', 0, 0);
       shape.build();
 
-      expect(spy).toHaveBeenCalledWith('test', {fontSize: 16, fontFamily: 'Arial'});
+      expect(spy).toHaveBeenCalledWith('test', { fontSize: 16, fontFamily: 'Arial' });
     });
 
     it('空文本不调用测量函数', () => {
@@ -129,7 +129,7 @@ describe('TextShape - 文本测量注入', () => {
 
   describe('hit test', () => {
     it('有 bbox 时 hit 正常工作', () => {
-      TextShape.defaultMeasure = text => BoundingBox.fromRect(0, 0, text.length * 10, 14);
+      TextShape.defaultMeasure = (text) => BoundingBox.fromRect(0, 0, text.length * 10, 14);
 
       const shape = new TextShape();
       shape.from('hello', 10, 20);
@@ -149,7 +149,7 @@ describe('TextShape - 文本测量注入', () => {
         return BoundingBox.fromRect(0, 0, _text.length * size * 0.6, size);
       };
 
-      const node = Node.create('text', {fontSize: 16, fontFamily: 'Arial', fill: 'black'});
+      const node = Node.create('text', { fontSize: 16, fontFamily: 'Arial', fill: 'black' });
       node.shape.from('hello', 0, 20);
       node.update();
 
@@ -160,9 +160,9 @@ describe('TextShape - 文本测量注入', () => {
     });
 
     it('TextShape bbox 参与视口裁剪', () => {
-      TextShape.defaultMeasure = text => BoundingBox.fromRect(0, 0, text.length * 10, 14);
+      TextShape.defaultMeasure = (text) => BoundingBox.fromRect(0, 0, text.length * 10, 14);
 
-      const node = Node.create('text', {fill: 'black'});
+      const node = Node.create('text', { fill: 'black' });
       node.shape.from('hello', 10, 20);
       node.update();
 
@@ -175,7 +175,7 @@ describe('TextShape - 文本测量注入', () => {
     it('无测量函数时 getWorldBBox 返回 null', () => {
       TextShape.defaultMeasure = null;
 
-      const node = Node.create('text', {fill: 'black'});
+      const node = Node.create('text', { fill: 'black' });
       node.shape.from('hello', 10, 20);
       node.update();
 

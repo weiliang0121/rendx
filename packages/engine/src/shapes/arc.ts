@@ -1,11 +1,11 @@
-import {createShape} from '@weiliang0121/rendx-shape';
-import {Path} from '@weiliang0121/rendx-path';
+import { createShape } from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
 
-import {Shape} from '../core';
-import {ArcTransform} from '../transforms';
-import {arcExtremes, boxOfPoints} from './extent';
+import { Shape } from '../core';
+import { ArcTransform } from '../transforms';
+import { arcExtremes, boxOfPoints } from './extent';
 
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Point } from '@weiliang0121/rendx-core';
 
 export class ArcShape extends Shape {
   command = 'path' as const;
@@ -33,8 +33,8 @@ export class ArcShape extends Shape {
     if (!this.needUpdate) return;
     if (!this.creator) this.creator = new Path();
     else this.creator.clear();
-    const {r, startAngle, endAngle, radius} = this;
-    createShape(this.creator, 'arc', {cx: 0, cy: 0, r, startAngle, endAngle, radius});
+    const { r, startAngle, endAngle, radius } = this;
+    createShape(this.creator, 'arc', { cx: 0, cy: 0, r, startAngle, endAngle, radius });
     this.d = this.creator.toString();
     this.p = null;
     this.box();
@@ -46,7 +46,7 @@ export class ArcShape extends Shape {
   }
 
   box() {
-    const {r, startAngle, endAngle, radius} = this;
+    const { r, startAngle, endAngle, radius } = this;
     const points: Point[] = [];
     arcExtremes(r * radius, startAngle, endAngle, points);
     this.boundingBox = boxOfPoints(points);
@@ -55,7 +55,7 @@ export class ArcShape extends Shape {
 
   useTransform() {
     if (this.transform) return this;
-    this.transform = new ArcTransform({startAngle: this.startAngle, endAngle: this.endAngle});
+    this.transform = new ArcTransform({ startAngle: this.startAngle, endAngle: this.endAngle });
     return this;
   }
 
@@ -63,7 +63,7 @@ export class ArcShape extends Shape {
     if (this.transform) {
       this.transform.interpolate(time);
       if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const {startAngle, endAngle} = this.transform.values;
+        const { startAngle, endAngle } = this.transform.values;
         if (startAngle) this.startAngle = startAngle;
         if (endAngle) this.endAngle = endAngle;
         if (startAngle || endAngle) this.needUpdate = true;

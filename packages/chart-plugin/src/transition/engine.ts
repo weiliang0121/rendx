@@ -1,15 +1,15 @@
-import {easeMap} from '@weiliang0121/rendx-ease';
+import { easeMap } from '@weiliang0121/rendx-ease';
 
-import {opacityOf, restoreOpacity, snapshotOpacity, writeOpacity} from '../internal/node';
-import {lerpScales} from '../scale/lerp';
-import {lerpPlot, plotsSignature, scaleSignature} from './layout';
+import { opacityOf, restoreOpacity, snapshotOpacity, writeOpacity } from '../internal/node';
+import { lerpScales } from '../scale/lerp';
+import { lerpPlot, plotsSignature, scaleSignature } from './layout';
 
-import type {Node} from '@weiliang0121/rendx-engine';
+import type { Node } from '@weiliang0121/rendx-engine';
 
-import type {OpacityRestore} from '../internal/node';
-import type {Fade, LayoutTransition, MarkCell, SeriesUpdateTween, UpdateTween} from '../internal/state';
-import type {ChartTransitionOptions} from '../options';
-import type {AnyMarkDefinition, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, SeriesMarkDefinition} from '../types';
+import type { OpacityRestore } from '../internal/node';
+import type { Fade, LayoutTransition, MarkCell, SeriesUpdateTween, UpdateTween } from '../internal/state';
+import type { ChartTransitionOptions } from '../options';
+import type { AnyMarkDefinition, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, SeriesMarkDefinition } from '../types';
 
 /**
  * 插件交给过渡引擎的那一面。
@@ -169,11 +169,11 @@ export class TransitionEngine<T = Record<string, unknown>> {
   exit(child: MarkCell<T>, side: 'rows' | 'series', keys: readonly Key[], mode: 'park' | 'remove', def: AnyMarkDefinition<T> | null) {
     if (keys.length === 0) return;
     const table = side === 'rows' ? child.rows.nodes : child.series.nodes;
-    const leaving: {key: Key; node: Node}[] = [];
+    const leaving: { key: Key; node: Node }[] = [];
     for (const key of keys) {
       const node = table.get(key);
       if (!node) continue;
-      leaving.push({key, node});
+      leaving.push({ key, node });
       // 系列整条走：逐点值与还在跑的过渡一起丢掉，回来时从目标值开始
       if (side === 'series') {
         child.seriesValues.delete(key);
@@ -189,7 +189,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
     const instant = child.layoutChanged && options?.exitOnReflow === 'remove';
     if (instant || (options?.exit?.duration ?? 0) <= 0) {
       const nodes: Node[] = [];
-      for (const {node} of leaving) {
+      for (const { node } of leaving) {
         if (mode === 'remove') {
           def?.destroy?.(node);
           this.#host.forgetRank(node);
@@ -203,9 +203,9 @@ export class TransitionEngine<T = Record<string, unknown>> {
     }
 
     const stagger = options?.stagger ?? 0;
-    leaving.forEach(({key, node}, i) => {
+    leaving.forEach(({ key, node }, i) => {
       this.startFade(child, key, node, side, 'exit', i * stagger, mode, def);
-      child.exiting.set(key, {node, side, mode});
+      child.exiting.set(key, { node, side, mode });
     });
   }
 
@@ -301,22 +301,11 @@ export class TransitionEngine<T = Record<string, unknown>> {
    * 插的是值与映射，都不是几何，所以不需要任何 mark 声明「哪些属性可插值」。
    * 返回这一帧该画的值**和上下文**——起步帧等于上一帧的画面，否则会先闪一下新高度 / 新位置。
    */
-  startUpdate(
-    child: MarkCell<T>,
-    key: Key,
-    node: Node,
-    target: Record<string, unknown>,
-    ctx: MarkContext,
-    def: MarkDefinition<T>,
-    datum: T,
-    index: number,
-    fresh: boolean,
-    plotMoved: boolean,
-  ): {values: Record<string, unknown>; ctx: MarkContext} {
+  startUpdate(child: MarkCell<T>, key: Key, node: Node, target: Record<string, unknown>, ctx: MarkContext, def: MarkDefinition<T>, datum: T, index: number, fresh: boolean, plotMoved: boolean): { values: Record<string, unknown>; ctx: MarkContext } {
     // 新节点没有「上一次」：记住这次的值，下一次变化才有起点可插
     if (fresh) {
       child.values.set(key, target);
-      return {values: target, ctx};
+      return { values: target, ctx };
     }
     const prev = child.values.get(key);
     child.values.set(key, target);
@@ -325,7 +314,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
 
     const step = this.#host.options()?.update;
     const duration = step?.duration ?? 0;
-    if (duration <= 0) return {values: target, ctx};
+    if (duration <= 0) return { values: target, ctx };
     // 标度或格 rect 变了但值没变，几何照样会跳：`follow` 用同一段时长把映射插过去。
     // 标度那段在 `render()` 里按 cell 算过一次（guide 读的是同一份），格 rect 那段在图级，共用一个进度
     const layout = this.#layoutOf(child, plotMoved);
@@ -337,9 +326,9 @@ export class TransitionEngine<T = Record<string, unknown>> {
       // 只插值两边都是有限数值、且确实变了的通道：月份这类字符串没有中间态
       if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) fields.push(name);
     }
-    if (fields.length === 0 && !layout) return {values: target, ctx};
+    if (fields.length === 0 && !layout) return { values: target, ctx };
 
-    const from = {...target};
+    const from = { ...target };
     for (const name of fields) from[name] = prev?.[name];
     this.#updateTweens.set(node, {
       child,
@@ -359,7 +348,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
       ease: easeMap[step?.easing ?? 'inOutCubic'] ?? easeMap.linear,
     });
     // 起步帧也走混合标度 / 混合 plot（t = 0 就是旧的那份）：否则第一帧先跳到新布局，再插回旧位置
-    return {values: from, ctx: layout ? this.#lerpContext(ctx, layout, 0) : ctx};
+    return { values: from, ctx: layout ? this.#lerpContext(ctx, layout, 0) : ctx };
   }
 
   /** 丢掉某些 key 上还挂着的值与过渡：出场后回来从目标值开始，不从上次的值补间 */
@@ -395,7 +384,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
    *
    * 行集合本身**不插**：这一帧画的就是新集合，长度不保留中间态（那是数据的形状，不是映射）。
    */
-  startSeriesUpdate(child: MarkCell<T>, key: Key, node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext, def: SeriesMarkDefinition<T>, fresh: boolean, plotMoved: boolean): {rows: readonly MarkRow<T>[]; ctx: MarkContext} {
+  startSeriesUpdate(child: MarkCell<T>, key: Key, node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext, def: SeriesMarkDefinition<T>, fresh: boolean, plotMoved: boolean): { rows: readonly MarkRow<T>[]; ctx: MarkContext } {
     const to = new Map<Key, Record<string, unknown>>();
     for (const row of rows) to.set(row.key, row.values);
     const prev = child.seriesValues.get(key);
@@ -408,7 +397,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
     const step = this.#host.options()?.update;
     const duration = step?.duration ?? 0;
     // 新节点没有「上一次」：记住这次的值，出现这件事交给 enter 淡入
-    if (fresh || duration <= 0) return {rows, ctx};
+    if (fresh || duration <= 0) return { rows, ctx };
 
     const layout = this.#layoutOf(child, plotMoved);
     const from = new Map<Key, Record<string, unknown>>();
@@ -430,9 +419,9 @@ export class TransitionEngine<T = Record<string, unknown>> {
       }
       if (touched) from.set(rowKey, pick);
     }
-    if (from.size === 0 && !layout) return {rows, ctx};
+    if (from.size === 0 && !layout) return { rows, ctx };
 
-    const frame = rows.map(row => ({key: row.key, datum: row.datum, index: row.index}));
+    const frame = rows.map((row) => ({ key: row.key, datum: row.datum, index: row.index }));
     this.#seriesTweens.set(node, {
       child,
       key,
@@ -550,7 +539,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
       const raw = tween.duration > 0 ? (time - tween.start) / tween.duration : 1;
       const t = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
       const eased = tween.ease(t);
-      const values = {...tween.to};
+      const values = { ...tween.to };
       for (const name of tween.fields) {
         const a = tween.from[name] as number;
         const b = tween.to[name] as number;
@@ -558,7 +547,7 @@ export class TransitionEngine<T = Record<string, unknown>> {
       }
       // 重排插值每帧换一份混合标度与混合 plot：几何仍由 mark 重算，柱宽 / 基线 / 缺值判定一起走
       const ctx = tween.layout ? this.#lerpContext(tween.ctx, tween.layout, eased) : tween.ctx;
-      tween.def.update(node, {key: tween.key, datum: tween.datum, index: tween.index, values}, ctx);
+      tween.def.update(node, { key: tween.key, datum: tween.datum, index: tween.index, values }, ctx);
       // 记住「现在画到哪」：过渡中途又被渲染时，新的一轮从这里接着走，不跳回去
       tween.child.values.set(tween.key, values);
       if (t >= 1) this.#updateTweens.delete(node);
@@ -579,14 +568,14 @@ export class TransitionEngine<T = Record<string, unknown>> {
     const fromPlot = plotMoved && graph?.fromPlots ? (graph.fromPlots[cell.panel ?? ''] ?? null) : null;
     const toPlot = plotMoved && graph?.toPlots ? (graph.toPlots[cell.panel ?? ''] ?? null) : null;
     if (!scales && !fromPlot) return null;
-    return {from: scales?.from ?? cell.lastScales ?? {}, to: scales?.to ?? cell.lastScales ?? {}, fromPlot, toPlot};
+    return { from: scales?.from ?? cell.lastScales ?? {}, to: scales?.to ?? cell.lastScales ?? {}, fromPlot, toPlot };
   }
 
   /** 按进度合成这一帧的上下文：标度与坐标系都插到 `eased` 那个位置 */
   #lerpContext(ctx: MarkContext, layout: NonNullable<UpdateTween<T>['layout']>, eased: number): MarkContext {
     const scales = lerpScales(layout.from, layout.to, eased);
     const coord = layout.fromPlot && layout.toPlot ? this.#host.coordFor(lerpPlot(layout.fromPlot, layout.toPlot, eased)) : ctx.coord;
-    return {...ctx, coord, scales};
+    return { ...ctx, coord, scales };
   }
 
   /**
@@ -594,29 +583,23 @@ export class TransitionEngine<T = Record<string, unknown>> {
    *
    * 没在 `from` 里的行（新来的）直接用目标值：它没有过去，插不了。
    */
-  #blendSeriesRows(
-    rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[],
-    from: ReadonlyMap<Key, Record<string, unknown>>,
-    to: ReadonlyMap<Key, Record<string, unknown>>,
-    fields: readonly string[],
-    eased: number,
-  ): MarkRow<T>[] {
+  #blendSeriesRows(rows: readonly { readonly key: Key; readonly datum: T; readonly index: number }[], from: ReadonlyMap<Key, Record<string, unknown>>, to: ReadonlyMap<Key, Record<string, unknown>>, fields: readonly string[], eased: number): MarkRow<T>[] {
     const out: MarkRow<T>[] = [];
     for (const row of rows) {
       const target = to.get(row.key) as Record<string, unknown>;
       const before = from.get(row.key);
       if (!before) {
-        out.push({key: row.key, datum: row.datum, index: row.index, values: target});
+        out.push({ key: row.key, datum: row.datum, index: row.index, values: target });
         continue;
       }
-      const values: Record<string, unknown> = {...target};
+      const values: Record<string, unknown> = { ...target };
       for (const name of fields) {
         const a = before[name];
         if (typeof a !== 'number') continue;
         const b = target[name] as number;
         values[name] = a + (b - a) * eased;
       }
-      out.push({key: row.key, datum: row.datum, index: row.index, values});
+      out.push({ key: row.key, datum: row.datum, index: row.index, values });
     }
     return out;
   }

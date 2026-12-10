@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -34,11 +34,11 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {App} from '../src/app';
-import {Node} from '../src/scene';
+import { App } from '../src/app';
+import { Node } from '../src/scene';
 
-import type {Plugin} from '../src/plugin';
-import type {RendxJSON} from '../src/serialization';
+import type { Plugin } from '../src/plugin';
+import type { RendxJSON } from '../src/serialization';
 
 // ========================
 // History Plugin inline（避免跨包依赖，直接在测试中实现同等逻辑）
@@ -56,7 +56,7 @@ class HistoryPlugin implements Plugin {
   #options: Required<HistoryPluginOptions>;
 
   constructor(options: HistoryPluginOptions = {}) {
-    this.#options = {maxSteps: 50, ...options};
+    this.#options = { maxSteps: 50, ...options };
   }
 
   install(app: App) {
@@ -135,19 +135,19 @@ describe('restoreFromJSON - 就地恢复场景', () => {
   });
 
   it('恢复后层和节点替换为新内容', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(container);
 
     // 添加节点
     const defaultLayer = app.getLayer('default')!;
-    defaultLayer.add(Node.create('rect', {fill: 'red'}));
-    defaultLayer.add(Node.create('circle', {fill: 'blue'}));
+    defaultLayer.add(Node.create('rect', { fill: 'red' }));
+    defaultLayer.add(Node.create('circle', { fill: 'blue' }));
 
     // 保存快照
     const snapshot = app.toJSON();
 
     // 修改场景（添加更多节点）
-    defaultLayer.add(Node.create('line', {stroke: 'green'}));
+    defaultLayer.add(Node.create('line', { stroke: 'green' }));
     expect(defaultLayer.getQueue().length).toBe(3);
 
     // 恢复
@@ -159,19 +159,19 @@ describe('restoreFromJSON - 就地恢复场景', () => {
   });
 
   it('恢复后多层场景正确还原', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(container);
 
     // 添加额外层
     const bgLayer = app.addLayer('bg', -1);
-    bgLayer.add(Node.create('rect', {fill: 'gray'}));
-    app.getLayer('default')!.add(Node.create('circle', {fill: 'red'}));
+    bgLayer.add(Node.create('rect', { fill: 'gray' }));
+    app.getLayer('default')!.add(Node.create('circle', { fill: 'red' }));
 
     const snapshot = app.toJSON();
     expect(snapshot.layers.length).toBe(2); // bg + default
 
     // 清除并重新添加
-    app.getLayer('default')!.add(Node.create('line', {stroke: 'black'}));
+    app.getLayer('default')!.add(Node.create('line', { stroke: 'black' }));
 
     app.restoreFromJSON(snapshot);
 
@@ -187,7 +187,7 @@ describe('restoreFromJSON - 就地恢复场景', () => {
   });
 
   it('恢复后挂载状态下 Canvas 元素挂入 DOM', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(container);
 
     const wrapper = app.container!;
@@ -213,16 +213,16 @@ describe('History Plugin - 历史记录', () => {
   });
 
   function createApp() {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(container);
     const history = historyPlugin();
     app.use(history);
-    return {app, history};
+    return { app, history };
   }
 
   describe('push()', () => {
     it('push 后 canUndo 为 true', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       expect(history.canUndo).toBe(false);
       history.push();
       expect(history.canUndo).toBe(true);
@@ -230,9 +230,9 @@ describe('History Plugin - 历史记录', () => {
     });
 
     it('push 清空 redo 栈', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       history.push();
-      app.getLayer('default')!.add(Node.create('rect', {fill: 'red'}));
+      app.getLayer('default')!.add(Node.create('rect', { fill: 'red' }));
       history.push();
       history.undo();
       expect(history.canRedo).toBe(true);
@@ -245,9 +245,9 @@ describe('History Plugin - 历史记录', () => {
     });
 
     it('超出 maxSteps 时丢弃最早记录', () => {
-      const app = new App({width: 100, height: 100});
+      const app = new App({ width: 100, height: 100 });
       app.mount(container);
-      const history = historyPlugin({maxSteps: 3});
+      const history = historyPlugin({ maxSteps: 3 });
       app.use(history);
 
       for (let i = 0; i < 5; i++) {
@@ -261,20 +261,20 @@ describe('History Plugin - 历史记录', () => {
 
   describe('undo()', () => {
     it('无历史时返回 false', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       expect(history.undo()).toBe(false);
       app.dispose();
     });
 
     it('撤销恢复到上一步状态', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       const layer = app.getLayer('default')!;
 
       // 初始空状态
       history.push();
 
       // 添加节点
-      layer.add(Node.create('rect', {fill: 'red'}));
+      layer.add(Node.create('rect', { fill: 'red' }));
       expect(layer.getQueue().length).toBe(1);
 
       // 撤销 → 回到空状态
@@ -288,18 +288,18 @@ describe('History Plugin - 历史记录', () => {
     });
 
     it('多步撤销', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       const layer = app.getLayer('default')!;
 
       // Step 0: 空
       history.push();
 
       // Step 1: 1 个节点
-      layer.add(Node.create('rect', {fill: 'red'}));
+      layer.add(Node.create('rect', { fill: 'red' }));
       history.push();
 
       // Step 2: 2 个节点
-      layer.add(Node.create('circle', {fill: 'blue'}));
+      layer.add(Node.create('circle', { fill: 'blue' }));
 
       // undo → Step 1 (1 个节点)
       history.undo();
@@ -318,17 +318,17 @@ describe('History Plugin - 历史记录', () => {
 
   describe('redo()', () => {
     it('无重做时返回 false', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       expect(history.redo()).toBe(false);
       app.dispose();
     });
 
     it('undo 后 redo 恢复', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       const layer = app.getLayer('default')!;
 
       history.push();
-      layer.add(Node.create('rect', {fill: 'red'}));
+      layer.add(Node.create('rect', { fill: 'red' }));
 
       history.undo();
       expect(app.getLayer('default')!.getQueue().length).toBe(0);
@@ -341,16 +341,16 @@ describe('History Plugin - 历史记录', () => {
     });
 
     it('多步 undo + redo', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       const layer = app.getLayer('default')!;
 
       // Step 0: 空
       history.push();
       // Step 1: 1 rect
-      layer.add(Node.create('rect', {fill: 'red'}));
+      layer.add(Node.create('rect', { fill: 'red' }));
       history.push();
       // Step 2: 1 rect + 1 circle
-      layer.add(Node.create('circle', {fill: 'blue'}));
+      layer.add(Node.create('circle', { fill: 'blue' }));
 
       // undo × 2 → Step 0
       history.undo();
@@ -369,7 +369,7 @@ describe('History Plugin - 历史记录', () => {
 
   describe('reset()', () => {
     it('清空所有历史', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       history.push();
       history.push();
       history.undo();
@@ -388,7 +388,7 @@ describe('History Plugin - 历史记录', () => {
 
   describe('dispose()', () => {
     it('app.dispose 自动清理 history', () => {
-      const {app, history} = createApp();
+      const { app, history } = createApp();
       history.push();
       history.push();
       app.dispose();

@@ -1,11 +1,11 @@
-import {createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs} from '@weiliang0121/rendx-dom';
-import {createSVGGradient} from '@weiliang0121/rendx-gradient';
+import { createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs } from '@weiliang0121/rendx-dom';
+import { createSVGGradient } from '@weiliang0121/rendx-gradient';
 
-import {r2d} from '@weiliang0121/rendx-core';
+import { r2d } from '@weiliang0121/rendx-core';
 
-import type {IGraphicsRenderer, ClipPath, GradientOptions, AO, Size} from '@weiliang0121/rendx-core';
+import type { IGraphicsRenderer, ClipPath, GradientOptions, AO, Size } from '@weiliang0121/rendx-core';
 
-const DEFAULT_SIZE: Size = {width: 300, height: 150};
+const DEFAULT_SIZE: Size = { width: 300, height: 150 };
 
 /** 属性名换算（驼峰 → SVG 写法）带缓存：同一批属性名每个节点、每一帧都要换一遍 */
 const attrNames = new Map<string, string>();
@@ -20,8 +20,8 @@ const attrName = (key: string): string => {
 
 /** 渐变定义的签名：签名没变就不必重建 `<linearGradient>` */
 const gradientSignature = (options: GradientOptions): string => {
-  const {type, direction, stops, region} = options;
-  return `${type}|${direction.join(',')}|${region ? region.join(',') : ''}|${stops.map(s => `${s[0]}:${s[1]}`).join(',')}`;
+  const { type, direction, stops, region } = options;
+  return `${type}|${direction.join(',')}|${region ? region.join(',') : ''}|${stops.map((s) => `${s[0]}:${s[1]}`).join(',')}`;
 };
 
 interface ClipDef {
@@ -83,8 +83,8 @@ export class SvgRenderer implements IGraphicsRenderer {
     this.#group = getSvgElByTag(this.#element, 'g');
     this.#g = createSvgEl('g');
     setSVGAttrs(this.#element, this.#size);
-    setStyles(this.#element, {width: `${this.#size.width}px`, height: `${this.#size.height}px`, userSelect: 'none'});
-    setStyles(this.#group, {pointerEvents: 'none'});
+    setStyles(this.#element, { width: `${this.#size.width}px`, height: `${this.#size.height}px`, userSelect: 'none' });
+    setStyles(this.#group, { pointerEvents: 'none' });
     this.#group.appendChild(this.#g);
     this.#stack.push(this.#g);
   }
@@ -100,7 +100,7 @@ export class SvgRenderer implements IGraphicsRenderer {
   resize(size: Size) {
     this.#size = size;
     setSVGAttrs(this.#element, this.#size);
-    setStyles(this.#element, {width: `${this.#size.width}px`, height: `${this.#size.height}px`});
+    setStyles(this.#element, { width: `${this.#size.width}px`, height: `${this.#size.height}px` });
   }
 
   dispose(): void {
@@ -270,29 +270,29 @@ export class SvgRenderer implements IGraphicsRenderer {
   }
 
   rect(x: number, y: number, width: number, height: number): void {
-    this.#draw('rect', {x, y, width, height});
+    this.#draw('rect', { x, y, width, height });
   }
 
   line(x1: number, y1: number, x2: number, y2: number): void {
-    this.#draw('line', {x1, y1, x2, y2});
+    this.#draw('line', { x1, y1, x2, y2 });
   }
 
   circle(x: number, y: number, radius: number): void {
-    this.#draw('circle', {cx: x, cy: y, r: radius});
+    this.#draw('circle', { cx: x, cy: y, r: radius });
   }
 
   text(text: string, x: number, y: number): void {
-    const el = this.#draw<SVGTextElement>('text', {x, y});
+    const el = this.#draw<SVGTextElement>('text', { x, y });
     if (el.textContent !== text) el.textContent = text;
   }
 
   path(path: string): void {
-    this.#draw('path', {d: path});
+    this.#draw('path', { d: path });
   }
 
   image(source: CanvasImageSource | string, x: number, y: number, width: number, height: number): void {
     const href = typeof source === 'string' ? source : ((source as HTMLImageElement).src ?? '');
-    this.#draw('image', {href, x, y, width, height, preserveAspectRatio: 'none'});
+    this.#draw('image', { href, x, y, width, height, preserveAspectRatio: 'none' });
   }
 
   /**
@@ -305,7 +305,7 @@ export class SvgRenderer implements IGraphicsRenderer {
    * 定义跨帧保留：路径没变不动 DOM，变了只改那一个 `d`。没有 id 的裁剪框没有身份可言，每次都新写。
    */
   clipPath(clipPath: ClipPath): void {
-    const {id, path} = clipPath;
+    const { id, path } = clipPath;
     if (id) {
       if (this.#clipIds.has(id)) return;
       this.#clipIds.add(id);
@@ -327,7 +327,7 @@ export class SvgRenderer implements IGraphicsRenderer {
     el.appendChild(pathEl);
     this.#defs.appendChild(el);
     this.#usedDefs.add(el);
-    if (id) this.#clips.set(id, {el, pathEl, path});
+    if (id) this.#clips.set(id, { el, pathEl, path });
   }
 
   /**
@@ -335,7 +335,7 @@ export class SvgRenderer implements IGraphicsRenderer {
    * 跨帧按签名比较——没变就留着原来的元素，变了才重建并替换。
    */
   gradient(options: GradientOptions): void {
-    const {id} = options;
+    const { id } = options;
     if (id && this.#gradientIds.has(id)) return;
 
     const signature = gradientSignature(options);
@@ -354,7 +354,7 @@ export class SvgRenderer implements IGraphicsRenderer {
     this.#usedDefs.add(el);
     if (id) {
       this.#gradientIds.add(id);
-      this.#gradients.set(id, {el, signature});
+      this.#gradients.set(id, { el, signature });
     }
   }
 }

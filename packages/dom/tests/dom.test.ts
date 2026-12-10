@@ -1,11 +1,11 @@
-import {describe, it, expect} from 'vitest';
-import {setAttrs, setStyles, getSize, createSvgEl, createCanvasEl, getSvgElByTag, camelToKebab, convertSVGAttrs, setSVGAttrs, convertFontOptionsToCSS} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { setAttrs, setStyles, getSize, createSvgEl, createCanvasEl, getSvgElByTag, camelToKebab, convertSVGAttrs, setSVGAttrs, convertFontOptionsToCSS } from '../src/main';
 
 describe('element utilities', () => {
   describe('setAttrs', () => {
     it('sets attributes on an element', () => {
       const el = document.createElement('div');
-      setAttrs(el, {id: 'test', 'data-value': '42'});
+      setAttrs(el, { id: 'test', 'data-value': '42' });
       expect(el.getAttribute('id')).toBe('test');
       expect(el.getAttribute('data-value')).toBe('42');
     });
@@ -13,7 +13,7 @@ describe('element utilities', () => {
     it('removes attribute when value is null', () => {
       const el = document.createElement('div');
       el.setAttribute('id', 'test');
-      setAttrs(el, {id: null});
+      setAttrs(el, { id: null });
       expect(el.hasAttribute('id')).toBe(false);
     });
 
@@ -27,7 +27,7 @@ describe('element utilities', () => {
   describe('setStyles', () => {
     it('sets styles on an element', () => {
       const el = document.createElement('div');
-      setStyles(el, {backgroundColor: 'red', fontSize: '14px'});
+      setStyles(el, { backgroundColor: 'red', fontSize: '14px' });
       expect(el.style.backgroundColor).toBe('red');
       expect(el.style.fontSize).toBe('14px');
     });
@@ -35,7 +35,7 @@ describe('element utilities', () => {
     it('removes style when value is null', () => {
       const el = document.createElement('div');
       el.style.color = 'red';
-      setStyles(el, {color: null});
+      setStyles(el, { color: null });
       expect(el.style.color).toBe('');
     });
 
@@ -109,7 +109,7 @@ describe('convertSVGAttrs', () => {
 describe('setSVGAttrs', () => {
   it('sets SVG attributes with conversion', () => {
     const rect = createSvgEl('rect');
-    setSVGAttrs(rect, {strokeWidth: 2, fill: 'red'});
+    setSVGAttrs(rect, { strokeWidth: 2, fill: 'red' });
     expect(rect.getAttribute('stroke-width')).toBe('2');
     expect(rect.getAttribute('fill')).toBe('red');
   });
@@ -140,7 +140,7 @@ describe('convertFontOptionsToCSS', () => {
   });
 
   it('includes lineHeight when specified', () => {
-    const css = convertFontOptionsToCSS({fontSize: 14, lineHeight: 20});
+    const css = convertFontOptionsToCSS({ fontSize: 14, lineHeight: 20 });
     expect(css).toContain('/20px');
   });
 });

@@ -94,7 +94,7 @@ app.bus.on('zoom:change', (e: ZoomChangeEvent) => {
 
 ```typescript
 const zoom = zoomPlugin({
-  onZoomChange: e => {
+  onZoomChange: (e) => {
     statusBar.textContent = `${Math.round(e.zoom * 100)}%`;
   },
 });

@@ -9,10 +9,10 @@ type Point = [number, number];
 type Vec2 = [number, number];
 type Vec3 = [number, number, number];
 type Mat2d = [number, number, number, number, number, number];
-type Size = {width: number; height: number};
+type Size = { width: number; height: number };
 type RGBA = [number, number, number, number];
 type RGB = [number, number, number];
-type AO = {[key: string]: any};
+type AO = { [key: string]: any };
 type GF = (...args: any[]) => any;
 ```
 

@@ -1,9 +1,9 @@
-import {uid8} from '@weiliang0121/rendx-core';
-import {Node as EngineNode} from '@weiliang0121/rendx-engine';
+import { uid8 } from '@weiliang0121/rendx-core';
+import { Node as EngineNode } from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent, Layer} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {ConnectPluginOptions, ConnectStartEvent, ConnectMoveEvent, ConnectCompleteEvent, ConnectCancelEvent, ConnectionRecord} from './types';
+import type { App, Plugin, Graphics, SimulatedEvent, Layer } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { ConnectPluginOptions, ConnectStartEvent, ConnectMoveEvent, ConnectCompleteEvent, ConnectCancelEvent, ConnectionRecord } from './types';
 
 // ── 默认值 ───────────────────────────────────────────────
 
@@ -48,11 +48,11 @@ export class ConnectPlugin implements Plugin {
   readonly name = 'connect';
 
   readonly state = [
-    {key: 'connect:connecting', description: '是否正在连接', initial: false},
-    {key: 'connect:source', description: '连接起点 Graphics', initial: null as Graphics | null},
+    { key: 'connect:connecting', description: '是否正在连接', initial: false },
+    { key: 'connect:source', description: '连接起点 Graphics', initial: null as Graphics | null },
   ];
 
-  readonly layers = [{name: 'selection', zIndex: 10}];
+  readonly layers = [{ name: 'selection', zIndex: 10 }];
 
   // ── 私有字段 ──
 
@@ -141,7 +141,7 @@ export class ConnectPlugin implements Plugin {
 
   serialize(): Record<string, unknown> {
     // 纯引擎模式下序列化连接记录
-    const connections: {id: string; sourceUid: string; targetUid: string}[] = [];
+    const connections: { id: string; sourceUid: string; targetUid: string }[] = [];
     for (const conn of this.#connections.values()) {
       connections.push({
         id: conn.id,
@@ -149,7 +149,7 @@ export class ConnectPlugin implements Plugin {
         targetUid: conn.target.uid,
       });
     }
-    return {connections};
+    return { connections };
   }
 
   dispose() {
@@ -525,10 +525,10 @@ export class ConnectPlugin implements Plugin {
 
     // 如果端口 Graphics 上有 data，自动带上为 sourcePort / targetPort
     if (source.data && Object.keys(source.data).length > 0) {
-      data.sourcePort = {...source.data};
+      data.sourcePort = { ...source.data };
     }
     if (target.data && Object.keys(target.data).length > 0) {
-      data.targetPort = {...target.data};
+      data.targetPort = { ...target.data };
     }
 
     return data;
@@ -551,10 +551,10 @@ export class ConnectPlugin implements Plugin {
     this.#app!.scene.add(line);
 
     const id = `conn-${uid8()}`;
-    this.#connections.set(id, {id, line, source, target});
+    this.#connections.set(id, { id, line, source, target });
 
     this.#app!.requestRender();
-    this.#app!.bus.emit('connect:edge-created', {id, source, target});
+    this.#app!.bus.emit('connect:edge-created', { id, source, target });
   }
 
   /**
@@ -831,7 +831,7 @@ export class ConnectPlugin implements Plugin {
     // 不区分它的话，connectable:true 模式的重复边永远判不出来（`!{}` 恒为假）
     const portOf = (data: Record<string, unknown> | undefined) => (data && Object.keys(data).length > 0 ? data : null);
 
-    return edges.some((e: {data: Record<string, unknown>}) => {
+    return edges.some((e: { data: Record<string, unknown> }) => {
       if (e.data.source !== sourceId || e.data.target !== targetId) return false;
 
       // 节点 ID 匹配后，检查端口级别是否也匹配

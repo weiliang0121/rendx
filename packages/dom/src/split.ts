@@ -1,5 +1,5 @@
-import {getTextBoundingBox} from './measure';
-import {FontOptions} from './font';
+import { getTextBoundingBox } from './measure';
+import { FontOptions } from './font';
 
 const SPLIT_RULE = /(\s+|\b|[.,!?;:]|[\u4e00-\u9fa5])/;
 
@@ -13,7 +13,7 @@ export const splitText = (text: string, w: number, style: Partial<FontOptions>):
   // 走到这里说明这把尺子刚量到过东西：同一个环境、同一份 style，后续不会突然量不出来
   const measure = (s: string) => getTextBoundingBox(style, s)!.width;
 
-  const words = text.split(SPLIT_RULE).filter(word => word);
+  const words = text.split(SPLIT_RULE).filter((word) => word);
   const lines: string[] = [];
   let line = '';
 

@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // 避开 OffscreenCanvas / Canvas2D 依赖：这里测的是生命周期契约与场景图的记账，不是绘制结果
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -18,7 +18,7 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-const {App, Group, Node} = await import('../src/main');
+const { App, Group, Node } = await import('../src/main');
 
 /**
  * 生命周期契约：`clear()` 之后插件还在用，`dispose()` 之后就不在了。
@@ -27,7 +27,7 @@ const {App, Group, Node} = await import('../src/main');
  * 预览线）突然不在层上了。契约要是写反，症状是「不报错，但之后什么都画不出来」。
  */
 
-const makeApp = (cfg: Record<string, unknown> = {}) => new App({width: 100, height: 60, ...cfg});
+const makeApp = (cfg: Record<string, unknown> = {}) => new App({ width: 100, height: 60, ...cfg });
 const apps: InstanceType<typeof App>[] = [];
 
 const track = (app: InstanceType<typeof App>) => {
@@ -96,7 +96,7 @@ describe('App.clear()：通知插件', () => {
 
   it('没有 clear 的插件照样装、照样清（clear 是可选的）', () => {
     const app = track(makeApp());
-    app.use({name: 'plain', install() {}});
+    app.use({ name: 'plain', install() {} });
     app.scene.add(rect());
 
     expect(() => app.clear()).not.toThrow();
@@ -106,7 +106,7 @@ describe('App.clear()：通知插件', () => {
   it('clear 只通知一次（重复清空不会重复回调）', () => {
     const app = track(makeApp());
     const spy = vi.fn();
-    app.use({name: 'counter', install() {}, clear: spy});
+    app.use({ name: 'counter', install() {}, clear: spy });
 
     app.clear();
     app.clear();
@@ -218,7 +218,7 @@ describe('Scene.viewMatrix：视口矩阵', () => {
   });
 
   it('挂载后等于 renderer 的 viewMatrix：viewport 缩小一半就是 2 倍', () => {
-    const app = track(makeApp({width: 100, height: 60, viewport: [0, 0, 50, 30]}));
+    const app = track(makeApp({ width: 100, height: 60, viewport: [0, 0, 50, 30] }));
     app.mount(document.createElement('div'));
 
     // 场景单位 → 画布像素：1 个单位在屏幕上占 2 个像素
@@ -230,7 +230,7 @@ describe('Scene.viewMatrix：视口矩阵', () => {
   });
 
   it('返回的是副本：改它不会污染 Scene', () => {
-    const app = track(makeApp({viewport: [0, 0, 50, 30]}));
+    const app = track(makeApp({ viewport: [0, 0, 50, 30] }));
     app.mount(document.createElement('div'));
 
     const m = app.scene.viewMatrix;
@@ -240,7 +240,7 @@ describe('Scene.viewMatrix：视口矩阵', () => {
   });
 
   it('resize 之后跟着 renderer 更新', () => {
-    const app = track(makeApp({viewport: [0, 0, 50, 30]}));
+    const app = track(makeApp({ viewport: [0, 0, 50, 30] }));
     app.mount(document.createElement('div'));
     expect(app.scene.viewMatrix[0]).toBe(2);
 

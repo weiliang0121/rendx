@@ -1,9 +1,9 @@
-import {EventEmitter} from 'eventemitter3';
+import { EventEmitter } from 'eventemitter3';
 
-import {isStr} from '@weiliang0121/rendx-core';
+import { isStr } from '@weiliang0121/rendx-core';
 
-import type {SimulatedEvent} from './event';
-import type {EventDispatcher} from './dispatcher';
+import type { SimulatedEvent } from './event';
+import type { EventDispatcher } from './dispatcher';
 
 export interface EventListenerOptions {
   once?: boolean;
@@ -27,7 +27,7 @@ export class EventTarget {
   }
 
   on(event: string, listener: EventListener, options?: EventListenerOptions) {
-    const {once = false, capture} = options || {};
+    const { once = false, capture } = options || {};
     if (capture) event = `capture-${event}`;
     const emitter = this.#getEmitter();
     if (once) emitter.once(event, listener);
@@ -36,7 +36,7 @@ export class EventTarget {
 
   off(event: string, listener: EventListener, options?: EventListenerOptions) {
     if (!this.#emitter) return;
-    const {capture} = options || {};
+    const { capture } = options || {};
     if (capture) event = `capture-${event}`;
     this.#emitter.off(event, listener);
   }
@@ -52,7 +52,7 @@ export class EventTarget {
   }
 
   eventTypes() {
-    return (this.eventNames().filter(name => isStr(name)) as string[]).map(name => {
+    return (this.eventNames().filter((name) => isStr(name)) as string[]).map((name) => {
       return name.startsWith('capture-') ? name.slice(8) : name;
     });
   }

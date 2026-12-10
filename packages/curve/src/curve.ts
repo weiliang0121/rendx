@@ -1,4 +1,4 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
 /** 曲线函数签名 */
 export type Curve = (path: Path, points: [number, number][], start?: boolean) => void;
@@ -115,7 +115,7 @@ export const natural: Curve = (path, points, start = true) => {
 // ── Monotone ─────────────────────────────────────────
 
 const sign = (x: number) => (x < 0 ? -1 : 1);
-const {min, abs} = Math;
+const { min, abs } = Math;
 
 const calcSlope = (h0: number, h1: number, s0: number, s1: number): number => {
   const p = (s0 * h1 + s1 * h0) / (h0 + h1);

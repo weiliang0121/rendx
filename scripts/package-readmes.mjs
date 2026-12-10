@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {createRequire} from 'node:module';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import prettier from 'prettier';
@@ -364,7 +364,7 @@ app.render();`,
   },
 };
 
-const dirOf = name => name.slice('@weiliang0121/rendx-'.length);
+const dirOf = (name) => name.slice('@weiliang0121/rendx-'.length);
 
 const formatOptions = await prettier.resolveConfig(path.join(ROOT, 'README.md'));
 const readmes = await Promise.all(
@@ -376,36 +376,23 @@ const readmes = await Promise.all(
 
     const exports = require(entry);
     const api = meta.api.split(' ');
-    const missing = api.filter(key => !Object.hasOwn(exports, key));
+    const missing = api.filter((key) => !Object.hasOwn(exports, key));
     if (missing.length) throw new Error(`${name} 未导出：${missing.join('、')}`);
 
-    const dependencies = (meta.dependencies ?? []).map(dep => `@weiliang0121/rendx-${dep}`);
+    const dependencies = (meta.dependencies ?? []).map((dep) => `@weiliang0121/rendx-${dep}`);
     const install = ['npm install', name, ...dependencies].join(' ');
     const sections = [`# ${name}`, '', meta.summary, '', '## 安装', '', '```bash', install, '```', ''];
     sections.push('## 用法', '');
     if (meta.example.includes('app.mount(')) sections.push('在浏览器页面中添加 `<div id="container"></div>`。', '');
     sections.push('```ts', meta.example, '```', '');
 
-    sections.push(
-      '## 参考',
-      '',
-      `常用入口为 ${api.map(key => '`' + key + '`').join('、')}。`,
-      '',
-      `- [使用文档](${DOCS_BASE}/${meta.docs}.html)`,
-      `- [源码与维护指南](${REPO}/tree/main/${relativeDir})`,
-      `- [版本记录](${REPO}/blob/main/${relativeDir}/CHANGELOG.md)`,
-      '',
-      '## 许可证',
-      '',
-      '[MIT](./LICENSE)',
-      '',
-    );
-    const markdown = await prettier.format(sections.join('\n'), {...formatOptions, parser: 'markdown'});
-    return {dir, markdown};
+    sections.push('## 参考', '', `常用入口为 ${api.map((key) => '`' + key + '`').join('、')}。`, '', `- [使用文档](${DOCS_BASE}/${meta.docs}.html)`, `- [源码与维护指南](${REPO}/tree/main/${relativeDir})`, `- [版本记录](${REPO}/blob/main/${relativeDir}/CHANGELOG.md)`, '', '## 许可证', '', '[MIT](./LICENSE)', '');
+    const markdown = await prettier.format(sections.join('\n'), { ...formatOptions, parser: 'markdown' });
+    return { dir, markdown };
   }),
 );
 
-for (const {dir, markdown} of readmes) {
+for (const { dir, markdown } of readmes) {
   fs.writeFileSync(path.join(dir, 'README.md'), markdown, 'utf8');
   fs.writeFileSync(path.join(dir, 'LICENSE'), LICENSE, 'utf8');
 }

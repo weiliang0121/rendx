@@ -5,7 +5,7 @@
 ## 绘制一张图
 
 ```ts
-import {renderDiagram} from '@weiliang0121/rendx-diagram';
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
 
 const svg = renderDiagram(`flowchart TD
   Input([输入]) --> Check{需要重绘？}
@@ -37,8 +37,8 @@ const svg = renderDiagram(
     architecture: {
       mainPath: ['App', 'Scene', 'Layer'],
       nodes: {
-        Scene: {detail: '组织图层与场景节点'},
-        Plugin: {detail: '扩展交互能力', tone: 'secondary'},
+        Scene: { detail: '组织图层与场景节点' },
+        Plugin: { detail: '扩展交互能力', tone: 'secondary' },
       },
     },
   },

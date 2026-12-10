@@ -1,7 +1,7 @@
-import {defineConfig} from 'vitest/config';
-import {playwright} from '@vitest/browser-playwright';
+import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
 
-import {workspaceAliases} from './scripts/vite-aliases.ts';
+import { workspaceAliases } from './scripts/vite-aliases.ts';
 
 /**
  * 像素测试专用配置：`pnpm test:pixel`。
@@ -14,14 +14,14 @@ import {workspaceAliases} from './scripts/vite-aliases.ts';
  * 「这里该有颜色 / 该没有」，结论与平台无关。
  */
 export default defineConfig({
-  resolve: {alias: workspaceAliases(import.meta.dirname)},
+  resolve: { alias: workspaceAliases(import.meta.dirname) },
   test: {
     include: ['pixel/**/*.pixel.test.ts'],
     browser: {
       enabled: true,
       headless: true,
       provider: playwright(),
-      instances: [{browser: 'chromium'}],
+      instances: [{ browser: 'chromium' }],
       screenshotFailures: false,
     },
   },

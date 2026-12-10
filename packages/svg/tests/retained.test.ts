@@ -1,6 +1,6 @@
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import {SvgRenderer} from '../src/main';
+import { SvgRenderer } from '../src/main';
 
 /**
  * 保留模式：一帧 = clear() → 绘制 → flush()。DOM 跨帧复用，只写差异。
@@ -11,7 +11,7 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   let renderer: SvgRenderer;
 
   beforeEach(() => {
-    renderer = new SvgRenderer({width: 200, height: 200});
+    renderer = new SvgRenderer({ width: 200, height: 200 });
   });
 
   afterEach(() => {
@@ -19,9 +19,9 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   });
 
   /** 画一帧：每个条目是一个节点（save → setTransform → 绘制 → restore），与引擎的调用顺序一致 */
-  function frame(nodes: {tag?: 'rect' | 'circle'; x: number; attrs?: Record<string, unknown>}[], flush = true) {
+  function frame(nodes: { tag?: 'rect' | 'circle'; x: number; attrs?: Record<string, unknown> }[], flush = true) {
     renderer.clear();
-    for (const {tag = 'rect', x, attrs = {fill: 'red'}} of nodes) {
+    for (const { tag = 'rect', x, attrs = { fill: 'red' } } of nodes) {
       renderer.save();
       renderer.setTransform(1, 0, 0, 1, x, 0);
       renderer.setAttributes(attrs);
@@ -35,13 +35,13 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   const shapes = () => Array.from(renderer.el.querySelectorAll('rect, circle'));
 
   it('场景没变的一帧：元素还是那几个，一次 DOM 写入都没有', () => {
-    frame([{x: 0}, {x: 20}, {x: 40}]);
+    frame([{ x: 0 }, { x: 20 }, { x: 40 }]);
     const before = shapes();
 
     const set = vi.spyOn(Element.prototype, 'setAttribute');
     const remove = vi.spyOn(Element.prototype, 'removeAttribute');
     const insert = vi.spyOn(Node.prototype, 'insertBefore');
-    frame([{x: 0}, {x: 20}, {x: 40}]);
+    frame([{ x: 0 }, { x: 20 }, { x: 40 }]);
 
     expect(shapes()).toEqual(before);
     expect(shapes().every((el, i) => el === before[i])).toBe(true);
@@ -51,25 +51,25 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   });
 
   it('只有一个节点动了：只写那一个 transform', () => {
-    frame([{x: 0}, {x: 20}, {x: 40}]);
+    frame([{ x: 0 }, { x: 20 }, { x: 40 }]);
 
     const set = vi.spyOn(Element.prototype, 'setAttribute');
-    frame([{x: 0}, {x: 25}, {x: 40}]);
+    frame([{ x: 0 }, { x: 25 }, { x: 40 }]);
 
     expect(set).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenCalledWith('transform', 'matrix(1 0 0 1 25 0)');
   });
 
   it('节点变少：多出来的元素在 flush 时摘掉', () => {
-    frame([{x: 0}, {x: 20}, {x: 40}]);
-    frame([{x: 0}]);
+    frame([{ x: 0 }, { x: 20 }, { x: 40 }]);
+    frame([{ x: 0 }]);
 
     expect(shapes()).toHaveLength(1);
   });
 
   it('没调 flush 也会收尾：clear() 排的微任务兜底', async () => {
-    frame([{x: 0}, {x: 20}, {x: 40}]);
-    frame([{x: 0}], false);
+    frame([{ x: 0 }, { x: 20 }, { x: 40 }]);
+    frame([{ x: 0 }], false);
     expect(shapes()).toHaveLength(3);
 
     await Promise.resolve();
@@ -78,7 +78,7 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   });
 
   it('clear() 之后直接 flush()：画面清空，但根 <g> 还在，接着能画', () => {
-    frame([{x: 0}, {x: 20}]);
+    frame([{ x: 0 }, { x: 20 }]);
 
     renderer.clear();
     renderer.flush();
@@ -89,17 +89,17 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   });
 
   it('同一个位置换了图形种类：换成新标签的元素，旧的不留', () => {
-    frame([{x: 0}, {x: 20}]);
-    frame([{tag: 'circle', x: 0}, {x: 20}]);
+    frame([{ x: 0 }, { x: 20 }]);
+    frame([{ tag: 'circle', x: 0 }, { x: 20 }]);
 
-    expect(shapes().map(el => el.localName)).toEqual(['circle', 'rect']);
+    expect(shapes().map((el) => el.localName)).toEqual(['circle', 'rect']);
   });
 
   it('上一帧有、这一帧没有的属性被摘掉', () => {
-    frame([{x: 0, attrs: {fill: 'red', stroke: 'blue', strokeWidth: 2}}]);
+    frame([{ x: 0, attrs: { fill: 'red', stroke: 'blue', strokeWidth: 2 } }]);
     expect(shapes()[0].getAttribute('stroke-width')).toBe('2');
 
-    frame([{x: 0, attrs: {fill: 'green'}}]);
+    frame([{ x: 0, attrs: { fill: 'green' } }]);
 
     const el = shapes()[0];
     expect(el.getAttribute('fill')).toBe('green');
@@ -108,13 +108,13 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   });
 
   it('这一帧没设 transform 的 <g>，上一帧留下的 transform 被摘掉', () => {
-    frame([{x: 30}]);
+    frame([{ x: 30 }]);
     const g = shapes()[0].parentElement!;
     expect(g.getAttribute('transform')).toBe('matrix(1 0 0 1 30 0)');
 
     renderer.clear();
     renderer.save();
-    renderer.setAttributes({fill: 'red'});
+    renderer.setAttributes({ fill: 'red' });
     renderer.rect(0, 0, 10, 10);
     renderer.restore();
     renderer.flush();
@@ -126,7 +126,7 @@ describe('SvgRenderer — 跨帧复用 DOM', () => {
   it('文本内容变了才写', () => {
     const draw = (text: string) => {
       renderer.clear();
-      renderer.setAttributes({fill: 'red'});
+      renderer.setAttributes({ fill: 'red' });
       renderer.text(text, 0, 0);
       renderer.flush();
     };
@@ -153,7 +153,7 @@ describe('SvgRenderer — 定义跨帧保留', () => {
   });
 
   beforeEach(() => {
-    renderer = new SvgRenderer({width: 200, height: 200});
+    renderer = new SvgRenderer({ width: 200, height: 200 });
   });
 
   it('渐变没变：还是同一个元素；同一帧里 N 个节点引用只留一份', () => {
@@ -186,12 +186,12 @@ describe('SvgRenderer — 定义跨帧保留', () => {
 
   it('裁剪路径变了：元素不换，只改 d', () => {
     renderer.clear();
-    renderer.clipPath({id: 'c', path: 'M0 0H10V10Z'});
+    renderer.clipPath({ id: 'c', path: 'M0 0H10V10Z' });
     renderer.flush();
     const el = renderer.el.querySelector('defs clipPath');
 
     renderer.clear();
-    renderer.clipPath({id: 'c', path: 'M0 0H20V20Z'});
+    renderer.clipPath({ id: 'c', path: 'M0 0H20V20Z' });
     renderer.flush();
 
     expect(renderer.el.querySelector('defs clipPath')).toBe(el);
@@ -200,7 +200,7 @@ describe('SvgRenderer — 定义跨帧保留', () => {
 
   it('这一帧没人引用的定义被摘掉', () => {
     renderer.clear();
-    renderer.clipPath({id: 'c', path: 'M0 0H10V10Z'});
+    renderer.clipPath({ id: 'c', path: 'M0 0H10V10Z' });
     renderer.gradient(gradient('#000'));
     renderer.flush();
 

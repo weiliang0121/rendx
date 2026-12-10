@@ -1,11 +1,11 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {DEFAULT_MARK_COLOR} from '../palette/series';
+import { DEFAULT_MARK_COLOR } from '../palette/series';
 
-import {baselineOf, project, toScreen} from './base';
+import { baselineOf, project, toScreen } from './base';
 
-import type {MarkDefinition} from '../types';
-import type {RectShape} from '@weiliang0121/rendx-engine';
+import type { MarkDefinition } from '../types';
+import type { RectShape } from '@weiliang0121/rendx-engine';
 
 export interface BarMarkOptions {
   /**
@@ -32,13 +32,13 @@ export interface BarMarkOptions {
  * `baselineOf`（行上的 `<通道>0` → 通道配置的 `baseline` → 0）。
  */
 export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptions = {}): MarkDefinition<T> {
-  const {width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth} = options;
+  const { width: widthFactor = 1, valueAxis = 'y', baselineChannel, fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth } = options;
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'bar',
     create() {
-      return Node.create('rect', {fill, stroke, strokeWidth});
+      return Node.create('rect', { fill, stroke, strokeWidth });
     },
     update(node, row, ctx) {
       const catScale = ctx.scales[categoryAxis];

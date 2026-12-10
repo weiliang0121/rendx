@@ -71,7 +71,7 @@ function resolveDark(appearance: Appearance): boolean {
  */
 export function themeState(): ThemeState {
   const appearance = window.__rendxAppearance?.appearance ?? storedAppearance() ?? FALLBACK;
-  return {appearance, dark: resolveDark(appearance)};
+  return { appearance, dark: resolveDark(appearance) };
 }
 
 function apply(dark: boolean): void {
@@ -81,7 +81,7 @@ function apply(dark: boolean): void {
 }
 
 function announce(state: ThemeState): void {
-  window.dispatchEvent(new CustomEvent<ThemeState>(THEME_EVENT, {detail: state}));
+  window.dispatchEvent(new CustomEvent<ThemeState>(THEME_EVENT, { detail: state }));
 }
 
 /**
@@ -98,8 +98,8 @@ export function setAppearance(next: Appearance): void {
   } catch {
     // 存不下：只是下次进来会回到默认
   }
-  window.__rendxAppearance = {key: APPEARANCE_KEY, appearance: next, dark};
-  announce({appearance: next, dark});
+  window.__rendxAppearance = { key: APPEARANCE_KEY, appearance: next, dark };
+  announce({ appearance: next, dark });
 }
 
 /**
@@ -124,7 +124,7 @@ export function onThemeChange(handler: (state: ThemeState) => void): () => void 
     if (themeState().appearance !== 'auto') return;
     const dark = systemDark();
     apply(dark);
-    announce({appearance: 'auto', dark});
+    announce({ appearance: 'auto', dark });
   };
   query?.addEventListener('change', onSystemChange);
 

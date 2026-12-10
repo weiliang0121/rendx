@@ -1,18 +1,18 @@
-import {mat2d} from 'gl-matrix';
+import { mat2d } from 'gl-matrix';
 
-import {defaultsDeep} from '@weiliang0121/rendx-core';
-import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
-import {SvgRenderer} from '@weiliang0121/rendx-svg';
+import { defaultsDeep } from '@weiliang0121/rendx-core';
+import { CanvasRenderer } from '@weiliang0121/rendx-canvas';
+import { SvgRenderer } from '@weiliang0121/rendx-svg';
 
-import type {IGraphicsRenderer} from '@weiliang0121/rendx-core';
-import type {Mat2d, Point, Size} from '@weiliang0121/rendx-core';
+import type { IGraphicsRenderer } from '@weiliang0121/rendx-core';
+import type { Mat2d, Point, Size } from '@weiliang0121/rendx-core';
 
-import type {Node} from '../scene';
-import type {TextShape} from '../shapes/text';
-import type {CircleShape} from '../shapes/circle';
-import type {RectShape} from '../shapes/rect';
-import type {LineShape} from '../shapes/line';
-import type {ImageShape} from '../shapes/image';
+import type { Node } from '../scene';
+import type { TextShape } from '../shapes/text';
+import type { CircleShape } from '../shapes/circle';
+import type { RectShape } from '../shapes/rect';
+import type { LineShape } from '../shapes/line';
+import type { ImageShape } from '../shapes/image';
 
 /** 自定义渲染后端的工厂：每个层调一次，各拿各的实例 */
 export type RendererFactory = (size: Size) => IGraphicsRenderer;
@@ -39,19 +39,19 @@ const DEFAULT_CONFIG: RendererConfig = {
 type DrawFn = (renderer: IGraphicsRenderer, node: Node) => void;
 
 const drawText: DrawFn = (r, n) => {
-  const {x, y, text} = n.shape as TextShape;
+  const { x, y, text } = n.shape as TextShape;
   r.text(text, x, y);
 };
 const drawCircle: DrawFn = (r, n) => {
-  const {cx, cy, r: radius} = n.shape as CircleShape;
+  const { cx, cy, r: radius } = n.shape as CircleShape;
   r.circle(cx, cy, radius);
 };
 const drawRect: DrawFn = (r, n) => {
-  const {x, y, width, height} = n.shape as RectShape;
+  const { x, y, width, height } = n.shape as RectShape;
   r.rect(x, y, width, height);
 };
 const drawLine: DrawFn = (r, n) => {
-  const {x1, y1, x2, y2} = n.shape as LineShape;
+  const { x1, y1, x2, y2 } = n.shape as LineShape;
   r.line(x1, y1, x2, y2);
 };
 const drawPath: DrawFn = (r, n) => {
@@ -60,7 +60,7 @@ const drawPath: DrawFn = (r, n) => {
   r.path(n.shape.path(), n.shape);
 };
 const drawImage: DrawFn = (r, n) => {
-  const {source, x, y, width, height} = n.shape as ImageShape;
+  const { source, x, y, width, height } = n.shape as ImageShape;
   if (!source) return;
   r.image(source, x, y, width, height);
 };
@@ -86,16 +86,16 @@ export class Renderer {
   }
 
   #createRenderer(): IGraphicsRenderer {
-    const {width, height, renderer} = this.cfg;
-    if (typeof renderer === 'function') return renderer({width, height});
+    const { width, height, renderer } = this.cfg;
+    if (typeof renderer === 'function') return renderer({ width, height });
     if (renderer && typeof renderer === 'object') {
       throw new Error('`renderer` 不接受渲染器实例：每个层都需要自己的后端，请传工厂函数，例如 `renderer: size => new MyRenderer(size)`。');
     }
-    return renderer === 'svg' ? new SvgRenderer({width, height}) : new CanvasRenderer({width, height});
+    return renderer === 'svg' ? new SvgRenderer({ width, height }) : new CanvasRenderer({ width, height });
   }
 
   #computeViewMatrix() {
-    const {width, height} = this.cfg;
+    const { width, height } = this.cfg;
     const [x, y, w, h] = this.cfg.viewport ?? [0, 0, width, height];
     // 简化的 2D 正交投影: viewport → canvas 像素坐标
     const sx = width / w;
@@ -128,7 +128,7 @@ export class Renderer {
       const node = queue[i];
       if (!node.renderable()) continue;
       r.save();
-      const {attrs} = node;
+      const { attrs } = node;
       if (attrs.gradientOptions) r.gradient(attrs.gradientOptions);
       if (attrs.clipPath) r.clipPath(attrs.clipPath);
       r.setTransform(...(node.worldMatrix as Mat2d));

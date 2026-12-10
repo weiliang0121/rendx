@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
@@ -17,11 +17,11 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {App, Group, Node} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge} from '../src/create';
-import {graphPlugin} from '../src/graph';
+import { App, Group, Node } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge } from '../src/create';
+import { graphPlugin } from '../src/graph';
 
-import type {GraphPlugin} from '../src/graph';
+import type { GraphPlugin } from '../src/graph';
 
 interface CardData {
   id: string;
@@ -33,18 +33,18 @@ interface CardData {
 }
 
 const Card = createNode<CardData>((ctx, data) => {
-  const bg = Node.create('rect', {fill: '#ffffff'});
+  const bg = Node.create('rect', { fill: '#ffffff' });
   bg.shape.from(0, 0, ctx.width, ctx.height);
   bg.name = '__bg__';
   ctx.group.add(bg);
 
-  const label = Node.create('text', {fill: '#333'});
+  const label = Node.create('text', { fill: '#333' });
   label.shape.from(data.title, 0, 0);
   label.name = '__title__';
   ctx.group.add(label);
 });
 
-const Edge = createEdge(ctx => {
+const Edge = createEdge((ctx) => {
   const line = Node.create('line');
   line.shape.from(0, 0, 10, 10);
   ctx.group.add(line);
@@ -65,7 +65,7 @@ describe('GraphPlugin.clear()', () => {
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
-    app = new App({width: 800, height: 600});
+    app = new App({ width: 800, height: 600 });
     app.mount(container);
     graph = graphPlugin();
     app.use(graph);
@@ -78,7 +78,7 @@ describe('GraphPlugin.clear()', () => {
     };
   });
 
-  const addCard = (id: string, x = 0, y = 0) => graph.add('card', {id, x, y, width: 100, height: 40, title: id});
+  const addCard = (id: string, x = 0, y = 0) => graph.add('card', { id, x, y, width: 100, height: 40, title: id });
 
   it('清空元素表与 state，分组仍在 default 层上', () => {
     addCard('a');
@@ -120,7 +120,7 @@ describe('GraphPlugin.clear()', () => {
   it('清掉依赖追踪：clear 之后边不会再被旧节点复活', () => {
     addCard('n1');
     addCard('n2', 200, 0);
-    graph.add('edge', {id: 'e1', source: 'n1', target: 'n2'});
+    graph.add('edge', { id: 'e1', source: 'n1', target: 'n2' });
     expect(graph.getEdges()).toHaveLength(1);
 
     graph.clear();
@@ -184,7 +184,7 @@ describe('GraphPlugin.clear()', () => {
     graph.deserialize(data);
 
     const layer = app.getLayer('default')!;
-    const names = layer.children.map(child => child.name).filter(name => name.startsWith('__graph_'));
+    const names = layer.children.map((child) => child.name).filter((name) => name.startsWith('__graph_'));
     expect(names).toEqual(['__graph_edges__', '__graph_nodes__']);
     expect(layer.find('__graph_nodes__')).toBe(graph.nodesGroup);
     expect(graph.has('a')).toBe(true);

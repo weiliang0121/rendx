@@ -1,12 +1,12 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {getWorldBBox} from './bbox';
+import { getWorldBBox } from './bbox';
 
-import {Group, Node} from '@weiliang0121/rendx-engine';
+import { Group, Node } from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {SelectionPluginOptions, SelectionBoxStyle, HoverStyle, MarqueeStyle, SelectionChangeEvent, HoverChangeEvent} from './types';
+import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { SelectionPluginOptions, SelectionBoxStyle, HoverStyle, MarqueeStyle, SelectionChangeEvent, HoverChangeEvent } from './types';
 
 // ── 默认样式 ─────────────────────────────────────────────
 
@@ -53,10 +53,10 @@ interface ResolvedOptions {
 }
 
 /** 覆盖矩形用得到的样式字段（与 `#createOverlayRect` 的入参一致） */
-type OverlayStyle = {fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string};
+type OverlayStyle = { fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string };
 
 /** 一帧里的一个覆盖层条目：要么是调用方给的自定义节点，要么是一个矩形（坐标已含 padding） */
-type OverlayEntry = {custom: Graphics} | {x: number; y: number; width: number; height: number};
+type OverlayEntry = { custom: Graphics } | { x: number; y: number; width: number; height: number };
 
 // ════════════════════════════════════════════════════════════
 //  SelectionPlugin
@@ -66,12 +66,12 @@ export class SelectionPlugin implements Plugin {
   readonly name = 'selection';
 
   readonly state = [
-    {key: 'selection:selected', description: '当前选中的节点列表', initial: [] as Graphics[]},
-    {key: 'selection:hovering', description: '当前悬停的节点', initial: null as Graphics | null},
+    { key: 'selection:selected', description: '当前选中的节点列表', initial: [] as Graphics[] },
+    { key: 'selection:hovering', description: '当前悬停的节点', initial: null as Graphics | null },
   ];
 
   get layers() {
-    return [{name: 'selection', zIndex: this.#opts.zIndex}];
+    return [{ name: 'selection', zIndex: this.#opts.zIndex }];
   }
 
   // ── 私有字段 ──
@@ -111,9 +111,9 @@ export class SelectionPlugin implements Plugin {
 
   constructor(options: SelectionPluginOptions = {}) {
     this.#opts = {
-      selectionStyle: {...DEFAULT_SELECTION_STYLE, ...options.selectionStyle},
-      hoverStyle: {...DEFAULT_HOVER_STYLE, ...options.hoverStyle},
-      marqueeStyle: {...DEFAULT_MARQUEE_STYLE, ...options.marqueeStyle},
+      selectionStyle: { ...DEFAULT_SELECTION_STYLE, ...options.selectionStyle },
+      hoverStyle: { ...DEFAULT_HOVER_STYLE, ...options.hoverStyle },
+      marqueeStyle: { ...DEFAULT_MARQUEE_STYLE, ...options.marqueeStyle },
       enableHover: options.enableHover ?? false,
       enableMultiSelect: options.enableMultiSelect ?? true,
       enableMarquee: options.enableMarquee ?? false,
@@ -295,8 +295,8 @@ export class SelectionPlugin implements Plugin {
   /** 编程式设置选中列表 */
   select(targets: Graphics[]) {
     const filtered = this.#applyFilter(targets);
-    const added = filtered.filter(t => !this.#selected.includes(t));
-    const removed = this.#selected.filter(t => !filtered.includes(t));
+    const added = filtered.filter((t) => !this.#selected.includes(t));
+    const removed = this.#selected.filter((t) => !filtered.includes(t));
     if (!added.length && !removed.length) return;
 
     this.#selected = filtered;
@@ -396,7 +396,7 @@ export class SelectionPlugin implements Plugin {
       this.#emitSelectionChange(added, removed);
     } else {
       if (this.#selected.length === 1 && this.#selected[0] === hit) return;
-      const removed = this.#selected.filter(t => t !== hit);
+      const removed = this.#selected.filter((t) => t !== hit);
       this.#selected = [hit];
       this.#syncState();
       this.#updateOverlay();
@@ -530,8 +530,8 @@ export class SelectionPlugin implements Plugin {
       hits.push(resolved);
     });
 
-    const added = hits.filter(t => !this.#selected.includes(t));
-    const removed = this.#selected.filter(t => !hits.includes(t));
+    const added = hits.filter((t) => !this.#selected.includes(t));
+    const removed = this.#selected.filter((t) => !hits.includes(t));
     this.#selected = hits;
     this.#syncState();
     this.#updateOverlay();
@@ -569,7 +569,7 @@ export class SelectionPlugin implements Plugin {
       const custom = this.#opts.renderOverlay?.(target, 'selection');
       if (custom) {
         this.#inheritTargetTransform(custom, target);
-        entries.push({custom});
+        entries.push({ custom });
         continue;
       }
 
@@ -578,7 +578,7 @@ export class SelectionPlugin implements Plugin {
       if (!bbox || bbox.empty) continue;
 
       const p = style.padding;
-      entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
+      entries.push({ x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2 });
     }
     this.#syncOverlayGroup(this.#boxGroup!, this.#boxPool, style, entries);
   }
@@ -591,12 +591,12 @@ export class SelectionPlugin implements Plugin {
       const custom = this.#opts.renderOverlay?.(this.#hovering, 'hover');
       if (custom) {
         this.#inheritTargetTransform(custom, this.#hovering);
-        entries.push({custom});
+        entries.push({ custom });
       } else {
         const bbox = getWorldBBox(this.#hovering);
         if (bbox && !bbox.empty) {
           const p = style.padding;
-          entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
+          entries.push({ x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2 });
         }
       }
     }
@@ -723,7 +723,7 @@ export class SelectionPlugin implements Plugin {
 
   #applyFilter(targets: Graphics[]): Graphics[] {
     if (!this.#opts.filter) return targets;
-    return targets.filter(t => this.#opts.filter!(t));
+    return targets.filter((t) => this.#opts.filter!(t));
   }
 
   #syncState() {
@@ -745,7 +745,7 @@ export class SelectionPlugin implements Plugin {
   }
 
   /** 创建带虚线样式的覆盖矩形节点 */
-  #createOverlayRect(style: {fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string}): Node {
+  #createOverlayRect(style: { fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string }): Node {
     return Node.create('rect', {
       fill: style.fill ?? 'transparent',
       stroke: style.stroke ?? '#1890ff',

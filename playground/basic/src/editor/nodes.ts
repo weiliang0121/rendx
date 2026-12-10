@@ -2,12 +2,12 @@
    Rendx Graph Editor — Node type definitions
    ══════════════════════════════════════════════ */
 
-import {Node} from '@weiliang0121/rendx-engine';
-import {createNode} from '@weiliang0121/rendx-graph-plugin';
-import type {NodeBase} from '@weiliang0121/rendx-graph-plugin';
+import { Node } from '@weiliang0121/rendx-engine';
+import { createNode } from '@weiliang0121/rendx-graph-plugin';
+import type { NodeBase } from '@weiliang0121/rendx-graph-plugin';
 
 /* ── Theme colors per node type ── */
-export const NODE_THEMES: Record<string, {fill: string; stroke: string; text: string; portStroke: string; label: string}> = {
+export const NODE_THEMES: Record<string, { fill: string; stroke: string; text: string; portStroke: string; label: string }> = {
   start: {
     fill: '#52c41a',
     stroke: '#389e0d',
@@ -110,7 +110,7 @@ export function createAllNodeDefs() {
         strokeWidth: 2,
       });
       leftPort.shape.from(0, h / 2, PORT_R);
-      leftPort.data = {role: 'port', side: 'left'};
+      leftPort.data = { role: 'port', side: 'left' };
       ctx.group.add(leftPort);
 
       // Ports — right (output)
@@ -120,7 +120,7 @@ export function createAllNodeDefs() {
         strokeWidth: 2,
       });
       rightPort.shape.from(w, h / 2, PORT_R);
-      rightPort.data = {role: 'port', side: 'right'};
+      rightPort.data = { role: 'port', side: 'right' };
       ctx.group.add(rightPort);
 
       // For condition type — add extra top/bottom ports
@@ -131,7 +131,7 @@ export function createAllNodeDefs() {
           strokeWidth: 2,
         });
         topPort.shape.from(w / 2, 0, PORT_R);
-        topPort.data = {role: 'port', side: 'top'};
+        topPort.data = { role: 'port', side: 'top' };
         ctx.group.add(topPort);
 
         const bottomPort = Node.create('circle', {
@@ -140,13 +140,13 @@ export function createAllNodeDefs() {
           strokeWidth: 2,
         });
         bottomPort.shape.from(w / 2, h, PORT_R);
-        bottomPort.data = {role: 'port', side: 'bottom'};
+        bottomPort.data = { role: 'port', side: 'bottom' };
         ctx.group.add(bottomPort);
       }
     },
     // PortResolver — 通过 data.role 识别端口
     traits: {
-      connectable: group => group.children.filter(c => c.data?.role === 'port'),
+      connectable: (group) => group.children.filter((c) => c.data?.role === 'port'),
     },
   });
 

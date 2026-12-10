@@ -1,13 +1,13 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, linearScale} from '../src/main';
-import {lerpScale, lerpScales} from '../src/scale/lerp';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, CHART_LAYERS, domainKeys, domainRange, linearScale } from '../src/main';
+import { lerpScale, lerpScales } from '../src/scale/lerp';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Node, RectShape} from '@weiliang0121/rendx-engine';
-import type {ChartPluginOptions} from '../src/main';
+import type { Node, RectShape } from '@weiliang0121/rendx-engine';
+import type { ChartPluginOptions } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
 interface Row {
   m: string;
@@ -27,17 +27,17 @@ interface Row {
 }
 
 /** 值恒等于「第几个 × 10」：换长度时同一个 key 的通道值不变，几何变化全部来自标度 */
-const rows = (keys: readonly string[]): Row[] => keys.map((m, i) => ({m, v: (i + 1) * 10}));
+const rows = (keys: readonly string[]): Row[] => keys.map((m, i) => ({ m, v: (i + 1) * 10 }));
 
 function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<Row>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
       // 两个标度都是工厂：域跟着数据走，长度一变 x 带宽与 y 上界一起变
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
-      y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
+      y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     ...options,
@@ -45,7 +45,7 @@ function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) 
   app.use(chart);
   const layer = app.getLayer(CHART_LAYERS.marks);
   if (!layer) throw new Error('marks 层没建出来');
-  return {app, chart, layer};
+  return { app, chart, layer };
 }
 
 function nodeOf(chart: ReturnType<typeof makeChart>['chart'], key: string): Node {
@@ -58,7 +58,7 @@ const rectOf = (node: Node): RectShape => node.shape as RectShape;
 
 describe('chart-plugin / 重排（标度变了）', () => {
   it('freeze：域一变几何当场跳，没有待推进的帧', () => {
-    const {app, chart} = makeChart(rows(['a', 'b']), {transition: {update: {duration: 100}, reflow: 'freeze'}});
+    const { app, chart } = makeChart(rows(['a', 'b']), { transition: { update: { duration: 100 }, reflow: 'freeze' } });
     const node = nodeOf(chart, 'a');
     expect(rectOf(node).width).toBeCloseTo(50, 6);
 
@@ -73,9 +73,9 @@ describe('chart-plugin / 重排（标度变了）', () => {
   });
 
   it('follow：起步帧是上一帧画面，中途插值，收尾与新数据直接渲染的几何一致', () => {
-    const {app, chart} = makeChart(rows(['a', 'b']), {transition: {update: {duration: 100, easing: 'linear'}, reflow: 'follow'}});
+    const { app, chart } = makeChart(rows(['a', 'b']), { transition: { update: { duration: 100, easing: 'linear' }, reflow: 'follow' } });
     const node = nodeOf(chart, 'a');
-    const before = {...rectOf(node)};
+    const before = { ...rectOf(node) };
     expect(before.width).toBeCloseTo(50, 6);
 
     chart.setData(rows(['a', 'b', 'c', 'd'])).render();
@@ -102,7 +102,7 @@ describe('chart-plugin / 重排（标度变了）', () => {
   });
 
   it('follow 但 update 没配时长：退回瞬移，不建过渡', () => {
-    const {app, chart} = makeChart(rows(['a', 'b']), {transition: {reflow: 'follow'}});
+    const { app, chart } = makeChart(rows(['a', 'b']), { transition: { reflow: 'follow' } });
     const node = nodeOf(chart, 'a');
 
     chart.setData(rows(['a', 'b', 'c', 'd'])).render();
@@ -113,7 +113,7 @@ describe('chart-plugin / 重排（标度变了）', () => {
   });
 
   it('exitOnReflow 默认 fade：离场的柱子留在层上淡出', () => {
-    const {app, chart, layer} = makeChart(rows(['a', 'b', 'c', 'd']), {transition: {exit: {duration: 100}}});
+    const { app, chart, layer } = makeChart(rows(['a', 'b', 'c', 'd']), { transition: { exit: { duration: 100 } } });
     const leaving = nodeOf(chart, 'd');
 
     chart.setData(rows(['a', 'b'])).render();
@@ -129,7 +129,7 @@ describe('chart-plugin / 重排（标度变了）', () => {
   });
 
   it('exitOnReflow: remove：重排那一帧直接摘掉，不留幽灵柱', () => {
-    const {app, chart, layer} = makeChart(rows(['a', 'b', 'c', 'd']), {transition: {exit: {duration: 100}, exitOnReflow: 'remove'}});
+    const { app, chart, layer } = makeChart(rows(['a', 'b', 'c', 'd']), { transition: { exit: { duration: 100 }, exitOnReflow: 'remove' } });
     const leaving = nodeOf(chart, 'd');
 
     chart.setData(rows(['a', 'b'])).render();
@@ -141,12 +141,12 @@ describe('chart-plugin / 重排（标度变了）', () => {
   });
 
   it('标度没变（传实例）时 exitOnReflow 不生效：域没重排就照常淡出', () => {
-    const {app, chart, layer} = makeChart(rows(['a', 'b', 'c']), {
+    const { app, chart, layer } = makeChart(rows(['a', 'b', 'c']), {
       channels: {
-        x: {field: 'm', scale: bandScale({domain: ['a', 'b', 'c'], range: [0, 100]})},
-        y: {field: 'v', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
+        x: { field: 'm', scale: bandScale({ domain: ['a', 'b', 'c'], range: [0, 100] }) },
+        y: { field: 'v', baseline: 0, scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
       },
-      transition: {exit: {duration: 100}, exitOnReflow: 'remove'},
+      transition: { exit: { duration: 100 }, exitOnReflow: 'remove' },
     });
     const leaving = nodeOf(chart, 'c');
 
@@ -162,8 +162,8 @@ describe('chart-plugin / 重排（标度变了）', () => {
 });
 
 describe('chart-plugin / lerpScale', () => {
-  const wide = bandScale({domain: ['a', 'b'], range: [0, 100], paddingInner: 0});
-  const dense = bandScale({domain: ['a', 'b', 'c', 'd'], range: [0, 100], paddingInner: 0});
+  const wide = bandScale({ domain: ['a', 'b'], range: [0, 100], paddingInner: 0 });
+  const dense = bandScale({ domain: ['a', 'b', 'c', 'd'], range: [0, 100], paddingInner: 0 });
 
   it('类别标度：位置与带宽都按 t 插值，域报新的', () => {
     const mid = lerpScale(wide, dense, 0.5);
@@ -180,15 +180,15 @@ describe('chart-plugin / lerpScale', () => {
     const mid = lerpScale(wide, dense, 0.5);
     expect(Number.isFinite(mid.map('zzz'))).toBe(false);
 
-    const shrunk = bandScale({domain: ['b'], range: [0, 100]});
+    const shrunk = bandScale({ domain: ['b'], range: [0, 100] });
     const half = lerpScale(wide, shrunk, 0.5);
     // 'a' 只在旧域里：位置保持旧值，不会因为新域没有它就消失
     expect(half.map('a')).toBeCloseTo(wide.map('a'), 6);
   });
 
   it('连续标度插的是像素位置，且不会凭空长出 bandwidth', () => {
-    const from = linearScale({domain: [0, 10], range: [100, 0]});
-    const to = linearScale({domain: [0, 20], range: [100, 0]});
+    const from = linearScale({ domain: [0, 10], range: [100, 0] });
+    const to = linearScale({ domain: [0, 20], range: [100, 0] });
     const mid = lerpScale(from, to, 0.5);
 
     expect(mid.map(10)).toBeCloseTo((from.map(10) + to.map(10)) / 2, 6);
@@ -199,7 +199,7 @@ describe('chart-plugin / lerpScale', () => {
   });
 
   it('lerpScales 按通道名取并集', () => {
-    const mixed = lerpScales({x: wide}, {x: dense, y: linearScale({domain: [0, 1], range: [0, 100]})}, 0.5);
+    const mixed = lerpScales({ x: wide }, { x: dense, y: linearScale({ domain: [0, 1], range: [0, 100] }) }, 0.5);
     expect(Object.keys(mixed).sort()).toEqual(['x', 'y']);
     expect(mixed.y.domain).toEqual([0, 1]);
   });

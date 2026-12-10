@@ -1,5 +1,5 @@
-import type {Group} from '@weiliang0121/rendx-engine';
-import type {DiagramTheme, ResolvedDiagramTheme} from './theme';
+import type { Group } from '@weiliang0121/rendx-engine';
+import type { DiagramTheme, ResolvedDiagramTheme } from './theme';
 
 export type DiagramKind = 'architecture' | 'flowchart' | 'sequence';
 

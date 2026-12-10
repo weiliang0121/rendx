@@ -1,21 +1,21 @@
-import {readdirSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import {beforeEach, describe, expect, it} from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale, sqrtScale, CHART_LAYERS} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, createBarMark, domainKeys, domainRange, linearScale, sqrtScale, CHART_LAYERS } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {AreaShape, CircleShape, CurveShape, Layer, RectShape} from '@weiliang0121/rendx-engine';
-import type {ChartPluginOptions} from '../src/main';
+import type { AreaShape, CircleShape, CurveShape, Layer, RectShape } from '@weiliang0121/rendx-engine';
+import type { ChartPluginOptions } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
 });
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
 interface BarRow {
   m: string;
@@ -25,31 +25,31 @@ interface BarRow {
 
 /** 类别 x + 数值 y 的最小柱状图；y 的域从数据聚合、基线 0 */
 function barChart(data: readonly BarRow[], options: ChartPluginOptions<BarRow> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<BarRow>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
-      y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
+      y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     ...options,
   });
   app.use(chart);
   const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
-  return {app, chart, layer};
+  return { app, chart, layer };
 }
 
-const ALL_KEYS = (count: number): BarRow[] => Array.from({length: count}, (_, i) => ({m: `k${i}`, v: i}));
+const ALL_KEYS = (count: number): BarRow[] => Array.from({ length: count }, (_, i) => ({ m: `k${i}`, v: i }));
 
 /** 只数 create 次数、不做几何的 mark：用来观察 join 到底建了多少节点 */
-function countingBar(counter: {create: number}) {
+function countingBar(counter: { create: number }) {
   return {
     type: 'bar',
     create() {
       counter.create += 1;
-      return Node.create('rect', {fill: '#000'});
+      return Node.create('rect', { fill: '#000' });
     },
     update() {},
   };
@@ -57,13 +57,13 @@ function countingBar(counter: {create: number}) {
 
 describe('chart-plugin / P3 mark 几何', () => {
   it('基线算进域：柱底落在 y(0) 上', () => {
-    const {chart, layer} = barChart([
-      {m: 'a', v: 20},
-      {m: 'b', v: 80},
+    const { chart, layer } = barChart([
+      { m: 'a', v: 20 },
+      { m: 'b', v: 80 },
     ]);
 
     // 域被基线拉到 0：否则 0 落在域外，柱底会跑到 plot 外面
-    expect(chart.domains.y).toEqual({type: 'continuous', min: 0, max: 80, count: 2});
+    expect(chart.domains.y).toEqual({ type: 'continuous', min: 0, max: 80, count: 2 });
     expect(chart.scales.y.map(0)).toBe(100);
     expect(chart.scales.y.map(80)).toBe(0);
 
@@ -76,18 +76,18 @@ describe('chart-plugin / P3 mark 几何', () => {
   });
 
   it('行上的 y0 覆盖基线：堆叠图中段柱子的底是前一段的顶', () => {
-    const app = new App({width: 200, height: 200});
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<BarRow>({
       data: [
-        {m: 'a', v: 30, y0: 20},
-        {m: 'b', v: 80},
+        { m: 'a', v: 30, y0: 20 },
+        { m: 'b', v: 80 },
       ],
-      key: row => row.m,
+      key: (row) => row.m,
       channels: {
-        x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
-        y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})},
+        x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
+        y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) },
         // 基线也可以逐行给：声明一个 y0 通道即可，不必改标度
-        y0: {field: 'y0'},
+        y0: { field: 'y0' },
       },
       coord: cartesian(PLOT),
     });
@@ -99,41 +99,41 @@ describe('chart-plugin / P3 mark 几何', () => {
   });
 
   it('缺值不画但保留节点身份：数据回来后仍是同一个节点', () => {
-    const {chart, layer} = barChart([
-      {m: 'a', v: 20},
-      {m: 'b', v: null},
+    const { chart, layer } = barChart([
+      { m: 'a', v: 20 },
+      { m: 'b', v: null },
     ]);
     const node = chart.nodes.get('b') as Node;
     expect(node).toBeDefined();
     expect(node.visible).toBe(false);
     // 不可见的节点仍在队列里（隐藏发生在绘制时），所以数可见的
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(1);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(1);
 
     chart.setData([
-      {m: 'a', v: 20},
-      {m: 'b', v: 40},
+      { m: 'a', v: 20 },
+      { m: 'b', v: 40 },
     ]);
     chart.render();
 
     expect(chart.nodes.get('b')).toBe(node);
     expect(node.visible).toBe(true);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(2);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(2);
   });
 
   it('横向条形图把数值放在 x 轴上', () => {
-    const app = new App({width: 200, height: 200});
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<BarRow>({
       data: [
-        {m: 'a', v: 50},
-        {m: 'b', v: 100},
+        { m: 'a', v: 50 },
+        { m: 'b', v: 100 },
       ],
-      key: row => row.m,
+      key: (row) => row.m,
       channels: {
-        x: {field: 'v', baseline: 0, scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
-        y: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
+        x: { field: 'v', baseline: 0, scale: () => linearScale({ domain: [0, 100], range: [0, 100] }) },
+        y: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
       },
       coord: cartesian(PLOT),
-      marks: [createBarMark<BarRow>({valueAxis: 'x'})],
+      marks: [createBarMark<BarRow>({ valueAxis: 'x' })],
     });
     app.use(chart);
 
@@ -145,12 +145,12 @@ describe('chart-plugin / P3 mark 几何', () => {
   });
 
   it('散点 mark 把圆心放在 (x, y) 上', () => {
-    const app = new App({width: 200, height: 200});
-    const chart = chartPlugin<{x: number; y: number}>({
-      data: [{x: 25, y: 75}],
+    const app = new App({ width: 200, height: 200 });
+    const chart = chartPlugin<{ x: number; y: number }>({
+      data: [{ x: 25, y: 75 }],
       channels: {
-        x: {field: 'x', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
-        y: {field: 'y', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
+        x: { field: 'x', scale: () => linearScale({ domain: [0, 100], range: [0, 100] }) },
+        y: { field: 'y', scale: () => linearScale({ domain: [0, 100], range: [0, 100] }) },
       },
       coord: cartesian(PLOT),
       markType: 'point',
@@ -170,18 +170,18 @@ describe('chart-plugin / P3 mark 几何', () => {
       pop: number | null;
     }
     const bubbles: Bubble[] = [
-      {x: 25, y: 75, pop: 400},
-      {x: 50, y: 50, pop: 100},
-      {x: 75, y: 25, pop: null},
+      { x: 25, y: 75, pop: 400 },
+      { x: 50, y: 50, pop: 100 },
+      { x: 75, y: 25, pop: null },
     ];
-    const app = new App({width: 200, height: 200});
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<Bubble>({
       data: bubbles,
       channels: {
-        x: {field: 'x', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
-        y: {field: 'y', scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
+        x: { field: 'x', scale: () => linearScale({ domain: [0, 100], range: [0, 100] }) },
+        y: { field: 'y', scale: () => linearScale({ domain: [0, 100], range: [100, 0] }) },
         // 域从数据聚合，range 是半径像素：由调用方给定，不去看别的点有多大
-        size: {field: 'pop', scale: () => sqrtScale({domain: [0, 400], range: [3, 13]})},
+        size: { field: 'pop', scale: () => sqrtScale({ domain: [0, 400], range: [3, 13] }) },
       },
       coord: cartesian(PLOT),
       markType: 'point',
@@ -197,14 +197,14 @@ describe('chart-plugin / P3 mark 几何', () => {
   });
 
   it('没有尺寸标度时半径恒定，不猜一个映射', () => {
-    const app = new App({width: 200, height: 200});
-    const chart = chartPlugin<{x: number; y: number; pop: number}>({
-      data: [{x: 25, y: 75, pop: 400}],
-      key: row => row.x,
+    const app = new App({ width: 200, height: 200 });
+    const chart = chartPlugin<{ x: number; y: number; pop: number }>({
+      data: [{ x: 25, y: 75, pop: 400 }],
+      key: (row) => row.x,
       channels: {
-        x: {field: 'x', scale: () => linearScale({domain: [0, 100], range: [0, 100]})},
-        y: {field: 'y', scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
-        size: {field: 'pop'},
+        x: { field: 'x', scale: () => linearScale({ domain: [0, 100], range: [0, 100] }) },
+        y: { field: 'y', scale: () => linearScale({ domain: [0, 100], range: [100, 0] }) },
+        size: { field: 'pop' },
       },
       coord: cartesian(PLOT),
       markType: 'point',
@@ -224,29 +224,29 @@ describe('chart-plugin / P3 系列 mark', () => {
   }
 
   function seriesChart(data: readonly SeriesRow[], markType: 'line' | 'area') {
-    const app = new App({width: 200, height: 200});
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<SeriesRow>({
       data,
-      key: row => `${row.s}-${row.x}`,
+      key: (row) => `${row.s}-${row.x}`,
       channels: {
-        x: {field: 'x', scale: () => linearScale({domain: [0, 4], range: [0, 100]})},
-        y: {field: 'y', baseline: 0, scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
-        series: {field: 's'},
+        x: { field: 'x', scale: () => linearScale({ domain: [0, 4], range: [0, 100] }) },
+        y: { field: 'y', baseline: 0, scale: () => linearScale({ domain: [0, 100], range: [100, 0] }) },
+        series: { field: 's' },
       },
       coord: cartesian(PLOT),
       markType,
     });
     app.use(chart);
-    return {chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer};
+    return { chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
   }
 
   it('一个系列一个节点，组内按 x 升序（数据乱序也一样）', () => {
-    const {chart, layer} = seriesChart(
+    const { chart, layer } = seriesChart(
       [
-        {x: 2, y: 60, s: 'a'},
-        {x: 0, y: 20, s: 'a'},
-        {x: 1, y: 40, s: 'a'},
-        {x: 1, y: 10, s: 'b'},
+        { x: 2, y: 60, s: 'a' },
+        { x: 0, y: 20, s: 'a' },
+        { x: 1, y: 40, s: 'a' },
+        { x: 1, y: 10, s: 'b' },
       ],
       'line',
     );
@@ -261,11 +261,11 @@ describe('chart-plugin / P3 系列 mark', () => {
   });
 
   it('缺值处断开成多段，不把两个远点连成假线段', () => {
-    const {chart} = seriesChart(
+    const { chart } = seriesChart(
       [
-        {x: 0, y: 20, s: 'a'},
-        {x: 1, y: null, s: 'a'},
-        {x: 2, y: 60, s: 'a'},
+        { x: 0, y: 20, s: 'a' },
+        { x: 1, y: null, s: 'a' },
+        { x: 2, y: 60, s: 'a' },
       ],
       'line',
     );
@@ -276,12 +276,12 @@ describe('chart-plugin / P3 系列 mark', () => {
   });
 
   it('面积 mark 的上下边界成对断开', () => {
-    const {chart} = seriesChart(
+    const { chart } = seriesChart(
       [
-        {x: 0, y: 40, s: 'a'},
-        {x: 1, y: 60, s: 'a'},
-        {x: 2, y: null, s: 'a'},
-        {x: 3, y: 80, s: 'a'},
+        { x: 0, y: 40, s: 'a' },
+        { x: 1, y: 60, s: 'a' },
+        { x: 2, y: null, s: 'a' },
+        { x: 3, y: 80, s: 'a' },
       ],
       'area',
     );
@@ -293,23 +293,23 @@ describe('chart-plugin / P3 系列 mark', () => {
   });
 
   it('细线默认不参与命中，矩形柱默认参与', () => {
-    const {chart} = seriesChart([{x: 0, y: 20, s: 'a'}], 'line');
+    const { chart } = seriesChart([{ x: 0, y: 20, s: 'a' }], 'line');
     expect((chart.seriesNodes.get('a') as Node).pointerEvents).toBe(false);
 
-    const bars = barChart([{m: 'a', v: 20}]);
+    const bars = barChart([{ m: 'a', v: 20 }]);
     expect((bars.chart.nodes.get('a') as Node).pointerEvents).toBe(true);
   });
 
   it('没有系列通道时整张图算一个系列', () => {
-    const app = new App({width: 200, height: 200});
-    const chart = chartPlugin<{x: number; y: number}>({
+    const app = new App({ width: 200, height: 200 });
+    const chart = chartPlugin<{ x: number; y: number }>({
       data: [
-        {x: 0, y: 20},
-        {x: 1, y: 40},
+        { x: 0, y: 20 },
+        { x: 1, y: 40 },
       ],
       channels: {
-        x: {field: 'x', scale: () => linearScale({domain: [0, 1], range: [0, 100]})},
-        y: {field: 'y', scale: () => linearScale({domain: [0, 40], range: [100, 0]})},
+        x: { field: 'x', scale: () => linearScale({ domain: [0, 1], range: [0, 100] }) },
+        y: { field: 'y', scale: () => linearScale({ domain: [0, 40], range: [100, 0] }) },
       },
       coord: cartesian(PLOT),
       markType: 'line',
@@ -319,7 +319,7 @@ describe('chart-plugin / P3 系列 mark', () => {
   });
 
   it('切回逐行 mark 时系列节点被清掉', () => {
-    const {chart, layer} = seriesChart([{x: 0, y: 20, s: 'a'}], 'line');
+    const { chart, layer } = seriesChart([{ x: 0, y: 20, s: 'a' }], 'line');
     expect(layer.getQueue()).toHaveLength(1);
 
     chart.setMarkType('bar');
@@ -332,8 +332,8 @@ describe('chart-plugin / P3 系列 mark', () => {
 
 describe('chart-plugin / P3 节点池', () => {
   it('100 → 110 只新增 10 个节点，旧节点引用不变', () => {
-    const counter = {create: 0};
-    const {chart} = barChart(ALL_KEYS(100), {marks: [countingBar(counter)]});
+    const counter = { create: 0 };
+    const { chart } = barChart(ALL_KEYS(100), { marks: [countingBar(counter)] });
     expect(counter.create).toBe(100);
     const before = new Map([...chart.nodes].map(([key, node]) => [key, node]));
 
@@ -346,7 +346,7 @@ describe('chart-plugin / P3 节点池', () => {
   });
 
   it('100 → 90：节点与 key 表一起清掉，不进池', () => {
-    const {chart, layer} = barChart(ALL_KEYS(100));
+    const { chart, layer } = barChart(ALL_KEYS(100));
 
     chart.setData(ALL_KEYS(90));
     chart.render();
@@ -359,15 +359,15 @@ describe('chart-plugin / P3 节点池', () => {
   });
 
   it('窗口平移：出窗的节点进池，移回来时复用', () => {
-    const counter = {create: 0};
-    const data = Array.from({length: 100}, (_, i) => ({t: i, v: i}));
-    const app = new App({width: 200, height: 200});
-    const chart = chartPlugin<{t: number; v: number}>({
+    const counter = { create: 0 };
+    const data = Array.from({ length: 100 }, (_, i) => ({ t: i, v: i }));
+    const app = new App({ width: 200, height: 200 });
+    const chart = chartPlugin<{ t: number; v: number }>({
       data,
-      key: row => row.t,
+      key: (row) => row.t,
       channels: {
-        x: {field: 't', scale: () => linearScale({domain: [0, 9], range: [0, 100]})},
-        y: {field: 'v', scale: () => linearScale({domain: [0, 100], range: [100, 0]})},
+        x: { field: 't', scale: () => linearScale({ domain: [0, 9], range: [0, 100] }) },
+        y: { field: 'v', scale: () => linearScale({ domain: [0, 100], range: [100, 0] }) },
       },
       coord: cartesian(PLOT),
       window: {},
@@ -377,14 +377,14 @@ describe('chart-plugin / P3 节点池', () => {
     expect(counter.create).toBe(10);
 
     // 窗口右移一位：出窗一个进池、进来一个新建的（它从没建过）
-    chart.setScales({x: linearScale({domain: [1, 10], range: [0, 100]})});
+    chart.setScales({ x: linearScale({ domain: [1, 10], range: [0, 100] }) });
     chart.render();
     expect(chart.lastJoin.park).toHaveLength(1);
     expect(chart.lastJoin.enter).toHaveLength(1);
     expect(counter.create).toBe(11);
 
     // 移回去：从池里捡回来，不该再创建
-    chart.setScales({x: linearScale({domain: [0, 9], range: [0, 100]})});
+    chart.setScales({ x: linearScale({ domain: [0, 9], range: [0, 100] }) });
     chart.render();
     expect(chart.lastJoin.reenter).toHaveLength(1);
     expect(counter.create).toBe(11);
@@ -403,7 +403,7 @@ describe('chart-plugin / P3 边界', () => {
     // canvas 读 strokeWidth 赋给 ctx.lineWidth，svg 把它转成 stroke-width。
     // 写成 lineWidth 两个后端都不认，也不报错——粗细永远停在 1。静默失效只能靠扫源码挡住。
     const walk = (dir: string): string[] =>
-      readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) return walk(full);
         return entry.name.endsWith('.ts') ? [full] : [];
@@ -412,7 +412,7 @@ describe('chart-plugin / P3 边界', () => {
     const files = walk(root);
     expect(files.length).toBeGreaterThan(20);
 
-    const offenders = files.filter(file => readFileSync(file, 'utf8').includes('lineWidth'));
-    expect(offenders.map(file => file.slice(root.length + 1))).toEqual([]);
+    const offenders = files.filter((file) => readFileSync(file, 'utf8').includes('lineWidth'));
+    expect(offenders.map((file) => file.slice(root.length + 1))).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
-import {describe, it, expect, vi} from 'vitest';
-import {EventTarget} from '../src/events/target';
-import {SimulatedEvent} from '../src/events/event';
-import {EventDispatcher} from '../src/events/dispatcher';
-import {Graphics} from '../src/core/graphics';
+import { describe, it, expect, vi } from 'vitest';
+import { EventTarget } from '../src/events/target';
+import { SimulatedEvent } from '../src/events/event';
+import { EventDispatcher } from '../src/events/dispatcher';
+import { Graphics } from '../src/core/graphics';
 
 describe('EventTarget - 惰性事件发射器', () => {
   it('初始无 emitter 时消费方法安全', () => {
@@ -36,7 +36,7 @@ describe('EventTarget - 惰性事件发射器', () => {
   it('once 选项', () => {
     const target = new EventTarget();
     const fn = vi.fn();
-    target.on('click', fn, {once: true});
+    target.on('click', fn, { once: true });
     target.emit('click');
     target.emit('click');
     expect(fn).toHaveBeenCalledOnce();
@@ -45,7 +45,7 @@ describe('EventTarget - 惰性事件发射器', () => {
   it('capture 选项添加 capture- 前缀', () => {
     const target = new EventTarget();
     const fn = vi.fn();
-    target.on('click', fn, {capture: true});
+    target.on('click', fn, { capture: true });
     expect(target.hasEvent('capture-click')).toBe(true);
     target.emit('capture-click');
     expect(fn).toHaveBeenCalledOnce();
@@ -54,7 +54,7 @@ describe('EventTarget - 惰性事件发射器', () => {
   it('eventTypes() 去掉 capture- 前缀', () => {
     const target = new EventTarget();
     target.on('click', () => {});
-    target.on('mousedown', () => {}, {capture: true});
+    target.on('mousedown', () => {}, { capture: true });
     const types = target.eventTypes();
     expect(types).toContain('click');
     expect(types).toContain('mousedown');
@@ -110,16 +110,16 @@ describe('EventDispatcher - 事件流', () => {
     const child = new Graphics();
     child.setName('child');
     root.add(child);
-    return {root, child};
+    return { root, child };
   }
 
   it('normal flow: capture → target → bubble', () => {
-    const {root, child} = setupTree();
+    const { root, child } = setupTree();
     const dispatcher = new EventDispatcher();
     child.setDispatcher(dispatcher);
 
     const phases: number[] = [];
-    root.on('click', (e: SimulatedEvent) => phases.push(e.eventPhase), {capture: true});
+    root.on('click', (e: SimulatedEvent) => phases.push(e.eventPhase), { capture: true });
     child.on('click', (e: SimulatedEvent) => phases.push(e.eventPhase));
     root.on('click', (e: SimulatedEvent) => phases.push(e.eventPhase));
 
@@ -131,7 +131,7 @@ describe('EventDispatcher - 事件流', () => {
   });
 
   it('stopPropagation 阻止冒泡', () => {
-    const {root, child} = setupTree();
+    const { root, child } = setupTree();
     const dispatcher = new EventDispatcher();
     child.setDispatcher(dispatcher);
 
@@ -150,12 +150,12 @@ describe('EventDispatcher - 事件流', () => {
   });
 
   it('捕获阶段叫停：目标与冒泡都不再触发', () => {
-    const {root, child} = setupTree();
+    const { root, child } = setupTree();
     const dispatcher = new EventDispatcher();
     child.setDispatcher(dispatcher);
 
     const calls: string[] = [];
-    root.on('click', (e: SimulatedEvent) => (calls.push('root-capture'), e.stopPropagation()), {capture: true});
+    root.on('click', (e: SimulatedEvent) => (calls.push('root-capture'), e.stopPropagation()), { capture: true });
     child.on('click', () => calls.push('child'));
     root.on('click', () => calls.push('root-bubble'));
 
@@ -165,7 +165,7 @@ describe('EventDispatcher - 事件流', () => {
   });
 
   it('同一个节点上的其余监听器不受 stopPropagation 影响', () => {
-    const {child} = setupTree();
+    const { child } = setupTree();
     const dispatcher = new EventDispatcher();
     child.setDispatcher(dispatcher);
 
@@ -179,7 +179,7 @@ describe('EventDispatcher - 事件流', () => {
   });
 
   it('pointermove 触发模拟 enter/over 事件', () => {
-    const {child} = setupTree();
+    const { child } = setupTree();
     const dispatcher = new EventDispatcher();
     child.setDispatcher(dispatcher);
 
@@ -197,7 +197,7 @@ describe('EventDispatcher - 事件流', () => {
   });
 
   it('目标切换时触发 leave/out', () => {
-    const {root, child} = setupTree();
+    const { root, child } = setupTree();
     const child2 = new Graphics();
     child2.setName('child2');
     root.add(child2);

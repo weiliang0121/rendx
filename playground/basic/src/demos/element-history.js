@@ -1,13 +1,13 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
 // ── 演示：Graph + History 插件协同（Undo / Redo） ──
 // 点击按钮执行操作 → push 快照（操作前保存） → undo/redo 验证 graph 元素完整恢复
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(container);
 
 // ── 定义元素类型 ──
@@ -63,7 +63,7 @@ const SimpleEdge = createEdge((ctx, data) => {
 // ── 安装插件 ──
 
 const graph = graphPlugin();
-const history = historyPlugin({maxSteps: 50});
+const history = historyPlugin({ maxSteps: 50 });
 app.use(graph);
 app.use(history);
 
@@ -166,7 +166,7 @@ btn('② Move A →', '#1565c0', () => {
     return;
   }
   history.push(); // 操作前保存快照
-  a.update({x: a.data.x + 60});
+  a.update({ x: a.data.x + 60 });
   app.render();
   printStatus('move A');
 });
@@ -198,7 +198,7 @@ btn('④ Recolor A', '#f57f17', () => {
   history.push(); // 操作前保存快照
   const colors = ['#fff9c4', '#c8e6c9', '#ffccbc', '#e3f2fd'];
   step = (step + 1) % colors.length;
-  a.update({color: colors[step]});
+  a.update({ color: colors[step] });
   app.render();
   printStatus('recolor A');
 });
@@ -230,11 +230,11 @@ btn('🔍 Inspect', '#37474f', () => {
   console.log('IDs:', graph.getIds());
   console.log(
     'Nodes:',
-    graph.getNodes().map(n => `${n.id}(${n.data.x},${n.data.y})`),
+    graph.getNodes().map((n) => `${n.id}(${n.data.x},${n.data.y})`),
   );
   console.log(
     'Edges:',
-    graph.getEdges().map(e => `${e.id}: ${e.data.source}→${e.data.target}`),
+    graph.getEdges().map((e) => `${e.id}: ${e.data.source}→${e.data.target}`),
   );
   console.log('canUndo:', history.canUndo, '| canRedo:', history.canRedo);
   console.log('undoStack:', history.undoCount, '| redoStack:', history.redoCount);

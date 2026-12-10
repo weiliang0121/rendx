@@ -7,12 +7,12 @@ Drag 在指针移动达到阈值后开启拖拽，按约束计算节点位置。
 在已有节点的 `app` 中安装插件。以下配置将位移约束在 x 轴，再按网格吸附并限制 x 范围。
 
 ```ts
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
 
 app.use(
   dragPlugin({
     threshold: 3,
-    constraint: {axis: 'x', grid: [20, 0], bounds: {minX: 0, maxX: 800}},
+    constraint: { axis: 'x', grid: [20, 0], bounds: { minX: 0, maxX: 800 } },
   }),
 );
 ```

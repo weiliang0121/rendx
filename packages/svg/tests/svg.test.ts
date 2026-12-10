@@ -1,11 +1,11 @@
-import {describe, it, expect, beforeEach} from 'vitest';
-import {SvgRenderer} from '../src/main';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { SvgRenderer } from '../src/main';
 
 describe('SvgRenderer', () => {
   let renderer: SvgRenderer;
 
   beforeEach(() => {
-    renderer = new SvgRenderer({width: 800, height: 600});
+    renderer = new SvgRenderer({ width: 800, height: 600 });
   });
 
   describe('constructor', () => {
@@ -39,7 +39,7 @@ describe('SvgRenderer', () => {
 
   describe('resize', () => {
     it('updates SVG dimensions', () => {
-      renderer.resize({width: 1024, height: 768});
+      renderer.resize({ width: 1024, height: 768 });
       const size = renderer.getSize();
       expect(size.width).toBe(1024);
       expect(size.height).toBe(768);
@@ -107,13 +107,13 @@ describe('SvgRenderer', () => {
 
   describe('setAttributes', () => {
     it('accepts attribute object', () => {
-      expect(() => renderer.setAttributes({fill: 'red', stroke: '#333'})).not.toThrow();
+      expect(() => renderer.setAttributes({ fill: 'red', stroke: '#333' })).not.toThrow();
     });
   });
 
   describe('drawing methods', () => {
     it('rect creates SVG rect element', () => {
-      renderer.setAttributes({fill: 'red'});
+      renderer.setAttributes({ fill: 'red' });
       renderer.rect(10, 20, 100, 50);
       const rect = renderer.el.querySelector('rect');
       expect(rect).not.toBeNull();
@@ -122,7 +122,7 @@ describe('SvgRenderer', () => {
     });
 
     it('circle creates SVG circle element', () => {
-      renderer.setAttributes({fill: 'blue'});
+      renderer.setAttributes({ fill: 'blue' });
       renderer.circle(50, 60, 25);
       const circle = renderer.el.querySelector('circle');
       expect(circle).not.toBeNull();
@@ -131,7 +131,7 @@ describe('SvgRenderer', () => {
     });
 
     it('path creates SVG path element', () => {
-      renderer.setAttributes({fill: 'green'});
+      renderer.setAttributes({ fill: 'green' });
       renderer.path('M0 0 L100 0 L100 100 Z');
       const path = renderer.el.querySelector('path');
       expect(path).not.toBeNull();
@@ -139,14 +139,14 @@ describe('SvgRenderer', () => {
     });
 
     it('text creates SVG text element', () => {
-      renderer.setAttributes({fill: '#333'});
+      renderer.setAttributes({ fill: '#333' });
       renderer.text('Hello', 50, 50);
       const text = renderer.el.querySelector('text');
       expect(text).not.toBeNull();
     });
 
     it('line creates SVG line element', () => {
-      renderer.setAttributes({stroke: '#000'});
+      renderer.setAttributes({ stroke: '#000' });
       renderer.line(0, 0, 100, 100);
       const line = renderer.el.querySelector('line');
       expect(line).not.toBeNull();
@@ -218,33 +218,33 @@ describe('SvgRenderer', () => {
 
   describe('clipPath', () => {
     it('creates clipPath definition', () => {
-      renderer.clipPath({id: 'clip1', path: 'M0 0 L100 0 L100 100 Z'});
+      renderer.clipPath({ id: 'clip1', path: 'M0 0 L100 0 L100 100 Z' });
       const clip = renderer.el.querySelector('defs clipPath');
       expect(clip).not.toBeNull();
     });
 
     it('同一 id 只写一份 defs：draw() 是逐节点调过来的', () => {
-      const clip = {id: 'shared', path: 'M0 0 L100 0 L100 100 Z'};
+      const clip = { id: 'shared', path: 'M0 0 L100 0 L100 100 Z' };
       for (let i = 0; i < 5; i++) renderer.clipPath(clip);
       expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(1);
     });
 
     it('不同 id 各写一份', () => {
-      renderer.clipPath({id: 'a', path: 'M0 0 L10 0 L10 10 Z'});
-      renderer.clipPath({id: 'b', path: 'M0 0 L20 0 L20 20 Z'});
+      renderer.clipPath({ id: 'a', path: 'M0 0 L10 0 L10 10 Z' });
+      renderer.clipPath({ id: 'b', path: 'M0 0 L20 0 L20 20 Z' });
       expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(2);
     });
 
     it('没有 id 的裁剪框照样写出来，且无法去重', () => {
       // id 是去重表的键；没有 id 就没有身份可言，只能每次都写
-      renderer.clipPath({id: '', path: 'M0 0 L10 0 L10 10 Z'});
-      renderer.clipPath({id: '', path: 'M0 0 L10 0 L10 10 Z'});
+      renderer.clipPath({ id: '', path: 'M0 0 L10 0 L10 10 Z' });
+      renderer.clipPath({ id: '', path: 'M0 0 L10 0 L10 10 Z' });
       expect(renderer.el.querySelectorAll('defs clipPath').length).toBe(2);
       expect(renderer.el.querySelector('defs clipPath')!.getAttribute('id')).toBe('');
     });
 
     it('clear 之后去重表重置，下一帧会重新写定义', () => {
-      const clip = {id: 'shared', path: 'M0 0 L100 0 L100 100 Z'};
+      const clip = { id: 'shared', path: 'M0 0 L100 0 L100 100 Z' };
       renderer.clipPath(clip);
       renderer.clear();
       renderer.flush();

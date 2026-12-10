@@ -25,7 +25,7 @@ const DEFAULT_LINE_HEIGHT = 1.2;
  * 代价要认：最大盒比实际文字宽，相邻标签的命中区会互相压，所以可点的条目应当把命中
  * 挂在背景 `rect` 上，文本只负责显示。
  */
-export function declareTextSize({maxChars, fontSize, ratio = DEFAULT_RATIO, lineHeight = DEFAULT_LINE_HEIGHT}: DeclaredTextSize): TextSize {
+export function declareTextSize({ maxChars, fontSize, ratio = DEFAULT_RATIO, lineHeight = DEFAULT_LINE_HEIGHT }: DeclaredTextSize): TextSize {
   const chars = Math.max(0, maxChars);
   return {
     width: chars * fontSize * ratio,
@@ -35,7 +35,7 @@ export function declareTextSize({maxChars, fontSize, ratio = DEFAULT_RATIO, line
 
 /** 只要宽度时的快捷方式，等价于 `declareTextSize(...).width`。 */
 export function declareTextWidth(maxChars: number, fontSize: number, ratio = DEFAULT_RATIO): number {
-  return declareTextSize({maxChars, fontSize, ratio}).width;
+  return declareTextSize({ maxChars, fontSize, ratio }).width;
 }
 
 /**

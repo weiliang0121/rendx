@@ -42,7 +42,7 @@ import visibilityToggle from './demos/visibility-toggle.js?raw';
 import zIndex from './demos/z-index.js?raw';
 import zoomBasicDemo from './demos/zoom-basic.js?raw';
 
-import type {Example} from '../../shared/src/example/types';
+import type { Example } from '../../shared/src/example/types';
 
 /**
  * 基础示例的注册表：一条记录 = 一页。
@@ -62,10 +62,7 @@ export const basicExamples: readonly Example[] = [
     subtitle: 'Basic Shapes',
     group: '基础渲染',
     summary: '一次建出圆、矩形、直线、文字四种基础图元：样式在创建时给全，几何交给 shape.from。',
-    notes: [
-      '四种图元都用 Node.create 按类型名创建，样式走创建时的 options、几何走 shape.from；两件事分开，换颜色不必碰坐标。',
-      '参数个数与含义随类型变化：圆心先位置后半径、矩形给左上角与宽高、直线给两个端点、文字把字符串放在坐标之前，照抄别的图元就会画到别处。',
-    ],
+    notes: ['四种图元都用 Node.create 按类型名创建，样式走创建时的 options、几何走 shape.from；两件事分开，换颜色不必碰坐标。', '参数个数与含义随类型变化：圆心先位置后半径、矩形给左上角与宽高、直线给两个端点、文字把字符串放在坐标之前，照抄别的图元就会画到别处。'],
     code: basicShapes,
   },
   {
@@ -475,5 +472,5 @@ export const basicExamples: readonly Example[] = [
 ];
 
 export function findBasicExample(id: string | undefined): Example | undefined {
-  return id === undefined ? undefined : basicExamples.find(entry => entry.id === id);
+  return id === undefined ? undefined : basicExamples.find((entry) => entry.id === id);
 }

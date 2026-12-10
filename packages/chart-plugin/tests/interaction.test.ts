@@ -1,14 +1,14 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, brushBox, cartesian, chartPlugin, containsPoint, domainKeys, domainRange, defaultTooltipLines, linearScale, logicalHit, tooltipLayout, CHART_LAYERS} from '../src/main';
+import { bandScale, brushBox, cartesian, chartPlugin, containsPoint, domainKeys, domainRange, defaultTooltipLines, linearScale, logicalHit, tooltipLayout, CHART_LAYERS } from '../src/main';
 
-import {installMockCanvas} from './helpers/canvas';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {HitQuery, LogicalHit} from '../src/main';
-import type {ChartPluginOptions} from '../src/main';
-import type {Layer, Node, RectShape, TextShape} from '@weiliang0121/rendx-engine';
+import type { HitQuery, LogicalHit } from '../src/main';
+import type { ChartPluginOptions } from '../src/main';
+import type { Layer, Node, RectShape, TextShape } from '@weiliang0121/rendx-engine';
 
 beforeEach(() => {
   installMockCanvas();
@@ -19,40 +19,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PLOT = {x: 10, y: 10, width: 100, height: 100};
+const PLOT = { x: 10, y: 10, width: 100, height: 100 };
 
 interface Row {
   m: string;
   v: number;
 }
 
-const rows = (values: readonly number[]): Row[] => values.map((v, i) => ({m: String.fromCharCode(65 + i), v}));
+const rows = (values: readonly number[]): Row[] => values.map((v, i) => ({ m: String.fromCharCode(65 + i), v }));
 
 /** 纯函数用：100px 宽的 band、y 向上为 [100, 0] */
 function queryOf(values: readonly number[]): HitQuery {
-  const x = bandScale({domain: values.map((_, i) => String.fromCharCode(65 + i)), range: [0, 100]});
-  const y = linearScale({domain: [0, 100], range: [100, 0]});
+  const x = bandScale({ domain: values.map((_, i) => String.fromCharCode(65 + i)), range: [0, 100] });
+  const y = linearScale({ domain: [0, 100], range: [100, 0] });
   return {
     coord: cartesian(PLOT),
-    scales: {x, y},
-    rows: values.map((v, i) => ({key: String.fromCharCode(65 + i), index: i, values: {x: String.fromCharCode(65 + i), y: v}})),
+    scales: { x, y },
+    rows: values.map((v, i) => ({ key: String.fromCharCode(65 + i), index: i, values: { x: String.fromCharCode(65 + i), y: v } })),
   };
 }
 
 function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<Row>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100], paddingInner: 0})},
-      y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100], paddingInner: 0 }) },
+      y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     ...options,
   });
   app.use(chart);
-  return {app, chart};
+  return { app, chart };
 }
 
 const overlay = (app: App) => app.getLayer(CHART_LAYERS.overlay) as Layer;
@@ -77,26 +77,26 @@ describe('logicalHit（纯函数）', () => {
   });
 
   it('连续轴：取像素距离最近的一行，radius 之外算没命中', () => {
-    const x = linearScale({domain: [0, 100], range: [0, 100]});
-    const y = linearScale({domain: [0, 100], range: [100, 0]});
+    const x = linearScale({ domain: [0, 100], range: [0, 100] });
+    const y = linearScale({ domain: [0, 100], range: [100, 0] });
     const query: HitQuery = {
       coord: cartesian(PLOT),
-      scales: {x, y},
+      scales: { x, y },
       rows: [
-        {key: 'a', index: 0, values: {x: 10, y: 50}},
-        {key: 'b', index: 1, values: {x: 60, y: 50}},
+        { key: 'a', index: 0, values: { x: 10, y: 50 } },
+        { key: 'b', index: 1, values: { x: 60, y: 50 } },
       ],
     };
     expect((logicalHit(query, PLOT.x + 14, PLOT.y + 50) as LogicalHit).rows[0].key).toBe('a');
     expect((logicalHit(query, PLOT.x + 54, PLOT.y + 50) as LogicalHit).rows[0].key).toBe('b');
     // 距离 a 有 30px：给了 radius 就不算命中
-    expect(logicalHit({...query, radius: 5}, PLOT.x + 40, PLOT.y + 50)).toBeNull();
-    expect(logicalHit({...query, radius: 40}, PLOT.x + 40, PLOT.y + 50)).not.toBeNull();
+    expect(logicalHit({ ...query, radius: 5 }, PLOT.x + 40, PLOT.y + 50)).toBeNull();
+    expect(logicalHit({ ...query, radius: 40 }, PLOT.x + 40, PLOT.y + 50)).not.toBeNull();
   });
 
   it('没有这个通道的标度就没有命中', () => {
     const query = queryOf([10]);
-    expect(logicalHit({...query, scales: {y: query.scales.y}}, PLOT.x + 10, PLOT.y + 10)).toBeNull();
+    expect(logicalHit({ ...query, scales: { y: query.scales.y } }, PLOT.x + 10, PLOT.y + 10)).toBeNull();
   });
 
   it('containsPoint：边界算内，轴带与标题带在外', () => {
@@ -108,12 +108,12 @@ describe('logicalHit（纯函数）', () => {
 
 describe('hitTest（插件）', () => {
   it('命中的行带 datum 与每个子层的值；snap 吸附到那一列', () => {
-    const {chart} = makeChart(rows([10, 20, 30]));
+    const { chart } = makeChart(rows([10, 20, 30]));
     const hit = chart.hitTest(PLOT.x + 50, PLOT.y + 60);
     expect(hit).not.toBeNull();
     expect(hit?.key).toBe('B');
-    expect(hit?.datum).toEqual({m: 'B', v: 20});
-    expect(hit?.values.bar).toMatchObject({x: 'B', y: 20});
+    expect(hit?.datum).toEqual({ m: 'B', v: 20 });
+    expect(hit?.values.bar).toMatchObject({ x: 'B', y: 20 });
     expect(hit?.axis).toBe('x');
     // 3 个类别各 33.33 宽：B 的中心 = 16.67 + 33.33 = 50
     expect(hit?.snap[0]).toBeCloseTo(PLOT.x + 50, 6);
@@ -122,15 +122,15 @@ describe('hitTest（插件）', () => {
   });
 
   it('指针不在 plot 里就没有命中：轴带上不弹提示', () => {
-    const {chart} = makeChart(rows([10, 20, 30]));
+    const { chart } = makeChart(rows([10, 20, 30]));
     expect(chart.hitTest(PLOT.x - 6, PLOT.y + 40)).toBeNull();
     expect(chart.hitTest(PLOT.x + 40, PLOT.y + PLOT.height + 8)).toBeNull();
   });
 
   it('多子层：一次拿到柱与线两列值', () => {
     const data: Row[] = rows([10, 20, 30]);
-    const {chart} = makeChart(data, {
-      children: [{type: 'bar'}, {type: 'line', id: 'trend', channels: {y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})}}}],
+    const { chart } = makeChart(data, {
+      children: [{ type: 'bar' }, { type: 'line', id: 'trend', channels: { y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) } } }],
     });
     const hit = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
     expect(Object.keys(hit?.values ?? {}).sort()).toEqual(['bar', 'trend']);
@@ -138,17 +138,17 @@ describe('hitTest（插件）', () => {
   });
 
   it('系列 mark 也能命中：数据来自通道，不靠节点', () => {
-    const x = linearScale({domain: [0, 100], range: [0, 100]});
-    const {chart} = makeChart(
+    const x = linearScale({ domain: [0, 100], range: [0, 100] });
+    const { chart } = makeChart(
       [
-        {m: '10', v: 30},
-        {m: '50', v: 60},
-        {m: '90', v: 20},
+        { m: '10', v: 30 },
+        { m: '50', v: 60 },
+        { m: '90', v: 20 },
       ],
       {
         markType: 'line',
-        channels: {x: {field: 'm', type: 'continuous', scale: x}, y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})}},
-        tooltip: {width: 80, lineHeight: 14},
+        channels: { x: { field: 'm', type: 'continuous', scale: x }, y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) } },
+        tooltip: { width: 80, lineHeight: 14 },
       },
     );
     // 线只有一个节点、路径还细，节点命中点不中；逻辑命中按 x 就近
@@ -159,15 +159,15 @@ describe('hitTest（插件）', () => {
 
   it('窗口外的行不参与命中：指针停在远处也不会命中被滤掉的那行', () => {
     // x 的域由调用方定死成 [0, 60]：窗口就是它，m = 90 的行不建节点
-    const x = linearScale({domain: [0, 60], range: [0, 100]});
-    const {chart} = makeChart(
+    const x = linearScale({ domain: [0, 60], range: [0, 100] });
+    const { chart } = makeChart(
       [
-        {m: '10', v: 30},
-        {m: '50', v: 60},
-        {m: '90', v: 20},
+        { m: '10', v: 30 },
+        { m: '50', v: 60 },
+        { m: '90', v: 20 },
       ],
       {
-        channels: {x: {field: 'm', type: 'continuous', scale: x}, y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})}},
+        channels: { x: { field: 'm', type: 'continuous', scale: x }, y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) } },
         window: {},
       },
     );
@@ -180,18 +180,18 @@ describe('hitTest（插件）', () => {
 
   it('facet：命中落在指针所在的那一格，域是共享的所以两格的类别位置一致', () => {
     const data: Row[] = [
-      {m: 'A', v: 10},
-      {m: 'B', v: 20},
-      {m: 'C', v: 30},
-      {m: 'D', v: 40},
+      { m: 'A', v: 10 },
+      { m: 'B', v: 20 },
+      { m: 'C', v: 30 },
+      { m: 'D', v: 40 },
     ];
-    const {chart} = makeChart(data, {
+    const { chart } = makeChart(data, {
       // 位置标度的 range 必须按这一格的宽度给：写死 100 的话柱子会溢出到右边那格里
       channels: {
-        x: {field: 'm', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0})},
-        y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})},
+        x: { field: 'm', scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0 }) },
+        y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) },
       },
-      facet: {field: (_row, index) => (index < 2 ? '左' : '右'), columns: 2, gap: {x: 0, y: 0}},
+      facet: { field: (_row, index) => (index < 2 ? '左' : '右'), columns: 2, gap: { x: 0, y: 0 } },
     });
     expect(chart.panels).toEqual(['左', '右']);
     expect(chart.keys).toEqual(['A', 'B']);
@@ -208,11 +208,11 @@ describe('hitTest（插件）', () => {
     // 但行不共享：右格里 A 那一列是空的，命中不到 A
     expect(chart.hitTest(PLOT.x + 50 + 6, PLOT.y + 40)).toBeNull();
     // 显式指面板只限定“哪一格”，像素仍按那一格的 plot 解释
-    expect(chart.hitTest(PLOT.x + 50 + 31, PLOT.y + 40, {panel: '右'})?.key).toBe('C');
+    expect(chart.hitTest(PLOT.x + 50 + 31, PLOT.y + 40, { panel: '右' })?.key).toBe('C');
   });
 
   it('行表按版本缓存：同一份数据重复命中复用同一批行对象', () => {
-    const {chart} = makeChart(rows([10, 20, 30]));
+    const { chart } = makeChart(rows([10, 20, 30]));
     const first = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
     const again = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
     expect(again).not.toBeNull();
@@ -223,22 +223,22 @@ describe('hitTest（插件）', () => {
   });
 
   it('数据换了之后行表重建：新行能命中，旧的不在了', () => {
-    const {chart} = makeChart(rows([10, 20, 30]));
+    const { chart } = makeChart(rows([10, 20, 30]));
     expect(chart.hitTest(PLOT.x + 10, PLOT.y + 40)?.key).toBe('A');
-    chart.setData([{m: 'Z', v: 99}]).render();
+    chart.setData([{ m: 'Z', v: 99 }]).render();
     const hit = chart.hitTest(PLOT.x + 50, PLOT.y + 40);
     expect(hit?.key).toBe('Z');
-    expect(hit?.values.bar).toMatchObject({x: 'Z', y: 99});
+    expect(hit?.values.bar).toMatchObject({ x: 'Z', y: 99 });
   });
 
   it('通道换了之后行表按新通道重建：values 不是缓存里那份旧的', () => {
-    const data = rows([10, 20, 30]).map((row, i) => ({...row, w: (i + 1) * 7}));
-    const {chart} = makeChart(data);
+    const data = rows([10, 20, 30]).map((row, i) => ({ ...row, w: (i + 1) * 7 }));
+    const { chart } = makeChart(data);
     expect(chart.hitTest(PLOT.x + 50, PLOT.y + 40)?.values.bar.y).toBe(20);
     // 数据没变、只有通道换了：版本号要能单独把行表打掉，否则提示里还是旧字段
     chart.setChannels({
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100], paddingInner: 0})},
-      y: {field: 'w', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100], paddingInner: 0 }) },
+      y: { field: 'w', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) },
     });
     expect(chart.hitTest(PLOT.x + 50, PLOT.y + 40)?.values.bar.y).toBe(14);
   });
@@ -246,12 +246,12 @@ describe('hitTest（插件）', () => {
 
 describe('tooltip', () => {
   it('hoverAt 建节点并写内容；节点按行复用', () => {
-    const {app, chart} = makeChart(rows([10, 20, 30]), {tooltip: {width: 80, lineHeight: 14}});
+    const { app, chart } = makeChart(rows([10, 20, 30]), { tooltip: { width: 80, lineHeight: 14 } });
     expect(chart.hover).toBeNull();
     expect(overlay(app).children.length).toBe(0);
 
     chart.hoverAt(PLOT.x + 50, PLOT.y + 60);
-    const texts = chart.tooltipNodes.filter(node => node.shape.command === 'text') as Node[];
+    const texts = chart.tooltipNodes.filter((node) => node.shape.command === 'text') as Node[];
     expect((texts[0].shape as TextShape).text).toBe('B');
     expect((texts[1].shape as TextShape).text).toBe('bar 20');
     const first = chart.tooltipNodes[0];
@@ -270,7 +270,7 @@ describe('tooltip', () => {
   });
 
   it('盒子宽度、行高、内边距都是给定量：位置由它们算出来', () => {
-    const {chart} = makeChart(rows([10, 20, 30]), {tooltip: {width: 60, lineHeight: 14, padding: 6, offset: [10, 10], fontSize: 10}});
+    const { chart } = makeChart(rows([10, 20, 30]), { tooltip: { width: 60, lineHeight: 14, padding: 6, offset: [10, 10], fontSize: 10 } });
     chart.hoverAt(PLOT.x + 12, PLOT.y + 12);
     const box = chart.tooltipNodes[0].shape as RectShape;
     expect(box.width).toBe(60);
@@ -281,7 +281,7 @@ describe('tooltip', () => {
   });
 
   it('靠近右下边时盒子翻到左侧上方，并钳在 plot 内', () => {
-    const {chart} = makeChart(rows([10, 20, 30]), {tooltip: {width: 80, lineHeight: 14, padding: 6, offset: [10, 10], fontSize: 10}});
+    const { chart } = makeChart(rows([10, 20, 30]), { tooltip: { width: 80, lineHeight: 14, padding: 6, offset: [10, 10], fontSize: 10 } });
     chart.hoverAt(PLOT.x + 95, PLOT.y + 95);
     const box = chart.tooltipNodes[0].shape as RectShape;
     expect(box.x).toBeLessThan(PLOT.x + 95);
@@ -291,19 +291,19 @@ describe('tooltip', () => {
   });
 
   it('十字准线贴着命中列，横竖由 axis 决定', () => {
-    const x = linearScale({domain: [0, 100], range: [0, 100]});
-    const {chart} = makeChart(
+    const x = linearScale({ domain: [0, 100], range: [0, 100] });
+    const { chart } = makeChart(
       [
-        {m: '10', v: 30},
-        {m: '50', v: 60},
+        { m: '10', v: 30 },
+        { m: '50', v: 60 },
       ],
       {
-        channels: {x: {field: 'm', type: 'continuous', scale: x}, y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})}},
-        tooltip: {width: 60, lineHeight: 12, crosshair: {}},
+        channels: { x: { field: 'm', type: 'continuous', scale: x }, y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) } },
+        tooltip: { width: 60, lineHeight: 12, crosshair: {} },
       },
     );
     chart.hoverAt(PLOT.x + 47, PLOT.y + 40);
-    const crosshair = chart.tooltipNodes.find(node => node.shape.command === 'line')?.shape as unknown as {x1: number; y1: number; x2: number; y2: number};
+    const crosshair = chart.tooltipNodes.find((node) => node.shape.command === 'line')?.shape as unknown as { x1: number; y1: number; x2: number; y2: number };
     expect(crosshair.x1).toBeCloseTo(PLOT.x + 50, 6);
     expect(crosshair.x2).toBeCloseTo(PLOT.x + 50, 6);
     expect(crosshair.y1).toBe(PLOT.y);
@@ -311,33 +311,33 @@ describe('tooltip', () => {
   });
 
   it('没命中的位置收起提示：不写字就等于不显示', () => {
-    const {chart} = makeChart(rows([10, 20, 30]), {tooltip: {width: 80, lineHeight: 14}});
+    const { chart } = makeChart(rows([10, 20, 30]), { tooltip: { width: 80, lineHeight: 14 } });
     expect(chart.hoverAt(PLOT.x - 4, PLOT.y + 10)).toBeNull();
     expect(chart.tooltipNodes.length).toBe(0);
   });
 
   it('数据换了之后，提示按新值重画', () => {
-    const {chart} = makeChart(rows([10, 20, 30]), {tooltip: {width: 80, lineHeight: 14}});
+    const { chart } = makeChart(rows([10, 20, 30]), { tooltip: { width: 80, lineHeight: 14 } });
     chart.hoverAt(PLOT.x + 50, PLOT.y + 60);
-    const texts = chart.tooltipNodes.filter(node => node.shape.command === 'text') as Node[];
+    const texts = chart.tooltipNodes.filter((node) => node.shape.command === 'text') as Node[];
     expect((texts[1].shape as TextShape).text).toBe('bar 20');
     chart.setData(rows([10, 90, 30])).render();
     expect((texts[1].shape as TextShape).text).toBe('bar 90');
   });
 
   it('format 自己给内容：第一行当标题', () => {
-    const {chart} = makeChart(rows([10, 20, 30]), {
-      tooltip: {width: 80, lineHeight: 14, format: hit => [`月份 ${String(hit.values.bar.x)}`, `值 ${String(hit.values.bar.y)}`]},
+    const { chart } = makeChart(rows([10, 20, 30]), {
+      tooltip: { width: 80, lineHeight: 14, format: (hit) => [`月份 ${String(hit.values.bar.x)}`, `值 ${String(hit.values.bar.y)}`] },
     });
     chart.hoverAt(PLOT.x + 50, PLOT.y + 60);
-    const texts = chart.tooltipNodes.filter(node => node.shape.command === 'text') as Node[];
-    expect(texts.map(node => (node.shape as TextShape).text)).toEqual(['月份 B', '值 20']);
+    const texts = chart.tooltipNodes.filter((node) => node.shape.command === 'text') as Node[];
+    expect(texts.map((node) => (node.shape as TextShape).text)).toEqual(['月份 B', '值 20']);
   });
 });
 
 describe('tooltipLayout / defaultTooltipLines（纯函数）', () => {
   it('翻边与钳位', () => {
-    const layout = tooltipLayout({width: 50, lineHeight: 10}, PLOT, [PLOT.x + 90, PLOT.y + 90], ['a']);
+    const layout = tooltipLayout({ width: 50, lineHeight: 10 }, PLOT, [PLOT.x + 90, PLOT.y + 90], ['a']);
     expect(layout.box.x + layout.box.width).toBeLessThanOrEqual(PLOT.x + PLOT.width);
     expect(layout.box.y + layout.box.height).toBeLessThanOrEqual(PLOT.y + PLOT.height);
   });
@@ -348,13 +348,13 @@ describe('tooltipLayout / defaultTooltipLines（纯函数）', () => {
       axis: 'x',
       key: 'B',
       keys: ['B'],
-      datum: {m: 'B', v: 20},
+      datum: { m: 'B', v: 20 },
       x: 'B',
       y: 90,
       px: 0,
       py: 0,
-      rows: [{key: 'B', values: {x: 'B', y: 20}}],
-      values: {bar: {x: 'B', y: 20}, trend: {x: 'B', y: 33}},
+      rows: [{ key: 'B', values: { x: 'B', y: 20 } }],
+      values: { bar: { x: 'B', y: 20 }, trend: { x: 'B', y: 33 } },
       snap: [0, 0],
     });
     expect(lines).toEqual(['B', 'bar 20', 'trend 33']);
@@ -362,12 +362,12 @@ describe('tooltipLayout / defaultTooltipLines（纯函数）', () => {
 });
 
 describe('brush', () => {
-  const brushOptions = {axes: 'x' as const, onSelect: vi.fn()};
+  const brushOptions = { axes: 'x' as const, onSelect: vi.fn() };
 
   beforeEach(() => brushOptions.onSelect.mockClear());
 
   it('拖出一段：框钳进 plot，按数据算出选中的行', () => {
-    const {app, chart} = makeChart(rows([10, 20, 30, 40]), {brush: brushOptions});
+    const { app, chart } = makeChart(rows([10, 20, 30, 40]), { brush: brushOptions });
     expect(chart.startBrush(PLOT.x + 1, PLOT.y + 40)).toBe(true);
     chart.brushTo(PLOT.x + 55, PLOT.y + 40);
     const box = chart.brushNode?.shape as RectShape;
@@ -387,16 +387,16 @@ describe('brush', () => {
   });
 
   it('连续轴给数值区间，方向反着拖也一样', () => {
-    const x = linearScale({domain: [0, 100], range: [0, 100]});
-    const {chart} = makeChart(
+    const x = linearScale({ domain: [0, 100], range: [0, 100] });
+    const { chart } = makeChart(
       [
-        {m: '10', v: 30},
-        {m: '50', v: 60},
-        {m: '90', v: 20},
+        { m: '10', v: 30 },
+        { m: '50', v: 60 },
+        { m: '90', v: 20 },
       ],
       {
-        channels: {x: {field: 'm', type: 'continuous', scale: x}, y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [0, domainRange(domain)[1]], range: [100, 0]})}},
-        brush: {axes: 'x', onSelect: brushOptions.onSelect},
+        channels: { x: { field: 'm', type: 'continuous', scale: x }, y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [100, 0] }) } },
+        brush: { axes: 'x', onSelect: brushOptions.onSelect },
       },
     );
     chart.startBrush(PLOT.x + 60, PLOT.y + 50);
@@ -408,7 +408,7 @@ describe('brush', () => {
   });
 
   it('拖得比阈值还短当点击：不算刷选，上一次的选择不动', () => {
-    const {chart} = makeChart(rows([10, 20, 30, 40]), {brush: {axes: 'x', threshold: 6, onSelect: brushOptions.onSelect}});
+    const { chart } = makeChart(rows([10, 20, 30, 40]), { brush: { axes: 'x', threshold: 6, onSelect: brushOptions.onSelect } });
     chart.startBrush(PLOT.x + 1, PLOT.y + 40);
     chart.brushTo(PLOT.x + 55, PLOT.y + 40);
     const first = chart.endBrush();
@@ -422,14 +422,14 @@ describe('brush', () => {
   });
 
   it('plot 之外不开始；没配 brush 也不开始', () => {
-    const {chart} = makeChart(rows([10, 20]), {brush: brushOptions});
+    const { chart } = makeChart(rows([10, 20]), { brush: brushOptions });
     expect(chart.startBrush(PLOT.x - 5, PLOT.y + 20)).toBe(false);
     const plain = makeChart(rows([10, 20])).chart;
     expect(plain.startBrush(PLOT.x + 10, PLOT.y + 20)).toBe(false);
   });
 
   it('通道被别人占着就不抢', () => {
-    const {app, chart} = makeChart(rows([10, 20]), {brush: brushOptions});
+    const { app, chart } = makeChart(rows([10, 20]), { brush: brushOptions });
     app.interaction.acquire('pointer-exclusive', 'drag');
     expect(chart.startBrush(PLOT.x + 10, PLOT.y + 20)).toBe(false);
     app.interaction.release('pointer-exclusive', 'drag');
@@ -438,7 +438,7 @@ describe('brush', () => {
   });
 
   it('clearBrush 收起框', () => {
-    const {app, chart} = makeChart(rows([10, 20, 30, 40]), {brush: brushOptions});
+    const { app, chart } = makeChart(rows([10, 20, 30, 40]), { brush: brushOptions });
     chart.startBrush(PLOT.x + 1, PLOT.y + 40);
     chart.brushTo(PLOT.x + 55, PLOT.y + 40);
     chart.endBrush();
@@ -453,11 +453,11 @@ describe('brush', () => {
   });
 
   it('brushBox：单轴选区在另一轴上铺满，xy 就是拖出来的矩形', () => {
-    expect(brushBox(PLOT, [20, 30], [60, 70], 'x')).toEqual({x: 20, y: PLOT.y, width: 40, height: PLOT.height});
-    expect(brushBox(PLOT, [20, 30], [60, 70], 'y')).toEqual({x: PLOT.x, y: 30, width: PLOT.width, height: 40});
-    expect(brushBox(PLOT, [20, 30], [60, 70], 'xy')).toEqual({x: 20, y: 30, width: 40, height: 40});
+    expect(brushBox(PLOT, [20, 30], [60, 70], 'x')).toEqual({ x: 20, y: PLOT.y, width: 40, height: PLOT.height });
+    expect(brushBox(PLOT, [20, 30], [60, 70], 'y')).toEqual({ x: PLOT.x, y: 30, width: PLOT.width, height: 40 });
+    expect(brushBox(PLOT, [20, 30], [60, 70], 'xy')).toEqual({ x: 20, y: 30, width: 40, height: 40 });
     // 钳在 plot 内
-    expect(brushBox(PLOT, [-50, -50], [1000, 1000], 'xy')).toEqual({x: PLOT.x, y: PLOT.y, width: PLOT.width, height: PLOT.height});
+    expect(brushBox(PLOT, [-50, -50], [1000, 1000], 'xy')).toEqual({ x: PLOT.x, y: PLOT.y, width: PLOT.width, height: PLOT.height });
   });
 });
 

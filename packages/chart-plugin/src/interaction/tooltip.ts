@@ -1,5 +1,5 @@
-import type {HitAxis, HitOptions} from './hit';
-import type {Key, PlotRect} from '../types';
+import type { HitAxis, HitOptions } from './hit';
+import type { Key, PlotRect } from '../types';
 
 /**
  * 一次命中的结果，交给 `format` 与刷选共用。
@@ -20,7 +20,7 @@ export interface ChartHit<T = Record<string, unknown>> {
   readonly px: number;
   readonly py: number;
   /** 驱动子层在这一列上的行 */
-  readonly rows: readonly {readonly key: Key; readonly values: Readonly<Record<string, unknown>>}[];
+  readonly rows: readonly { readonly key: Key; readonly values: Readonly<Record<string, unknown>> }[];
   /** 子层 id → 这一行的通道值；子层里没有这一行就不出现 */
   readonly values: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** 命中行在屏幕上的位置：驱动轴吸附到那一行，另一轴取指针 */
@@ -52,7 +52,7 @@ export interface TooltipOptions<T = Record<string, unknown>> {
   /** 碰哪一行：按哪个通道就近、连续轴的距离上限、用哪个子层做判断 */
   readonly hit?: HitOptions;
   /** 十字准线：贴着命中行的那一刻画一条线，横着还是竖着由 `axis` 决定 */
-  readonly crosshair?: {readonly stroke?: string};
+  readonly crosshair?: { readonly stroke?: string };
 }
 
 export interface TooltipLine {
@@ -62,7 +62,7 @@ export interface TooltipLine {
 }
 
 export interface TooltipLayout {
-  readonly box: {readonly x: number; readonly y: number; readonly width: number; readonly height: number};
+  readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   readonly lines: readonly TooltipLine[];
 }
 
@@ -89,8 +89,8 @@ export function tooltipLayout<T>(options: TooltipOptions<T>, plot: PlotRect, poi
   y = Math.min(Math.max(y, plot.y), Math.max(plot.y, maxY));
 
   return {
-    box: {x, y, width, height},
-    lines: lines.map((text, i) => ({text, x: x + padding, y: y + padding + options.lineHeight * i + fontSize})),
+    box: { x, y, width, height },
+    lines: lines.map((text, i) => ({ text, x: x + padding, y: y + padding + options.lineHeight * i + fontSize })),
   };
 }
 

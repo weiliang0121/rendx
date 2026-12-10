@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-interpolate
 ## 用法
 
 ```ts
-import {interpolateColor, lerp} from '@weiliang0121/rendx-interpolate';
+import { interpolateColor, lerp } from '@weiliang0121/rendx-interpolate';
 
 lerp(0, 100)(0.25); // 25
 interpolateColor('#000000', '#ffffff')(0.5); // 中间灰

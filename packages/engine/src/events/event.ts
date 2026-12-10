@@ -1,4 +1,4 @@
-import type {Graphics} from '../core';
+import type { Graphics } from '../core';
 
 export class SimulatedEvent {
   type: string;
@@ -22,7 +22,7 @@ export class SimulatedEvent {
    * 所以这个状态必须是副本之间**共享**的对象——写在副本自己的字段上，
    * 监听器里的 `stopPropagation()` 停掉的只是它手里那一份，父级照样收到事件。
    */
-  #flow = {stopped: false};
+  #flow = { stopped: false };
 
   constructor(type: string, target: Graphics, nativeEvent: Event) {
     this.type = type;

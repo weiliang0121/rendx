@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 420});
+const app = new App({ width: 600, height: 420 });
 app.mount(container);
 
 const cx = 300,
@@ -11,12 +11,12 @@ const endA = Math.PI * 0.8;
 
 // ── 背景弧 (细、半透明) ──
 const segments = [
-  {start: startA, end: startA + (endA - startA) * 0.4, color: '#2ecc71'},
-  {start: startA + (endA - startA) * 0.4, end: startA + (endA - startA) * 0.7, color: '#f1c40f'},
-  {start: startA + (endA - startA) * 0.7, end: endA, color: '#e74c3c'},
+  { start: startA, end: startA + (endA - startA) * 0.4, color: '#2ecc71' },
+  { start: startA + (endA - startA) * 0.4, end: startA + (endA - startA) * 0.7, color: '#f1c40f' },
+  { start: startA + (endA - startA) * 0.7, end: endA, color: '#e74c3c' },
 ];
 
-segments.forEach(({start, end, color}) => {
+segments.forEach(({ start, end, color }) => {
   const arc = Node.create('arc', {
     fill: 'none',
     stroke: color,
@@ -47,7 +47,7 @@ app.scene.add(needle);
 
 // ── 刻度标签 ──
 const ticks = [0, 20, 40, 60, 80, 100];
-ticks.forEach(val => {
+ticks.forEach((val) => {
   const angle = startA + (endA - startA) * (val / 100);
   const tx = cx + Math.cos(angle) * (radius + 28);
   const ty = cy + Math.sin(angle) * (radius + 28);
@@ -61,10 +61,10 @@ ticks.forEach(val => {
 });
 
 // ── 中心 ──
-const dot = Node.create('circle', {fill: '#2c3e50'});
+const dot = Node.create('circle', { fill: '#2c3e50' });
 dot.shape.from(cx, cy, 10);
 app.scene.add(dot);
-const dotRing = Node.create('circle', {fill: 'transparent', stroke: '#3498db', strokeWidth: 3});
+const dotRing = Node.create('circle', { fill: 'transparent', stroke: '#3498db', strokeWidth: 3 });
 dotRing.shape.from(cx, cy, 16);
 app.scene.add(dotRing);
 

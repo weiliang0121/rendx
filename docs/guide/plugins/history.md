@@ -5,9 +5,9 @@ History 按应用定义的操作边界记录 App 快照。调用 `push()` 保存
 ## 在用户操作前保存
 
 ```ts
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
 
-const history = historyPlugin({maxSteps: 50});
+const history = historyPlugin({ maxSteps: 50 });
 app.use(history);
 
 app.bus.on('drag:start', () => history.push());

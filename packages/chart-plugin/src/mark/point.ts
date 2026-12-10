@@ -1,11 +1,11 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {DEFAULT_MARK_COLOR} from '../palette/series';
+import { DEFAULT_MARK_COLOR } from '../palette/series';
 
-import {project, toScreen} from './base';
+import { project, toScreen } from './base';
 
-import type {MarkContext, MarkDefinition} from '../types';
-import type {CircleShape} from '@weiliang0121/rendx-engine';
+import type { MarkContext, MarkDefinition } from '../types';
+import type { CircleShape } from '@weiliang0121/rendx-engine';
 
 export interface PointMarkOptions {
   /** 半径，像素。默认 3 */
@@ -30,12 +30,12 @@ export interface PointMarkOptions {
  * 面积正比于数值请用 `sqrtScale`（range 给的是半径，线性映射会让面积按平方放大）。
  */
 export function createPointMark<T = Record<string, unknown>>(options: PointMarkOptions = {}): MarkDefinition<T> {
-  const {r = 3, sizeChannel = 'size', fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth} = options;
+  const { r = 3, sizeChannel = 'size', fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth } = options;
 
   return {
     type: 'point',
     create() {
-      return Node.create('circle', {fill, stroke, strokeWidth});
+      return Node.create('circle', { fill, stroke, strokeWidth });
     },
     update(node, row, ctx) {
       const point = toScreen(ctx, project(ctx.scales.x, row.values.x), project(ctx.scales.y, row.values.y));

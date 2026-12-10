@@ -30,7 +30,7 @@ const MAX_PRECISION = 20;
 export function formatNumber(value: number, options: NumberFormatOptions = {}): string {
   if (!Number.isFinite(value)) return String(value);
 
-  const {precision = 0, trim = false, thousands = false, group = ',', decimal = '.', percent = false, si = false} = options;
+  const { precision = 0, trim = false, thousands = false, group = ',', decimal = '.', percent = false, si = false } = options;
 
   let scaled = percent ? value * 100 : value;
   let suffix = percent ? '%' : '';
@@ -62,5 +62,5 @@ export function formatNumber(value: number, options: NumberFormatOptions = {}): 
  * 与 `options.si` 的区别只有默认精度（这里 1 位，那边 0 位），轴上用它读起来更紧凑。
  */
 export function formatSI(value: number, precision = 1): string {
-  return formatNumber(value, {si: true, precision, trim: true});
+  return formatNumber(value, { si: true, precision, trim: true });
 }

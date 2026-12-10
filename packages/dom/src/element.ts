@@ -1,4 +1,4 @@
-import type {AO, Size} from '@weiliang0121/rendx-core';
+import type { AO, Size } from '@weiliang0121/rendx-core';
 
 /**
  * 设置元素属性
@@ -43,8 +43,8 @@ export const setStyles = <T extends HTMLElement | SVGElement>(el: T, styles: AO)
  * @returns {width: number, height: number} 元素的宽高
  */
 export const getSize = <T extends HTMLElement | SVGElement>(el: T): Size => {
-  const {clientHeight, clientWidth} = el;
-  return {width: clientWidth, height: clientHeight} as Size;
+  const { clientHeight, clientWidth } = el;
+  return { width: clientWidth, height: clientHeight } as Size;
 };
 
 /**
@@ -96,25 +96,7 @@ export const getSvgElByTag = <T extends SVGElement>(el: SVGElement, tag: string)
   return elements.length > 0 ? (elements[0] as T) : createAndAppendSvgEl<T>(el, tag);
 };
 
-const WHITE_LIST = new Set([
-  'preserveAspectRatio',
-  'clipPathUnits',
-  'patternContentUnits',
-  'patternUnits',
-  'maskContentUnits',
-  'maskUnits',
-  'primitiveUnits',
-  'filterUnits',
-  'gradientTransform',
-  'gradientUnits',
-  'spreadMethod',
-  'markerUnits',
-  'markerWidth',
-  'markerHeight',
-  'refX',
-  'refY',
-  'viewTarget',
-]);
+const WHITE_LIST = new Set(['preserveAspectRatio', 'clipPathUnits', 'patternContentUnits', 'patternUnits', 'maskContentUnits', 'maskUnits', 'primitiveUnits', 'filterUnits', 'gradientTransform', 'gradientUnits', 'spreadMethod', 'markerUnits', 'markerWidth', 'markerHeight', 'refX', 'refY', 'viewTarget']);
 
 /**
  * 将驼峰命名法转换为短横线命名法

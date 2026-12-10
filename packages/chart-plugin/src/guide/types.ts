@@ -1,4 +1,4 @@
-import type {Coord, PlotRect, Scale} from '../types';
+import type { Coord, PlotRect, Scale } from '../types';
 
 /**
  * guide 节点落在哪一层。

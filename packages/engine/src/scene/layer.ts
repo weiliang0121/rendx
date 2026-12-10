@@ -1,9 +1,9 @@
-import {Renderer} from '../renderers';
-import {Group} from './group';
+import { Renderer } from '../renderers';
+import { Group } from './group';
 
-import type {RendererConfig} from '../renderers/renderer';
-import type {Node} from './node';
-import type {Graphics} from '../core';
+import type { RendererConfig } from '../renderers/renderer';
+import type { Node } from './node';
+import type { Graphics } from '../core';
 
 /**
  * Layer — 分层渲染节点
@@ -104,7 +104,7 @@ export class Layer extends Group {
    * 包围盒由节点自己缓存（含描边余量）；没有可用包围盒的节点（如未测量的 Text）不会被剔除。
    */
   #cullViewport(queue: Node[]): Node[] {
-    const {width, height} = this.renderer.cfg;
+    const { width, height } = this.renderer.cfg;
     const culled = this.#culledQueue;
     culled.length = 0;
     for (let i = 0; i < queue.length; i++) {
@@ -114,7 +114,7 @@ export class Layer extends Group {
     return culled;
   }
 
-  resize(size: {width: number; height: number}) {
+  resize(size: { width: number; height: number }) {
     this.renderer.resize(size);
   }
 

@@ -1,12 +1,12 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, CHART_LAYERS, createArcMark, createPointMark, domainKeys, domainRange, linearScale, polar} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, CHART_LAYERS, createArcMark, createPointMark, domainKeys, domainRange, linearScale, polar } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {AreaShape, CircleShape, CurveShape, Layer, Node, PathShape, RectShape} from '@weiliang0121/rendx-engine';
-import type {ArcMarkOptions, ChartPluginOptions, Coord, Scale} from '../src/main';
+import type { AreaShape, CircleShape, CurveShape, Layer, Node, PathShape, RectShape } from '@weiliang0121/rendx-engine';
+import type { ArcMarkOptions, ChartPluginOptions, Coord, Scale } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
 // ── 柱 ──
 
@@ -29,19 +29,19 @@ interface BarRow {
 
 /** 类别 x + 数值 y 的最小柱状图：y 的域从数据聚合、基线 0（与 mark.test.ts 同一套口径） */
 function barChart(data: readonly BarRow[], options: ChartPluginOptions<BarRow> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<BarRow>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
-      y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
+      y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     ...options,
   });
   app.use(chart);
-  return {app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer};
+  return { app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
 }
 
 /**
@@ -58,13 +58,13 @@ const nanNearEdges: Coord = {
 
 describe('chart-plugin / bar mark 的隐藏与恢复', () => {
   it('屏幕点算不出来时隐掉整根柱子：任一端点的任一轴非有限就整点作废', () => {
-    const {chart, layer} = barChart(
+    const { chart, layer } = barChart(
       [
-        {m: 'a', v: 20},
-        {m: 'b', v: 50},
-        {m: 'c', v: 80},
+        { m: 'a', v: 20 },
+        { m: 'b', v: 50 },
+        { m: 'c', v: 80 },
       ],
-      {coord: nanNearEdges},
+      { coord: nanNearEdges },
     );
 
     // 三类各占 100/3：柱心 16.67 / 50 / 83.33，柱宽 33.33
@@ -72,7 +72,7 @@ describe('chart-plugin / bar mark 的隐藏与恢复', () => {
     expect(chart.nodes.get('a')?.visible).toBe(false);
     expect(chart.nodes.get('b')?.visible).toBe(true);
     expect(chart.nodes.get('c')?.visible).toBe(false);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(1);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(1);
 
     // 被隐掉的是「几何算不出来」的两根，b 的几何必须照常落到位：y(50) = 37.5、底在 100
     const bar = chart.nodes.get('b')?.shape as RectShape;
@@ -91,44 +91,44 @@ interface PointRow {
 }
 
 function pointChart(data: readonly PointRow[], options: ChartPluginOptions<PointRow> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<PointRow>({
     data,
-    key: row => row.x,
+    key: (row) => row.x,
     channels: {
-      x: {field: 'x', scale: linearScale({domain: [0, 100], range: [0, 100]})},
-      y: {field: 'y', scale: linearScale({domain: [0, 100], range: [100, 0]})},
+      x: { field: 'x', scale: linearScale({ domain: [0, 100], range: [0, 100] }) },
+      y: { field: 'y', scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     markType: 'point',
     ...options,
   });
   app.use(chart);
-  return {app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer};
+  return { app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
 }
 
 describe('chart-plugin / point mark 的隐藏与恢复', () => {
   it('缺值隐藏、数据回来重新可见，圆心跟着新值走', () => {
-    const {chart, layer} = pointChart([
-      {x: 25, y: null},
-      {x: 75, y: 25},
+    const { chart, layer } = pointChart([
+      { x: 25, y: null },
+      { x: 75, y: 25 },
     ]);
 
     const node = chart.nodes.get(25) as Node;
     // 隐的是「这一行没有值」，不是整批数据：另一行照常画在 (75, 75)
     expect(node.visible).toBe(false);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(1);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(1);
     expect((chart.nodes.get(75)?.shape as CircleShape).cy).toBe(75);
 
     chart.setData([
-      {x: 25, y: 50},
-      {x: 75, y: 25},
+      { x: 25, y: 50 },
+      { x: 75, y: 25 },
     ]);
     chart.render();
 
     expect(chart.nodes.get(25)).toBe(node);
     expect(node.visible).toBe(true);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(2);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(2);
     // 不是只翻 visible：圆心按新值重算（y(50) = 50），半径仍是恒定值
     const circle = node.shape as CircleShape;
     expect(circle.cx).toBe(25);
@@ -145,17 +145,17 @@ describe('chart-plugin / point mark 的隐藏与恢复', () => {
       map: () => Number.NaN,
       invert: () => 0,
     };
-    const app = new App({width: 200, height: 200});
-    const chart = chartPlugin<{x: number; y: number; pop: number}>({
-      data: [{x: 25, y: 75, pop: 0.5}],
+    const app = new App({ width: 200, height: 200 });
+    const chart = chartPlugin<{ x: number; y: number; pop: number }>({
+      data: [{ x: 25, y: 75, pop: 0.5 }],
       channels: {
-        x: {field: 'x', scale: linearScale({domain: [0, 100], range: [0, 100]})},
-        y: {field: 'y', scale: linearScale({domain: [0, 100], range: [100, 0]})},
-        size: {field: 'pop', scale: brokenSize},
+        x: { field: 'x', scale: linearScale({ domain: [0, 100], range: [0, 100] }) },
+        y: { field: 'y', scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
+        size: { field: 'pop', scale: brokenSize },
       },
       coord: cartesian(PLOT),
       markType: 'point',
-      marks: [createPointMark<{x: number; y: number; pop: number}>({r: 4})],
+      marks: [createPointMark<{ x: number; y: number; pop: number }>({ r: 4 })],
     });
     app.use(chart);
 
@@ -180,28 +180,28 @@ interface SeriesRow {
 
 /** 一个系列一个节点；y 用固定标度，好让「缺值」与「标度建不出来」两件事分开 */
 function seriesChart(data: readonly SeriesRow[], markType: 'line' | 'area') {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<SeriesRow>({
     data,
-    key: row => `${row.s}-${row.x}`,
+    key: (row) => `${row.s}-${row.x}`,
     channels: {
-      x: {field: 'x', scale: linearScale({domain: [0, 4], range: [0, 100]})},
-      y: {field: 'y', baseline: 0, scale: linearScale({domain: [0, 100], range: [100, 0]})},
-      series: {field: 's'},
+      x: { field: 'x', scale: linearScale({ domain: [0, 4], range: [0, 100] }) },
+      y: { field: 'y', baseline: 0, scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
+      series: { field: 's' },
     },
     coord: cartesian(PLOT),
     markType,
   });
   app.use(chart);
-  return {app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer};
+  return { app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
 }
 
 describe('chart-plugin / line mark 的隐藏与恢复', () => {
   it('全部行缺值时一个线段都不产出并整条隐掉；下一帧有值又显示', () => {
-    const {chart, layer} = seriesChart(
+    const { chart, layer } = seriesChart(
       [
-        {x: 0, y: null, s: 'a'},
-        {x: 1, y: null, s: 'a'},
+        { x: 0, y: null, s: 'a' },
+        { x: 1, y: null, s: 'a' },
       ],
       'line',
     );
@@ -213,8 +213,8 @@ describe('chart-plugin / line mark 的隐藏与恢复', () => {
     expect((node.shape as CurveShape).segments).toHaveLength(0);
 
     chart.setData([
-      {x: 0, y: 20, s: 'a'},
-      {x: 1, y: 60, s: 'a'},
+      { x: 0, y: 20, s: 'a' },
+      { x: 1, y: 60, s: 'a' },
     ]);
     chart.render();
 
@@ -232,10 +232,10 @@ describe('chart-plugin / line mark 的隐藏与恢复', () => {
 
 describe('chart-plugin / area mark 的隐藏与恢复', () => {
   it('上下边界都空时隐藏；恢复时上下两条边界一起回来', () => {
-    const {chart, layer} = seriesChart(
+    const { chart, layer } = seriesChart(
       [
-        {x: 0, y: null, s: 'a'},
-        {x: 1, y: null, s: 'a'},
+        { x: 0, y: null, s: 'a' },
+        { x: 1, y: null, s: 'a' },
       ],
       'area',
     );
@@ -248,8 +248,8 @@ describe('chart-plugin / area mark 的隐藏与恢复', () => {
     expect(hidden.lowerSegments).toHaveLength(0);
 
     chart.setData([
-      {x: 0, y: 20, s: 'a'},
-      {x: 1, y: 60, s: 'a'},
+      { x: 0, y: 20, s: 'a' },
+      { x: 1, y: 60, s: 'a' },
     ]);
     chart.render();
 
@@ -273,7 +273,7 @@ describe('chart-plugin / area mark 的隐藏与恢复', () => {
 // ── 扇形 ──
 
 /** 200 × 200 的方块：圆心 (100, 100)、外半径正好 100 */
-const PIE_PLOT = {x: 0, y: 0, width: 200, height: 200};
+const PIE_PLOT = { x: 0, y: 0, width: 200, height: 200 };
 const TAU = Math.PI * 2;
 
 interface Slice {
@@ -285,44 +285,44 @@ interface Slice {
 
 /** 按累计的 start / end 切饼；半径取 y 标度的 range（与 polar.test.ts 同一套 fixture） */
 function pieChart(rows: readonly Slice[], markOptions: ArcMarkOptions = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<Slice>({
     data: rows,
-    key: row => row.name,
+    key: (row) => row.name,
     channels: {
       // 累计起点单独一个通道：`baselineOf` 读的是行上的 `x0`
-      x0: {field: 'start'},
-      x: {field: 'end', scale: linearScale({domain: [0, 1], range: [0, TAU]})},
-      y: {field: 'value', scale: linearScale({domain: [0, 100], range: [0, 100]})},
+      x0: { field: 'start' },
+      x: { field: 'end', scale: linearScale({ domain: [0, 1], range: [0, TAU] }) },
+      y: { field: 'value', scale: linearScale({ domain: [0, 100], range: [0, 100] }) },
     },
-    coord: polar({plot: PIE_PLOT}),
-    children: [{type: 'arc'}],
+    coord: polar({ plot: PIE_PLOT }),
+    children: [{ type: 'arc' }],
     marks: [createArcMark(markOptions)],
   });
   app.use(chart);
   chart.render();
-  return {app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer};
+  return { app, chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
 }
 
-const nodeOf = (chart: {nodes: ReadonlyMap<unknown, Node>}, key: string): Node => {
+const nodeOf = (chart: { nodes: ReadonlyMap<unknown, Node> }, key: string): Node => {
   const node = chart.nodes.get(key);
   if (!node) throw new Error(`没有这个节点：${key}`);
   return node;
 };
 
-const pathOf = (chart: {nodes: ReadonlyMap<unknown, Node>}, key: string): string => (nodeOf(chart, key).shape as PathShape).d;
+const pathOf = (chart: { nodes: ReadonlyMap<unknown, Node> }, key: string): string => (nodeOf(chart, key).shape as PathShape).d;
 
 /** 路径里每条 A 命令的半径：外弧一条、每个圆角一条（圆角的 rx / ry 相同） */
-const arcRadii = (d: string): number[] => [...d.matchAll(/A([\d.]+) [\d.]+ 0 [01] [01] /gu)].map(match => Number(match[1]));
+const arcRadii = (d: string): number[] => [...d.matchAll(/A([\d.]+) [\d.]+ 0 [01] [01] /gu)].map((match) => Number(match[1]));
 
 /** 一片 90° 的饼：圆角相关的断言都在它上面做，跨度与半径都是整数好用 */
-const quarter: Slice[] = [{name: 'a', start: 0, end: 0.25, value: 1}];
+const quarter: Slice[] = [{ name: 'a', start: 0, end: 0.25, value: 1 }];
 
 describe('chart-plugin / arc mark 的圆角与可见性', () => {
   it('请求的圆角大于等于外半径一半时第一次就判定放不下，按 0.75 收缩到能画', () => {
     // R = 100。r = 50 时 R − r = 50、r/(R − r) = 1：外角已经没有地方放圆角；
     // 收缩一次到 37.5 才放得下。断言路径里的圆角半径，而不是「没抛错」
-    const half = pathOf(pieChart(quarter, {cornerRadius: 50}).chart, 'a');
+    const half = pathOf(pieChart(quarter, { cornerRadius: 50 }).chart, 'a');
     expect(half.startsWith('M')).toBe(true);
     expect(half.endsWith('Z')).toBe(true);
     const halfRadii = arcRadii(half);
@@ -337,7 +337,7 @@ describe('chart-plugin / arc mark 的圆角与可见性', () => {
 
     // r = 120 > R：R − r 直接是负的，同一个分支的另一半（rho ≤ 0）也要挡住，
     // 否则会画出一个内外翻转的圆角
-    const overRadii = arcRadii(pathOf(pieChart(quarter, {cornerRadius: 120}).chart, 'a'));
+    const overRadii = arcRadii(pathOf(pieChart(quarter, { cornerRadius: 120 }).chart, 'a'));
     const overFillets = overRadii.slice(1);
     expect(overFillets).toHaveLength(3);
     for (const fillet of overFillets) {
@@ -350,20 +350,20 @@ describe('chart-plugin / arc mark 的圆角与可见性', () => {
   });
 
   it('radius 为 value 时，值不大于内半径或没有值都没有半径可画，节点隐掉', () => {
-    const {chart, layer} = pieChart(
+    const { chart, layer } = pieChart(
       [
-        {name: 'a', start: 0, end: 0.25, value: 30},
-        {name: 'b', start: 0.25, end: 0.5, value: null},
-        {name: 'c', start: 0.5, end: 0.75, value: 60},
+        { name: 'a', start: 0, end: 0.25, value: 30 },
+        { name: 'b', start: 0.25, end: 0.5, value: null },
+        { name: 'c', start: 0.5, end: 0.75, value: 60 },
       ],
-      {radius: 'value', innerRadius: 40},
+      { radius: 'value', innerRadius: 40 },
     );
 
     // a：外半径 30 落在内半径 40 里面，画出来是一块反向外翻的形状
     expect(chart.nodes.get('a')?.visible).toBe(false);
     // b：y 上没有值，外半径是 undefined
     expect(chart.nodes.get('b')?.visible).toBe(false);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(1);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(1);
 
     // c：外半径 60 > 内半径 40，π → 1.5π 的那片环，半径与角度都落在路径上
     expect(chart.nodes.get('c')?.visible).toBe(true);
@@ -371,19 +371,19 @@ describe('chart-plugin / arc mark 的圆角与可见性', () => {
   });
 
   it('没有 range 的 y 标度：内半径 0、外半径 undefined，半径算不出来就隐掉', () => {
-    const app = new App({width: 200, height: 200});
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<Slice>({
       // 值列全空 + 标度用工厂：这一支标度建不出来，`ctx.scales.y` 就是 undefined，
       // 于是 range 也拿不到——半径没有任何来源
-      data: [{name: 'a', start: 0, end: 0.25, value: null}],
-      key: row => row.name,
+      data: [{ name: 'a', start: 0, end: 0.25, value: null }],
+      key: (row) => row.name,
       channels: {
-        x0: {field: 'start'},
-        x: {field: 'end', scale: linearScale({domain: [0, 1], range: [0, TAU]})},
-        y: {field: 'value', scale: () => linearScale({domain: [0, 1], range: [0, 100]})},
+        x0: { field: 'start' },
+        x: { field: 'end', scale: linearScale({ domain: [0, 1], range: [0, TAU] }) },
+        y: { field: 'value', scale: () => linearScale({ domain: [0, 1], range: [0, 100] }) },
       },
-      coord: polar({plot: PIE_PLOT}),
-      children: [{type: 'arc'}],
+      coord: polar({ plot: PIE_PLOT }),
+      children: [{ type: 'arc' }],
       marks: [createArcMark()],
     });
     app.use(chart);
@@ -398,7 +398,7 @@ describe('chart-plugin / arc mark 的圆角与可见性', () => {
     // 1e-7 圈的扇区 span ≈ 6.3e-7 弧度，而 10px 圆角在 R = 100 上要吃掉的角是
     // asin(10/90) ≈ 0.11 弧度，差了两个数量级：24 次 × 0.75 也收不到那个尺度。
     // 收不下去就放弃圆角（直角仍是一个正确的扇区），而不是把圆角画到邻片上去
-    const thin = pathOf(pieChart([{name: 'a', start: 0, end: 1e-7, value: 1}], {cornerRadius: 10}).chart, 'a');
+    const thin = pathOf(pieChart([{ name: 'a', start: 0, end: 1e-7, value: 1 }], { cornerRadius: 10 }).chart, 'a');
     const radii = arcRadii(thin);
     expect(radii).toHaveLength(1); // 只有外弧，一个圆角都没画
     expect(radii[0]).toBe(100);
@@ -406,26 +406,26 @@ describe('chart-plugin / arc mark 的圆角与可见性', () => {
   });
 
   it('缺值隐藏后下一帧有值重新可见，路径按新角度重画', () => {
-    const {chart, layer} = pieChart([
-      {name: 'a', start: 0, end: 0.5, value: 1},
-      {name: 'b', start: 0.5, end: null, value: 1},
+    const { chart, layer } = pieChart([
+      { name: 'a', start: 0, end: 0.5, value: 1 },
+      { name: 'b', start: 0.5, end: null, value: 1 },
     ]);
 
     const b = nodeOf(chart, 'b');
     expect(b.visible).toBe(false);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(1);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(1);
     // a 是 0 → π 的半片，第一帧就该在
     expect(pathOf(chart, 'a')).toBe('M200,100A100 100 0 0 0 0,100L100,100Z');
 
     chart.setData([
-      {name: 'a', start: 0, end: 0.5, value: 1},
-      {name: 'b', start: 0.5, end: 1, value: 1},
+      { name: 'a', start: 0, end: 0.5, value: 1 },
+      { name: 'b', start: 0.5, end: 1, value: 1 },
     ]);
     chart.render();
 
     expect(chart.nodes.get('b')).toBe(b);
     expect(b.visible).toBe(true);
-    expect(layer.getQueue().filter(item => item.visible)).toHaveLength(2);
+    expect(layer.getQueue().filter((item) => item.visible)).toHaveLength(2);
     // 不是只翻 visible：形状按新角度真的重画成 π → 2π 的半片
     expect((b.shape as PathShape).d).toBe('M0,100A100 100 0 0 0 200,100L100,100Z');
   });

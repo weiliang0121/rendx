@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ── Mock canvas 2d context（happy-dom 不支持 Canvas2D）──
 const mockCtx = {
@@ -23,9 +23,9 @@ const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: document.createElement('canvas'),
   globalAlpha: 1,
@@ -62,15 +62,15 @@ afterEach(() => {
   HTMLCanvasElement.prototype.getContext = origGetContext;
 });
 
-import {zoomPlugin} from '../src/main';
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { zoomPlugin } from '../src/main';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
 type Zoom = ReturnType<typeof zoomPlugin>;
 type Options = Parameters<typeof zoomPlugin>[0];
 
 // ── 测试工具 ──
 
-const live: {app: App; zoom: Zoom}[] = [];
+const live: { app: App; zoom: Zoom }[] = [];
 
 /**
  * happy-dom 不做布局，`getBoundingClientRect()` 恒为 0。
@@ -80,25 +80,25 @@ const live: {app: App; zoom: Zoom}[] = [];
 function stubRect(el: HTMLElement, width: number, height: number) {
   Object.defineProperty(el, 'getBoundingClientRect', {
     configurable: true,
-    value: () => ({x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height}),
+    value: () => ({ x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height }),
   });
 }
 
 function createApp(options: Options = {}) {
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const app = new App({width: 600, height: 400});
+  const app = new App({ width: 600, height: 400 });
   app.mount(host);
   const container = app.container!;
   stubRect(container, 600, 400);
   const zoom = zoomPlugin(options);
   app.use(zoom);
-  live.push({app, zoom});
-  return {app, host, container, zoom};
+  live.push({ app, zoom });
+  return { app, host, container, zoom };
 }
 
 afterEach(() => {
-  for (const {app} of live.splice(0)) app.dispose();
+  for (const { app } of live.splice(0)) app.dispose();
   document.body.innerHTML = '';
 });
 
@@ -109,22 +109,22 @@ afterEach(() => {
  * 真实浏览器里这几个字段由 UI 事件提供，这里按浏览器语义补上——否则「Ctrl+滚轮」
  * 会被当成普通滚轮，用例看起来通过、实际测的是另一条分支。
  */
-function wheelOn(container: HTMLElement, init: {deltaX?: number; deltaY?: number; ctrlKey?: boolean; offsetX?: number; offsetY?: number}) {
+function wheelOn(container: HTMLElement, init: { deltaX?: number; deltaY?: number; ctrlKey?: boolean; offsetX?: number; offsetY?: number }) {
   const e = new WheelEvent('wheel', {
     bubbles: true,
     cancelable: true,
     deltaX: init.deltaX ?? 0,
     deltaY: init.deltaY ?? 0,
   });
-  Object.defineProperty(e, 'ctrlKey', {value: init.ctrlKey ?? false});
-  Object.defineProperty(e, 'metaKey', {value: false});
-  Object.defineProperty(e, 'offsetX', {value: init.offsetX ?? 0});
-  Object.defineProperty(e, 'offsetY', {value: init.offsetY ?? 0});
+  Object.defineProperty(e, 'ctrlKey', { value: init.ctrlKey ?? false });
+  Object.defineProperty(e, 'metaKey', { value: false });
+  Object.defineProperty(e, 'offsetX', { value: init.offsetX ?? 0 });
+  Object.defineProperty(e, 'offsetY', { value: init.offsetY ?? 0 });
   container.dispatchEvent(e);
   return e;
 }
 
-function pointerOn(target: EventTarget, type: string, init: {clientX?: number; clientY?: number; button?: number} = {}) {
+function pointerOn(target: EventTarget, type: string, init: { clientX?: number; clientY?: number; button?: number } = {}) {
   const e = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
@@ -136,10 +136,10 @@ function pointerOn(target: EventTarget, type: string, init: {clientX?: number; c
   return e;
 }
 
-function keyOn(type: 'keydown' | 'keyup', init: {code?: string; repeat?: boolean} = {}) {
-  const e = new KeyboardEvent(type, {bubbles: true, cancelable: true});
-  Object.defineProperty(e, 'code', {value: init.code ?? 'Space'});
-  Object.defineProperty(e, 'repeat', {value: init.repeat ?? false});
+function keyOn(type: 'keydown' | 'keyup', init: { code?: string; repeat?: boolean } = {}) {
+  const e = new KeyboardEvent(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'code', { value: init.code ?? 'Space' });
+  Object.defineProperty(e, 'repeat', { value: init.repeat ?? false });
   window.dispatchEvent(e);
   return e;
 }
@@ -150,7 +150,7 @@ function keyOn(type: 'keydown' | 'keyup', init: {code?: string; repeat?: boolean
 
 describe('装载与生命周期', () => {
   it('未 mount 就 use() 直接报错，并指明应先 mount', () => {
-    const app = new App({width: 600, height: 400});
+    const app = new App({ width: 600, height: 400 });
     expect(() => app.use(zoomPlugin())).toThrow(/mount/);
     app.dispose();
   });
@@ -176,12 +176,12 @@ describe('装载与生命周期', () => {
   });
 
   it('dispose 后滚轮、键盘、指针全部失效', () => {
-    const {app, container, zoom} = createApp();
+    const { app, container, zoom } = createApp();
     zoom.dispose();
 
-    const wheel = wheelOn(container, {ctrlKey: true, deltaY: -10});
+    const wheel = wheelOn(container, { ctrlKey: true, deltaY: -10 });
     keyOn('keydown');
-    const down = pointerOn(container, 'pointerdown', {clientX: 10, clientY: 10});
+    const down = pointerOn(container, 'pointerdown', { clientX: 10, clientY: 10 });
 
     expect(wheel.defaultPrevented).toBe(false);
     expect(down.defaultPrevented).toBe(false);
@@ -191,9 +191,9 @@ describe('装载与生命周期', () => {
   });
 
   it('平移途中 dispose：isPanning 归位、光标还原、后续移动不再生效', () => {
-    const {app, container, zoom} = createApp();
+    const { app, container, zoom } = createApp();
     keyOn('keydown');
-    pointerOn(container, 'pointerdown', {clientX: 100, clientY: 100});
+    pointerOn(container, 'pointerdown', { clientX: 100, clientY: 100 });
     expect(zoom.isPanning()).toBe(true);
 
     zoom.dispose();
@@ -201,13 +201,13 @@ describe('装载与生命周期', () => {
     expect(zoom.isPanning()).toBe(false);
     expect(container.style.cursor).toBe('');
 
-    pointerOn(window, 'pointermove', {clientX: 200, clientY: 200});
+    pointerOn(window, 'pointermove', { clientX: 200, clientY: 200 });
     expect(app.scene.translation[0]).toBe(0);
     expect(app.scene.translation[1]).toBe(0);
   });
 
   it('resize 是空操作，不影响缩放与平移', () => {
-    const {zoom} = createApp();
+    const { zoom } = createApp();
     zoom.setZoom(2);
     const before = zoom.getPan();
     zoom.resize();
@@ -222,7 +222,7 @@ describe('装载与生命周期', () => {
 
 describe('编程式缩放', () => {
   it('setZoom 钳制在 [minZoom, maxZoom] 内', () => {
-    const {zoom} = createApp({minZoom: 0.5, maxZoom: 2, zoomStep: 0.25});
+    const { zoom } = createApp({ minZoom: 0.5, maxZoom: 2, zoomStep: 0.25 });
     zoom.setZoom(10);
     expect(zoom.getZoom()).toBe(2);
     zoom.setZoom(0.01);
@@ -232,7 +232,7 @@ describe('编程式缩放', () => {
   });
 
   it('焦点缩放：光标下的世界点在缩放前后不动', () => {
-    const {zoom} = createApp();
+    const { zoom } = createApp();
     zoom.setZoom(2, 100, 60);
     expect(zoom.getPan()[0]).toBeCloseTo(-100);
     expect(zoom.getPan()[1]).toBeCloseTo(-60);
@@ -247,7 +247,7 @@ describe('编程式缩放', () => {
   });
 
   it('不指定中心时以容器中心为焦点', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     zoom.setZoom(2);
     expect(zoom.getPan()[0]).toBeCloseTo(-300);
     expect(zoom.getPan()[1]).toBeCloseTo(-200);
@@ -257,7 +257,7 @@ describe('编程式缩放', () => {
 
   it('变化小于阈值时不重绘、不发事件', () => {
     const onChange = vi.fn();
-    const {app, zoom} = createApp({onZoomChange: onChange});
+    const { app, zoom } = createApp({ onZoomChange: onChange });
     zoom.setZoom(2);
     expect(onChange).toHaveBeenCalledTimes(1);
 
@@ -269,7 +269,7 @@ describe('编程式缩放', () => {
   });
 
   it('zoomIn / zoomOut 按 zoomStep 步进', () => {
-    const {zoom} = createApp({zoomStep: 0.25});
+    const { zoom } = createApp({ zoomStep: 0.25 });
     zoom.zoomIn();
     expect(zoom.getZoom()).toBeCloseTo(1.25);
     zoom.zoomOut();
@@ -279,7 +279,7 @@ describe('编程式缩放', () => {
   });
 
   it('zoomBy 相对缩放，并在边界处停住', () => {
-    const {zoom} = createApp({maxZoom: 1.4});
+    const { zoom } = createApp({ maxZoom: 1.4 });
     zoom.zoomBy(-0.5);
     expect(zoom.getZoom()).toBeCloseTo(0.5);
     zoom.zoomBy(10);
@@ -287,7 +287,7 @@ describe('编程式缩放', () => {
   });
 
   it('setZoom(NaN) 被忽略，不会污染场景矩阵', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     zoom.setZoom(Number.NaN);
 
     expect(zoom.getZoom()).toBe(1);
@@ -302,7 +302,7 @@ describe('编程式缩放', () => {
 
   it('reset 回到 1 倍、原点，并广播一次变化', () => {
     const spy = vi.fn();
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     app.bus.on('zoom:change', spy);
 
     zoom.setZoom(2.5, 100, 100);
@@ -314,7 +314,7 @@ describe('编程式缩放', () => {
     expect(zoom.getPan()).toEqual([0, 0]);
     expect(app.scene.scaling[0]).toBe(1);
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith({zoom: 1, pan: [0, 0]});
+    expect(spy).toHaveBeenCalledWith({ zoom: 1, pan: [0, 0] });
   });
 });
 
@@ -324,7 +324,7 @@ describe('编程式缩放', () => {
 
 describe('平移与事件', () => {
   it('panBy 按屏幕像素累加平移量', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     zoom.panBy(30, -20);
     expect(zoom.getPan()).toEqual([30, -20]);
     zoom.panBy(-10, 5);
@@ -334,7 +334,7 @@ describe('平移与事件', () => {
   });
 
   it('平移量是屏幕像素：放大 2 倍后同样位移对应一半世界距离', () => {
-    const {zoom} = createApp();
+    const { zoom } = createApp();
     zoom.setZoom(2, 0, 0); // 焦点在原点，平移量保持 0
     zoom.panBy(40, 20);
     expect(zoom.getPan()).toEqual([40, 20]);
@@ -345,14 +345,14 @@ describe('平移与事件', () => {
 
   it('onZoomChange 与 zoom:change 事件拿到同一份 { zoom, pan }', () => {
     const onChange = vi.fn();
-    const {app, zoom} = createApp({onZoomChange: onChange});
+    const { app, zoom } = createApp({ onZoomChange: onChange });
     const busSpy = vi.fn();
     app.bus.on('zoom:change', busSpy);
 
     zoom.panBy(10, 20);
 
-    expect(onChange).toHaveBeenCalledWith({zoom: 1, pan: [10, 20]});
-    expect(busSpy).toHaveBeenCalledWith({zoom: 1, pan: [10, 20]});
+    expect(onChange).toHaveBeenCalledWith({ zoom: 1, pan: [10, 20] });
+    expect(busSpy).toHaveBeenCalledWith({ zoom: 1, pan: [10, 20] });
     expect(onChange.mock.calls[0][0]).toEqual(busSpy.mock.calls[0][0]);
   });
 });
@@ -363,8 +363,8 @@ describe('平移与事件', () => {
 
 describe('滚轮（默认 ctrlZoom=true）', () => {
   it('普通滚轮平移，方向与 delta 相反，并阻止页面滚动', () => {
-    const {zoom, container} = createApp();
-    const e = wheelOn(container, {deltaX: 30, deltaY: 100});
+    const { zoom, container } = createApp();
+    const e = wheelOn(container, { deltaX: 30, deltaY: 100 });
 
     expect(zoom.getPan()).toEqual([-30, -100]);
     expect(zoom.getZoom()).toBe(1);
@@ -372,9 +372,9 @@ describe('滚轮（默认 ctrlZoom=true）', () => {
   });
 
   it('Ctrl + 滚轮围绕指针连续缩放（pinch 灵敏度）', () => {
-    const {zoom, container} = createApp();
+    const { zoom, container } = createApp();
     // deltaY=-50：pinch 得到 1.5 倍；若误走步进分支只有 1.1 倍，能区分开
-    const e = wheelOn(container, {ctrlKey: true, deltaY: -50, offsetX: 100, offsetY: 60});
+    const e = wheelOn(container, { ctrlKey: true, deltaY: -50, offsetX: 100, offsetY: 60 });
 
     expect(zoom.getZoom()).toBeCloseTo(1.5);
     expect(zoom.getPan()[0]).toBeCloseTo(-50);
@@ -383,11 +383,11 @@ describe('滚轮（默认 ctrlZoom=true）', () => {
   });
 
   it('到达 maxZoom 后继续 Ctrl+滚轮：不缩放，焦点也不漂移', () => {
-    const {zoom, container} = createApp({maxZoom: 2});
+    const { zoom, container } = createApp({ maxZoom: 2 });
     zoom.setZoom(2, 100, 100);
     expect(zoom.getPan()).toEqual([-100, -100]);
 
-    wheelOn(container, {ctrlKey: true, deltaY: -10, offsetX: 100, offsetY: 100});
+    wheelOn(container, { ctrlKey: true, deltaY: -10, offsetX: 100, offsetY: 100 });
     expect(zoom.getZoom()).toBe(2);
     expect(zoom.getPan()).toEqual([-100, -100]);
   });
@@ -399,28 +399,28 @@ describe('滚轮（默认 ctrlZoom=true）', () => {
 
 describe('滚轮（ctrlZoom=false）', () => {
   it('普通滚轮为步进缩放，而不是按 deltaY 连续缩放', () => {
-    const {zoom, container} = createApp({ctrlZoom: false});
-    wheelOn(container, {deltaY: 50, offsetX: 300, offsetY: 200});
+    const { zoom, container } = createApp({ ctrlZoom: false });
+    wheelOn(container, { deltaY: 50, offsetX: 300, offsetY: 200 });
     // 若误走 pinch 分支，delta=0.5 会得到 0.5 倍；步进是 -0.1
     expect(zoom.getZoom()).toBeCloseTo(0.9);
     expect(zoom.getPan()[0]).toBeCloseTo(30);
 
-    wheelOn(container, {deltaY: -50, offsetX: 300, offsetY: 200});
+    wheelOn(container, { deltaY: -50, offsetX: 300, offsetY: 200 });
     expect(zoom.getZoom()).toBeCloseTo(1);
     expect(zoom.getPan()[0]).toBeCloseTo(0);
     expect(zoom.getPan()[1]).toBeCloseTo(0);
   });
 
   it('Ctrl + 滚轮仍走 pinch 连续缩放', () => {
-    const {zoom, container} = createApp({ctrlZoom: false});
-    wheelOn(container, {ctrlKey: true, deltaY: -50, offsetX: 100, offsetY: 0});
+    const { zoom, container } = createApp({ ctrlZoom: false });
+    wheelOn(container, { ctrlKey: true, deltaY: -50, offsetX: 100, offsetY: 0 });
     expect(zoom.getZoom()).toBeCloseTo(1.5);
     expect(zoom.getPan()[0]).toBeCloseTo(-50);
   });
 
   it('enableWheelZoom=false 时完全不接管滚轮', () => {
-    const {zoom, container} = createApp({enableWheelZoom: false});
-    const e = wheelOn(container, {ctrlKey: true, deltaY: -10, offsetX: 100, offsetY: 100});
+    const { zoom, container } = createApp({ enableWheelZoom: false });
+    const e = wheelOn(container, { ctrlKey: true, deltaY: -10, offsetX: 100, offsetY: 100 });
     expect(e.defaultPrevented).toBe(false);
     expect(zoom.getZoom()).toBe(1);
     expect(zoom.getPan()).toEqual([0, 0]);
@@ -433,7 +433,7 @@ describe('滚轮（ctrlZoom=false）', () => {
 
 describe('空格 + 拖拽平移', () => {
   it('按下空格光标变 grab，松开复原', () => {
-    const {container} = createApp();
+    const { container } = createApp();
     const down = keyOn('keydown');
     expect(down.defaultPrevented).toBe(true);
     expect(container.style.cursor).toBe('grab');
@@ -443,12 +443,12 @@ describe('空格 + 拖拽平移', () => {
   });
 
   it('空格按住拖拽：独占指针、增量平移、松手回到 grab', () => {
-    const {app, container, zoom} = createApp();
+    const { app, container, zoom } = createApp();
     keyOn('keydown');
 
     const windowDown = vi.fn();
     window.addEventListener('pointerdown', windowDown);
-    const down = pointerOn(container, 'pointerdown', {clientX: 100, clientY: 100});
+    const down = pointerOn(container, 'pointerdown', { clientX: 100, clientY: 100 });
     window.removeEventListener('pointerdown', windowDown);
 
     expect(down.defaultPrevented).toBe(true);
@@ -457,12 +457,12 @@ describe('空格 + 拖拽平移', () => {
     expect(zoom.isPanning()).toBe(true);
     expect(container.style.cursor).toBe('grabbing');
 
-    pointerOn(window, 'pointermove', {clientX: 130, clientY: 120});
+    pointerOn(window, 'pointermove', { clientX: 130, clientY: 120 });
     expect(app.scene.translation[0]).toBe(30);
     expect(app.scene.translation[1]).toBe(20);
 
     // 第二次移动是相对上一次位置的增量，不是相对起点的总位移
-    pointerOn(window, 'pointermove', {clientX: 140, clientY: 125});
+    pointerOn(window, 'pointermove', { clientX: 140, clientY: 125 });
     expect(app.scene.translation[0]).toBe(40);
     expect(app.scene.translation[1]).toBe(25);
 
@@ -472,9 +472,9 @@ describe('空格 + 拖拽平移', () => {
   });
 
   it('松开空格会中止正在进行的手势', () => {
-    const {container, zoom} = createApp();
+    const { container, zoom } = createApp();
     keyOn('keydown');
-    pointerOn(container, 'pointerdown', {clientX: 10, clientY: 10});
+    pointerOn(container, 'pointerdown', { clientX: 10, clientY: 10 });
     expect(zoom.isPanning()).toBe(true);
 
     keyOn('keyup');
@@ -483,7 +483,7 @@ describe('空格 + 拖拽平移', () => {
   });
 
   it('焦点在输入控件里时，空格留给输入，不启动平移', () => {
-    const {container, zoom} = createApp();
+    const { container, zoom } = createApp();
     const input = document.createElement('input');
     document.body.appendChild(input);
     input.focus();
@@ -493,35 +493,35 @@ describe('空格 + 拖拽平移', () => {
     expect(e.defaultPrevented).toBe(false);
     expect(container.style.cursor).toBe('');
 
-    pointerOn(container, 'pointerdown', {clientX: 10, clientY: 10});
+    pointerOn(container, 'pointerdown', { clientX: 10, clientY: 10 });
     expect(zoom.isPanning()).toBe(false);
     input.blur();
   });
 
   it('长按空格的 repeat 事件不重复处理', () => {
-    const {container} = createApp();
+    const { container } = createApp();
     keyOn('keydown');
     keyOn('keyup');
     expect(container.style.cursor).toBe('');
 
-    const repeat = keyOn('keydown', {repeat: true});
+    const repeat = keyOn('keydown', { repeat: true });
     expect(repeat.defaultPrevented).toBe(false);
     expect(container.style.cursor).toBe('');
   });
 
   it('enableSpacePan=false 时空格与拖拽都不平移', () => {
-    const {container, zoom} = createApp({enableSpacePan: false});
+    const { container, zoom } = createApp({ enableSpacePan: false });
     const e = keyOn('keydown');
     expect(e.defaultPrevented).toBe(false);
     expect(container.style.cursor).toBe('');
 
-    pointerOn(container, 'pointerdown', {clientX: 10, clientY: 10});
+    pointerOn(container, 'pointerdown', { clientX: 10, clientY: 10 });
     expect(zoom.isPanning()).toBe(false);
   });
 
   it('没有按下时移动指针不平移', () => {
-    const {app} = createApp();
-    pointerOn(window, 'pointermove', {clientX: 500, clientY: 500});
+    const { app } = createApp();
+    pointerOn(window, 'pointermove', { clientX: 500, clientY: 500 });
     expect(app.scene.translation[0]).toBe(0);
     expect(app.scene.translation[1]).toBe(0);
   });
@@ -533,30 +533,30 @@ describe('空格 + 拖拽平移', () => {
 
 describe('鼠标中键平移', () => {
   it('中键按下开始平移，移动增量生效，松手结束', () => {
-    const {app, container, zoom} = createApp();
-    const down = pointerOn(container, 'pointerdown', {clientX: 50, clientY: 50, button: 1});
+    const { app, container, zoom } = createApp();
+    const down = pointerOn(container, 'pointerdown', { clientX: 50, clientY: 50, button: 1 });
     expect(down.defaultPrevented).toBe(true);
     expect(zoom.isPanning()).toBe(true);
     expect(container.style.cursor).toBe('grabbing');
 
-    pointerOn(window, 'pointermove', {clientX: 70, clientY: 60});
+    pointerOn(window, 'pointermove', { clientX: 70, clientY: 60 });
     expect(app.scene.translation[0]).toBe(20);
     expect(app.scene.translation[1]).toBe(10);
 
-    pointerOn(window, 'pointerup', {button: 1});
+    pointerOn(window, 'pointerup', { button: 1 });
     expect(zoom.isPanning()).toBe(false);
     expect(container.style.cursor).toBe('');
   });
 
   it('没有空格时左键不触发平移', () => {
-    const {container, zoom} = createApp();
-    pointerOn(container, 'pointerdown', {clientX: 50, clientY: 50, button: 0});
+    const { container, zoom } = createApp();
+    pointerOn(container, 'pointerdown', { clientX: 50, clientY: 50, button: 0 });
     expect(zoom.isPanning()).toBe(false);
   });
 
   it('enableMiddleButtonPan=false 时中键不接管', () => {
-    const {container, zoom} = createApp({enableMiddleButtonPan: false});
-    const down = pointerOn(container, 'pointerdown', {clientX: 50, clientY: 50, button: 1});
+    const { container, zoom } = createApp({ enableMiddleButtonPan: false });
+    const down = pointerOn(container, 'pointerdown', { clientX: 50, clientY: 50, button: 1 });
     expect(down.defaultPrevented).toBe(false);
     expect(zoom.isPanning()).toBe(false);
   });
@@ -567,7 +567,7 @@ describe('鼠标中键平移', () => {
 // ════════════════════════════════════════════════════════════
 
 function addRect(app: App, x: number, y: number, width: number, height: number) {
-  const node = Node.create('rect', {fill: '#000'});
+  const node = Node.create('rect', { fill: '#000' });
   node.shape.from(0, 0, width, height);
   node.translate(x, y);
   app.scene.add(node);
@@ -576,7 +576,7 @@ function addRect(app: App, x: number, y: number, width: number, height: number) 
 
 describe('fitView', () => {
   it('把内容缩放到视口内并居中（含 padding）', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     addRect(app, 100, 50, 1200, 800);
 
     zoom.fitView(); // padding 默认 40 → 可视 520×320
@@ -589,7 +589,7 @@ describe('fitView', () => {
   });
 
   it('内容比视口小的时候不放大（上限 1 倍）', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     addRect(app, 0, 0, 100, 100);
 
     zoom.fitView();
@@ -600,13 +600,13 @@ describe('fitView', () => {
   });
 
   it('fitView 也遵守 maxZoom / minZoom', () => {
-    const small = createApp({maxZoom: 0.5});
+    const small = createApp({ maxZoom: 0.5 });
     addRect(small.app, 0, 0, 100, 100);
     small.zoom.fitView();
     expect(small.zoom.getZoom()).toBe(0.5);
     expect(small.zoom.getPan()[0]).toBeCloseTo(300 - 50 * 0.5);
 
-    const big = createApp({minZoom: 0.2});
+    const big = createApp({ minZoom: 0.2 });
     addRect(big.app, 0, 0, 6000, 4000);
     big.zoom.fitView();
     expect(big.zoom.getZoom()).toBe(0.2);
@@ -615,7 +615,7 @@ describe('fitView', () => {
   });
 
   it('空场景：回到初始视图，不抛错', () => {
-    const {zoom} = createApp();
+    const { zoom } = createApp();
     zoom.setZoom(2, 100, 100);
     zoom.panBy(50, 50);
 
@@ -625,7 +625,7 @@ describe('fitView', () => {
   });
 
   it('padding 大到没有可视区域时保持重置后的视图', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     addRect(app, 0, 0, 1200, 800);
 
     zoom.fitView(400); // 600 - 800 < 0
@@ -643,14 +643,14 @@ describe('fitView', () => {
 function createViewportApp() {
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const app = new App({width: 600, height: 400, viewport: [0, 0, 300, 200]});
+  const app = new App({ width: 600, height: 400, viewport: [0, 0, 300, 200] });
   app.mount(host);
   const container = app.container!;
   stubRect(container, 600, 400);
   const zoom = zoomPlugin();
   app.use(zoom);
-  live.push({app, zoom});
-  return {app, container, zoom};
+  live.push({ app, zoom });
+  return { app, container, zoom };
 }
 
 /** 场景点 → 屏幕像素（视口矩阵 × 当前 TRS，不读私有状态） */
@@ -664,7 +664,7 @@ function toScreen(app: App, x: number, y: number): [number, number] {
 
 describe('viewport 与 zoom', () => {
   it('panBy 收屏幕像素：viewport 放大 2 倍后，10 像素的位移在画面上仍是 10 像素', () => {
-    const {app, zoom} = createViewportApp();
+    const { app, zoom } = createViewportApp();
 
     zoom.panBy(10, 0);
 
@@ -674,7 +674,7 @@ describe('viewport 与 zoom', () => {
   });
 
   it('setZoom 的焦点换算跟着视口走：指针下的场景点不动', () => {
-    const {app, zoom} = createViewportApp();
+    const { app, zoom } = createViewportApp();
     const px = 300;
     const py = 200;
 
@@ -691,7 +691,7 @@ describe('viewport 与 zoom', () => {
   });
 
   it('fitView 把内容居中：viewport 放大 2 倍也一样居中', () => {
-    const {app, zoom} = createViewportApp();
+    const { app, zoom } = createViewportApp();
     const node = Node.create('rect');
     node.shape.from(0, 0, 100, 100);
     app.scene.add(node);
@@ -705,7 +705,7 @@ describe('viewport 与 zoom', () => {
   });
 
   it('viewport 默认时 panBy 仍按 1:1 走（没有引入额外缩放）', () => {
-    const {app, zoom} = createApp();
+    const { app, zoom } = createApp();
     zoom.panBy(30, -20);
     expect(app.scene.translation[0]).toBe(30);
     expect(app.scene.translation[1]).toBe(-20);

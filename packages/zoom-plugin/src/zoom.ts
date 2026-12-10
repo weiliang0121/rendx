@@ -1,4 +1,4 @@
-import type {App, Plugin} from '@weiliang0121/rendx-engine';
+import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -34,7 +34,7 @@ export interface ZoomChangeEvent {
 
 // ── Defaults ──────────────────────────────────────────────
 
-const DEFAULTS: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & {onZoomChange: null} = {
+const DEFAULTS: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & { onZoomChange: null } = {
   minZoom: 0.1,
   maxZoom: 5,
   zoomStep: 0.1,
@@ -52,7 +52,7 @@ class ZoomPlugin implements Plugin {
   readonly name = 'zoom';
 
   #app: App | null = null;
-  #opts: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & {onZoomChange: ((e: ZoomChangeEvent) => void) | null};
+  #opts: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & { onZoomChange: ((e: ZoomChangeEvent) => void) | null };
   #zoom = 1;
 
   // Pan state
@@ -125,11 +125,11 @@ class ZoomPlugin implements Plugin {
    * 不除回去的话 `viewport` 一改，同样的 `panBy(10)` 在画面上走的是 10 × 缩放。
    * viewport 默认时三个值是 1 / 1 / 0 / 0。
    */
-  #view(): {sx: number; sy: number; ox: number; oy: number} {
+  #view(): { sx: number; sy: number; ox: number; oy: number } {
     const m = this.#app?.scene.viewMatrix;
-    if (!m) return {sx: 1, sy: 1, ox: 0, oy: 0};
+    if (!m) return { sx: 1, sy: 1, ox: 0, oy: 0 };
     // 视口矩阵由 App 按 renderer.viewport 写入，不含旋转/错切，取对角线即可
-    return {sx: m[0] || 1, sy: m[3] || 1, ox: m[4], oy: m[5]};
+    return { sx: m[0] || 1, sy: m[3] || 1, ox: m[4], oy: m[5] };
   }
 
   /**
@@ -142,7 +142,7 @@ class ZoomPlugin implements Plugin {
     if (!this.#app) return;
     // NaN 会穿过 Math.min/max 原样写进 scene.scale，之后整张画布的矩阵都是 NaN。
     if (!Number.isFinite(zoom)) return;
-    const {minZoom, maxZoom} = this.#opts;
+    const { minZoom, maxZoom } = this.#opts;
     zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
     const oldZoom = this.#zoom;
     if (Math.abs(zoom - oldZoom) < 0.001) return;
@@ -157,7 +157,7 @@ class ZoomPlugin implements Plugin {
     // 焦点不动：屏幕位置 c 对应的场景点是 (c - 偏移) / 视口缩放，
     //   屏幕 = 视口缩放 × (zoom × world + translate) + 偏移
     // 解出 translate 就是下面几行；viewport 默认时与旧写法完全一致。
-    const {sx, sy, ox, oy} = this.#view();
+    const { sx, sy, ox, oy } = this.#view();
     const focalX = (centerX - ox) / sx;
     const focalY = (centerY - oy) / sy;
     const worldCX = (focalX - stx) / oldZoom;
@@ -202,7 +202,7 @@ class ZoomPlugin implements Plugin {
   panBy(dx: number, dy: number) {
     if (!this.#app) return;
     // dx / dy 是屏幕像素：走多远是在屏幕上量的，写进 scene 前要除回场景单位
-    const {sx, sy} = this.#view();
+    const { sx, sy } = this.#view();
     this.#app.scene.translateXY(dx / sx, dy / sy);
     this.#markLayersDirty();
     this.#app.render();
@@ -272,7 +272,7 @@ class ZoomPlugin implements Plugin {
     const centerY = (minY + maxY) / 2;
     // centerX / centerY 是屏幕像素（worldBBox 含视口缩放），translate 是场景单位：
     // 两边先统一到「场景点 × zoom」再解，viewport 默认时与旧写法等价
-    const {sx, sy, ox, oy} = this.#view();
+    const { sx, sy, ox, oy } = this.#view();
     const targetTx = (rect.width / 2 - ox) / sx - (zoom * (centerX - ox)) / sx;
     const targetTy = (rect.height / 2 - oy) / sy - (zoom * (centerY - oy)) / sy;
 
@@ -313,7 +313,7 @@ class ZoomPlugin implements Plugin {
     // Wheel
     if (this.#opts.enableWheelZoom) {
       const onWheel = (e: WheelEvent) => this.#onWheel(e);
-      container.addEventListener('wheel', onWheel, {passive: false});
+      container.addEventListener('wheel', onWheel, { passive: false });
       this.#cleanups.push(() => container.removeEventListener('wheel', onWheel));
     }
 

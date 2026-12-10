@@ -11,12 +11,12 @@ npm install @weiliang0121/rendx-shape @weiliang0121/rendx-path
 ## 用法
 
 ```ts
-import {Path} from '@weiliang0121/rendx-path';
-import {createCircle, createRect} from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
+import { createCircle, createRect } from '@weiliang0121/rendx-shape';
 
 const path = new Path();
-createCircle(path, {cx: 100, cy: 100, r: 40});
-createRect(path, {x: 0, y: 0, width: 50, height: 30});
+createCircle(path, { cx: 100, cy: 100, r: 40 });
+createRect(path, { x: 0, y: 0, width: 50, height: 30 });
 ```
 
 ## 参考

@@ -1,4 +1,4 @@
-import type {Node} from '@weiliang0121/rendx-engine';
+import type { Node } from '@weiliang0121/rendx-engine';
 
 /**
  * `opacity` 的四件套：读、写、留底、还回去。
@@ -27,7 +27,7 @@ export function writeOpacity(node: Node, value: number) {
 
 /** 过渡开始前这个节点原本的 opacity */
 export function snapshotOpacity(node: Node): OpacityRestore {
-  return {had: 'opacity' in node.attrs.values, value: node.attrs.values.opacity};
+  return { had: 'opacity' in node.attrs.values, value: node.attrs.values.opacity };
 }
 
 /** 过渡开始前的 opacity 原样还回去：内置 mark 都没有这个属性 */

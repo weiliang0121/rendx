@@ -1,5 +1,5 @@
-import type {Scale} from '../types';
-import type {GuideContext} from './types';
+import type { Scale } from '../types';
+import type { GuideContext } from './types';
 
 /** 空表：子层不存在时用它，让每条 guide 都自然地产出 0 个节点 */
 const NO_SCALES: Readonly<Record<string, Scale>> = {};

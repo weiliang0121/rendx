@@ -31,7 +31,7 @@ type Ease = (t: number) => number;
 ## 注册表
 
 ```typescript
-import {ease} from '@weiliang0121/rendx-ease';
+import { ease } from '@weiliang0121/rendx-ease';
 
 const fn = ease('inOutCubic'); // (t: number) => number
 ```

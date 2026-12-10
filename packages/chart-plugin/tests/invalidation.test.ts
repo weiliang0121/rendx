@@ -1,12 +1,12 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, CHART_LAYERS, linearScale} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, CHART_LAYERS, linearScale } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Layer, Node, RectShape} from '@weiliang0121/rendx-engine';
-import type {GuideSpec} from '../src/main';
+import type { Layer, Node, RectShape } from '@weiliang0121/rendx-engine';
+import type { GuideSpec } from '../src/main';
 
 /**
  * 改了几何之后，包围盒与重绘都要跟上，而 chart 侧不再自己补 `node.setDirty()`。
@@ -26,15 +26,15 @@ beforeEach(() => {
   vi.stubGlobal('Path2D', class Path2DStub {});
 });
 
-type Row = {month: string; value: number};
+type Row = { month: string; value: number };
 
 const ROWS: Row[] = [
-  {month: '一月', value: 10},
-  {month: '二月', value: 40},
-  {month: '三月', value: 70},
+  { month: '一月', value: 10 },
+  { month: '二月', value: 40 },
+  { month: '三月', value: 70 },
 ];
 
-const PLOT = {x: 20, y: 10, width: 300, height: 100};
+const PLOT = { x: 20, y: 10, width: 300, height: 100 };
 
 /** 图例位置由调用方给定，所以同一个节点可以在两次 render 之间换个地方 */
 const legend = (x: number): GuideSpec => ({
@@ -43,18 +43,18 @@ const legend = (x: number): GuideSpec => ({
   y: 130,
   itemWidth: 120,
   itemHeight: 18,
-  items: ROWS.map(row => ({label: row.month, color: '#7b7b7b'})),
+  items: ROWS.map((row) => ({ label: row.month, color: '#7b7b7b' })),
 });
 
 function setup(legendX = 250) {
-  const app = new App({width: 400, height: 200});
+  const app = new App({ width: 400, height: 200 });
   const chart = chartPlugin({
     data: ROWS,
-    key: row => row.month,
-    encoding: {x: 'month', y: 'value'},
+    key: (row) => row.month,
+    encoding: { x: 'month', y: 'value' },
     scales: {
-      x: bandScale({domain: ROWS.map(row => row.month), range: [0, PLOT.width]}),
-      y: linearScale({domain: [0, 100], range: [PLOT.height, 0]}),
+      x: bandScale({ domain: ROWS.map((row) => row.month), range: [0, PLOT.width] }),
+      y: linearScale({ domain: [0, 100], range: [PLOT.height, 0] }),
     },
     coord: cartesian(PLOT),
     guides: [legend(legendX)],
@@ -69,12 +69,12 @@ function setup(legendX = 250) {
 }
 
 const byName = (layer: Layer, id: string): Node => {
-  const node = layer.getQueue().find(item => item.name === id);
+  const node = layer.getQueue().find((item) => item.name === id);
   if (!node)
     throw new Error(
       `missing node ${id}: [${layer
         .getQueue()
-        .map(item => item.name)
+        .map((item) => item.name)
         .join(', ')}]`,
     );
   return node;
@@ -84,18 +84,18 @@ const rectOf = (node: Node) => node.shape as RectShape;
 
 describe('chart / 改了就要重算，不必自己补脏', () => {
   it('图例换位置：形状、包围盒、重绘三者一起走', () => {
-    const {app, chart, guides} = setup(250);
+    const { app, chart, guides } = setup(250);
     app.render();
 
     const swatch = byName(guides, 'legend:item:0:swatch');
-    expect({x: rectOf(swatch).x, bbox: rectOf(swatch).boundingBox.x}).toEqual({x: 250, bbox: 250});
+    expect({ x: rectOf(swatch).x, bbox: rectOf(swatch).boundingBox.x }).toEqual({ x: 250, bbox: 250 });
 
     const draw = vi.spyOn(guides.renderer, 'draw');
     chart.setGuides([legend(50)]).render();
     app.render();
 
     expect(draw).toHaveBeenCalled();
-    expect({x: rectOf(swatch).x, bbox: rectOf(swatch).boundingBox.x}).toEqual({x: 50, bbox: 50});
+    expect({ x: rectOf(swatch).x, bbox: rectOf(swatch).boundingBox.x }).toEqual({ x: 50, bbox: 50 });
 
     // 没有改动的那一帧不该重绘：不是「每帧都脏」换来的正确
     draw.mockClear();
@@ -104,14 +104,14 @@ describe('chart / 改了就要重算，不必自己补脏', () => {
   });
 
   it('柱子改值：包围盒跟着高度走，marks 层被重绘', () => {
-    const {app, chart, marks} = setup();
+    const { app, chart, marks } = setup();
     app.render();
 
     const bar = chart.nodes.get('一月') as Node;
     expect(rectOf(bar).boundingBox.height).toBeCloseTo(10, 10);
 
     const draw = vi.spyOn(marks.renderer, 'draw');
-    chart.setData([{month: '一月', value: 90}, ...ROWS.slice(1)]).render();
+    chart.setData([{ month: '一月', value: 90 }, ...ROWS.slice(1)]).render();
     app.render();
 
     expect(draw).toHaveBeenCalled();
@@ -121,10 +121,10 @@ describe('chart / 改了就要重算，不必自己补脏', () => {
   });
 
   it('包围盒与形状参数始终同一份：换数据后逐节点核对', () => {
-    const {app, chart, marks} = setup();
+    const { app, chart, marks } = setup();
 
     for (const value of [90, 5, 60]) {
-      chart.setData([{month: '一月', value}, ...ROWS.slice(1)]).render();
+      chart.setData([{ month: '一月', value }, ...ROWS.slice(1)]).render();
       app.render();
 
       for (const node of marks.getQueue() as Node[]) {

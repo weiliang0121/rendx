@@ -1,7 +1,7 @@
-import type {Path} from '@weiliang0121/rendx-path';
-import {isNum, isUndef} from '@weiliang0121/rendx-core';
+import type { Path } from '@weiliang0121/rendx-path';
+import { isNum, isUndef } from '@weiliang0121/rendx-core';
 
-import {createRing} from './ring';
+import { createRing } from './ring';
 
 /** 扇形配置 */
 export interface SectorOptions {
@@ -26,12 +26,12 @@ export interface SectorOptions {
 }
 
 export const createSectorNormal = (path: Path, options: SectorOptions) => {
-  const {cx, cy, r, startAngle, endAngle, innerRadius, outerRadius} = options;
+  const { cx, cy, r, startAngle, endAngle, innerRadius, outerRadius } = options;
   const r0 = innerRadius * r;
   const r1 = outerRadius * r;
   const t0 = startAngle;
   const t1 = endAngle;
-  if (Math.abs(t1 - t0) >= 2 * Math.PI) return createRing(path, {cx, cy, r, innerRadius, outerRadius});
+  if (Math.abs(t1 - t0) >= 2 * Math.PI) return createRing(path, { cx, cy, r, innerRadius, outerRadius });
   const largeArcFlag = (t1 - t0) % (2 * Math.PI) > Math.PI ? 1 : 0;
   path.M(cx + r1 * Math.cos(t0), cy + r1 * Math.sin(t0));
   path.A(r1, r1, 0, largeArcFlag, 1, cx + r1 * Math.cos(t1), cy + r1 * Math.sin(t1));
@@ -77,8 +77,8 @@ const tangent = (t: number, t0: number, r: number, rc: number, outer: boolean, l
 const epsilon = 1e-6;
 
 export const createSectorRounded = (path: Path, options: SectorOptions) => {
-  const {cx, cy, r, startAngle, endAngle, innerRadius, outerRadius} = options;
-  let {rc} = options;
+  const { cx, cy, r, startAngle, endAngle, innerRadius, outerRadius } = options;
+  let { rc } = options;
   if (isNum(rc)) rc = [rc, rc, rc, rc];
   const r0 = innerRadius * r;
   const r1 = outerRadius * r;
@@ -86,8 +86,8 @@ export const createSectorRounded = (path: Path, options: SectorOptions) => {
   const t1 = endAngle;
   const dt = Math.abs(t1 - t0);
   const dr = Math.abs(r1 - r0);
-  if (Math.abs(t1 - t0) >= 2 * Math.PI) return createRing(path, {cx, cy, r, innerRadius, outerRadius});
-  const [rc01, rc00, rc11 = rc01, rc10 = rc00] = rc!.map(x => Math.max(0, Math.min(x, dr / 2))) as number[];
+  if (Math.abs(t1 - t0) >= 2 * Math.PI) return createRing(path, { cx, cy, r, innerRadius, outerRadius });
+  const [rc01, rc00, rc11 = rc01, rc10 = rc00] = rc!.map((x) => Math.max(0, Math.min(x, dr / 2))) as number[];
   if (dt < 1e-6) return;
   const c01 = tangent(dt, t0, r1, rc01, true, true);
   const c11 = tangent(dt, t1, r1, rc11, true, false);
@@ -111,13 +111,13 @@ export const createSectorRounded = (path: Path, options: SectorOptions) => {
 };
 
 export const createSector = (path: Path, options: SectorOptions) => {
-  const {rc, startAngle, endAngle, padAngle = 0} = options;
+  const { rc, startAngle, endAngle, padAngle = 0 } = options;
   const da = Math.abs(endAngle - startAngle) - padAngle;
   if (da <= 1e-4) return;
   const hp = padAngle / 2;
   // padAngle 是「两边各让一半」，这里算成局部变量而不是写回 options：
   // 写回会让调用方手里的 spec 每画一次就缩一点（第二次进来角度已经变了）
-  const spec = {...options, startAngle: startAngle + hp, endAngle: endAngle - hp};
+  const spec = { ...options, startAngle: startAngle + hp, endAngle: endAngle - hp };
   if (!isUndef(rc) && rc !== 0) createSectorRounded(path, spec);
   else createSectorNormal(path, spec);
 };

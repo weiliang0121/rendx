@@ -1,8 +1,8 @@
-import {guideScales} from './scales';
-import {guideTicks} from './ticks';
+import { guideScales } from './scales';
+import { guideTicks } from './ticks';
 
-import type {Scale} from '../types';
-import type {GuideContext, GuideNodeSpec, GuideTick, TickOptions} from './types';
+import type { Scale } from '../types';
+import type { GuideContext, GuideNodeSpec, GuideTick, TickOptions } from './types';
 
 /** 轴画在哪一侧。y 轴用 `left` / `right`，x 轴用 `bottom` / `top` */
 export type AxisSide = 'left' | 'right' | 'bottom' | 'top';
@@ -96,7 +96,7 @@ const LABEL_COLOR = '#56606d';
 const TITLE_COLOR = '#364152';
 
 export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: string): GuideNodeSpec[] {
-  const {coord, plot} = ctx;
+  const { coord, plot } = ctx;
   const axis = options.axis ?? 'x';
   const scale: Scale | undefined = guideScales(ctx, options.child)[axis];
   if (!scale) return [];
@@ -136,8 +136,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:line`,
         layer: 'guides',
-        attrs: {stroke: lineColor, strokeWidth},
-        geometry: {kind: 'line', x1: x0, y1: axisY, x2: x1, y2: axisY},
+        attrs: { stroke: lineColor, strokeWidth },
+        geometry: { kind: 'line', x1: x0, y1: axisY, x2: x1, y2: axisY },
       });
     }
 
@@ -152,16 +152,16 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
         out.push({
           id: `${prefix}:tick:${tick.index}`,
           layer: 'guides',
-          attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
-          geometry: {kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength},
+          attrs: { stroke: tickColor, strokeWidth: tickStrokeWidth },
+          geometry: { kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength },
         });
       }
       if (!options.label?.hidden) {
         out.push({
           id: `${prefix}:label:${tick.index}`,
           layer: 'labels',
-          attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
-          geometry: {kind: 'text', text: tick.label, x: tx, y: axisY + dir * (tickLength + labelOffset), rotate},
+          attrs: { fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline },
+          geometry: { kind: 'text', text: tick.label, x: tx, y: axisY + dir * (tickLength + labelOffset), rotate },
         });
       }
     });
@@ -171,8 +171,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:title`,
         layer: 'labels',
-        attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle'},
-        geometry: {kind: 'text', text: options.title.text, x: (x0 + x1) / 2, y: axisY + dir * (size - titleSize / 2 - (options.title.offset ?? 0))},
+        attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle' },
+        geometry: { kind: 'text', text: options.title.text, x: (x0 + x1) / 2, y: axisY + dir * (size - titleSize / 2 - (options.title.offset ?? 0)) },
       });
     }
     return out;
@@ -188,8 +188,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     out.push({
       id: `${prefix}:line`,
       layer: 'guides',
-      attrs: {stroke: lineColor, strokeWidth},
-      geometry: {kind: 'line', x1: axisX, y1: y0, x2: axisX, y2: y1},
+      attrs: { stroke: lineColor, strokeWidth },
+      geometry: { kind: 'line', x1: axisX, y1: y0, x2: axisX, y2: y1 },
     });
   }
 
@@ -204,16 +204,16 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:tick:${tick.index}`,
         layer: 'guides',
-        attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
-        geometry: {kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty},
+        attrs: { stroke: tickColor, strokeWidth: tickStrokeWidth },
+        geometry: { kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty },
       });
     }
     if (!options.label?.hidden) {
       out.push({
         id: `${prefix}:label:${tick.index}`,
         layer: 'labels',
-        attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
-        geometry: {kind: 'text', text: tick.label, x: axisX + dir * (tickLength + labelOffset), y: ty, rotate},
+        attrs: { fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline },
+        geometry: { kind: 'text', text: tick.label, x: axisX + dir * (tickLength + labelOffset), y: ty, rotate },
       });
     }
   });
@@ -223,9 +223,9 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     out.push({
       id: `${prefix}:title`,
       layer: 'labels',
-      attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle'},
+      attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle' },
       // y 轴标题竖排：绕锚点转 -90°，位置在轴带外缘（左右两侧阅读方向一致，不随 side 翻）
-      geometry: {kind: 'text', text: options.title.text, x: axisX + dir * (size - titleSize / 2 - (options.title.offset ?? 0)), y: (y0 + y1) / 2, rotate: -90},
+      geometry: { kind: 'text', text: options.title.text, x: axisX + dir * (size - titleSize / 2 - (options.title.offset ?? 0)), y: (y0 + y1) / 2, rotate: -90 },
     });
   }
   return out;

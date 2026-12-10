@@ -1,2 +1,2 @@
-export {zoomPlugin} from './zoom';
-export type {ZoomPluginOptions, ZoomChangeEvent} from './zoom';
+export { zoomPlugin } from './zoom';
+export type { ZoomPluginOptions, ZoomChangeEvent } from './zoom';

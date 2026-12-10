@@ -1,4 +1,4 @@
-import type {GuideContext, GuideNodeSpec} from './types';
+import type { GuideContext, GuideNodeSpec } from './types';
 
 /**
  * 自定义 guide：把一段纯函数挂进 guide 层。
@@ -48,7 +48,7 @@ export function buildCustom(options: CustomGuideOptions, ctx: GuideContext, pref
       throw new Error(`guide「${prefix}」产出了重复的节点 id「${node.id}」：同一条 guide 里每个节点的 id 必须互不相同`);
     }
     seen.add(id);
-    out.push({...node, id});
+    out.push({ ...node, id });
   }
 
   return out;

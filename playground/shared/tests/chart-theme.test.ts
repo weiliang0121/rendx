@@ -1,10 +1,10 @@
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import {defaultSeries, getPalette} from '@weiliang0121/rendx-chart-plugin';
-import {afterEach, describe, expect, it} from 'vitest';
+import { defaultSeries, getPalette } from '@weiliang0121/rendx-chart-plugin';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import {chartTheme} from '../src/example/chart-theme';
+import { chartTheme } from '../src/example/chart-theme';
 
 /**
  * 图表示例的配色。
@@ -44,7 +44,7 @@ const root = document.documentElement;
 
 /** WCAG 的相对亮度。只用它算「这两档分不分得开」，不是画图用的颜色空间 */
 function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map(i => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
@@ -109,7 +109,7 @@ describe('chartTheme()', () => {
     root.style.setProperty('--chart-muted', '#020202');
     root.style.setProperty('--chart-ink', '#030303');
     root.style.setProperty('--chart-grid', '#040404');
-    const {guide} = chartTheme();
+    const { guide } = chartTheme();
     expect(guide.axis.line.color).toBe('#010101');
     expect(guide.axis.label.fill).toBe('#020202');
     expect(guide.axis.title.fill).toBe('#030303');
@@ -121,7 +121,7 @@ describe('chartTheme()', () => {
     const card = getPalette('mono.radix-gray-dark');
     for (const dark of [false, true]) {
       root.classList.toggle('dark', dark);
-      const {series} = chartTheme();
+      const { series } = chartTheme();
       if (dark) expect([...series]).toEqual([...defaultSeries('dark')]);
       else expect([...series]).toEqual([...defaultSeries('light')]);
       expect(series).toHaveLength(7);
@@ -143,13 +143,13 @@ describe('chartTheme()', () => {
 
   it('每一档都离纸色够远、相邻两档也分得开', () => {
     const cases = [
-      {dark: false, paper: '#ffffff'},
-      {dark: true, paper: '#171717'},
+      { dark: false, paper: '#ffffff' },
+      { dark: true, paper: '#171717' },
     ];
-    for (const {dark, paper} of cases) {
+    for (const { dark, paper } of cases) {
       root.classList.toggle('dark', dark);
       root.style.setProperty('--chart-paper', paper);
-      const {series} = chartTheme();
+      const { series } = chartTheme();
       for (const hex of series) expect(contrast(hex, paper), `${hex} 贴在 ${paper} 上`).toBeGreaterThanOrEqual(1.25);
       for (let i = 1; i < series.length; i += 1) expect(contrast(series[i - 1], series[i]), `第 ${i + 1} 档与前一顿分不开`).toBeGreaterThanOrEqual(1.2);
     }

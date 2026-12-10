@@ -11,10 +11,10 @@ npm install @weiliang0121/rendx-svg
 ## 用法
 
 ```ts
-import {SvgRenderer} from '@weiliang0121/rendx-svg';
+import { SvgRenderer } from '@weiliang0121/rendx-svg';
 
-const renderer = new SvgRenderer({width: 800, height: 600});
-renderer.setAttributes({fill: '#171717'});
+const renderer = new SvgRenderer({ width: 800, height: 600 });
+renderer.setAttributes({ fill: '#171717' });
 renderer.circle(50, 60, 25);
 renderer.flush();
 document.body.appendChild(renderer.el);

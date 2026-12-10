@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -30,11 +30,11 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {Layer} from '../src/scene/layer';
-import {Node} from '../src/scene';
+import { Layer } from '../src/scene/layer';
+import { Node } from '../src/scene';
 
 function createRect(name: string, x: number, y: number, w: number, h: number, z = 0) {
-  const node = Node.create('rect', {fill: 'red'});
+  const node = Node.create('rect', { fill: 'red' });
   node.setName(name);
   node.shape.from(x, y, w, h);
   node.z = z;
@@ -93,7 +93,7 @@ describe('Viewport Culling - 视口裁剪', () => {
     });
 
     it('boundingBox 为空时返回 null', () => {
-      const node = Node.create('text', {fill: 'red'});
+      const node = Node.create('text', { fill: 'red' });
       node.update();
 
       const wbb = node.getWorldBBox();
@@ -103,7 +103,7 @@ describe('Viewport Culling - 视口裁剪', () => {
 
   describe('Layer.draw() 视口裁剪', () => {
     function createLayerWithSize(w: number, h: number) {
-      return new Layer('test', 0, {width: w, height: h});
+      return new Layer('test', 0, { width: w, height: h });
     }
 
     it('视口内的节点正常渲染', () => {
@@ -201,7 +201,7 @@ describe('Viewport Culling - 视口裁剪', () => {
       const drawSpy = vi.spyOn(layer.renderer, 'draw');
 
       // Text 没有实际 boundingBox，应该保留
-      const text = Node.create('text', {fill: 'black'});
+      const text = Node.create('text', { fill: 'black' });
       text.setName('label');
       layer.add(text);
       layer.draw();
@@ -293,7 +293,7 @@ describe('Viewport Culling - 视口裁剪', () => {
     });
 
     it('事件层不执行裁剪和绘制', () => {
-      const layer = new Layer('evt', 99999, {width: 800, height: 600}, true);
+      const layer = new Layer('evt', 99999, { width: 800, height: 600 }, true);
       const drawSpy = vi.spyOn(layer.renderer, 'draw');
 
       layer.add(createRect('n', 100, 100, 50, 50));
@@ -305,7 +305,7 @@ describe('Viewport Culling - 视口裁剪', () => {
 
   describe('culling 开关', () => {
     function createLayerWithSize(w: number, h: number) {
-      return new Layer('test', 0, {width: w, height: h});
+      return new Layer('test', 0, { width: w, height: h });
     }
 
     it('默认 culling = true', () => {

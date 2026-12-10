@@ -17,31 +17,31 @@ npm install @weiliang0121/rendx-engine @weiliang0121/rendx-chart-plugin
 在页面中添加 `<div id="chart"></div>`，然后在入口模块中运行：
 
 ```ts
-import {App} from '@weiliang0121/rendx-engine';
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale} from '@weiliang0121/rendx-chart-plugin';
+import { App } from '@weiliang0121/rendx-engine';
+import { bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
 const data = [
-  {month: '一月', sales: 12},
-  {month: '二月', sales: 18},
-  {month: '三月', sales: 15},
+  { month: '一月', sales: 12 },
+  { month: '二月', sales: 18 },
+  { month: '三月', sales: 15 },
 ];
-const plot = {x: 52, y: 20, width: 400, height: 220};
-const app = new App({width: 480, height: 280});
+const plot = { x: 52, y: 20, width: 400, height: 220 };
+const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('chart')!);
 
 const chart = chartPlugin({
   data,
-  key: row => row.month,
+  key: (row) => row.month,
   channels: {
-    x: {field: 'month', type: 'ordinal', scale: (domain, plot) => bandScale({domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.2})},
-    y: {field: 'sales', type: 'continuous', baseline: 0, scale: (domain, plot) => linearScale({domain: domainRange(domain), range: [plot.height, 0]})},
+    x: { field: 'month', type: 'ordinal', scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.2 }) },
+    y: { field: 'sales', type: 'continuous', baseline: 0, scale: (domain, plot) => linearScale({ domain: domainRange(domain), range: [plot.height, 0] }) },
   },
   coord: cartesian(plot),
   markType: 'bar',
   guides: [
-    {type: 'grid', axis: 'y'},
-    {type: 'axis', axis: 'x'},
-    {type: 'axis', axis: 'y'},
+    { type: 'grid', axis: 'y' },
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
   ],
 });
 app.use(chart);
@@ -60,7 +60,7 @@ app.render();
 沿用同一个图表实例。
 
 ```ts
-chart.setData([...data, {month: '四月', sales: 21}]).render();
+chart.setData([...data, { month: '四月', sales: 21 }]).render();
 app.render();
 ```
 

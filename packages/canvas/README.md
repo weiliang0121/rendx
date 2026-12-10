@@ -11,10 +11,10 @@ npm install @weiliang0121/rendx-canvas
 ## 用法
 
 ```ts
-import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
+import { CanvasRenderer } from '@weiliang0121/rendx-canvas';
 
-const renderer = new CanvasRenderer({width: 800, height: 600});
-renderer.setAttributes({fill: '#2563eb', stroke: '#111827', strokeWidth: 2});
+const renderer = new CanvasRenderer({ width: 800, height: 600 });
+renderer.setAttributes({ fill: '#2563eb', stroke: '#111827', strokeWidth: 2 });
 renderer.rect(10, 20, 100, 50);
 document.body.appendChild(renderer.el);
 ```

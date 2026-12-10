@@ -1,14 +1,14 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-import {axisSize, bandScale, buildGuides, cartesian, defaultMaxLabels, guideTicks, identityScale, linearScale, timeScale} from '../src/main';
-import {GuideRenderer} from '../src/guide/renderer';
-import {installMockCanvas} from './helpers/canvas';
+import { axisSize, bandScale, buildGuides, cartesian, defaultMaxLabels, guideTicks, identityScale, linearScale, timeScale } from '../src/main';
+import { GuideRenderer } from '../src/guide/renderer';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Layer, LineShape, PathShape, TextShape} from '@weiliang0121/rendx-engine';
-import type {ChartTransitionOptions, Coord, GuideContext, GuideLayerName, GuideNodeSpec, GuidePathGeometry, GuideSpec, GuideTextGeometry, PlotRect, Scale} from '../src/main';
-import type {GuideRenderHost} from '../src/guide/renderer';
+import type { Layer, LineShape, PathShape, TextShape } from '@weiliang0121/rendx-engine';
+import type { ChartTransitionOptions, Coord, GuideContext, GuideLayerName, GuideNodeSpec, GuidePathGeometry, GuideSpec, GuideTextGeometry, PlotRect, Scale } from '../src/main';
+import type { GuideRenderHost } from '../src/guide/renderer';
 
 /**
  * guide 子系统的边缘分支。
@@ -25,23 +25,23 @@ beforeEach(() => {
   installMockCanvas();
 });
 
-const PLOT: PlotRect = {x: 0, y: 0, width: 100, height: 100};
+const PLOT: PlotRect = { x: 0, y: 0, width: 100, height: 100 };
 
 /** 轴 / 网格 / 图例求值用的上下文：x 是两个类别，y 是 0–10 的数值 */
 const ctx = (extra: Partial<GuideContext> = {}): GuideContext => ({
   coord: cartesian(PLOT),
   plot: PLOT,
   scales: {
-    x: bandScale({domain: ['a', 'b'], range: [0, PLOT.width]}),
-    y: linearScale({domain: [0, 10], range: [PLOT.height, 0]}),
+    x: bandScale({ domain: ['a', 'b'], range: [0, PLOT.width] }),
+    y: linearScale({ domain: [0, 10], range: [PLOT.height, 0] }),
   },
   ...extra,
 });
 
-const ids = (specs: readonly GuideNodeSpec[]): string[] => specs.map(spec => spec.id);
+const ids = (specs: readonly GuideNodeSpec[]): string[] => specs.map((spec) => spec.id);
 
 function specOf(specs: readonly GuideNodeSpec[], id: string): GuideNodeSpec {
-  const found = specs.find(spec => spec.id === id);
+  const found = specs.find((spec) => spec.id === id);
   if (!found) throw new Error(`没有产出节点「${id}」`);
   return found;
 }
@@ -61,125 +61,125 @@ function pathOf(specs: readonly GuideNodeSpec[], id: string): GuidePathGeometry 
 
 describe('guide / 轴的边缘选项', () => {
   it('不写 axis 时按 x 画：节点名与轴线方向都落在 x 轴上', () => {
-    const specs = buildGuides([{type: 'axis', tick: {values: []}}], ctx());
+    const specs = buildGuides([{ type: 'axis', tick: { values: [] } }], ctx());
 
     // 名字自动起成 axis-x；轴线贴 plot 下边（y = 100）而不是贴左边（x = 0）
     expect(ids(specs)).toEqual(['axis-x:line']);
-    expect(specs[0].geometry).toEqual({kind: 'line', x1: 0, y1: 100, x2: 100, y2: 100});
+    expect(specs[0].geometry).toEqual({ kind: 'line', x1: 0, y1: 100, x2: 100, y2: 100 });
   });
 
   it('line.hidden：整条轴线不产出，刻度线与标签照旧', () => {
-    const specs = buildGuides([{type: 'axis', axis: 'x', line: {hidden: true}, tick: {values: ['a', 'b']}}], ctx());
+    const specs = buildGuides([{ type: 'axis', axis: 'x', line: { hidden: true }, tick: { values: ['a', 'b'] } }], ctx());
 
     // 少了 axis-x:line 这一个 id，其余一个不少：轴线画在 guides 层，两条刻度线也在
     expect(ids(specs)).toEqual(['axis-x:tick:0', 'axis-x:label:0', 'axis-x:tick:1', 'axis-x:label:1']);
   });
 
   it('tickLine.hidden：刻度线不产出，轴线与标签照旧', () => {
-    const specs = buildGuides([{type: 'axis', axis: 'x', tickLine: {hidden: true}, tick: {values: ['a', 'b']}}], ctx());
+    const specs = buildGuides([{ type: 'axis', axis: 'x', tickLine: { hidden: true }, tick: { values: ['a', 'b'] } }], ctx());
 
     expect(ids(specs)).toEqual(['axis-x:line', 'axis-x:label:0', 'axis-x:label:1']);
   });
 
   it('label.hidden：标签不产出，轴线与刻度线照旧', () => {
-    const specs = buildGuides([{type: 'axis', axis: 'x', label: {hidden: true}, tick: {values: ['a', 'b']}}], ctx());
+    const specs = buildGuides([{ type: 'axis', axis: 'x', label: { hidden: true }, tick: { values: ['a', 'b'] } }], ctx());
 
     // 标签是唯一落在 labels 层的产物：它一关，这一层就不该再有这条轴的节点
     expect(ids(specs)).toEqual(['axis-x:line', 'axis-x:tick:0', 'axis-x:tick:1']);
-    expect(specs.some(spec => spec.layer === 'labels')).toBe(false);
+    expect(specs.some((spec) => spec.layer === 'labels')).toBe(false);
   });
 
   it('y 向轴的 tickLine.hidden 与 label.hidden 各少产出一种节点', () => {
-    const noTick = buildGuides([{type: 'axis', axis: 'y', tickLine: {hidden: true}, tick: {values: [0, 10]}}], ctx());
+    const noTick = buildGuides([{ type: 'axis', axis: 'y', tickLine: { hidden: true }, tick: { values: [0, 10] } }], ctx());
     expect(ids(noTick)).toEqual(['axis-y:line', 'axis-y:label:0', 'axis-y:label:1']);
 
-    const noLabel = buildGuides([{type: 'axis', axis: 'y', label: {hidden: true}, tick: {values: [0, 10]}}], ctx());
+    const noLabel = buildGuides([{ type: 'axis', axis: 'y', label: { hidden: true }, tick: { values: [0, 10] } }], ctx());
     expect(ids(noLabel)).toEqual(['axis-y:line', 'axis-y:tick:0', 'axis-y:tick:1']);
   });
 
   it('y 轴标题不写 fontSize 时用默认 12：字号与标题位置都由给定尺寸算出', () => {
-    const specs = buildGuides([{type: 'axis', axis: 'y', title: {text: '数值'}}], ctx());
+    const specs = buildGuides([{ type: 'axis', axis: 'y', title: { text: '数值' } }], ctx());
 
     expect(specOf(specs, 'axis-y:title').attrs.fontSize).toBe(12);
     // 轴带默认 28、字号 12 → 锚点离轴线 28 − 12/2 = 22（朝轴外，即 −22）；竖排读，转 −90°
-    expect(textOf(specs, 'axis-y:title')).toEqual({kind: 'text', text: '数值', x: -22, y: 50, rotate: -90});
+    expect(textOf(specs, 'axis-y:title')).toEqual({ kind: 'text', text: '数值', x: -22, y: 50, rotate: -90 });
   });
 
   it('axisSize：写不写 size 都能问轴带厚度，默认 28 与标题落点用的是同一个常量', () => {
-    expect(axisSize({type: 'axis'})).toBe(28);
-    expect(axisSize({type: 'axis', size: 40})).toBe(40);
+    expect(axisSize({ type: 'axis' })).toBe(28);
+    expect(axisSize({ type: 'axis', size: 40 })).toBe(40);
 
     // 交叉验证：默认厚度 28 时标题落在「plot 下边 + 28 − 12/2」——两个数出自同一个常量
-    const specs = buildGuides([{type: 'axis', axis: 'x', title: {text: '月份'}}], ctx());
-    expect(textOf(specs, 'axis-x:title').y).toBe(PLOT.height + axisSize({type: 'axis'}) - 12 / 2);
+    const specs = buildGuides([{ type: 'axis', axis: 'x', title: { text: '月份' } }], ctx());
+    expect(textOf(specs, 'axis-x:title').y).toBe(PLOT.height + axisSize({ type: 'axis' }) - 12 / 2);
   });
 });
 
 describe('guide / 网格的边缘选项', () => {
   it('hidden 的网格一个节点都不产出', () => {
     // 空数组而不是「只剩轴线」：网格本来就没有轴线，hidden 必须连刻度线一起停
-    expect(buildGuides([{type: 'grid', hidden: true, tick: {values: [0]}}], ctx())).toEqual([]);
-    expect(buildGuides([{type: 'grid', axis: 'x', hidden: true, tick: {values: ['a']}}], ctx())).toEqual([]);
+    expect(buildGuides([{ type: 'grid', hidden: true, tick: { values: [0] } }], ctx())).toEqual([]);
+    expect(buildGuides([{ type: 'grid', axis: 'x', hidden: true, tick: { values: ['a'] } }], ctx())).toEqual([]);
   });
 
   it('dash 非空时拼成 strokeDasharray；空数组表示实线、属性根本不出现', () => {
-    const dashed = buildGuides([{type: 'grid', axis: 'y', dash: [4, 2, 1], tick: {values: [5]}}], ctx());
+    const dashed = buildGuides([{ type: 'grid', axis: 'y', dash: [4, 2, 1], tick: { values: [5] } }], ctx());
     // 逗号连接是 SVG 的写法：canvas 与 svg 两个后端读的是同一个字符串
     expect(specOf(dashed, 'grid:line:0').attrs.strokeDasharray).toBe('4,2,1');
 
-    const solid = buildGuides([{type: 'grid', axis: 'y', dash: [], tick: {values: [5]}}], ctx());
+    const solid = buildGuides([{ type: 'grid', axis: 'y', dash: [], tick: { values: [5] } }], ctx());
     // 空数组不写属性：写 '' 也会被当成「有虚线设置」，后端行为不一致
     expect('strokeDasharray' in specOf(solid, 'grid:line:0').attrs).toBe(false);
   });
 
   it('axis 为 x 的网格线是竖的：x1 等于 x2，两端跨满 plot 高', () => {
-    const specs = buildGuides([{type: 'grid', axis: 'x', tick: {values: ['a', 'b']}}], ctx());
+    const specs = buildGuides([{ type: 'grid', axis: 'x', tick: { values: ['a', 'b'] } }], ctx());
 
     // 两个类别在 0–100 上的中心是 25 与 75；竖线的 x 取类别位置、y 跨满 plot
-    expect(specOf(specs, 'grid:line:0').geometry).toEqual({kind: 'line', x1: 25, y1: 0, x2: 25, y2: 100});
-    expect(specOf(specs, 'grid:line:1').geometry).toEqual({kind: 'line', x1: 75, y1: 0, x2: 75, y2: 100});
+    expect(specOf(specs, 'grid:line:0').geometry).toEqual({ kind: 'line', x1: 25, y1: 0, x2: 25, y2: 100 });
+    expect(specOf(specs, 'grid:line:1').geometry).toEqual({ kind: 'line', x1: 75, y1: 0, x2: 75, y2: 100 });
   });
 
   it('不写 axis 与显式写 y 完全等价：横线的位置由 y 标度决定', () => {
-    const implicit = buildGuides([{type: 'grid', tick: {values: [5]}}], ctx());
-    const explicit = buildGuides([{type: 'grid', axis: 'y', tick: {values: [5]}}], ctx());
+    const implicit = buildGuides([{ type: 'grid', tick: { values: [5] } }], ctx());
+    const explicit = buildGuides([{ type: 'grid', axis: 'y', tick: { values: [5] } }], ctx());
 
     expect(implicit).toEqual(explicit);
     // 5 在域 [0, 10] 的中点：横线落在 y = 50、跨满 plot 宽
-    expect(specOf(implicit, 'grid:line:0').geometry).toEqual({kind: 'line', x1: 0, y1: 50, x2: 100, y2: 50});
+    expect(specOf(implicit, 'grid:line:0').geometry).toEqual({ kind: 'line', x1: 0, y1: 50, x2: 100, y2: 50 });
   });
 });
 
 describe('guide / 图例的边缘选项', () => {
   it('带 title 时多一个标题节点：贴在条目上方，字号默认 12', () => {
-    const specs = buildGuides([{type: 'legend', x: 10, y: 10, title: {text: '图例'}, items: [{label: 'A', color: '#f00'}]}], ctx());
+    const specs = buildGuides([{ type: 'legend', x: 10, y: 10, title: { text: '图例' }, items: [{ label: 'A', color: '#f00' }] }], ctx());
 
     // 标题先产出、条目随后：id 以 :title 结尾，条目仍然是 0 号格
     expect(ids(specs)).toEqual(['legend:title', 'legend:item:0:swatch', 'legend:item:0:label']);
 
     expect(specOf(specs, 'legend:title').attrs.fontSize).toBe(12);
     // 标题贴在整块左上角（给定坐标），textAnchor=start 所以 x 不再调整
-    expect(textOf(specs, 'legend:title')).toEqual({kind: 'text', text: '图例', x: 10, y: 10});
+    expect(textOf(specs, 'legend:title')).toEqual({ kind: 'text', text: '图例', x: 10, y: 10 });
 
     // 条目被标题往下推「字号 + 8」：不推的话第一格会压在标题上
     expect(textOf(specs, 'legend:item:0:label').y).toBe(10 + 12 + 8 + 20 / 2);
   });
 
   it('shape 为 line 的色块是水平线段：起止都在格子竖直中线上', () => {
-    const specs = buildGuides([{type: 'legend', x: 10, y: 10, items: [{label: 'L', color: '#0a0', shape: 'line'}]}], ctx());
+    const specs = buildGuides([{ type: 'legend', x: 10, y: 10, items: [{ label: 'L', color: '#0a0', shape: 'line' }] }], ctx());
 
     // 默认 swatchWidth 10、itemHeight 20：线段在格子竖直中线 y = 10 + 10 上
-    expect(specOf(specs, 'legend:item:0:swatch').geometry).toEqual({kind: 'line', x1: 10, y1: 20, x2: 20, y2: 20});
+    expect(specOf(specs, 'legend:item:0:swatch').geometry).toEqual({ kind: 'line', x1: 10, y1: 20, x2: 20, y2: 20 });
     // 线形色块是描边不是填充：只给 fill 的话线段看不见
-    expect(specOf(specs, 'legend:item:0:swatch').attrs).toEqual({stroke: '#0a0', strokeWidth: 2});
+    expect(specOf(specs, 'legend:item:0:swatch').attrs).toEqual({ stroke: '#0a0', strokeWidth: 2 });
   });
 
   it('shape 为 circle 的色块走 path，半径取宽高较小者的一半', () => {
-    const wide = buildGuides([{type: 'legend', x: 0, y: 0, swatchWidth: 20, swatchHeight: 10, items: [{label: 'C', color: '#00a', shape: 'circle'}]}], ctx());
+    const wide = buildGuides([{ type: 'legend', x: 0, y: 0, swatchWidth: 20, swatchHeight: 10, items: [{ label: 'C', color: '#00a', shape: 'circle' }] }], ctx());
     // 宽 20 高 10：半径按 5 算而不是按 10 算，否则圆会溢出格子
     expect(pathOf(wide, 'legend:item:0:swatch').path).toBe('M5 10a5 5 0 1 0 10 0a5 5 0 1 0 -10 0');
 
-    const square = buildGuides([{type: 'legend', x: 0, y: 0, swatchWidth: 20, swatchHeight: 20, items: [{label: 'C', color: '#00a', shape: 'circle'}]}], ctx());
+    const square = buildGuides([{ type: 'legend', x: 0, y: 0, swatchWidth: 20, swatchHeight: 20, items: [{ label: 'C', color: '#00a', shape: 'circle' }] }], ctx());
     // 宽高相等时半径就是 10：证明取的是 min 而不是某个固定值
     expect(pathOf(square, 'legend:item:0:swatch').path).toBe('M0 10a10 10 0 1 0 20 0a10 10 0 1 0 -20 0');
   });
@@ -187,55 +187,55 @@ describe('guide / 图例的边缘选项', () => {
 
 describe('guide / 刻度的边缘输入', () => {
   /** 位置恒在中点、且没有 step / ticks 的标度：把「值画不出来」与「标签怎么印」分开看 */
-  const pinned: Scale = {domain: [0, 1], range: [0, 100], map: () => 50, invert: () => 0};
+  const pinned: Scale = { domain: [0, 1], range: [0, 100], map: () => 50, invert: () => 0 };
 
   it('非有限的数字刻度值原样印成字符串：标签不能是空串、也不能让刻度整条消失', () => {
-    const ticks = guideTicks(pinned, 100, {values: [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]});
+    const ticks = guideTicks(pinned, 100, { values: [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY] });
 
-    expect(ticks.map(tick => tick.label)).toEqual(['NaN', 'Infinity', '-Infinity']);
+    expect(ticks.map((tick) => tick.label)).toEqual(['NaN', 'Infinity', '-Infinity']);
     // 三个值都还在刻度表里：丢的只该是位置非有限的那种刻度，不是这一类值
-    expect(ticks.map(tick => tick.position)).toEqual([50, 50, 50]);
+    expect(ticks.map((tick) => tick.position)).toEqual([50, 50, 50]);
   });
 
   it('Date 刻度值印成 UTC 的 YYYY-MM-DD：不随本地时区变', () => {
-    const scale = timeScale({domain: [new Date('2024-03-01T00:00:00.000Z'), new Date('2024-03-31T00:00:00.000Z')], range: [0, 100]});
+    const scale = timeScale({ domain: [new Date('2024-03-01T00:00:00.000Z'), new Date('2024-03-31T00:00:00.000Z')], range: [0, 100] });
     // 13:47 UTC 仍然印 03-05：取的是 UTC 那一日，标签在任何时区的机器上都一样
-    const ticks = guideTicks(scale, 100, {values: [new Date('2024-03-05T13:47:31.000Z')]});
+    const ticks = guideTicks(scale, 100, { values: [new Date('2024-03-05T13:47:31.000Z')] });
 
-    expect(ticks.map(tick => tick.label)).toEqual(['2024-03-05']);
+    expect(ticks.map((tick) => tick.label)).toEqual(['2024-03-05']);
   });
 
   it('显式步长遇到域端点不是数字时铺不出刻度：空表，也不抛错', () => {
-    const categorical: Scale = {domain: ['a', 'b'], range: [0, 100], map: () => 50, invert: () => 0};
-    expect(guideTicks(categorical, 100, {interval: 10})).toEqual([]);
+    const categorical: Scale = { domain: ['a', 'b'], range: [0, 100], map: () => 50, invert: () => 0 };
+    expect(guideTicks(categorical, 100, { interval: 10 })).toEqual([]);
 
     // 同一个标度换成数字域就能铺：证明空结果来自端点不可转成数字，而不是 interval 被忽略
-    expect(guideTicks(linearScale({domain: [0, 100], range: [0, 100]}), 100, {interval: 40, maxLabels: 20}).map(tick => tick.value)).toEqual([0, 40, 80]);
+    expect(guideTicks(linearScale({ domain: [0, 100], range: [0, 100] }), 100, { interval: 40, maxLabels: 20 }).map((tick) => tick.value)).toEqual([0, 40, 80]);
   });
 
   it('递减域按显式步长铺刻度：值与位置都反向，首尾仍是域端点', () => {
-    const backward = guideTicks(linearScale({domain: [100, 0], range: [100, 0]}), 100, {interval: 25, maxLabels: 20});
+    const backward = guideTicks(linearScale({ domain: [100, 0], range: [100, 0] }), 100, { interval: 25, maxLabels: 20 });
 
     // 值从大到小（域的方向），位置也随之从 100 到 0：轴的读数方向跟域一致
-    expect(backward.map(tick => tick.value)).toEqual([100, 75, 50, 25, 0]);
-    expect(backward.map(tick => tick.position)).toEqual([100, 75, 50, 25, 0]);
+    expect(backward.map((tick) => tick.value)).toEqual([100, 75, 50, 25, 0]);
+    expect(backward.map((tick) => tick.position)).toEqual([100, 75, 50, 25, 0]);
   });
 
   it('值数量远大于上限时等步长抽样：末位落在步长上就不补、落不上就补并挤掉一个', () => {
-    const scale = linearScale({domain: [0, 100], range: [0, 100]});
-    const values = (count: number) => Array.from({length: count}, (_, i) => i);
+    const scale = linearScale({ domain: [0, 100], range: [0, 100] });
+    const values = (count: number) => Array.from({ length: count }, (_, i) => i);
 
     // 100 个值、上限 12 → 步长 9，正好抽到末位 99：不补，数量就等于上限
-    const aligned = guideTicks(scale, 100, {values: values(100), maxLabels: 12});
-    expect(aligned.map(tick => tick.value)).toEqual([0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 99]);
+    const aligned = guideTicks(scale, 100, { values: values(100), maxLabels: 12 });
+    expect(aligned.map((tick) => tick.value)).toEqual([0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 99]);
 
     // 20 个值、上限 7 → 步长 3，抽到 18 就到头了：补上 19，再挤掉一个免得超上限
-    const pushed = guideTicks(scale, 100, {values: values(20), maxLabels: 7});
-    expect(pushed.map(tick => tick.value)).toEqual([0, 3, 6, 9, 12, 15, 19]);
+    const pushed = guideTicks(scale, 100, { values: values(20), maxLabels: 7 });
+    expect(pushed.map((tick) => tick.value)).toEqual([0, 3, 6, 9, 12, 15, 19]);
 
     // 上限 8 → 同样是步长 3，但补完还没到上限，不用挤
-    const roomy = guideTicks(scale, 100, {values: values(20), maxLabels: 8});
-    expect(roomy.map(tick => tick.value)).toEqual([0, 3, 6, 9, 12, 15, 18, 19]);
+    const roomy = guideTicks(scale, 100, { values: values(20), maxLabels: 8 });
+    expect(roomy.map((tick) => tick.value)).toEqual([0, 3, 6, 9, 12, 15, 18, 19]);
   });
 
   it('标度没有 ticks 方法时返回空刻度表：不假装自己会算', () => {
@@ -245,9 +245,9 @@ describe('guide / 刻度的边缘输入', () => {
 
   it('像素槽位报不出数字（identity）时上限退回最小间距口径', () => {
     // identity 的 range 只是占位：slots 是 NaN，拿它去 min 会得到 NaN，所以只能用 byGap（2400）
-    expect(defaultMaxLabels(identityScale(), 2400, {minGap: 1})).toBe(2400);
+    expect(defaultMaxLabels(identityScale(), 2400, { minGap: 1 })).toBe(2400);
     // 同一段 range 换成连续标度就报得出 2 个槽位，上限随之被它卡住——差别只在 slots 是不是数
-    expect(defaultMaxLabels(linearScale({domain: [0, 1], range: [0, 1]}), 2400, {minGap: 1})).toBe(2);
+    expect(defaultMaxLabels(linearScale({ domain: [0, 1], range: [0, 1] }), 2400, { minGap: 1 })).toBe(2);
   });
 });
 
@@ -255,13 +255,13 @@ describe('guide / 刻度的边缘输入', () => {
 
 type Panel = ReturnType<GuideRenderHost['panels']>[number];
 
-const panel = (id: string, index: number): Panel => ({id, index, value: id, cell: PLOT, plot: PLOT, title: null});
+const panel = (id: string, index: number): Panel => ({ id, index, value: id, cell: PLOT, plot: PLOT, title: null });
 
 /** 一条最简的自定义 guide：只给属性，用来观察节点身份与不透明度 */
 const probe = (fill: string): GuideSpec => ({
   type: 'custom',
   id: 'probe',
-  build: () => [{id: 'x', layer: 'guides', attrs: {fill}, geometry: {kind: 'text', text: 'hi', x: 5, y: 6}}],
+  build: () => [{ id: 'x', layer: 'guides', attrs: { fill }, geometry: { kind: 'text', text: 'hi', x: 5, y: 6 } }],
 });
 
 interface HostState {
@@ -284,7 +284,7 @@ interface HostState {
  * 每个用例改 `state` 的一个字段，就能造出插件本体不方便构造的那几种状态。
  */
 function makeHost(overrides: Partial<HostState> = {}) {
-  const app = new App({width: 400, height: 300, layers: ['edge:grid', 'edge:labels', 'edge:guides']});
+  const app = new App({ width: 400, height: 300, layers: ['edge:grid', 'edge:labels', 'edge:guides'] });
   const layers: Record<GuideLayerName, Layer> = {
     grid: app.getLayer('edge:grid') as Layer,
     labels: app.getLayer('edge:labels') as Layer,
@@ -305,25 +305,25 @@ function makeHost(overrides: Partial<HostState> = {}) {
   const host: GuideRenderHost = {
     coord: () => state.coord,
     panels: () => state.panels,
-    plotOf: current => current.plot,
-    coordFor: plot => cartesian(plot),
-    panelScales: () => ({x: bandScale({domain: ['a', 'b'], range: [0, PLOT.width]}), y: linearScale({domain: [0, 10], range: [PLOT.height, 0]})}),
-    childScales: () => name => {
+    plotOf: (current) => current.plot,
+    coordFor: (plot) => cartesian(plot),
+    panelScales: () => ({ x: bandScale({ domain: ['a', 'b'], range: [0, PLOT.width] }), y: linearScale({ domain: [0, 10], range: [PLOT.height, 0] }) }),
+    childScales: () => (name) => {
       state.childCalls.push(name);
       return state.child(name);
     },
-    layer: name => (state.missingLayers.includes(name) ? null : layers[name]),
+    layer: (name) => (state.missingLayers.includes(name) ? null : layers[name]),
     guides: () => state.guides,
     transition: () => state.transition,
     edge: () => state.edge,
     columns: () => state.columns,
   };
-  return {host, state, layers, renderer: new GuideRenderer(host)};
+  return { host, state, layers, renderer: new GuideRenderer(host) };
 }
 
 describe('chart / guide 渲染器的边缘分支', () => {
   it('coord() 返回 null 时整帧不画：既不建节点，也不把已有节点当成「该消失」', () => {
-    const {renderer, state, layers} = makeHost({guides: [{type: 'axis', axis: 'x', tick: {values: []}}]});
+    const { renderer, state, layers } = makeHost({ guides: [{ type: 'axis', axis: 'x', tick: { values: [] } }] });
     renderer.render();
     expect([...renderer.nodes.keys()]).toEqual(['axis-x:line']);
     expect(layers.guides.children).toHaveLength(1);
@@ -343,7 +343,7 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('没有面板（空数据）时退回外层 plot：轴照画，节点名不带面板前缀', () => {
-    const {renderer} = makeHost({panels: [], guides: [{type: 'axis', axis: 'x', tick: {values: []}}]});
+    const { renderer } = makeHost({ panels: [], guides: [{ type: 'axis', axis: 'x', tick: { values: [] } }] });
     renderer.render();
 
     // 退化面板的 id 是空串：名字不能变成「/axis-x:line」，否则按 id 复用会每帧重建
@@ -351,8 +351,8 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('host.layer() 没有那一层时只跳过那层的节点，装回来之后才补建', () => {
-    const {renderer, state, layers} = makeHost({
-      guides: [{type: 'axis', axis: 'y', title: {text: '值'}, tick: {values: [0]}}],
+    const { renderer, state, layers } = makeHost({
+      guides: [{ type: 'axis', axis: 'y', title: { text: '值' }, tick: { values: [0] } }],
       missingLayers: ['labels'],
     });
     renderer.render();
@@ -368,11 +368,11 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('同一帧里两条 guide 要同一个子层：标度只解析一次，两处落到同一高度', () => {
-    const rate = {y: linearScale({domain: [0, 10], range: [PLOT.height, 0]})};
-    const {renderer, state} = makeHost({
+    const rate = { y: linearScale({ domain: [0, 10], range: [PLOT.height, 0] }) };
+    const { renderer, state } = makeHost({
       guides: [
-        {type: 'axis', axis: 'y', side: 'right', child: 'rate', tick: {values: [5]}},
-        {type: 'grid', axis: 'y', child: 'rate', tick: {values: [5]}},
+        { type: 'axis', axis: 'y', side: 'right', child: 'rate', tick: { values: [5] } },
+        { type: 'grid', axis: 'y', child: 'rate', tick: { values: [5] } },
       ],
       child: () => rate,
     });
@@ -381,7 +381,7 @@ describe('chart / guide 渲染器的边缘分支', () => {
     expect(state.childCalls).toEqual(['rate']);
 
     // 两条 guide 拿的必须是同一份标度：值 5 在轴上落在 50，网格线也在 50
-    expect((renderer.nodes.get('axis-y-right:label:0') as Node).shape as TextShape).toMatchObject({y: 50});
+    expect((renderer.nodes.get('axis-y-right:label:0') as Node).shape as TextShape).toMatchObject({ y: 50 });
     const gridLine = (renderer.nodes.get('grid:line:0') as Node).shape as LineShape;
     expect([gridLine.y1, gridLine.y2]).toEqual([50, 50]);
 
@@ -392,24 +392,24 @@ describe('chart / guide 渲染器的边缘分支', () => {
 
   it('guides 为 edge 时：非轴每格都画，x 轴只画最后一行，y 轴按左右列落位', () => {
     const panels = ['p0', 'p1', 'p2', 'p3'].map((id, index) => panel(id, index));
-    const {renderer} = makeHost({
+    const { renderer } = makeHost({
       panels,
       edge: true,
       columns: 2,
       guides: [
-        {type: 'axis', axis: 'x', id: 'ax', tick: {values: []}},
+        { type: 'axis', axis: 'x', id: 'ax', tick: { values: [] } },
         // 不写 axis 的那条也按 x 算：edge 模式下「默认方向」要落到最后一行
-        {type: 'axis', id: 'adef', tick: {values: []}},
-        {type: 'axis', axis: 'y', id: 'ayl', tick: {values: []}},
-        {type: 'axis', axis: 'y', side: 'right', id: 'ayr', tick: {values: []}},
-        {type: 'grid', axis: 'y', id: 'g', tick: {values: [5]}},
-        {type: 'custom', id: 'note', build: () => [{id: 'n', layer: 'guides', attrs: {fill: '#000'}, geometry: {kind: 'rect', x: 0, y: 0, width: 1, height: 1}}]},
+        { type: 'axis', id: 'adef', tick: { values: [] } },
+        { type: 'axis', axis: 'y', id: 'ayl', tick: { values: [] } },
+        { type: 'axis', axis: 'y', side: 'right', id: 'ayr', tick: { values: [] } },
+        { type: 'grid', axis: 'y', id: 'g', tick: { values: [5] } },
+        { type: 'custom', id: 'note', build: () => [{ id: 'n', layer: 'guides', attrs: { fill: '#000' }, geometry: { kind: 'rect', x: 0, y: 0, width: 1, height: 1 } }] },
       ],
     });
     renderer.render();
 
     const all = [...renderer.nodes.keys()];
-    const where = (guide: string) => all.filter(id => id.split('/')[1]?.startsWith(`${guide}:`));
+    const where = (guide: string) => all.filter((id) => id.split('/')[1]?.startsWith(`${guide}:`));
     // 4 格 2 列 → 2 行：x 轴只画在最后一行（p2 / p3）
     expect(where('ax')).toEqual(['p2/ax:line', 'p3/ax:line']);
     expect(where('adef')).toEqual(['p2/adef:line', 'p3/adef:line']);
@@ -422,16 +422,16 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('退化面板（空 id）带标题时标题 id 是 facet:title：不拼出「/facet:title」', () => {
-    const {renderer} = makeHost({panels: [{...panel('', 0), title: '总量'}], guides: []});
+    const { renderer } = makeHost({ panels: [{ ...panel('', 0), title: '总量' }], guides: [] });
     renderer.render();
 
     // 面板标题贴在画图区正上方、水平居中；y 固定上移 6
     const node = renderer.nodes.get('facet:title') as Node;
-    expect(node.shape as TextShape).toMatchObject({text: '总量', x: 50, y: -6});
+    expect(node.shape as TextShape).toMatchObject({ text: '总量', x: 50, y: -6 });
   });
 
   it('不认识的缓动名字退回 linear：退场在各时间点都走直线', () => {
-    const {renderer, state} = makeHost({guides: [probe('#111')], transition: {exit: {duration: 100, easing: '不存在的缓动'}}});
+    const { renderer, state } = makeHost({ guides: [probe('#111')], transition: { exit: { duration: 100, easing: '不存在的缓动' } } });
     renderer.render();
     const node = renderer.nodes.get('probe:x') as Node;
 
@@ -449,8 +449,8 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('图例圆点的色块走 path 几何：PathShape 拿到的就是 circlePath 的 d', () => {
-    const {renderer, layers} = makeHost({
-      guides: [{type: 'legend', x: 10, y: 10, swatchWidth: 20, swatchHeight: 10, items: [{label: 'A', color: '#f00', shape: 'circle'}]}],
+    const { renderer, layers } = makeHost({
+      guides: [{ type: 'legend', x: 10, y: 10, swatchWidth: 20, swatchHeight: 10, items: [{ label: 'A', color: '#f00', shape: 'circle' }] }],
     });
     renderer.render();
 
@@ -462,7 +462,7 @@ describe('chart / guide 渲染器的边缘分支', () => {
   });
 
   it('退场淡出没画完就被要回来：抢回同一个节点、取消退场，不留下半透明残影', () => {
-    const {renderer, state} = makeHost({guides: [probe('#111')], transition: {exit: {duration: 100}}});
+    const { renderer, state } = makeHost({ guides: [probe('#111')], transition: { exit: { duration: 100 } } });
     renderer.render();
     const node = renderer.nodes.get('probe:x') as Node;
     // 没配进场时长：节点一上来就是全不透明（连 opacity 键都不写）

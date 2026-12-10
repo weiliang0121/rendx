@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-bounding
 ## 用法
 
 ```ts
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 const box = new BoundingBox();
 box.set(10, 20, 100, 50);

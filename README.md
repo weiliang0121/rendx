@@ -11,12 +11,12 @@ npm install @weiliang0121/rendx-engine
 在页面中添加 `<div id="stage"></div>`，然后在浏览器入口中运行：
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 480, height: 280});
+const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('stage')!);
 
-const circle = Node.create('circle', {fill: '#2563eb'});
+const circle = Node.create('circle', { fill: '#2563eb' });
 circle.shape.from(240, 140, 48);
 app.scene.add(circle);
 app.render();

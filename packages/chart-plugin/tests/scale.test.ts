@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {bandScale, identityScale, linearScale, logScale, ordinalScale, pointScale, powScale, sequentialScale, sqrtScale} from '../src/main';
+import { bandScale, identityScale, linearScale, logScale, ordinalScale, pointScale, powScale, sequentialScale, sqrtScale } from '../src/main';
 
 import fixtures from './fixtures/d3-scales.json';
 
@@ -44,20 +44,20 @@ describe('scale / linear', () => {
   }
 
   it('退化域落在 range 中点，而不是贴边或 NaN', () => {
-    const scale = linearScale({domain: [5, 5], range: [0, 100]});
+    const scale = linearScale({ domain: [5, 5], range: [0, 100] });
     expect(scale.map(5)).toBe(50);
     expect(scale.map(999)).toBe(50);
     expect(scale.invert(0)).toBe(5);
   });
 
   it('非数值输入返回 NaN 而不抛错', () => {
-    const scale = linearScale({domain: [0, 1], range: [0, 10]});
+    const scale = linearScale({ domain: [0, 1], range: [0, 10] });
     expect(Number.isNaN(scale.map(null))).toBe(true);
     expect(Number.isNaN(scale.map(Number.NaN))).toBe(true);
   });
 
   it('nice 返回新标度，原标度不变', () => {
-    const scale = linearScale({domain: [3, 97], range: [0, 100]});
+    const scale = linearScale({ domain: [3, 97], range: [0, 100] });
     const nice = scale.nice?.(5);
     expect([...(nice?.domain ?? [])]).toEqual([0, 100]);
     expect([...scale.domain]).toEqual([3, 97]);
@@ -86,13 +86,13 @@ describe('scale / log', () => {
   }
 
   it('混号或含 0 的域不产生刻度，映射为 NaN', () => {
-    const scale = logScale({domain: [-1, 1], range: [0, 100]});
+    const scale = logScale({ domain: [-1, 1], range: [0, 100] });
     expect(scale.ticks?.(5)).toEqual([]);
     expect(Number.isNaN(scale.map(-1))).toBe(true);
   });
 
   it('取整到 base 的整数次幂', () => {
-    const scale = logScale({domain: [3, 400], range: [0, 100], base: 10});
+    const scale = logScale({ domain: [3, 400], range: [0, 100], base: 10 });
     expect([...(scale.nice?.().domain ?? [])]).toEqual([1, 1000]);
   });
 });
@@ -112,7 +112,7 @@ describe('scale / pow', () => {
   }
 
   it('sqrtScale 与 exponent 0.5 等价，且保号', () => {
-    const sqrt = sqrtScale({domain: [-100, 100], range: [0, 1]});
+    const sqrt = sqrtScale({ domain: [-100, 100], range: [0, 1] });
     expectClose(sqrt.map(-100), 0);
     expectClose(sqrt.map(0), 0.5);
     expectClose(sqrt.map(100), 1);
@@ -143,7 +143,7 @@ describe('scale / band', () => {
   }
 
   it('invert 按槽位反查 key，落在带宽中心时最准', () => {
-    const scale = bandScale({domain: ['a', 'b', 'c'], range: [0, 300]});
+    const scale = bandScale({ domain: ['a', 'b', 'c'], range: [0, 300] });
     expect(scale.invert(50)).toBe('a');
     expect(scale.invert(150)).toBe('b');
     expect(scale.invert(250)).toBe('c');
@@ -153,12 +153,12 @@ describe('scale / band', () => {
   });
 
   it('未知 key 返回 NaN，不隐式创建类别', () => {
-    const scale = bandScale({domain: ['a', 'b'], range: [0, 100]});
+    const scale = bandScale({ domain: ['a', 'b'], range: [0, 100] });
     expect(Number.isNaN(scale.map('zzz'))).toBe(true);
   });
 
   it('反序 range 会翻转类别方向', () => {
-    const scale = bandScale({domain: ['a', 'b', 'c'], range: [300, 0]});
+    const scale = bandScale({ domain: ['a', 'b', 'c'], range: [300, 0] });
     expect(scale.map('a')).toBe(250);
     expect(scale.map('c')).toBe(50);
     expect(scale.invert(250)).toBe('a');
@@ -196,14 +196,14 @@ describe('scale / ordinal & sequential & identity', () => {
   });
 
   it('ordinal range 不足时循环取用', () => {
-    const scale = ordinalScale({domain: ['a', 'b', 'c'], range: ['red']});
+    const scale = ordinalScale({ domain: ['a', 'b', 'c'], range: ['red'] });
     expect(scale.apply('c')).toBe('red');
   });
 
   it('sequential 与 d3 一致地不夹取越界值', () => {
     const scale = sequentialScale({
       domain: fixtures.sequential.domain as [number, number],
-      interpolator: t => t * 255,
+      interpolator: (t) => t * 255,
     });
 
     fixtures.sequential.values.forEach((value, i) => {
@@ -212,7 +212,7 @@ describe('scale / ordinal & sequential & identity', () => {
   });
 
   it('sequential clamp 后落在 [0, 1]', () => {
-    const scale = sequentialScale({domain: [0, 100], interpolator: t => t, clamp: true});
+    const scale = sequentialScale({ domain: [0, 100], interpolator: (t) => t, clamp: true });
     expect(scale.normalize(-50)).toBe(0);
     expect(scale.normalize(150)).toBe(1);
   });

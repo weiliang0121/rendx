@@ -1,4 +1,4 @@
-import type {App, Plugin, RendxJSON} from '@weiliang0121/rendx-engine';
+import type { App, Plugin, RendxJSON } from '@weiliang0121/rendx-engine';
 
 export interface HistoryPluginOptions {
   /** 最大历史步数，默认 50 */
@@ -18,7 +18,7 @@ class HistoryPlugin implements Plugin {
   #options: Required<HistoryPluginOptions>;
 
   constructor(options: HistoryPluginOptions = {}) {
-    this.#options = {...DEFAULTS, ...options};
+    this.#options = { ...DEFAULTS, ...options };
   }
 
   install(app: App) {

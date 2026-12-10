@@ -1,6 +1,6 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { mat2d, vec2 } from 'gl-matrix';
 
-import {interpolateVec2, interpolateRotate} from './vector';
+import { interpolateVec2, interpolateRotate } from './vector';
 
 /**
  * 解构矩阵为 TRS 分量
@@ -12,7 +12,7 @@ export const decompose = (mat: mat2d) => {
   const translation = vec2.fromValues(e, f);
   const scale = vec2.fromValues(Math.hypot(a, b), Math.hypot(c, d));
   const rotation = Math.atan2(b, a);
-  return {translation, rotation, scale};
+  return { translation, rotation, scale };
 };
 
 /**
@@ -23,8 +23,8 @@ export const decompose = (mat: mat2d) => {
  * @returns 插值矩阵函数 (t) => mat2d（注意：返回的 mat2d 是复用对象）
  */
 export const interpolateMat2d = (a: mat2d, b: mat2d) => {
-  const {translation: ta, rotation: ra, scale: sa} = decompose(a);
-  const {translation: tb, rotation: rb, scale: sb} = decompose(b);
+  const { translation: ta, rotation: ra, scale: sa } = decompose(a);
+  const { translation: tb, rotation: rb, scale: sb } = decompose(b);
   const is = interpolateVec2(sa, sb);
   const ir = interpolateRotate(ra, rb);
   const it = interpolateVec2(ta, tb);

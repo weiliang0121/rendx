@@ -11,8 +11,8 @@ npm install @weiliang0121/rendx-gradient @weiliang0121/rendx-core
 ## 用法
 
 ```ts
-import {createSVGGradient} from '@weiliang0121/rendx-gradient';
-import type {GradientOptions} from '@weiliang0121/rendx-core';
+import { createSVGGradient } from '@weiliang0121/rendx-gradient';
+import type { GradientOptions } from '@weiliang0121/rendx-core';
 
 const options: GradientOptions = {
   id: 'neutral',

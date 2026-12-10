@@ -1,4 +1,4 @@
-import {toKey, toNumber} from '../channel/channel';
+import { toKey, toNumber } from '../channel/channel';
 
 /**
  * 箱线图的五数概括。
@@ -94,7 +94,7 @@ export function boxStats(values: readonly unknown[]): BoxSummary | undefined {
   if (Number.isNaN(min)) min = q2;
   if (Number.isNaN(max)) max = q2;
 
-  return {count: numbers.length, min, q1, q2, q3, max, mean: sum / numbers.length, outliers};
+  return { count: numbers.length, min, q1, q2, q3, max, mean: sum / numbers.length, outliers };
 }
 
 export interface GroupBoxOptions<T> {
@@ -122,7 +122,7 @@ function readField<T>(field: string | ((datum: T, index: number) => unknown), da
  * 返回的 `x` 已归一成字符串键（见 `BoxDatum.x`），所以 `key: d => d.x` 可以直接用。
  */
 export function groupBox<T>(rows: readonly T[], options: GroupBoxOptions<T>): GroupBoxResult<T> {
-  const groups = new Map<string, {x: string; datum: T; values: number[]}>();
+  const groups = new Map<string, { x: string; datum: T; values: number[] }>();
   const order: string[] = [];
 
   rows.forEach((datum, index) => {
@@ -133,7 +133,7 @@ export function groupBox<T>(rows: readonly T[], options: GroupBoxOptions<T>): Gr
     const key = String(toKey(raw));
     let bucket = groups.get(key);
     if (!bucket) {
-      bucket = {x: key, datum, values: []};
+      bucket = { x: key, datum, values: [] };
       groups.set(key, bucket);
       order.push(key);
     }
@@ -148,9 +148,9 @@ export function groupBox<T>(rows: readonly T[], options: GroupBoxOptions<T>): Gr
     if (!bucket) continue;
     const summary = boxStats(bucket.values);
     if (!summary) continue;
-    boxes.push({x: bucket.x, datum: bucket.datum, ...summary});
-    for (const y of summary.outliers) outliers.push({x: bucket.x, y});
+    boxes.push({ x: bucket.x, datum: bucket.datum, ...summary });
+    for (const y of summary.outliers) outliers.push({ x: bucket.x, y });
   }
 
-  return {boxes, outliers};
+  return { boxes, outliers };
 }

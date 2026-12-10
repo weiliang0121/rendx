@@ -1,8 +1,8 @@
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {gridPlugin} from '../src/main';
+import { gridPlugin } from '../src/main';
 
 const makeCtx = () => {
   const arcs: [number, number, number][] = [];
@@ -33,13 +33,13 @@ const makeCtx = () => {
     fillText() {},
     strokeText() {},
     measureText() {
-      return {width: 0};
+      return { width: 0 };
     },
     createLinearGradient() {
-      return {addColorStop() {}};
+      return { addColorStop() {} };
     },
     createRadialGradient() {
-      return {addColorStop() {}};
+      return { addColorStop() {} };
     },
     drawImage() {},
     setLineDash() {},
@@ -89,9 +89,9 @@ const gridCanvasOf = (el: HTMLElement): HTMLCanvasElement | undefined => el.quer
 const mountApp = (width: number, height: number) => {
   const el = document.createElement('div');
   document.body.appendChild(el);
-  const app = new App({width, height});
+  const app = new App({ width, height });
   app.mount(el);
-  return {app, el};
+  return { app, el };
 };
 
 beforeEach(() => {
@@ -106,7 +106,7 @@ afterEach(() => {
 
 describe('点阵网格的绘制', () => {
   it('按 spacing 铺满画布：100×100 上是 4×4 个点，坐标从 spacing 起', () => {
-    const {app} = mountApp(100, 100);
+    const { app } = mountApp(100, 100);
     const plugin = gridPlugin();
     app.use(plugin);
 
@@ -123,8 +123,8 @@ describe('点阵网格的绘制', () => {
   });
 
   it('spacing / dotRadius / color 都落到画布上', () => {
-    const {app} = mountApp(65, 65);
-    const plugin = gridPlugin({spacing: 30, dotRadius: 2.5, color: '#ccc'});
+    const { app } = mountApp(65, 65);
+    const plugin = gridPlugin({ spacing: 30, dotRadius: 2.5, color: '#ccc' });
     app.use(plugin);
 
     rec.reset();
@@ -140,8 +140,8 @@ describe('点阵网格的绘制', () => {
   });
 
   it('间距大于画布时一个点都不画，也不报错', () => {
-    const {app} = mountApp(50, 50);
-    const plugin = gridPlugin({spacing: 100});
+    const { app } = mountApp(50, 50);
+    const plugin = gridPlugin({ spacing: 100 });
     app.use(plugin);
 
     rec.reset();
@@ -156,7 +156,7 @@ describe('网格 canvas 的尺寸与层级', () => {
   it('位图按 devicePixelRatio 放大，dpr 为 0 时退回 1', () => {
     const original = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
     try {
-      Object.defineProperty(window, 'devicePixelRatio', {value: 2, configurable: true});
+      Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
       const first = mountApp(100, 100);
       first.app.use(gridPlugin());
       const hd = gridCanvasOf(first.el)!;
@@ -166,7 +166,7 @@ describe('网格 canvas 的尺寸与层级', () => {
       document.body.innerHTML = '';
 
       // 没有 dpr 的环境（或 dpr 被写成 0）：按 1 建图，否则位图尺寸会是 0
-      Object.defineProperty(window, 'devicePixelRatio', {value: 0, configurable: true});
+      Object.defineProperty(window, 'devicePixelRatio', { value: 0, configurable: true });
       const second = mountApp(100, 100);
       second.app.use(gridPlugin());
       const plain = gridCanvasOf(second.el)!;
@@ -185,7 +185,7 @@ describe('网格 canvas 的尺寸与层级', () => {
     }
   });
   it('canvas 铺在容器里、默认 zIndex -1、不吃指针事件', () => {
-    const {app, el} = mountApp(400, 300);
+    const { app, el } = mountApp(400, 300);
     app.use(gridPlugin());
 
     const canvas = gridCanvasOf(el)!;
@@ -199,7 +199,7 @@ describe('网格 canvas 的尺寸与层级', () => {
   });
 
   it('resize 重建位图并按新尺寸重画', () => {
-    const {app, el} = mountApp(100, 100);
+    const { app, el } = mountApp(100, 100);
     const plugin = gridPlugin();
     app.use(plugin);
 
@@ -218,27 +218,27 @@ describe('网格 canvas 的尺寸与层级', () => {
   });
 
   it('update 改 zIndex 会写到 canvas 上，其余选项下一帧生效', () => {
-    const {app, el} = mountApp(100, 60);
+    const { app, el } = mountApp(100, 60);
     const plugin = gridPlugin();
     app.use(plugin);
 
     rec.reset();
-    plugin.update({zIndex: 5, spacing: 50});
+    plugin.update({ zIndex: 5, spacing: 50 });
 
     expect(gridCanvasOf(el)!.style.zIndex).toBe('5');
-    expect(rec.arcs.map(a => a[0])).toEqual([50]);
-    expect(rec.arcs.map(a => a[1])).toEqual([50]);
+    expect(rec.arcs.map((a) => a[0])).toEqual([50]);
+    expect(rec.arcs.map((a) => a[1])).toEqual([50]);
   });
 });
 
 describe('网格插件的生命周期', () => {
   it('App 未挂载就 use() 时给出可读的报错', () => {
-    const app = new App({width: 400, height: 300});
+    const app = new App({ width: 400, height: 300 });
     expect(() => app.use(gridPlugin())).toThrow(/must be mounted/);
   });
 
   it('拿不到 2d 上下文时抛错', () => {
-    const {app} = mountApp(400, 300);
+    const { app } = mountApp(400, 300);
     // 网格 canvas 在 getContext 之前就把 zIndex 写好了，按它区分
     HTMLCanvasElement.prototype.getContext = vi.fn(function (this: HTMLCanvasElement) {
       return this.style.zIndex === '-1' ? null : rec.ctx;
@@ -257,7 +257,7 @@ describe('网格插件的生命周期', () => {
   });
 
   it('dispose 移除 canvas 且之后 draw 不再画，重复 dispose 不抛', () => {
-    const {app, el} = mountApp(100, 100);
+    const { app, el } = mountApp(100, 100);
     const plugin = gridPlugin();
     app.use(plugin);
 

@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {formatTime, timeInterval, timeTickInterval, timeTicks} from '../src/main';
+import { formatTime, timeInterval, timeTickInterval, timeTicks } from '../src/main';
 
 /**
  * 时间间隔 / 时间刻度 / 时间格式化的**边缘分支**。
@@ -112,7 +112,7 @@ describe('time / 每个单位的 floor / ceil / offset / range / count / every',
 
     const quarterly = month.every(3);
     expect(iso(quarterly.floor(at('2024-02-15T00:00:00.000Z')))).toBe('2024-01-01T00:00:00.000Z');
-    expect(quarterly.range(at('2024-01-01T00:00:00.000Z'), at('2024-11-01T00:00:00.000Z')).map(value => iso(value).slice(0, 7))).toEqual(['2024-01', '2024-04', '2024-07', '2024-10']);
+    expect(quarterly.range(at('2024-01-01T00:00:00.000Z'), at('2024-11-01T00:00:00.000Z')).map((value) => iso(value).slice(0, 7))).toEqual(['2024-01', '2024-04', '2024-07', '2024-10']);
   });
 
   it('year：floor 是 1 月 1 日，count 是跨年的年差，every(2) 只留偶数年', () => {
@@ -129,7 +129,7 @@ describe('time / 每个单位的 floor / ceil / offset / range / count / every',
       year
         .every(2)
         .range(at('2020-01-01T00:00:00.000Z'), at('2026-01-01T00:00:00.000Z'))
-        .map(value => value.getUTCFullYear()),
+        .map((value) => value.getUTCFullYear()),
     ).toEqual([2020, 2022, 2024]);
   });
 });
@@ -142,7 +142,7 @@ describe('time / 刻度粒度', () => {
     expect(interval?.unit).toBe('year');
     expect(interval?.step).toBe(50);
 
-    expect(timeTicks(Date.UTC(1500, 0, 1), Date.UTC(2000, 0, 1), 10).map(value => value.getUTCFullYear())).toEqual([1500, 1550, 1600, 1650, 1700, 1750, 1800, 1850, 1900, 1950, 2000]);
+    expect(timeTicks(Date.UTC(1500, 0, 1), Date.UTC(2000, 0, 1), 10).map((value) => value.getUTCFullYear())).toEqual([1500, 1550, 1600, 1650, 1700, 1750, 1800, 1850, 1900, 1950, 2000]);
   });
 
   it('毫秒级跨度选出毫秒粒度：目标步长不到 1 毫秒时按 1 毫秒给', () => {
@@ -165,8 +165,8 @@ describe('time / 刻度粒度', () => {
   });
 
   it('反向域给出反序刻度：与正序逐项相反', () => {
-    const forward = timeTicks(Date.UTC(1500, 0, 1), Date.UTC(2000, 0, 1), 10).map(value => value.getTime());
-    const backward = timeTicks(Date.UTC(2000, 0, 1), Date.UTC(1500, 0, 1), 10).map(value => value.getTime());
+    const forward = timeTicks(Date.UTC(1500, 0, 1), Date.UTC(2000, 0, 1), 10).map((value) => value.getTime());
+    const backward = timeTicks(Date.UTC(2000, 0, 1), Date.UTC(1500, 0, 1), 10).map((value) => value.getTime());
 
     expect(backward).toEqual([...forward].reverse());
   });

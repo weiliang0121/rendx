@@ -1,16 +1,16 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {brushBox, brushSelection} from './brush';
-import {defaultTooltipLines, tooltipLayout} from './tooltip';
+import { brushBox, brushSelection } from './brush';
+import { defaultTooltipLines, tooltipLayout } from './tooltip';
 
-import type {App, Layer, LineShape, RectShape, SimulatedEvent, TextShape} from '@weiliang0121/rendx-engine';
+import type { App, Layer, LineShape, RectShape, SimulatedEvent, TextShape } from '@weiliang0121/rendx-engine';
 
-import type {BrushBox, BrushOptions, BrushSelection} from './brush';
-import type {HitQuery} from './hit';
-import type {ChartHit, TooltipOptions} from './tooltip';
-import type {HitOptions} from './hit';
-import type {FacetPanel} from '../internal/state';
-import type {PlotRect} from '../types';
+import type { BrushBox, BrushOptions, BrushSelection } from './brush';
+import type { HitQuery } from './hit';
+import type { ChartHit, TooltipOptions } from './tooltip';
+import type { HitOptions } from './hit';
+import type { FacetPanel } from '../internal/state';
+import type { PlotRect } from '../types';
 
 /**
  * 插件交给交互控制器的那一面。
@@ -47,9 +47,9 @@ export class InteractionController<T = Record<string, unknown>> {
   readonly #host: InteractionHost<T>;
   #pointer: [number, number] | null = null;
   #hover: ChartHit<T> | null = null;
-  #tip: {box: Node; crosshair: Node | null; lines: Node[]} | null = null;
+  #tip: { box: Node; crosshair: Node | null; lines: Node[] } | null = null;
   #brushRect: Node | null = null;
-  #brush: {panel: string | null; from: [number, number]; last: [number, number]; moved: boolean} | null = null;
+  #brush: { panel: string | null; from: [number, number]; last: [number, number]; moved: boolean } | null = null;
   #brushSelection: BrushSelection | null = null;
   #cleanup: (() => void)[] = [];
 
@@ -72,7 +72,7 @@ export class InteractionController<T = Record<string, unknown>> {
   get tooltipNodes(): readonly Node[] {
     const tip = this.#tip;
     if (!tip || !tip.box.display) return [];
-    return [tip.box, ...(tip.crosshair && tip.crosshair.display ? [tip.crosshair] : []), ...tip.lines.filter(line => line.display)];
+    return [tip.box, ...(tip.crosshair && tip.crosshair.display ? [tip.crosshair] : []), ...tip.lines.filter((line) => line.display)];
   }
 
   /**
@@ -159,7 +159,7 @@ export class InteractionController<T = Record<string, unknown>> {
     if (!panel) return false;
     // 拿不到锁就不画：另一只手（拖拽 / 框选）已经在用这条通道了
     if (!app.interaction.acquire('pointer-exclusive', 'chart')) return false;
-    this.#brush = {panel: panel.id === '' ? null : panel.id, from: [px, py], last: [px, py], moved: false};
+    this.#brush = { panel: panel.id === '' ? null : panel.id, from: [px, py], last: [px, py], moved: false };
     // 拖的时候先收起提示：盒子会挡住框
     this.#pointer = null;
     this.#setHover(null);
@@ -196,9 +196,9 @@ export class InteractionController<T = Record<string, unknown>> {
     if (!brush.moved || !options || !plot) return null;
 
     const axes = options.axes ?? 'x';
-    const panel = this.#host.panels().find(item => (item.id === '' ? null : item.id) === brush.panel);
+    const panel = this.#host.panels().find((item) => (item.id === '' ? null : item.id) === brush.panel);
     if (!panel) return null;
-    const query = this.#host.queryOf(panel, {axis: axes === 'y' ? 'y' : 'x'});
+    const query = this.#host.queryOf(panel, { axis: axes === 'y' ? 'y' : 'x' });
     if (!query) return null;
 
     const selection = brushSelection(query, brushBox(plot, brush.from, brush.last, axes), axes, brush.panel);
@@ -309,7 +309,7 @@ export class InteractionController<T = Record<string, unknown>> {
     const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
 
     tip.box.setDisplay(true);
-    tip.box.attrs.from({fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1});
+    tip.box.attrs.from({ fill: options.fill ?? '#ffffff', stroke: options.stroke ?? '#d0d7de', strokeWidth: 1 });
     (tip.box.shape as RectShape).from(layout.box.x, layout.box.y, layout.box.width, layout.box.height);
 
     for (let i = 0; i < tip.lines.length; i += 1) {
@@ -320,14 +320,14 @@ export class InteractionController<T = Record<string, unknown>> {
         continue;
       }
       node.setDisplay(true);
-      node.attrs.from({fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto'});
+      node.attrs.from({ fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto' });
       (node.shape as TextShape).from(line.text, line.x, line.y);
     }
 
     const crosshair = tip.crosshair;
     if (crosshair) {
       crosshair.setDisplay(true);
-      crosshair.attrs.from({stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1});
+      crosshair.attrs.from({ stroke: options.crosshair?.stroke ?? '#98a2b3', strokeWidth: 1 });
       const shape = crosshair.shape as LineShape;
       if (hit.axis === 'x') shape.from(hit.snap[0], plot.y, hit.snap[0], plot.y + plot.height);
       else shape.from(plot.x, hit.snap[1], plot.x + plot.width, hit.snap[1]);
@@ -346,7 +346,7 @@ export class InteractionController<T = Record<string, unknown>> {
       // 同层里的顺序靠 z：刷选框在下、准线在中、文本在上
       box.z = 2;
       layer.add(box);
-      tip = {box, crosshair: null, lines: []};
+      tip = { box, crosshair: null, lines: [] };
       this.#tip = tip;
     }
     if (withCrosshair && !tip.crosshair) {
@@ -394,7 +394,7 @@ export class InteractionController<T = Record<string, unknown>> {
     if (node.parent !== layer) layer.add(node);
     // 样式每次取当前配置：池里的节点不缓存第一帧的样式，与提示框一致
     const options = this.#host.brush();
-    node.attrs.from({fill: options?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: options?.stroke ?? '#5b8ff9', strokeWidth: 1});
+    node.attrs.from({ fill: options?.fill ?? 'rgba(91, 143, 249, 0.14)', stroke: options?.stroke ?? '#5b8ff9', strokeWidth: 1 });
     node.setDisplay(true);
     (node.shape as RectShape).from(box.x, box.y, box.width, box.height);
     this.#host.kick();

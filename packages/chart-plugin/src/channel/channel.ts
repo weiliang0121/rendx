@@ -1,4 +1,4 @@
-import type {ChannelSpec, ChannelDomain, Key} from '../types';
+import type { ChannelSpec, ChannelDomain, Key } from '../types';
 
 /**
  * 取一行在某个通道上的原始值。
@@ -7,7 +7,7 @@ import type {ChannelSpec, ChannelDomain, Key} from '../types';
  * 所以换字段名只需要改编码，不需要改 mark。
  */
 export function channelValue<T>(channel: Pick<ChannelSpec<T>, 'field'>, datum: T, index: number): unknown {
-  const {field} = channel;
+  const { field } = channel;
   if (typeof field === 'function') return field(datum, index);
   if (datum === null || typeof datum !== 'object') return undefined;
   return (datum as Record<string, unknown>)[field];
@@ -46,7 +46,7 @@ export function toKey(value: unknown): Key {
  */
 export function channelType<T>(channel: ChannelSpec<T>, data: readonly T[]): 'continuous' | 'ordinal' {
   if (channel.type) return channel.type;
-  const {scale} = channel;
+  const { scale } = channel;
   if (scale && typeof scale !== 'function') {
     if (typeof scale.bandwidth === 'function') return 'ordinal';
     if (typeof scale.ticks === 'function') return 'continuous';
@@ -77,7 +77,7 @@ export function channelDomain<T>(channel: ChannelSpec<T>, data: readonly T[]): C
       seen.add(key);
       keys.push(key);
     }
-    return keys.length === 0 ? undefined : {type: 'ordinal', keys};
+    return keys.length === 0 ? undefined : { type: 'ordinal', keys };
   }
 
   let min = Infinity;
@@ -97,7 +97,7 @@ export function channelDomain<T>(channel: ChannelSpec<T>, data: readonly T[]): C
     if (baseline < min) min = baseline;
     if (baseline > max) max = baseline;
   }
-  return {type: 'continuous', min, max, count};
+  return { type: 'continuous', min, max, count };
 }
 
 /**
@@ -129,9 +129,9 @@ export function unionDomain(domains: readonly (ChannelDomain | undefined)[]): Ch
     count += domain.count;
   }
 
-  if (keys) return {type: 'ordinal', keys};
+  if (keys) return { type: 'ordinal', keys };
   if (count === 0) return undefined;
-  return {type: 'continuous', min, max, count};
+  return { type: 'continuous', min, max, count };
 }
 
 /** 连续域取端点。退化域（只有一个值）会得到相同的两端，由标度负责居中。 */

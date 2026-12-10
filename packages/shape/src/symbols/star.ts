@@ -1,4 +1,4 @@
-import type {SymbolCreator} from './types';
+import type { SymbolCreator } from './types';
 
 // 预计算五角星 10 个顶点的单位偏移量（外点 + 内点交替）
 const STAR_COS: number[] = [];
@@ -10,7 +10,7 @@ for (let i = 0; i < 5; i++) {
   STAR_SIN.push(Math.sin(a0), 0.5 * Math.sin(a1));
 }
 
-export const createStarSymbol: SymbolCreator = (path, {cx, cy, r}) => {
+export const createStarSymbol: SymbolCreator = (path, { cx, cy, r }) => {
   path.M(cx + r * STAR_COS[0], cy + r * STAR_SIN[0]);
   for (let i = 1; i < 10; i++) {
     path.L(cx + r * STAR_COS[i], cy + r * STAR_SIN[i]);

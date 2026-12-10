@@ -13,10 +13,10 @@ npm install @weiliang0121/rendx-grid-plugin @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App} from '@weiliang0121/rendx-engine';
-import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
+import { App } from '@weiliang0121/rendx-engine';
+import { gridPlugin } from '@weiliang0121/rendx-grid-plugin';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(document.getElementById('container')!);
 
 app.use(gridPlugin());

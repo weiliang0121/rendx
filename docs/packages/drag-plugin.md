@@ -32,7 +32,7 @@ interface DragConstraint {
   /** 网格吸附：数字或 [gridX, gridY] */
   grid?: number | [number, number];
   /** 边界限制 */
-  bounds?: {minX?: number; minY?: number; maxX?: number; maxY?: number};
+  bounds?: { minX?: number; minY?: number; maxX?: number; maxY?: number };
 }
 ```
 
@@ -58,19 +58,19 @@ interface DragConstraint {
 ## 工具函数
 
 ```typescript
-import {constrainDelta, snapToGrid, clampToBounds, applyConstraint} from '@weiliang0121/rendx-drag-plugin';
+import { constrainDelta, snapToGrid, clampToBounds, applyConstraint } from '@weiliang0121/rendx-drag-plugin';
 
 // 轴约束
-constrainDelta(10, 5, {axis: 'x'}); // → [10, 0]
+constrainDelta(10, 5, { axis: 'x' }); // → [10, 0]
 
 // 网格吸附
-snapToGrid(17, 23, {grid: 10}); // → [20, 20]
+snapToGrid(17, 23, { grid: 10 }); // → [20, 20]
 
 // 边界限制
-clampToBounds(850, -10, {bounds: {minX: 0, minY: 0, maxX: 800, maxY: 600}});
+clampToBounds(850, -10, { bounds: { minX: 0, minY: 0, maxX: 800, maxY: 600 } });
 // → [800, 0]
 
 // 综合约束（axis → grid → bounds 顺序应用）
-applyConstraint(100, 100, 55, 33, {axis: 'both', grid: 10, bounds: {minX: 0, maxX: 800}});
+applyConstraint(100, 100, 55, 33, { axis: 'both', grid: 10, bounds: { minX: 0, maxX: 800 } });
 // → [160, 130]
 ```

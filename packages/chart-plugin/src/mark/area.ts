@@ -1,11 +1,11 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {DEFAULT_MARK_COLOR} from '../palette/series';
+import { DEFAULT_MARK_COLOR } from '../palette/series';
 
-import {areaSegments} from './base';
+import { areaSegments } from './base';
 
-import type {SeriesMarkDefinition} from '../types';
-import type {AreaShape} from '@weiliang0121/rendx-engine';
+import type { SeriesMarkDefinition } from '../types';
+import type { AreaShape } from '@weiliang0121/rendx-engine';
 
 export interface AreaMarkOptions {
   readonly curve?: string;
@@ -23,18 +23,18 @@ export interface AreaMarkOptions {
  * 两侧在缺值处必须一起断开，否则多边形会从缺值处折回去，多出一块三角形。
  */
 export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOptions = {}): SeriesMarkDefinition<T> {
-  const {curve = 'linear', fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth, baselineChannel = 'y'} = options;
+  const { curve = 'linear', fill = DEFAULT_MARK_COLOR, stroke = 'none', strokeWidth, baselineChannel = 'y' } = options;
 
   return {
     type: 'area',
     series: true,
-    traits: {pickable: false},
+    traits: { pickable: false },
     create() {
-      return Node.create('area', {fill, stroke, strokeWidth});
+      return Node.create('area', { fill, stroke, strokeWidth });
     },
     update(node, rows, ctx) {
       const shape = node.shape as AreaShape;
-      const {upper, lower} = areaSegments(rows, ctx, 'y', baselineChannel);
+      const { upper, lower } = areaSegments(rows, ctx, 'y', baselineChannel);
       if (upper.length === 0) {
         node.setVisible(false);
         return;

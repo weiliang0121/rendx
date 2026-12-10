@@ -1,4 +1,4 @@
-import {BaseTransform} from '../base';
+import { BaseTransform } from '../base';
 
 interface SectorTransformValues {
   startAngle: number;
@@ -62,7 +62,7 @@ export class SectorTransform extends BaseTransform {
   }
 
   protected apply(t: number) {
-    const {startAngle, endAngle, innerRadius, outerRadius} = this.attrs;
+    const { startAngle, endAngle, innerRadius, outerRadius } = this.attrs;
     if (startAngle) this.values.startAngle = startAngle[0] + (startAngle[1] - startAngle[0]) * t;
     if (endAngle) this.values.endAngle = endAngle[0] + (endAngle[1] - endAngle[0]) * t;
     if (innerRadius) this.values.innerRadius = innerRadius[0] + (innerRadius[1] - innerRadius[0]) * t;

@@ -11,10 +11,10 @@ npm install @weiliang0121/rendx-diagram
 ## 用法
 
 ```ts
-import {renderDiagram} from '@weiliang0121/rendx-diagram';
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
 
 const svg = renderDiagram('flowchart LR\nApp --> Scene --> Layer', {
-  theme: {preset: 'light', colors: {primary: '#256d61'}},
+  theme: { preset: 'light', colors: { primary: '#256d61' } },
 });
 document.body.append(svg);
 ```

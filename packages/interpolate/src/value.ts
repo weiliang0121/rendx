@@ -1,5 +1,5 @@
-import {lerp} from './number';
-import {interpolateColor} from './color';
+import { lerp } from './number';
+import { interpolateColor } from './color';
 
 /**
  * 通用插值函数构造器，根据类型自动分派

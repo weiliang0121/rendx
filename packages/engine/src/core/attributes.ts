@@ -1,9 +1,9 @@
-import {uid8, isNil} from '@weiliang0121/rendx-core';
+import { uid8, isNil } from '@weiliang0121/rendx-core';
 
-import {AttributeTransform, ClipBoxTransform} from '../transforms';
+import { AttributeTransform, ClipBoxTransform } from '../transforms';
 
-import type {BoundingBox} from '@weiliang0121/rendx-bounding';
-import type {ClipPath, GradientOptions, AO} from '@weiliang0121/rendx-core';
+import type { BoundingBox } from '@weiliang0121/rendx-bounding';
+import type { ClipPath, GradientOptions, AO } from '@weiliang0121/rendx-core';
 
 /**
  * 视觉属性容器，管理 fill/stroke/opacity/fontSize 等渲染属性。
@@ -96,7 +96,7 @@ export class Attributes {
   /** 启用裁剪框动画（lr/rl/tb/bt 方向的揭露动效） */
   useClipBoxTransform() {
     if (this.clipBoxTransform) return this;
-    this.clip({id: this.uid, path: ''});
+    this.clip({ id: this.uid, path: '' });
     this.set('clipPath', `url(#${this.uid})`);
     this.clipBoxTransform = new ClipBoxTransform(this.clipPath!);
     return this;
@@ -110,7 +110,7 @@ export class Attributes {
 
     if (this.clipBoxTransform) {
       this.clipBoxTransform.interpolate(time);
-      const {status} = this.clipBoxTransform;
+      const { status } = this.clipBoxTransform;
       if (status === 'init' || status === 'running') this.needUpdate = true;
       if (status === 'clear') {
         this.clipPath = undefined;
@@ -126,7 +126,7 @@ export class Attributes {
     if (!this.#boundingBox) return;
     if (!this.gradientOptions) return;
     if (this.gradientOptions.region) return;
-    const {x, y, width, height} = this.#boundingBox;
+    const { x, y, width, height } = this.#boundingBox;
     this.gradientOptions.region = [x, y, width, height];
   }
 

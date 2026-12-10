@@ -31,7 +31,7 @@ monaco.typescript.javascriptDefaults.setCompilerOptions({
  * 只在 monaco 自带的 vs / vs-dark 上改底色与行号色，语法规则仍用它自己的：
  * 手写一套配色只会和 docs 的代码块越漂越远。
  */
-const NAMES = {light: 'rendx-light', dark: 'rendx-dark'} as const;
+const NAMES = { light: 'rendx-light', dark: 'rendx-dark' } as const;
 
 let defined = false;
 
@@ -73,4 +73,4 @@ export function applyEditorTheme(dark: boolean): void {
   monaco.editor.setTheme(editorTheme(dark));
 }
 
-export {monaco};
+export { monaco };

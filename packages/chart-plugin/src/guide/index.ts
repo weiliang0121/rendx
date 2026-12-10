@@ -1,26 +1,26 @@
-import {buildAxis} from './axis';
-import {buildCustom} from './custom';
-import {buildGrid} from './grid';
-import {buildLegend} from './legend';
+import { buildAxis } from './axis';
+import { buildCustom } from './custom';
+import { buildGrid } from './grid';
+import { buildLegend } from './legend';
 
-import type {AxisGuideOptions} from './axis';
-import type {CustomGuideOptions} from './custom';
-import type {GridGuideOptions} from './grid';
-import type {LegendGuideOptions} from './legend';
-import type {GuideContext, GuideNodeSpec} from './types';
+import type { AxisGuideOptions } from './axis';
+import type { CustomGuideOptions } from './custom';
+import type { GridGuideOptions } from './grid';
+import type { LegendGuideOptions } from './legend';
+import type { GuideContext, GuideNodeSpec } from './types';
 
-export {buildAxis, axisSize} from './axis';
-export {buildCustom} from './custom';
-export {buildGrid} from './grid';
-export {buildLegend} from './legend';
-export {guideScales} from './scales';
-export {defaultMaxLabels, guideTicks, inferTickCount} from './ticks';
+export { buildAxis, axisSize } from './axis';
+export { buildCustom } from './custom';
+export { buildGrid } from './grid';
+export { buildLegend } from './legend';
+export { guideScales } from './scales';
+export { defaultMaxLabels, guideTicks, inferTickCount } from './ticks';
 
-export type {AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions} from './axis';
-export type {CustomGuideOptions} from './custom';
-export type {GridGuideOptions} from './grid';
-export type {LegendGuideOptions, LegendItem} from './legend';
-export type {GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, TickOptions} from './types';
+export type { AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions } from './axis';
+export type { CustomGuideOptions } from './custom';
+export type { GridGuideOptions } from './grid';
+export type { LegendGuideOptions, LegendItem } from './legend';
+export type { GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, TickOptions } from './types';
 
 /**
  * 一张图上可以挂的 guide。

@@ -1,6 +1,6 @@
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import type {AppConfig} from '@weiliang0121/rendx-engine';
+import type { AppConfig } from '@weiliang0121/rendx-engine';
 
 export type RGBA = [number, number, number, number];
 
@@ -11,7 +11,7 @@ const apps: App[] = [];
 export function mountApp(cfg: Partial<AppConfig> = {}): App {
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const app = new App({width: 200, height: 200, ...cfg});
+  const app = new App({ width: 200, height: 200, ...cfg });
   app.mount(host);
   hosts.push(host);
   apps.push(app);
@@ -42,12 +42,12 @@ async function rasterizeSvg(svg: SVGSVGElement, width: number, height: number): 
  * 把所有渲染层按 z 顺序叠成一张位图——**不触发任何重绘**，叠的就是屏幕上现在的样子。
  * （`app.toCanvas()` 会先 `render()`，拿它断言「该重画却没重画」会把问题掩盖掉。）
  */
-export async function snapshot(app: App): Promise<{at(x: number, y: number): RGBA}> {
-  const {width, height} = app.cfg;
+export async function snapshot(app: App): Promise<{ at(x: number, y: number): RGBA }> {
+  const { width, height } = app.cfg;
   const out = document.createElement('canvas');
   out.width = width;
   out.height = height;
-  const ctx = out.getContext('2d', {willReadFrequently: true})!;
+  const ctx = out.getContext('2d', { willReadFrequently: true })!;
   for (const layer of app.scene.layers) {
     if (layer.isEventLayer) continue;
     const el = layer.renderer.el;

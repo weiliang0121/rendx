@@ -1,9 +1,9 @@
-import {describe, it, expect} from 'vitest';
-import {Scene, Node, Group} from '../src/scene';
+import { describe, it, expect } from 'vitest';
+import { Scene, Node, Group } from '../src/scene';
 
 describe('Scene - 场景管理', () => {
   function createNode(name: string, z = 0) {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.setName(name);
     node.z = z;
     return node;
@@ -43,7 +43,7 @@ describe('Scene - 场景管理', () => {
       scene.add(n3);
       scene.update();
       const queue = scene.getQueue();
-      expect(queue.map(n => n.name)).toEqual(['n2', 'n1', 'n3']);
+      expect(queue.map((n) => n.name)).toEqual(['n2', 'n1', 'n3']);
     });
 
     it('缓存队列直到 dirty', () => {
@@ -68,7 +68,7 @@ describe('Scene - 场景管理', () => {
   describe('pick() 拾取', () => {
     it('命中矩形节点', () => {
       const scene = new Scene();
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 100, 100);
       scene.add(node);
       scene.update();
@@ -79,7 +79,7 @@ describe('Scene - 场景管理', () => {
 
     it('未命中返回 undefined', () => {
       const scene = new Scene();
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 100, 100);
       scene.add(node);
       scene.update();
@@ -90,10 +90,10 @@ describe('Scene - 场景管理', () => {
 
     it('返回 z-index 最高的节点', () => {
       const scene = new Scene();
-      const n1 = Node.create('rect', {fill: 'red'});
+      const n1 = Node.create('rect', { fill: 'red' });
       n1.setName('back').setZ(1);
       n1.shape.from(0, 0, 100, 100);
-      const n2 = Node.create('rect', {fill: 'blue'});
+      const n2 = Node.create('rect', { fill: 'blue' });
       n2.setName('front').setZ(10);
       n2.shape.from(0, 0, 100, 100);
       scene.add(n1);
@@ -145,13 +145,13 @@ describe('Scene - 场景管理', () => {
 
 describe('Node - 场景节点', () => {
   it('Node.create() 工厂方法', () => {
-    const node = Node.create('circle', {fill: 'red'});
+    const node = Node.create('circle', { fill: 'red' });
     expect(node.shape.command).toBe('circle');
     expect(node.attrs.values.fill).toBe('red');
   });
 
   it('sign() 包含 shape 和 attrs 的变化', () => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.update();
     node.setDirty(false);
     node.needUpdate = false;
@@ -163,7 +163,7 @@ describe('Node - 场景节点', () => {
   });
 
   it('update() 构建 shape 并同步 boundingBox', () => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(10, 20, 100, 50);
     node.update();
     expect(node.shape.boundingBox.width).toBeCloseTo(100);
@@ -179,7 +179,7 @@ describe('Group', () => {
 
   it('可以嵌套 Node', () => {
     const group = new Group();
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     group.add(node);
     expect(group.children[0]).toBe(node);
   });

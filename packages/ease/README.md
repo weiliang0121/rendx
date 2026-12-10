@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-ease
 ## 用法
 
 ```ts
-import {bounceOut, easeMap} from '@weiliang0121/rendx-ease';
+import { bounceOut, easeMap } from '@weiliang0121/rendx-ease';
 
 easeMap.inQuad(0.5);
 bounceOut(0.5);

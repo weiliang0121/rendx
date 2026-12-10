@@ -1,4 +1,4 @@
-import {BaseTransform} from './base';
+import { BaseTransform } from './base';
 
 interface TransformAttrs {
   translate?: [number, number, number, number];
@@ -61,7 +61,7 @@ export class GraphicsTransform extends BaseTransform {
   }
 
   protected apply(t: number) {
-    const {translate, scale, rotate} = this.attrs;
+    const { translate, scale, rotate } = this.attrs;
     if (translate) {
       this.values.tx = translate[0] + (translate[2] - translate[0]) * t;
       this.values.ty = translate[1] + (translate[3] - translate[1]) * t;

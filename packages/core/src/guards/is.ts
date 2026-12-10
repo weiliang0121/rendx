@@ -1,4 +1,4 @@
-import type {GF, AO} from '../types';
+import type { GF, AO } from '../types';
 
 /** 数字类型守卫（排除 NaN） */
 export const isNum = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v);

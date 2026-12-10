@@ -1,4 +1,4 @@
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 /**
  * 恒等标度：值本身就是像素。
@@ -11,7 +11,7 @@ export function identityScale(): Scale {
     kind: 'identity',
     domain: [0, 1],
     range: [0, 1],
-    map: value => Number(value),
-    invert: pixel => pixel,
+    map: (value) => Number(value),
+    invert: (pixel) => pixel,
   };
 }

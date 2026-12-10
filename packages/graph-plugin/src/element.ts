@@ -1,6 +1,6 @@
-import {Group} from '@weiliang0121/rendx-engine';
+import { Group } from '@weiliang0121/rendx-engine';
 
-import type {Element, AnyElementDef, NodeBase, EdgeBase, NodeContext, EdgeContext, GraphQuery, GraphElementTraits} from './types';
+import type { Element, AnyElementDef, NodeBase, EdgeBase, NodeContext, EdgeContext, GraphQuery, GraphElementTraits } from './types';
 
 /** Node 角色的默认特征 */
 const DEFAULT_NODE_TRAITS: Readonly<GraphElementTraits> = {
@@ -49,7 +49,7 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
     this.typeName = typeName;
     this.role = def.role;
     this.#def = def;
-    this.#data = {...data};
+    this.#data = { ...data };
     this.#graph = graph;
     this.layer = layer;
     this.deps = deps;
@@ -57,7 +57,7 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
 
     // 合并特征：角色默认值 + 定义时声明的 traits
     const defaults = def.role === 'node' ? DEFAULT_NODE_TRAITS : DEFAULT_EDGE_TRAITS;
-    this.traits = Object.freeze({...defaults, ...def.traits});
+    this.traits = Object.freeze({ ...defaults, ...def.traits });
 
     this.group = new Group();
     this.group.setName(id);
@@ -92,7 +92,7 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
       delete (patch as Record<string, unknown>).id;
     }
 
-    const merged = {...this.#data, ...patch} as T & (NodeBase | EdgeBase);
+    const merged = { ...this.#data, ...patch } as T & (NodeBase | EdgeBase);
 
     if (this.role === 'node') {
       const oldData = this.#data as NodeBase;

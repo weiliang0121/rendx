@@ -1,8 +1,8 @@
-import {SimulatedEvent} from './event';
-import {EventDispatcher} from './dispatcher';
+import { SimulatedEvent } from './event';
+import { EventDispatcher } from './dispatcher';
 
-import type {Renderer} from '../renderers';
-import type {Scene} from '../scene';
+import type { Renderer } from '../renderers';
+import type { Scene } from '../scene';
 
 /**
  * 每个特性真正需要监听的原生 DOM 事件
@@ -18,7 +18,7 @@ const FEAT_NATIVE_EVENTS: Record<string, string[]> = {
 const PASSIVE_EVENTS = new Set(['pointermove', 'wheel']);
 
 export class EventObserver {
-  feats: Record<string, boolean> = {move: true, click: true, wheel: true};
+  feats: Record<string, boolean> = { move: true, click: true, wheel: true };
   scene: Scene;
   renderer: Renderer;
   dispatcher = new EventDispatcher();
@@ -32,7 +32,7 @@ export class EventObserver {
 
   #createListener(type: string) {
     return (evt: Event) => {
-      const {clientX, clientY} = evt as PointerEvent;
+      const { clientX, clientY } = evt as PointerEvent;
       const offset = this.renderer.position([clientX, clientY]);
       const world = this.scene.position(offset);
       const target = this.scene.pick(offset) || this.scene;
@@ -65,7 +65,7 @@ export class EventObserver {
     for (const nativeType of nativeTypes) {
       const listener = this.#createListener(nativeType);
       const passive = PASSIVE_EVENTS.has(nativeType);
-      const options: AddEventListenerOptions | undefined = passive ? {passive: true} : undefined;
+      const options: AddEventListenerOptions | undefined = passive ? { passive: true } : undefined;
       el.addEventListener(nativeType, listener, options);
       this.#cleanups.push(() => el.removeEventListener(nativeType, listener, options as EventListenerOptions));
     }

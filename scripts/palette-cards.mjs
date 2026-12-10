@@ -14,8 +14,8 @@
  *
  * 用法：`pnpm --filter @weiliang0121/rendx-chart-plugin build && node scripts/palette-cards.mjs`
  */
-import {execFileSync} from 'node:child_process';
-import {createRequire} from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -36,12 +36,11 @@ const STRIP_W = W - PAD - STRIP_X;
 const STRIP_H = 34;
 const ROW_H = 78;
 
-const esc = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const text = (x, y, content, {size = 12, fill = '#737373', font = FONT, weight = 400, anchor = 'start'} = {}) =>
-  `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(content)}</text>`;
+const text = (x, y, content, { size = 12, fill = '#737373', font = FONT, weight = 400, anchor = 'start' } = {}) => `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(content)}</text>`;
 
-const strip = (steps, x, y, width, height, {radius = 6, ring = 'rgb(0 0 0 / 12%)', seam = 'rgb(0 0 0 / 10%)'} = {}) => {
+const strip = (steps, x, y, width, height, { radius = 6, ring = 'rgb(0 0 0 / 12%)', seam = 'rgb(0 0 0 / 10%)' } = {}) => {
   const cell = width / steps.length;
   const cells = steps.map((hex, i) => `<rect x="${x + i * cell}" y="${y}" width="${cell + 0.5}" height="${height}" fill="${hex}"/>`).join('');
   // 每一档之间画一道发丝线：白底上 #fcfcfc 与 #ffffff 几乎没有差别，没有缝就只能看到一片白
@@ -52,26 +51,21 @@ const strip = (steps, x, y, width, height, {radius = 6, ring = 'rgb(0 0 0 / 12%)
     <rect x="${x + 0.5}" y="${y + 0.5}" width="${width - 1}" height="${height - 1}" rx="${radius}" ry="${radius}" fill="none" stroke="${ring}"/>`;
 };
 
-const hexRow = (steps, labels, x, y, width, {fill = '#8d8d8d', withLabels = false} = {}) => {
+const hexRow = (steps, labels, x, y, width, { fill = '#8d8d8d', withLabels = false } = {}) => {
   const cell = width / steps.length;
   return steps
     .map((hex, i) => {
       const value = withLabels && labels ? `${labels[i]}` : hex;
-      return text(x + cell * (i + 0.5), y, value, {size: 9.5, fill, font: MONO, anchor: 'middle'});
+      return text(x + cell * (i + 0.5), y, value, { size: 9.5, fill, font: MONO, anchor: 'middle' });
     })
     .join('');
 };
 
-const header = (title, subtitle, {fg = '#171717', muted = '#737373'} = {}) => `${text(PAD, 74, title, {size: 27, fill: fg, weight: 700})}${text(PAD, 100, subtitle, {size: 13, fill: muted})}`;
+const header = (title, subtitle, { fg = '#171717', muted = '#737373' } = {}) => `${text(PAD, 74, title, { size: 27, fill: fg, weight: 700 })}${text(PAD, 100, subtitle, { size: 13, fill: muted })}`;
 
 /** 一行：左边名字与 id，右边色条与值 */
-const row = (def, top, {fg = '#171717', muted = '#737373', hexFill = '#8d8d8d', ring, seam} = {}) => {
-  const parts = [
-    text(PAD, top + 24, def.name, {size: 13.5, fill: fg, weight: 600}),
-    text(PAD, top + 41, def.id, {size: 10.5, fill: muted, font: MONO}),
-    strip(def.steps, STRIP_X, top + 6, STRIP_W, STRIP_H, {ring, seam}),
-    hexRow(def.steps, def.labels, STRIP_X, top + STRIP_H + 22, STRIP_W, {fill: hexFill, withLabels: Boolean(def.labels)}),
-  ];
+const row = (def, top, { fg = '#171717', muted = '#737373', hexFill = '#8d8d8d', ring, seam } = {}) => {
+  const parts = [text(PAD, top + 24, def.name, { size: 13.5, fill: fg, weight: 600 }), text(PAD, top + 41, def.id, { size: 10.5, fill: muted, font: MONO }), strip(def.steps, STRIP_X, top + 6, STRIP_W, STRIP_H, { ring, seam }), hexRow(def.steps, def.labels, STRIP_X, top + STRIP_H + 22, STRIP_W, { fill: hexFill, withLabels: Boolean(def.labels) })];
   return parts.join('');
 };
 
@@ -83,15 +77,15 @@ const svg = (height, body, bg = '#ffffff') =>
 
 const write = (name, source) => {
   const file = path.join(OUT_DIR, name);
-  execFileSync('rsvg-convert', ['-w', String(W), '-o', file, '-'], {input: source});
-  const {size} = fs.statSync(file);
+  execFileSync('rsvg-convert', ['-w', String(W), '-o', file, '-'], { input: source });
+  const { size } = fs.statSync(file);
   console.log(`✓ ${path.relative(root, file)}  ${(size / 1024).toFixed(1)} kB`);
 };
 
-fs.mkdirSync(OUT_DIR, {recursive: true});
+fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const byId = id => chart.getPalette(id);
-const categorical = chart.palettes.filter(def => def.kind === 'categorical');
+const byId = (id) => chart.getPalette(id);
+const categorical = chart.palettes.filter((def) => def.kind === 'categorical');
 const lightRamps = ['mono.radix-gray', 'd3.greys', 'mono.tw-neutral', 'mono.tw-zinc', 'mono.tw-gray', 'mono.tw-stone', 'mono.carbon-gray'].map(byId);
 const darkRamps = ['mono.radix-gray-dark', 'mono.ref-dark-5'].map(byId);
 
@@ -127,10 +121,10 @@ const darkRamps = ['mono.radix-gray-dark', 'mono.ref-dark-5'].map(byId);
       fg: '#fafafa',
       muted: '#a3a3a3',
     }),
-    ...darkRamps.map((def, i) => row(def, 132 + i * ROW_H, {fg: '#fafafa', muted: '#a3a3a3', hexFill: '#8a8a8a', ring: 'rgb(255 255 255 / 14%)', seam: 'rgb(255 255 255 / 12%)'})),
-    text(PAD, demoTop + 8, 'the measured 5-step ramp in place: five steps is enough to read a rank', {size: 12.5, fill: '#a3a3a3'}),
+    ...darkRamps.map((def, i) => row(def, 132 + i * ROW_H, { fg: '#fafafa', muted: '#a3a3a3', hexFill: '#8a8a8a', ring: 'rgb(255 255 255 / 14%)', seam: 'rgb(255 255 255 / 12%)' })),
+    text(PAD, demoTop + 8, 'the measured 5-step ramp in place: five steps is enough to read a rank', { size: 12.5, fill: '#a3a3a3' }),
     bars,
-    text(PAD, baseY + 26, 'card surface #171717', {size: 10.5, fill: '#737373', font: MONO}),
+    text(PAD, baseY + 26, 'card surface #171717', { size: 10.5, fill: '#737373', font: MONO }),
   ].join('');
   write('mono-dark.png', svg(baseY + 64, body, '#171717'));
 }

@@ -13,19 +13,19 @@ npm install @weiliang0121/rendx-chart-plugin @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App} from '@weiliang0121/rendx-engine';
-import {bandScale, cartesian, chartPlugin, linearScale} from '@weiliang0121/rendx-chart-plugin';
+import { App } from '@weiliang0121/rendx-engine';
+import { bandScale, cartesian, chartPlugin, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
-const app = new App({width: 480, height: 320});
+const app = new App({ width: 480, height: 320 });
 app.mount(document.getElementById('container')!);
 
 const chart = chartPlugin({
-  data: [{month: '一月', value: 12}],
+  data: [{ month: '一月', value: 12 }],
   channels: {
-    x: {field: 'month', scale: bandScale({domain: ['一月'], range: [0, 300]})},
-    y: {field: 'value', scale: linearScale({domain: [0, 20], range: [100, 0]})},
+    x: { field: 'month', scale: bandScale({ domain: ['一月'], range: [0, 300] }) },
+    y: { field: 'value', scale: linearScale({ domain: [0, 20], range: [100, 0] }) },
   },
-  coord: cartesian({x: 20, y: 10, width: 300, height: 100}),
+  coord: cartesian({ x: 20, y: 10, width: 300, height: 100 }),
   markType: 'bar',
 });
 

@@ -13,12 +13,12 @@ npm install @weiliang0121/rendx-engine
 在浏览器页面中添加 `<div id="container"></div>`。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(document.getElementById('container')!);
 
-const rect = Node.create('rect', {fill: '#0066ff'});
+const rect = Node.create('rect', { fill: '#0066ff' });
 rect.shape.from(100, 100, 200, 150);
 app.scene.add(rect);
 

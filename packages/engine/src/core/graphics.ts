@@ -1,11 +1,11 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { mat2d, vec2 } from 'gl-matrix';
 
-import {uid8, uniqueArray, isNil} from '@weiliang0121/rendx-core';
+import { uid8, uniqueArray, isNil } from '@weiliang0121/rendx-core';
 
-import {GraphicsTransform} from '../transforms';
-import {EventTarget} from '../events/target';
+import { GraphicsTransform } from '../transforms';
+import { EventTarget } from '../events/target';
 
-import type {AO, GF, Mat2d} from '@weiliang0121/rendx-core';
+import type { AO, GF, Mat2d } from '@weiliang0121/rendx-core';
 
 /**
  * 场景图所有节点的基类。提供树操作、变换、脏标记、动画驱动等核心能力。
@@ -211,7 +211,7 @@ export class Graphics extends EventTarget {
   setDirty(dirty: boolean) {
     this.dirty = dirty;
     if (this.parent && this.dirty) this.parent.setDirty(this.dirty);
-    if (!this.dirty) this.children.forEach(child => child.setDirty(this.dirty));
+    if (!this.dirty) this.children.forEach((child) => child.setDirty(this.dirty));
     return this;
   }
 
@@ -277,7 +277,7 @@ export class Graphics extends EventTarget {
   }
 
   removeChildren() {
-    this.children.forEach(child => (child.parent = null));
+    this.children.forEach((child) => (child.parent = null));
     this.children = [];
     this.#nameMap.clear();
     this.setDirty(true);
@@ -440,7 +440,7 @@ export class Graphics extends EventTarget {
     const [tx, ty] = this._translate;
     const [sx, sy] = this._scale;
     const rotate = this._rotate;
-    this.transform = new GraphicsTransform({tx, ty, sx, sy, rotate});
+    this.transform = new GraphicsTransform({ tx, ty, sx, sy, rotate });
     return this;
   }
 
@@ -512,7 +512,7 @@ export class Graphics extends EventTarget {
     if (this.transform) {
       this.transform.interpolate(time);
       if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const {tx, ty, sx, sy, rotate} = this.transform.values;
+        const { tx, ty, sx, sy, rotate } = this.transform.values;
         if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
         if (!isNil(rotate)) this.rotate(rotate);
         if (!isNil(sx) && !isNil(sy)) this.scale(sx, sy);

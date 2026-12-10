@@ -31,7 +31,7 @@
  * ```
  */
 
-import {EventEmitter} from 'eventemitter3';
+import { EventEmitter } from 'eventemitter3';
 
 // ══════════════════════════════════════════════════════════
 //  类型定义
@@ -109,7 +109,7 @@ export class InteractionManager {
   #channels = new Map<string, ChannelLock>();
 
   /** 元素特征提供者 */
-  #traitProviders: {pluginName: string; provider: TraitProvider}[] = [];
+  #traitProviders: { pluginName: string; provider: TraitProvider }[] = [];
 
   // ═══════════════════════════════════════════
   //  插件注册
@@ -143,7 +143,7 @@ export class InteractionManager {
     this.#registrations.delete(pluginName);
 
     // 移除特征提供者
-    this.#traitProviders = this.#traitProviders.filter(p => p.pluginName !== pluginName);
+    this.#traitProviders = this.#traitProviders.filter((p) => p.pluginName !== pluginName);
   }
 
   /**
@@ -200,7 +200,7 @@ export class InteractionManager {
       // 抢占：先通知被抢占方
       const preempted = existing.owner;
       this.#channels.delete(channel);
-      this.events.emit('interaction:preempted', {channel, preempted, by: pluginName});
+      this.events.emit('interaction:preempted', { channel, preempted, by: pluginName });
       return this.#setLock(channel, pluginName);
     }
 
@@ -217,7 +217,7 @@ export class InteractionManager {
     if (!existing || existing.owner !== pluginName) return;
 
     this.#channels.delete(channel);
-    this.events.emit('interaction:released', {channel, owner: pluginName});
+    this.events.emit('interaction:released', { channel, owner: pluginName });
   }
 
   /**
@@ -261,8 +261,8 @@ export class InteractionManager {
 
   #setLock(channel: string, pluginName: string): boolean {
     const priority = this.#registrations.get(pluginName)?.priority ?? 0;
-    this.#channels.set(channel, {owner: pluginName, priority});
-    this.events.emit('interaction:acquired', {channel, owner: pluginName});
+    this.#channels.set(channel, { owner: pluginName, priority });
+    this.events.emit('interaction:acquired', { channel, owner: pluginName });
     return true;
   }
 
@@ -279,7 +279,7 @@ export class InteractionManager {
    * @param provider - 特征查询函数，接收目标对象，返回特征 map 或 null
    */
   registerTraitProvider(pluginName: string, provider: TraitProvider): void {
-    this.#traitProviders.push({pluginName, provider});
+    this.#traitProviders.push({ pluginName, provider });
   }
 
   /**
@@ -291,7 +291,7 @@ export class InteractionManager {
    */
   queryTraits(target: unknown): ElementTraits {
     const merged: ElementTraits = {};
-    for (const {provider} of this.#traitProviders) {
+    for (const { provider } of this.#traitProviders) {
       const traits = provider(target);
       if (traits) {
         Object.assign(merged, traits);

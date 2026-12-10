@@ -1,4 +1,4 @@
-import type {Key, Scale} from '../types';
+import type { Key, Scale } from '../types';
 
 export interface BandScaleOptions {
   domain: readonly Key[];
@@ -26,7 +26,7 @@ export interface BandScaleOptions {
  * 两者可以分开失败——0.06 设备像素的间距根本画不出来，但 `invert` 仍然精确，因为它是除法，
  * 不是几何命中。
  */
-export function bandScale({domain, range, paddingInner = 0, paddingOuter = 0, align = 0.5, round = false}: BandScaleOptions): Scale {
+export function bandScale({ domain, range, paddingInner = 0, paddingOuter = 0, align = 0.5, round = false }: BandScaleOptions): Scale {
   const n = domain.length;
   const [r0, r1] = range;
   const reverse = r1 < r0;

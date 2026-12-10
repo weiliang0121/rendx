@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 const nodes = [];
@@ -32,7 +32,7 @@ for (let i = 0; i < 4; i++) {
 
 // Labels
 for (let i = 0; i < 4; i++) {
-  const text = Node.create('text', {fill: '#333', fontSize: 16, fontFamily: 'sans-serif'});
+  const text = Node.create('text', { fill: '#333', fontSize: 16, fontFamily: 'sans-serif' });
   text.shape.from(labels[i], 90 + i * 140, 130);
   app.scene.add(text);
 }

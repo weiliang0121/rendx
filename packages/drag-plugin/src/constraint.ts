@@ -1,4 +1,4 @@
-import type {DragConstraint} from './types';
+import type { DragConstraint } from './types';
 
 /**
  * 对增量 delta 应用约束（轴锁定），返回约束后的 delta。

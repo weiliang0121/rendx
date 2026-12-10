@@ -1,7 +1,7 @@
-import {toKey, toNumber} from '../channel/channel';
+import { toKey, toNumber } from '../channel/channel';
 
-import type {MarkContext, Scale} from '../types';
-import type {Point} from '@weiliang0121/rendx-core';
+import type { MarkContext, Scale } from '../types';
+import type { Point } from '@weiliang0121/rendx-core';
 
 /**
  * 原始值 → 标度空间像素。
@@ -45,7 +45,7 @@ export function baselineOf(ctx: MarkContext, channel: string, values: Readonly<R
  * 返回的是**若干段**而不是一串点：折线在缺值处必须断开，否则会把两个相隔很远的点
  * 连成一条假线段（真实含义是“这段时间没数据”，不是“数据从 a 直线走到 b”）。
  */
-export function pointSegments(rows: readonly {values: Readonly<Record<string, unknown>>}[], ctx: MarkContext, valueChannel: string): Point[][] {
+export function pointSegments(rows: readonly { values: Readonly<Record<string, unknown>> }[], ctx: MarkContext, valueChannel: string): Point[][] {
   const segments: Point[][] = [];
   let current: Point[] | null = null;
 
@@ -71,7 +71,7 @@ export function pointSegments(rows: readonly {values: Readonly<Record<string, un
  * 上下两侧必须共用一个断点：某一行的上边界缺值时，下边界也不能单独延续，
  * 否则生出来的多边形会从缺值处折回去，视觉上是一块多出来的三角。
  */
-export function areaSegments(rows: readonly {values: Readonly<Record<string, unknown>>}[], ctx: MarkContext, valueChannel: string, baselineChannel: string): {upper: Point[][]; lower: Point[][]} {
+export function areaSegments(rows: readonly { values: Readonly<Record<string, unknown>> }[], ctx: MarkContext, valueChannel: string, baselineChannel: string): { upper: Point[][]; lower: Point[][] } {
   const upper: Point[][] = [];
   const lower: Point[][] = [];
   let currentUpper: Point[] | null = null;
@@ -98,5 +98,5 @@ export function areaSegments(rows: readonly {values: Readonly<Record<string, unk
     currentLower.push(bottom);
   }
 
-  return {upper, lower};
+  return { upper, lower };
 }

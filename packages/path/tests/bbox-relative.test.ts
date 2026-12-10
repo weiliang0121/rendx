@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {pathBBox} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { pathBBox } from '../src/main';
 
 /**
  * `pathBBox` 的分词边界。

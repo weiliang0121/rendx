@@ -1,7 +1,7 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { zoomPlugin } from '@weiliang0121/rendx-zoom-plugin';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // ── 安装缩放插件 ──
@@ -9,7 +9,7 @@ const zoom = zoomPlugin({
   minZoom: 0.2,
   maxZoom: 5,
   zoomStep: 0.15,
-  onZoomChange: e => {
+  onZoomChange: (e) => {
     zoomText.shape.from(`Zoom: ${Math.round(e.zoom * 100)}%  Pan: (${Math.round(e.pan[0])}, ${Math.round(e.pan[1])})`, 10, 20);
     app.render();
   },
@@ -20,31 +20,31 @@ app.use(zoom);
 
 // 网格参考线
 for (let x = 0; x <= 600; x += 50) {
-  const line = Node.create('line', {stroke: '#e0e0e0', strokeWidth: 1});
+  const line = Node.create('line', { stroke: '#e0e0e0', strokeWidth: 1 });
   line.shape.from(x, 0, x, 400);
   app.scene.add(line);
 }
 for (let y = 0; y <= 400; y += 50) {
-  const line = Node.create('line', {stroke: '#e0e0e0', strokeWidth: 1});
+  const line = Node.create('line', { stroke: '#e0e0e0', strokeWidth: 1 });
   line.shape.from(0, y, 600, y);
   app.scene.add(line);
 }
 
 // 形状
-const circle = Node.create('circle', {fill: '#ff6b6b', stroke: '#c92a2a', strokeWidth: 2});
+const circle = Node.create('circle', { fill: '#ff6b6b', stroke: '#c92a2a', strokeWidth: 2 });
 circle.shape.from(150, 200, 50);
 app.scene.add(circle);
 
-const rect = Node.create('rect', {fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2});
+const rect = Node.create('rect', { fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2 });
 rect.shape.from(280, 130, 120, 100);
 app.scene.add(rect);
 
-const rect2 = Node.create('rect', {fill: '#69db7c', stroke: '#2f9e44', strokeWidth: 2});
+const rect2 = Node.create('rect', { fill: '#69db7c', stroke: '#2f9e44', strokeWidth: 2 });
 rect2.shape.from(440, 200, 80, 80);
 app.scene.add(rect2);
 
 // 缩放信息文字（固定在左上角）
-const zoomText = Node.create('text', {fill: '#666', fontSize: 13, fontFamily: 'monospace'});
+const zoomText = Node.create('text', { fill: '#666', fontSize: 13, fontFamily: 'monospace' });
 zoomText.shape.from('Zoom: 100%  Pan: (0, 0)', 10, 20);
 app.scene.add(zoomText);
 

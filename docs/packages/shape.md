@@ -5,11 +5,11 @@
 ## 创建路径几何
 
 ```typescript
-import {Path} from '@weiliang0121/rendx-path';
-import {createShape} from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
+import { createShape } from '@weiliang0121/rendx-shape';
 
 const path = new Path();
-createShape(path, 'circle', {cx: 40, cy: 40, r: 24});
+createShape(path, 'circle', { cx: 40, cy: 40, r: 24 });
 const d = path.toString();
 ```
 

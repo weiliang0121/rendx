@@ -1,7 +1,7 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
-import {ImageShape} from '../src/shapes/image';
-import {imageLoader} from '../src/core/image-loader';
+import { ImageShape } from '../src/shapes/image';
+import { imageLoader } from '../src/core/image-loader';
 
 describe('ImageShape', () => {
   describe('fromElement', () => {

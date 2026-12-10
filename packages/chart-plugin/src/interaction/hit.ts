@@ -1,7 +1,7 @@
-import {toKey} from '../channel';
-import {project} from '../mark';
+import { toKey } from '../channel';
+import { project } from '../mark';
 
-import type {Coord, Key, PlotRect, Scale} from '../types';
+import type { Coord, Key, PlotRect, Scale } from '../types';
 
 /**
  * 逻辑命中：从像素反推数据，**不看节点**。
@@ -108,8 +108,8 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
   // 而命中要的正是「这一列是谁」。
   if (typeof driver.step === 'function') {
     const category = toKey(driver.invert(local));
-    const rows = query.rows.filter(row => toKey(row.values[axis]) === category);
-    return rows.length === 0 ? null : {rows, x, y};
+    const rows = query.rows.filter((row) => toKey(row.values[axis]) === category);
+    return rows.length === 0 ? null : { rows, x, y };
   }
 
   // 区段语义：行上带 `<通道>0`（饼图扇区、堆叠段）时，这一轴的值是一个**区间**。
@@ -121,7 +121,7 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
       const from = project(driver, row.values[`${axis}0`]);
       const to = project(driver, row.values[axis]);
       if (from === undefined || to === undefined) continue;
-      if (local >= Math.min(from, to) && local <= Math.max(from, to)) return {rows: [row], x, y};
+      if (local >= Math.min(from, to) && local <= Math.max(from, to)) return { rows: [row], x, y };
     }
     return null;
   }
@@ -141,5 +141,5 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
   }
   if (!best) return null;
   if (query.radius !== undefined && bestDistance > query.radius) return null;
-  return {rows: [best], x, y};
+  return { rows: [best], x, y };
 }

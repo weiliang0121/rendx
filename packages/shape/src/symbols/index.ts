@@ -1,14 +1,14 @@
-import {Path} from '@weiliang0121/rendx-path';
-import type {SymbolOptions, SymbolCreator} from './types';
-import {createCircleSymbol} from './circle';
-import {createCrossSymbol} from './cross';
-import {createDiamondSymbol} from './diamond';
-import {createSquareSymbol} from './square';
-import {createUpTriangleSymbol, createDownTriangleSymbol, createLeftTriangleSymbol, createRightTriangleSymbol} from './triangle';
-import {createHLineSymbol, createVLineSymbol} from './line';
-import {createClosedEyeSymbol, createEyeSymbol} from './eye';
-import {createResetSymbol} from './reset';
-import {createSelectSymbol} from './select';
+import { Path } from '@weiliang0121/rendx-path';
+import type { SymbolOptions, SymbolCreator } from './types';
+import { createCircleSymbol } from './circle';
+import { createCrossSymbol } from './cross';
+import { createDiamondSymbol } from './diamond';
+import { createSquareSymbol } from './square';
+import { createUpTriangleSymbol, createDownTriangleSymbol, createLeftTriangleSymbol, createRightTriangleSymbol } from './triangle';
+import { createHLineSymbol, createVLineSymbol } from './line';
+import { createClosedEyeSymbol, createEyeSymbol } from './eye';
+import { createResetSymbol } from './reset';
+import { createSelectSymbol } from './select';
 
 // 统一 re-export 所有 symbol
 export * from './types';

@@ -1,7 +1,7 @@
-import {scaleResolution} from '../scale/resolution';
+import { scaleResolution } from '../scale/resolution';
 
-import type {Scale} from '../types';
-import type {GuideTick, TickOptions} from './types';
+import type { Scale } from '../types';
+import type { GuideTick, TickOptions } from './types';
 
 /**
  * 按轴长推一个默认刻度数。
@@ -25,9 +25,9 @@ export function inferTickCount(extent: number): number {
  * 两者都不是测量：`slots` 只由 range 与 dpr 决定，`minGap` 是调用方声明的常量。
  * 于是 2000 个类别的轴不会去建 2000 个标签——标签数量是输入的确定函数。
  */
-export function defaultMaxLabels(scale: Scale, extent: number, options: {dpr?: number; minGap?: number} = {}): number {
-  const {dpr = 1, minGap = 24} = options;
-  const {slots} = scaleResolution(scale, {dpr});
+export function defaultMaxLabels(scale: Scale, extent: number, options: { dpr?: number; minGap?: number } = {}): number {
+  const { dpr = 1, minGap = 24 } = options;
+  const { slots } = scaleResolution(scale, { dpr });
   const byGap = Math.max(1, Math.floor(Math.max(0, extent) / Math.max(1, minGap)));
   const limit = Number.isFinite(slots) ? Math.min(slots, byGap) : byGap;
   return Math.max(1, limit);
@@ -107,7 +107,7 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
  */
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
   const format = options.format ?? defaultTickLabel;
-  const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, {dpr, minGap: options.minGap}));
+  const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, { dpr, minGap: options.minGap }));
   const values = clampTicks(tickValues(scale, extent, options), limit);
 
   const out: GuideTick[] = [];
@@ -116,7 +116,7 @@ export function guideTicks(scale: Scale, extent: number, options: TickOptions = 
     const position = scale.map(value);
     if (!Number.isFinite(position)) continue;
     if (position < -EDGE_EPSILON || position > extent + EDGE_EPSILON) continue;
-    out.push({index: i, value, position, label: format(value, i)});
+    out.push({ index: i, value, position, label: format(value, i) });
   }
   return out;
 }

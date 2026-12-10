@@ -28,8 +28,8 @@ type Curve = (path: Path, points: [number, number][], start?: boolean) => void;
 ## 按名称选择曲线
 
 ```typescript
-import {curveMap} from '@weiliang0121/rendx-curve';
-import {Path} from '@weiliang0121/rendx-path';
+import { curveMap } from '@weiliang0121/rendx-curve';
+import { Path } from '@weiliang0121/rendx-path';
 
 const path = new Path();
 curveMap.natural(path, [

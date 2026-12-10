@@ -1,8 +1,8 @@
-import {applyConstraint} from './constraint';
+import { applyConstraint } from './constraint';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {DragPluginOptions, DragConstraint, DragSnapshot, DragStartEvent, DragMoveEvent, DragEndEvent, DragCancelEvent} from './types';
+import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { DragPluginOptions, DragConstraint, DragSnapshot, DragStartEvent, DragMoveEvent, DragEndEvent, DragCancelEvent } from './types';
 
 // ── 默认值 ───────────────────────────────────────────────
 
@@ -37,8 +37,8 @@ export class DragPlugin implements Plugin {
   readonly name = 'drag';
 
   readonly state = [
-    {key: 'drag:dragging', description: '是否正在拖拽', initial: false},
-    {key: 'drag:targets', description: '当前拖拽目标列表', initial: [] as Graphics[]},
+    { key: 'drag:dragging', description: '是否正在拖拽', initial: false },
+    { key: 'drag:targets', description: '当前拖拽目标列表', initial: [] as Graphics[] },
   ];
 
   // ── 私有字段 ──
@@ -92,7 +92,7 @@ export class DragPlugin implements Plugin {
     this.#app = app;
 
     // 注册到交互管理器
-    app.interaction.register('drag', {channels: ['pointer-exclusive'], priority: 10});
+    app.interaction.register('drag', { channels: ['pointer-exclusive'], priority: 10 });
 
     this.#bindEvents();
   }
@@ -194,7 +194,7 @@ export class DragPlugin implements Plugin {
     this.#totalDelta = [0, 0];
 
     // 快照（用于 cancel 回滚和 drag:end 负载）
-    this.#snapshots = this.#targets.map(t => this.#captureSnapshot(t));
+    this.#snapshots = this.#targets.map((t) => this.#captureSnapshot(t));
 
     // 进入 pending 状态
     this.#state = DragState.Pending;
@@ -298,7 +298,7 @@ export class DragPlugin implements Plugin {
    * 完成拖拽
    */
   #finish() {
-    const endPositions = this.#targets.map(t => this.#captureSnapshot(t));
+    const endPositions = this.#targets.map((t) => this.#captureSnapshot(t));
 
     this.#refreshSelectionOverlay();
 
@@ -391,7 +391,7 @@ export class DragPlugin implements Plugin {
           if (selected.includes(hit)) {
             // 对选中集合应用 filter + traits，排除不可拖拽的元素（如 edge）
             // 避免 edge group 被施加 translate 导致渲染错位
-            const filtered = selected.filter(t => {
+            const filtered = selected.filter((t) => {
               if (this.#opts.filter && !this.#opts.filter(t)) return false;
               const traits = this.#app!.interaction.queryTraits(t);
               if (traits.draggable === false) return false;
@@ -419,7 +419,7 @@ export class DragPlugin implements Plugin {
     // 优先从 graph-plugin 读 element data（更精确的业务坐标）
     const graphData = this.#getGraphElementData(target);
     if (graphData) {
-      return {target, x: graphData.x, y: graphData.y};
+      return { target, x: graphData.x, y: graphData.y };
     }
 
     // 纯 engine 场景：从 translation 读
@@ -444,7 +444,7 @@ export class DragPlugin implements Plugin {
     const el = this.#getGraphElement(target);
     if (el) {
       // graph 模式：通过 element.update 写入，自动触发依赖 edge 重绘
-      el.update({x: newX, y: newY});
+      el.update({ x: newX, y: newY });
       return;
     }
 
@@ -483,12 +483,12 @@ export class DragPlugin implements Plugin {
   /**
    * 尝试从 graph-plugin 读取 element 的 data（x, y）
    */
-  #getGraphElementData(target: Graphics): {x: number; y: number} | null {
+  #getGraphElementData(target: Graphics): { x: number; y: number } | null {
     const el = this.#getGraphElement(target);
     if (!el) return null;
     const data = el.data;
     if (data && typeof data.x === 'number' && typeof data.y === 'number') {
-      return {x: data.x, y: data.y};
+      return { x: data.x, y: data.y };
     }
     return null;
   }

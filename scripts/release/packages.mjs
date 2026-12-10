@@ -1,6 +1,6 @@
-import {execFileSync} from 'node:child_process';
-import {readFileSync, readdirSync} from 'node:fs';
-import {join} from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const packagePrefix = '@weiliang0121/rendx-';
 export const registry = 'https://registry.npmjs.org';
@@ -8,18 +8,18 @@ export const commitSha = /^[0-9a-f]{40}$/;
 export const stableVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export function capture(command, args, cwd = process.cwd()) {
-  return execFileSync(command, args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
+  return execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 export function publicPackages(root = process.cwd()) {
-  return readdirSync(join(root, 'packages'), {withFileTypes: true})
-    .filter(entry => entry.isDirectory())
-    .map(entry => {
+  return readdirSync(join(root, 'packages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
       const directory = 'packages/' + entry.name;
       const manifest = JSON.parse(readFileSync(join(root, directory, 'package.json'), 'utf8'));
-      return {directory, manifest};
+      return { directory, manifest };
     })
-    .filter(entry => !entry.manifest.private);
+    .filter((entry) => !entry.manifest.private);
 }
 
 export function archiveName(name, version) {

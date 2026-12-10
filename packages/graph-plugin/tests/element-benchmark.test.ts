@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
@@ -17,12 +17,12 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge} from '../src/create';
-import {graphPlugin} from '../src/graph';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge } from '../src/create';
+import { graphPlugin } from '../src/graph';
 
-import type {GraphPlugin} from '../src/graph';
-import type {NodeBase, EdgeBase} from '../src/types';
+import type { GraphPlugin } from '../src/graph';
+import type { NodeBase, EdgeBase } from '../src/types';
 
 /**
  * Graph-plugin 性能基准测试
@@ -45,11 +45,11 @@ interface BoxData extends NodeBase {
 }
 
 const Box = createNode<BoxData>((ctx, data) => {
-  const bg = Node.create('rect', {fill: data.color ?? '#eee', stroke: '#333'});
+  const bg = Node.create('rect', { fill: data.color ?? '#eee', stroke: '#333' });
   bg.shape.from(0, 0, ctx.width, ctx.height);
   ctx.group.add(bg);
 
-  const text = Node.create('text', {fill: '#333', textAnchor: 'middle', dominantBaseline: 'central'});
+  const text = Node.create('text', { fill: '#333', textAnchor: 'middle', dominantBaseline: 'central' });
   text.shape.from(data.label, ctx.width / 2, ctx.height / 2);
   ctx.group.add(text);
 });
@@ -64,7 +64,7 @@ const Link = createEdge<LinkData>((ctx, data) => {
   if (!src || !tgt) return;
   const sd = src.data as BoxData;
   const td = tgt.data as BoxData;
-  const line = Node.create('line', {stroke: data.color ?? '#999'});
+  const line = Node.create('line', { stroke: data.color ?? '#999' });
   line.shape.from(sd.x + (sd.width ?? 0), sd.y + (sd.height ?? 0) / 2, td.x, td.y + (td.height ?? 0) / 2);
   ctx.group.add(line);
 });
@@ -82,7 +82,7 @@ describe('Graph-plugin 性能基准', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
 
-    app = new App({width: 1200, height: 800});
+    app = new App({ width: 1200, height: 800 });
     app.mount(container);
     graph = graphPlugin();
     app.use(graph);
@@ -190,7 +190,7 @@ describe('Graph-plugin 性能基准', () => {
         () => {
           for (let i = 0; i < 100; i++) {
             const el = graph.get<BoxData>(`n-${i}`)!;
-            el.update({x: el.data.x + 10});
+            el.update({ x: el.data.x + 10 });
           }
         },
         10,
@@ -205,7 +205,7 @@ describe('Graph-plugin 性能基准', () => {
         () => {
           for (let i = 0; i < 100; i++) {
             const el = graph.get<BoxData>(`n-${i}`)!;
-            el.update({label: `Updated-${i}`} as Partial<BoxData>);
+            el.update({ label: `Updated-${i}` } as Partial<BoxData>);
           }
         },
         5,
@@ -231,7 +231,7 @@ describe('Graph-plugin 性能基准', () => {
         'update hub node (49 edges cascade)',
         () => {
           const el = graph.get<BoxData>('n-0')!;
-          el.update({x: el.data.x + 1});
+          el.update({ x: el.data.x + 1 });
         },
         10,
       );
@@ -415,7 +415,7 @@ describe('Graph-plugin 性能基准', () => {
 
       // 修改后恢复
       const snapshot = app.toJSON();
-      graph.get<BoxData>('n-0')!.update({x: 999});
+      graph.get<BoxData>('n-0')!.update({ x: 999 });
 
       const restoreElapsed = measure(
         'restoreFromJSON (80N+20E)',

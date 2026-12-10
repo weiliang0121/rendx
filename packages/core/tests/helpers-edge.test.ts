@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   // array
   count,
@@ -61,21 +61,21 @@ describe('array：脏值与可选参数', () => {
   });
 
   describe('minBy / maxBy 跳过非数值', () => {
-    const rows = [{v: 5}, {v: Number.NaN}, {v: 'x' as unknown as number}, {v: 2}];
+    const rows = [{ v: 5 }, { v: Number.NaN }, { v: 'x' as unknown as number }, { v: 2 }];
 
     it('minBy 忽略 NaN 与非数字，取最小值那一项', () => {
-      expect(minBy(rows, d => d.v)).toBe(rows[3]);
+      expect(minBy(rows, (d) => d.v)).toBe(rows[3]);
     });
 
     it('maxBy 忽略 NaN 与非数字，取最大值那一项', () => {
-      expect(maxBy(rows, d => d.v)).toBe(rows[0]);
+      expect(maxBy(rows, (d) => d.v)).toBe(rows[0]);
     });
   });
 
   it('sum / extent / extentBy 都跳过 NaN', () => {
     expect(sum([1, Number.NaN, 2])).toBe(3);
     expect(extent([1, Number.NaN, 5])).toEqual([1, 5]);
-    expect(extentBy([{v: 3}, {v: Number.NaN}, {v: 9}], d => d.v)).toEqual([{v: 3}, {v: 9}]);
+    expect(extentBy([{ v: 3 }, { v: Number.NaN }, { v: 9 }], (d) => d.v)).toEqual([{ v: 3 }, { v: 9 }]);
   });
 
   it('range 只给一个参数时按 [0, stop) 处理', () => {
@@ -128,29 +128,29 @@ describe('number / string 的可选精度', () => {
 describe('object：默认值合并与多级分组', () => {
   it('defaultsDeep 跳过空的 source，不因为数组里有个 undefined 就停下', () => {
     const target = {};
-    defaultsDeep(target, [undefined as unknown as Record<string, unknown>, {a: 1}]);
+    defaultsDeep(target, [undefined as unknown as Record<string, unknown>, { a: 1 }]);
 
-    expect(target).toEqual({a: 1});
+    expect(target).toEqual({ a: 1 });
   });
 
   it('defaultsDeep 遇到「已有值不是对象」时把它变成对象再往下合', () => {
-    const target: Record<string, unknown> = {a: 1};
-    defaultsDeep(target, [{a: {b: 2}}]);
+    const target: Record<string, unknown> = { a: 1 };
+    defaultsDeep(target, [{ a: { b: 2 } }]);
 
-    expect(target).toEqual({a: {b: 2}});
+    expect(target).toEqual({ a: { b: 2 } });
   });
 
   it('groupBy 不给 key 时原样返回数组', () => {
-    const data = [{a: 1}, {a: 2}];
+    const data = [{ a: 1 }, { a: 2 }];
 
     expect(groupBy(data)).toBe(data);
   });
 
   it('groupBy 多个 key 时逐层分组', () => {
     const data = [
-      {t: 'a', u: 'x'},
-      {t: 'a', u: 'y'},
-      {t: 'b', u: 'x'},
+      { t: 'a', u: 'x' },
+      { t: 'a', u: 'y' },
+      { t: 'b', u: 'x' },
     ];
 
     expect(Object.keys(groupBy(data, 't', 'u'))).toEqual(['a', 'b']);
@@ -159,9 +159,9 @@ describe('object：默认值合并与多级分组', () => {
 
   it('flatGroupBy 把多个 key 拼成一层', () => {
     const data = [
-      {t: 'a', u: 'x'},
-      {t: 'a', u: 'x'},
-      {t: 'b', u: 'y'},
+      { t: 'a', u: 'x' },
+      { t: 'a', u: 'x' },
+      { t: 'b', u: 'y' },
     ];
 
     expect(Object.keys(flatGroupBy(data, 't', 'u'))).toEqual(['a-x', 'b-y']);
@@ -169,9 +169,9 @@ describe('object：默认值合并与多级分组', () => {
   });
 
   it('attrOf 受 undefined / 函数 / 字符串三种取值方式', () => {
-    expect(attrOf({a: 1}, undefined)).toBeUndefined();
-    expect(attrOf({a: 1}, d => d.a)).toBe(1);
-    expect(attrOf({a: 1}, 'a')).toBe(1);
+    expect(attrOf({ a: 1 }, undefined)).toBeUndefined();
+    expect(attrOf({ a: 1 }, (d) => d.a)).toBe(1);
+    expect(attrOf({ a: 1 }, 'a')).toBe(1);
   });
 });
 
@@ -237,8 +237,8 @@ describe('Bisector：自反性检查挡住不可比的值', () => {
   });
 
   it('center 在 field 存在且靠右时退一格', () => {
-    const bisect = new Bisector().setField((d: unknown) => (d as {v: number}).v);
-    const arr = [{v: 0}, {v: 10}, {v: 20}];
+    const bisect = new Bisector().setField((d: unknown) => (d as { v: number }).v);
+    const arr = [{ v: 0 }, { v: 10 }, { v: 20 }];
 
     // 10 与 20 之间取靠左的那一项（x 与 field 的返回值同类型：number）
     expect(bisect.center(arr, 12)).toBe(1);
@@ -252,7 +252,7 @@ describe('Bin：三种阈值来源与两种步长方向', () => {
   it('setValue / setDomain / setThresholds 都可链式调用', () => {
     const bin = new Bin();
 
-    expect(bin.setValue(d => d)).toBe(bin);
+    expect(bin.setValue((d) => d)).toBe(bin);
     expect(bin.setDomain([0, 10])).toBe(bin);
     expect(bin.setThresholds(4)).toBe(bin);
   });
@@ -261,8 +261,8 @@ describe('Bin：三种阈值来源与两种步长方向', () => {
     const bin = new Bin().setThresholds([3, 6]);
     const bins = bin.bin(data);
 
-    expect(bins.map(b => b.x1)).toEqual([3, 6, 8]);
-    expect(bins.map(b => b.length)).toEqual([2, 3, 3]);
+    expect(bins.map((b) => b.x1)).toEqual([3, 6, 8]);
+    expect(bins.map((b) => b.length)).toEqual([2, 3, 3]);
   });
 
   it('阈值给数字时按数量分箱，每个点都落在某一箱里', () => {
@@ -275,9 +275,9 @@ describe('Bin：三种阈值来源与两种步长方向', () => {
   });
 
   it('按访问器取值的对象数组也能分箱', () => {
-    const rows = data.map(v => ({v}));
+    const rows = data.map((v) => ({ v }));
     const bins = new Bin()
-      .setValue(d => (d as {v: number}).v)
+      .setValue((d) => (d as { v: number }).v)
       .setThresholds([4])
       .bin(rows);
 
@@ -305,7 +305,7 @@ describe('Bin：三种阈值来源与两种步长方向', () => {
     // 想要没有空箱就把 domain 收紧到数据范围
     const bins = new Bin().setDomain([0, 100]).setThresholds(3).bin(data);
 
-    expect(bins.map(b => [b.x0, b.x1])).toEqual([
+    expect(bins.map((b) => [b.x0, b.x1])).toEqual([
       [0, 0],
       [0, 50],
       [50, 100],

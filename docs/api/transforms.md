@@ -40,7 +40,7 @@ accDescr: 有延迟时先等待，达到延迟后进入运行。超过延迟与�
 `useTransform()` 返回的是 Graphics 本身，动画实例在 `graphics.transform`：配置得走后者。调用节点上的 `translate()`、`rotate()` 和 `scale()` 会立即设置变换。
 
 ```typescript
-const node = Node.create('circle', {fill: '#ff6600'});
+const node = Node.create('circle', { fill: '#ff6600' });
 node.shape.from(100, 300, 30);
 
 node.useTransform(); // 创建 GraphicsTransform，挂在 node.transform
@@ -63,7 +63,7 @@ app.requestRender(); // 请求浏览器帧推进动画
 这里同样是「入口返回容器、实例在字段上」：`attrs.useTransform()` 之后用 `attrs.transform`，目标值用 `attr(key, value)` 设置（起点取调用那一刻属性里的当前值）。`apply()` 只处理 `opacity`、`fill`、`fillOpacity`、`stroke`、`strokeOpacity` 五个键，其他键写进去不会插值。
 
 ```typescript
-const rect = Node.create('rect', {fill: '#ff0000', opacity: 1});
+const rect = Node.create('rect', { fill: '#ff0000', opacity: 1 });
 rect.shape.from(100, 100, 200, 100);
 
 rect.attrs.useTransform(); // 创建 AttributeTransform，挂在 rect.attrs.transform

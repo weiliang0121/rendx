@@ -1,11 +1,11 @@
-import {Graphics} from './core/graphics';
-import {Node} from './scene/node';
-import {Group} from './scene/group';
-import {Layer} from './scene/layer';
+import { Graphics } from './core/graphics';
+import { Node } from './scene/node';
+import { Group } from './scene/group';
+import { Layer } from './scene/layer';
 
-import type {AO, GradientOptions, ClipPath} from '@weiliang0121/rendx-core';
-import type {RendererConfig} from './renderers/renderer';
-import type {ShapeType} from './shapes';
+import type { AO, GradientOptions, ClipPath } from '@weiliang0121/rendx-core';
+import type { RendererConfig } from './renderers/renderer';
+import type { ShapeType } from './shapes';
 
 // ========================
 // JSON Schema Types
@@ -103,7 +103,7 @@ export const RENDX_JSON_VERSION = 1;
  */
 function cloneValue<T>(value: T): T {
   if (Array.isArray(value)) return value.map(cloneValue) as T;
-  if (ArrayBuffer.isView(value)) return (value as unknown as {slice(): unknown}).slice() as T;
+  if (ArrayBuffer.isView(value)) return (value as unknown as { slice(): unknown }).slice() as T;
   if (value !== null && typeof value === 'object') {
     const proto = Object.getPrototypeOf(value);
     if (proto === Object.prototype || proto === null) {
@@ -160,7 +160,7 @@ function serializeNode(node: Node): NodeJSON | null {
   }
 
   // 类型化数组进 JSON 会变成 {"0":…,"1":…}：存成普通数组，恢复时再转回去
-  const args = node.shape.getProps(fromKeys).map(v => (ArrayBuffer.isView(v) ? Array.from(v as unknown as ArrayLike<number>) : cloneValue(v)));
+  const args = node.shape.getProps(fromKeys).map((v) => (ArrayBuffer.isView(v) ? Array.from(v as unknown as ArrayLike<number>) : cloneValue(v)));
 
   const json: NodeJSON = {
     type: 'node',
@@ -173,7 +173,7 @@ function serializeNode(node: Node): NodeJSON | null {
   const optKeys = SHAPE_OPTIONS_KEYS[shapeType];
   if (optKeys) {
     const opts = node.shape.getProps(optKeys);
-    if (opts.some(v => v !== undefined)) {
+    if (opts.some((v) => v !== undefined)) {
       json.options = cloneValue(opts);
     }
   }
@@ -187,15 +187,15 @@ function serializeNode(node: Node): NodeJSON | null {
   // Gradient
   if (node.attrs.gradientOptions) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const {id, ...rest} = node.attrs.gradientOptions;
+    const { id, ...rest } = node.attrs.gradientOptions;
     json.gradient = cloneValue(rest) as GradientOptions;
   }
 
   // ClipPath
   if (node.attrs.clipPath) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const {id, ...rest} = node.attrs.clipPath;
-    json.clipPath = {...rest} as ClipPath;
+    const { id, ...rest } = node.attrs.clipPath;
+    json.clipPath = { ...rest } as ClipPath;
   }
 
   return json;
@@ -279,7 +279,7 @@ function deserializeNode(json: NodeJSON): Node {
   else node.shape.from(...args);
   if (json.options) node.shape.options(...cloneValue(json.options));
   if (json.gradient) node.attrs.gradient(cloneValue(json.gradient));
-  if (json.clipPath) node.attrs.clip({...json.clipPath});
+  if (json.clipPath) node.attrs.clip({ ...json.clipPath });
   deserializeGraphicsProps(node, json);
   return node;
 }

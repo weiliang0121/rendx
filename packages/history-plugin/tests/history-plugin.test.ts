@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock canvas 2d context since happy-dom doesn't support it
 const mockCtx = {
@@ -21,9 +21,9 @@ const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: document.createElement('canvas'),
   globalAlpha: 1,
@@ -47,7 +47,7 @@ const mockCtx = {
 };
 
 // happy-dom 没有 Path2D：给渲染器一个最小桩（这些用例只关心它不抛）
-Object.assign(globalThis, {Path2D: class Path2DStub {}});
+Object.assign(globalThis, { Path2D: class Path2DStub {} });
 
 const origGetContext = HTMLCanvasElement.prototype.getContext;
 beforeEach(() => {
@@ -57,8 +57,8 @@ beforeEach(() => {
   };
 });
 
-import {historyPlugin} from '../src/main';
-import {App} from '@weiliang0121/rendx-engine';
+import { historyPlugin } from '../src/main';
+import { App } from '@weiliang0121/rendx-engine';
 
 describe('historyPlugin', () => {
   describe('factory', () => {
@@ -74,7 +74,7 @@ describe('historyPlugin', () => {
     });
 
     it('accepts custom maxSteps', () => {
-      const plugin = historyPlugin({maxSteps: 100});
+      const plugin = historyPlugin({ maxSteps: 100 });
       expect(plugin).toBeDefined();
     });
   });
@@ -85,7 +85,7 @@ describe('historyPlugin', () => {
 
     beforeEach(() => {
       const container = document.createElement('div');
-      app = new App({width: 400, height: 300});
+      app = new App({ width: 400, height: 300 });
       app.mount(container);
 
       plugin = historyPlugin();
@@ -144,7 +144,7 @@ describe('historyPlugin', () => {
     });
 
     it('respects maxSteps limit', () => {
-      const limitedPlugin = historyPlugin({maxSteps: 3});
+      const limitedPlugin = historyPlugin({ maxSteps: 3 });
       app.use(limitedPlugin);
 
       limitedPlugin.push();

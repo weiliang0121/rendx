@@ -1,14 +1,14 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {toNumber} from '../channel/channel';
-import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR} from '../palette/series';
-import {linearScale} from '../scale/linear';
+import { toNumber } from '../channel/channel';
+import { DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR } from '../palette/series';
+import { linearScale } from '../scale/linear';
 
-import {project} from './base';
+import { project } from './base';
 
-import type {BoxDatum} from '../stat/box';
-import type {MarkContext, MarkDefinition, MarkRow, Scale} from '../types';
-import type {PathShape} from '@weiliang0121/rendx-engine';
+import type { BoxDatum } from '../stat/box';
+import type { MarkContext, MarkDefinition, MarkRow, Scale } from '../types';
+import type { PathShape } from '@weiliang0121/rendx-engine';
 
 /** 五个统计量 + 异常值在通道表里的名字。改名只影响配置，不改变字段 */
 export interface BoxChannelNames {
@@ -67,14 +67,14 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * 不是观测极值——极值已经落在 `outliers` 里了。
  */
 export function createBoxMark<T = Record<string, unknown>>(options: BoxMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.6, cap = 0.5, outlierRadius = 2.5, fill = DEFAULT_MARK_COLOR, stroke = DEFAULT_OUTLINE_COLOR, strokeWidth = 1} = options;
-  const names: BoxChannelNames = {...DEFAULT_BOX_CHANNELS, ...options.channels};
+  const { valueAxis = 'y', width = 0.6, cap = 0.5, outlierRadius = 2.5, fill = DEFAULT_MARK_COLOR, stroke = DEFAULT_OUTLINE_COLOR, strokeWidth = 1 } = options;
+  const names: BoxChannelNames = { ...DEFAULT_BOX_CHANNELS, ...options.channels };
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'box',
     create() {
-      return Node.create('path', {fill, stroke, strokeWidth});
+      return Node.create('path', { fill, stroke, strokeWidth });
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const categoryScale = ctx.scales[categoryAxis];
@@ -186,7 +186,7 @@ export const boxMark: MarkDefinition = createBoxMark();
  * 只承诺「字段名 + 可选标度实例」这两件事，不承诺 `ChannelSpec` 的其余字段：
  * 这里产出的通道就是喂给插件的最小形态，写宽了会让人以为还能塞 `type` / `baseline`。
  */
-export type BoxValueChannels = Record<string, {field: string; scale?: Scale}>;
+export type BoxValueChannels = Record<string, { field: string; scale?: Scale }>;
 
 export interface BoxValueChannelsOptions {
   /** 值轴的范围（像素），与其它 mark 的 range 一致：`[height, 0]` 表示值大的在上。给了 `scale` 就忽略它 */
@@ -237,20 +237,20 @@ export function boxDomain(boxes: readonly BoxDatum[]): [number, number] {
  * ```
  */
 export function boxValueChannels(boxes: readonly BoxDatum[], options: BoxValueChannelsOptions): BoxValueChannels {
-  const names: BoxChannelNames = {...DEFAULT_BOX_CHANNELS, ...options.channels};
+  const names: BoxChannelNames = { ...DEFAULT_BOX_CHANNELS, ...options.channels };
   const valueAxis = options.valueAxis ?? 'y';
   if (!options.scale && !options.range) throw new Error('boxValueChannels: 需要 range 或 scale');
   // 域默认取「须端 ∪ 异常点」：异常点若落在域外会被画到 plot 外面
-  const instance = options.scale ?? linearScale({domain: options.domain ?? boxDomain(boxes), range: options.range as readonly [number, number]});
+  const instance = options.scale ?? linearScale({ domain: options.domain ?? boxDomain(boxes), range: options.range as readonly [number, number] });
 
   const channels: BoxValueChannels = {};
-  channels[names.min] = {field: names.min};
-  channels[names.q1] = {field: names.q1};
-  channels[names.q2] = {field: names.q2};
-  channels[names.q3] = {field: names.q3};
-  channels[names.max] = {field: names.max};
-  channels[names.outliers] = {field: names.outliers};
+  channels[names.min] = { field: names.min };
+  channels[names.q1] = { field: names.q1 };
+  channels[names.q2] = { field: names.q2 };
+  channels[names.q3] = { field: names.q3 };
+  channels[names.max] = { field: names.max };
+  channels[names.outliers] = { field: names.outliers };
   // 值轴通道：提供标度。box mark 不读它的原始值，只取 `scales[valueAxis]`
-  channels[valueAxis] = {field: names.q2, scale: instance};
+  channels[valueAxis] = { field: names.q2, scale: instance };
   return channels;
 }

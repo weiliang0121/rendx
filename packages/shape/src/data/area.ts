@@ -1,5 +1,5 @@
-import type {Path} from '@weiliang0121/rendx-path';
-import {curveMap} from '@weiliang0121/rendx-curve';
+import type { Path } from '@weiliang0121/rendx-path';
+import { curveMap } from '@weiliang0121/rendx-curve';
 
 /** 面积图配置 */
 export interface AreaOptions {
@@ -26,7 +26,7 @@ export interface SegmentAreaOptions {
 
 /** 生成面积图路径（上下边界 + 曲线插值） */
 export const createArea = (path: Path, options: AreaOptions) => {
-  const {upperPoints, lowerPoints, curve = 'linear', upperCurve = curve, lowerCurve = curve} = options;
+  const { upperPoints, lowerPoints, curve = 'linear', upperCurve = curve, lowerCurve = curve } = options;
   if (Reflect.has(curveMap, upperCurve)) curveMap[upperCurve](path, upperPoints);
   const [x, y] = lowerPoints.at(-1) as [number, number];
   path.L(x, y);
@@ -37,9 +37,9 @@ export const createArea = (path: Path, options: AreaOptions) => {
 };
 
 export const createSegmentArea = (path: Path, options: SegmentAreaOptions) => {
-  const {upperSegments, lowerSegments, curve = 'linear', upperCurve = curve, lowerCurve = curve} = options;
+  const { upperSegments, lowerSegments, curve = 'linear', upperCurve = curve, lowerCurve = curve } = options;
   const length = Math.min(upperSegments.length, lowerSegments.length);
   for (let i = 0; i < length; i++) {
-    createArea(path, {upperPoints: upperSegments[i], lowerPoints: lowerSegments[i], curve, upperCurve, lowerCurve});
+    createArea(path, { upperPoints: upperSegments[i], lowerPoints: lowerSegments[i], curve, upperCurve, lowerCurve });
   }
 };

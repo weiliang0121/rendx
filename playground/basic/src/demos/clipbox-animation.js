@@ -1,28 +1,28 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Left-to-right reveal
-const rect1 = Node.create('rect', {fill: '#ff6b6b'});
+const rect1 = Node.create('rect', { fill: '#ff6b6b' });
 rect1.shape.from(50, 50, 200, 120);
 rect1.attrs.useClipBoxTransform();
 app.scene.add(rect1);
 
 // Right-to-left reveal
-const rect2 = Node.create('rect', {fill: '#4dabf7'});
+const rect2 = Node.create('rect', { fill: '#4dabf7' });
 rect2.shape.from(50, 220, 200, 120);
 rect2.attrs.useClipBoxTransform();
 app.scene.add(rect2);
 
 // Top-to-bottom reveal
-const rect3 = Node.create('rect', {fill: '#51cf66'});
+const rect3 = Node.create('rect', { fill: '#51cf66' });
 rect3.shape.from(320, 50, 200, 120);
 rect3.attrs.useClipBoxTransform();
 app.scene.add(rect3);
 
 // Bottom-to-top reveal
-const rect4 = Node.create('rect', {fill: '#ffd43b'});
+const rect4 = Node.create('rect', { fill: '#ffd43b' });
 rect4.shape.from(320, 220, 200, 120);
 rect4.attrs.useClipBoxTransform();
 app.scene.add(rect4);
@@ -52,7 +52,7 @@ const labelPos = [
   [370, 205],
 ];
 labelTexts.forEach((text, i) => {
-  const label = Node.create('text', {fill: '#333', fontSize: 13, fontFamily: 'sans-serif'});
+  const label = Node.create('text', { fill: '#333', fontSize: 13, fontFamily: 'sans-serif' });
   label.shape.from(text, labelPos[i][0], labelPos[i][1]);
   app.scene.add(label);
 });

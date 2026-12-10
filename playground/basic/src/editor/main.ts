@@ -2,21 +2,21 @@
    Rendx Graph Editor — Main entry
    ══════════════════════════════════════════════ */
 
-import {App, Node, type Graphics} from '@weiliang0121/rendx-engine';
-import {graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
-import {gridPlugin} from '@weiliang0121/rendx-grid-plugin';
-import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
-import {zoomPlugin} from '@weiliang0121/rendx-zoom-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node, type Graphics } from '@weiliang0121/rendx-engine';
+import { graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { gridPlugin } from '@weiliang0121/rendx-grid-plugin';
+import { minimapPlugin } from '@weiliang0121/rendx-minimap-plugin';
+import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
+import { zoomPlugin } from '@weiliang0121/rendx-zoom-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-import {createAllNodeDefs, DEFAULT_NODE_W, DEFAULT_NODE_H, NODE_THEMES} from './nodes';
-import {createBezierEdgeDef} from './edges';
-import type {NodeData} from './nodes';
+import { createAllNodeDefs, DEFAULT_NODE_W, DEFAULT_NODE_H, NODE_THEMES } from './nodes';
+import { createBezierEdgeDef } from './edges';
+import type { NodeData } from './nodes';
 
 /* ══════════════════════════════════════════════
    DOM refs
@@ -41,13 +41,13 @@ const infoPanel = document.getElementById('info-panel')!;
    ══════════════════════════════════════════════ */
 
 const rect = container.getBoundingClientRect();
-const app = new App({width: rect.width || 800, height: rect.height || 600});
+const app = new App({ width: rect.width || 800, height: rect.height || 600 });
 app.mount(container);
 
 /* ── Plugins ── */
 
 // 1. Grid (must be first — before other plugins that add layers)
-const grid = gridPlugin({spacing: 24, color: '#3a3a52', dotRadius: 1});
+const grid = gridPlugin({ spacing: 24, color: '#3a3a52', dotRadius: 1 });
 app.use(grid);
 
 // 2. Graph
@@ -66,9 +66,9 @@ const selection = selectionPlugin({
   enableHover: true,
   enableMarquee: true,
   enableMultiSelect: true,
-  selectionStyle: {stroke: '#89b4fa', strokeWidth: 1, padding: 4},
-  hoverStyle: {stroke: '#89b4fa44', strokeWidth: 1, padding: 4},
-  marqueeStyle: {fill: 'rgba(137,180,250,0.08)', stroke: '#89b4fa', strokeWidth: 1},
+  selectionStyle: { stroke: '#89b4fa', strokeWidth: 1, padding: 4 },
+  hoverStyle: { stroke: '#89b4fa44', strokeWidth: 1, padding: 4 },
+  marqueeStyle: { fill: 'rgba(137,180,250,0.08)', stroke: '#89b4fa', strokeWidth: 1 },
   hitDelegate: (target: Graphics) => {
     // Skip port Graphics
     if (target.data?.role === 'port') return null;
@@ -138,7 +138,7 @@ const connect = connectPlugin({
 app.use(connect);
 
 // 6. History
-const history = historyPlugin({maxSteps: 80});
+const history = historyPlugin({ maxSteps: 80 });
 app.use(history);
 
 // 7. Minimap
@@ -165,7 +165,7 @@ const zoom = zoomPlugin({
   zoomStep: 0.1,
   enableSpacePan: true,
   enableMiddleButtonPan: true,
-  onZoomChange: e => {
+  onZoomChange: (e) => {
     zoomLabel.textContent = `${Math.round(e.zoom * 100)}%`;
     minimap.draw();
   },
@@ -241,7 +241,7 @@ window.addEventListener('keydown', (e: KeyboardEvent) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'a') {
     e.preventDefault();
     const allNodes = graph.getNodes();
-    const groups = allNodes.map(el => el.group);
+    const groups = allNodes.map((el) => el.group);
     selection.select(groups);
     app.render();
     return;
@@ -287,7 +287,7 @@ function deleteSelected() {
 let nodeCounter = 0;
 
 const nodeItems = document.querySelectorAll<HTMLElement>('.node-item');
-nodeItems.forEach(item => {
+nodeItems.forEach((item) => {
   item.addEventListener('dragstart', (e: DragEvent) => {
     e.dataTransfer!.setData('text/plain', item.dataset.type!);
     e.dataTransfer!.effectAllowed = 'copy';
@@ -419,9 +419,9 @@ app.bus.on('selection:change', () => {
    Window resize
    ══════════════════════════════════════════════ */
 
-const resizeObserver = new ResizeObserver(entries => {
+const resizeObserver = new ResizeObserver((entries) => {
   for (const entry of entries) {
-    const {width, height} = entry.contentRect;
+    const { width, height } = entry.contentRect;
     if (width > 0 && height > 0) {
       app.resize(width, height);
       grid.resize(width, height);
@@ -454,8 +454,8 @@ function addEdge(id: string, source: string, target: string, sourceSide = 'right
     id,
     source,
     target,
-    sourcePort: {side: sourceSide},
-    targetPort: {side: targetSide},
+    sourcePort: { side: sourceSide },
+    targetPort: { side: targetSide },
   });
 }
 

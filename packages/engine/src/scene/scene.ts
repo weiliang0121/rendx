@@ -1,11 +1,11 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { mat2d, vec2 } from 'gl-matrix';
 
-import {Graphics} from '../core/graphics';
+import { Graphics } from '../core/graphics';
 
-import type {Mat2d, Point} from '@weiliang0121/rendx-core';
+import type { Mat2d, Point } from '@weiliang0121/rendx-core';
 
-import type {Node} from './node';
-import type {Layer} from './layer';
+import type { Node } from './node';
+import type { Layer } from './layer';
 
 /** 场景根节点（type=1），管理所有渲染层、提供命中检测和坐标映射 */
 export class Scene extends Graphics {
@@ -42,7 +42,7 @@ export class Scene extends Graphics {
     const layer = this.#layerMap.get(name);
     if (!layer || layer.isEventLayer) return;
     this.#layerMap.delete(name);
-    this.layers = this.layers.filter(l => l !== layer);
+    this.layers = this.layers.filter((l) => l !== layer);
     super.remove(layer);
     layer.dispose();
   }

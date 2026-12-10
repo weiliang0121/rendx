@@ -36,7 +36,7 @@
 ### 工厂方法
 
 ```typescript
-const node = Node.create('circle', {fill: 'red', stroke: '#000'});
+const node = Node.create('circle', { fill: 'red', stroke: '#000' });
 node.shape.from(100, 200, 50); // cx, cy, r
 ```
 
@@ -59,12 +59,12 @@ node.shape.from(100, 200, 50); // cx, cy, r
 `Group` 让子节点共享父级变换与可继承状态。
 
 ```typescript
-import {Group, Node} from '@weiliang0121/rendx-engine';
+import { Group, Node } from '@weiliang0121/rendx-engine';
 
 const group = new Group();
 group.translate(100, 100);
 
-const child = Node.create('rect', {fill: '#0066ff'});
+const child = Node.create('rect', { fill: '#0066ff' });
 child.shape.from(0, 0, 50, 30);
 group.add(child);
 

@@ -2,23 +2,23 @@
    Rendx Graph Editor — Edge type definition
    ══════════════════════════════════════════════ */
 
-import {Node} from '@weiliang0121/rendx-engine';
-import {createEdge} from '@weiliang0121/rendx-graph-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { Node } from '@weiliang0121/rendx-engine';
+import { createEdge } from '@weiliang0121/rendx-graph-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-import type {EdgeBase} from '@weiliang0121/rendx-graph-plugin';
+import type { EdgeBase } from '@weiliang0121/rendx-graph-plugin';
 
 export interface EdgeData extends EdgeBase {
   edgeColor?: string;
-  sourcePort?: {side: string};
-  targetPort?: {side: string};
+  sourcePort?: { side: string };
+  targetPort?: { side: string };
 }
 
 /**
  * Get anchor point on a node by port side
  */
-function getAnchor(nodeData: {x: number; y: number; width?: number; height?: number}, side?: string): [number, number] {
+function getAnchor(nodeData: { x: number; y: number; width?: number; height?: number }, side?: string): [number, number] {
   const w = nodeData.width ?? 140;
   const h = nodeData.height ?? 60;
   switch (side) {
@@ -41,8 +41,8 @@ export function createBezierEdgeDef() {
     const tgt = ctx.target;
     if (!src || !tgt) return;
 
-    const sData = src.data as {x: number; y: number; width?: number; height?: number};
-    const tData = tgt.data as {x: number; y: number; width?: number; height?: number};
+    const sData = src.data as { x: number; y: number; width?: number; height?: number };
+    const tData = tgt.data as { x: number; y: number; width?: number; height?: number };
     const sp = data.sourcePort;
     const tp = data.targetPort;
 

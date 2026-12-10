@@ -1,8 +1,8 @@
-import {toNumber} from '../channel';
-import {rowPixel} from './hit';
+import { toNumber } from '../channel';
+import { rowPixel } from './hit';
 
-import type {HitQuery} from './hit';
-import type {Key, PlotRect, Scale} from '../types';
+import type { HitQuery } from './hit';
+import type { Key, PlotRect, Scale } from '../types';
 
 /**
  * 刷选沿哪个方向取数。
@@ -65,9 +65,9 @@ export function brushBox(plot: PlotRect, from: readonly [number, number], to: re
   const right = Math.max(x0, x1);
   const top = Math.min(y0, y1);
   const bottom = Math.max(y0, y1);
-  if (axes === 'x') return {x: left, y: plot.y, width: right - left, height: plot.height};
-  if (axes === 'y') return {x: plot.x, y: top, width: plot.width, height: bottom - top};
-  return {x: left, y: top, width: right - left, height: bottom - top};
+  if (axes === 'x') return { x: left, y: plot.y, width: right - left, height: plot.height };
+  if (axes === 'y') return { x: plot.x, y: top, width: plot.width, height: bottom - top };
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**

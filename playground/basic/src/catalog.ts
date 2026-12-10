@@ -1,5 +1,5 @@
-import {mountCatalog} from '../../shared/src/example/catalog';
-import {basicExamples} from './registry';
+import { mountCatalog } from '../../shared/src/example/catalog';
+import { basicExamples } from './registry';
 
 /**
  * basic 的目录页：只排卡片，不跑示例。

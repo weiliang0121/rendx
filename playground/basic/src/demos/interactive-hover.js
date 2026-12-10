@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 const colors = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b', '#9775fa', '#ffa94d'];

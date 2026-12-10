@@ -13,12 +13,12 @@ npm install @weiliang0121/rendx-engine @weiliang0121/rendx-graph-plugin \
 ## 定义卡片和端口
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
-import type {Graphics} from '@weiliang0121/rendx-engine';
-import {createEdge, createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import type {NodeBase} from '@weiliang0121/rendx-graph-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import type { Graphics } from '@weiliang0121/rendx-engine';
+import { createEdge, createNode, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import type { NodeBase } from '@weiliang0121/rendx-graph-plugin';
 
-const app = new App({width: 640, height: 320});
+const app = new App({ width: 640, height: 320 });
 app.mount(document.getElementById('stage')!);
 const graph = graphPlugin();
 app.use(graph);
@@ -31,7 +31,7 @@ graph.register(
   'card',
   createNode<CardData>({
     render(ctx, data) {
-      const background = Node.create('round', {fill: '#1e293b'});
+      const background = Node.create('round', { fill: '#1e293b' });
       background.shape.from(0, 0, ctx.width, ctx.height);
       background.shape.options(8);
       ctx.group.add(background);
@@ -45,17 +45,17 @@ graph.register(
       title.shape.from(data.title, ctx.width / 2, ctx.height / 2);
       ctx.group.add(title);
 
-      const port = Node.create('circle', {fill: '#60a5fa'});
+      const port = Node.create('circle', { fill: '#60a5fa' });
       port.shape.from(ctx.width, ctx.height / 2, 5);
-      port.data = {role: 'port'};
+      port.data = { role: 'port' };
       ctx.group.add(port);
     },
-    traits: {connectable: group => group.children.filter(child => child.data?.role === 'port')},
+    traits: { connectable: (group) => group.children.filter((child) => child.data?.role === 'port') },
   }),
 );
 
-graph.add('card', {id: 'a', x: 48, y: 112, width: 144, height: 64, title: '开始'});
-graph.add('card', {id: 'b', x: 320, y: 112, width: 144, height: 64, title: '结束'});
+graph.add('card', { id: 'a', x: 48, y: 112, width: 144, height: 64, title: '开始' });
+graph.add('card', { id: 'b', x: 320, y: 112, width: 144, height: 64, title: '结束' });
 app.render();
 ```
 
@@ -64,8 +64,8 @@ app.render();
 ## 选择并拖拽卡片
 
 ```ts
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
 
 function toElement(target: Graphics): Graphics | null {
   for (let current: Graphics | null = target; current; current = current.parent) {
@@ -74,8 +74,8 @@ function toElement(target: Graphics): Graphics | null {
   return null;
 }
 
-app.use(selectionPlugin({enableHover: true, enableMarquee: true, hitDelegate: toElement}));
-app.use(dragPlugin({hitDelegate: toElement}));
+app.use(selectionPlugin({ enableHover: true, enableMarquee: true, hitDelegate: toElement }));
+app.use(dragPlugin({ hitDelegate: toElement }));
 ```
 
 命中检测先找到叶子节点，`hitDelegate` 将它映射到图元素分组。拖拽插件能通过图插件把位移写回元素数据。此时点击卡片可选中，拖动卡片可改变位置。
@@ -83,22 +83,22 @@ app.use(dragPlugin({hitDelegate: toElement}));
 ## 连线并更新边
 
 ```ts
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
 
 graph.register(
   'edge',
-  createEdge(ctx => {
+  createEdge((ctx) => {
     const from = ctx.source?.data;
     const to = ctx.target?.data;
     if (!from || !to) return;
 
-    const line = Node.create('line', {stroke: '#3b82f6', strokeWidth: 2});
+    const line = Node.create('line', { stroke: '#3b82f6', strokeWidth: 2 });
     line.shape.from(from.x + (from.width ?? 0), from.y + (from.height ?? 0) / 2, to.x + (to.width ?? 0), to.y + (to.height ?? 0) / 2);
     ctx.group.add(line);
   }),
 );
 
-app.use(connectPlugin({edgeType: 'edge'}));
+app.use(connectPlugin({ edgeType: 'edge' }));
 ```
 
 从一个蓝色端口拖向另一个端口。连接成功后，连线插件按 `edgeType` 添加图元素。图插件默认把边的两端登记为依赖，移动任一端都会重新计算该边。拖拽、连线和框选通过同一个[指针通道](/api/interaction)协调。
@@ -106,9 +106,9 @@ app.use(connectPlugin({edgeType: 'edge'}));
 ## 撤销与重做
 
 ```ts
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
+import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
 
-const history = historyPlugin({maxSteps: 50});
+const history = historyPlugin({ maxSteps: 50 });
 app.use(history);
 
 app.bus.on('drag:start', () => history.push());

@@ -124,10 +124,10 @@ pnpm bench:real
 在 `bench/` 下新建 `*.bench.ts`，用 vitest 的 bench fixture：
 
 ```ts
-import {test} from 'vitest';
-import {Node, Scene} from '@weiliang0121/rendx-engine';
+import { test } from 'vitest';
+import { Node, Scene } from '@weiliang0121/rendx-engine';
 
-test('我的场景', async ({bench}) => {
+test('我的场景', async ({ bench }) => {
   const scene = new Scene();
   // 准备数据放在 bench() 之外，别把 setup 算进耗时
 

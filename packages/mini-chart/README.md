@@ -11,11 +11,11 @@ npm install @weiliang0121/rendx-mini-chart
 ## 用法
 
 ```ts
-import {createMiniChart} from '@weiliang0121/rendx-mini-chart';
+import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
 
-const chart = createMiniChart({width: 120, height: 24}, {type: 'line', values: [4, 7, null, 6, 11, 13], domain: [0, 16], label: '最近六期订单数'});
+const chart = createMiniChart({ width: 120, height: 24 }, { type: 'line', values: [4, 7, null, 6, 11, 13], domain: [0, 16], label: '最近六期订单数' });
 document.body.append(chart.el);
-chart.update({type: 'line', values: [7, null, 6, 11, 13, 15], domain: [0, 16], label: '最近六期订单数'});
+chart.update({ type: 'line', values: [7, null, 6, 11, 13, 15], domain: [0, 16], label: '最近六期订单数' });
 ```
 
 ## 参考

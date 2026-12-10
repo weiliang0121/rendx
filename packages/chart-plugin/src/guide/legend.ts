@@ -1,4 +1,4 @@
-import type {GuideContext, GuideNodeSpec} from './types';
+import type { GuideContext, GuideNodeSpec } from './types';
 
 export interface LegendItem {
   readonly label: string;
@@ -53,20 +53,7 @@ const LABEL_COLOR = '#56606d';
 const TITLE_COLOR = '#364152';
 
 export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, prefix: string): GuideNodeSpec[] {
-  const {
-    items,
-    x,
-    y,
-    itemWidth = DEFAULT_ITEM_WIDTH,
-    itemHeight = DEFAULT_ITEM_HEIGHT,
-    columns = 1,
-    swatchWidth = DEFAULT_SWATCH,
-    swatchHeight = DEFAULT_SWATCH,
-    swatchGap = DEFAULT_SWATCH_GAP,
-    fontSize = DEFAULT_FONT_SIZE,
-    fontFamily,
-    fill = LABEL_COLOR,
-  } = options;
+  const { items, x, y, itemWidth = DEFAULT_ITEM_WIDTH, itemHeight = DEFAULT_ITEM_HEIGHT, columns = 1, swatchWidth = DEFAULT_SWATCH, swatchHeight = DEFAULT_SWATCH, swatchGap = DEFAULT_SWATCH_GAP, fontSize = DEFAULT_FONT_SIZE, fontFamily, fill = LABEL_COLOR } = options;
 
   const out: GuideNodeSpec[] = [];
   const cols = Math.max(1, Math.floor(columns));
@@ -78,8 +65,8 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
     out.push({
       id: `${prefix}:title`,
       layer: 'labels',
-      attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily, textAnchor: 'start', dominantBaseline: 'hanging'},
-      geometry: {kind: 'text', text: options.title.text, x, y},
+      attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily, textAnchor: 'start', dominantBaseline: 'hanging' },
+      geometry: { kind: 'text', text: options.title.text, x, y },
     });
   }
 
@@ -95,22 +82,22 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {stroke: item.color, strokeWidth: 2},
-          geometry: {kind: 'line', x1: cellX, y1: centerY, x2: cellX + swatchWidth, y2: centerY},
+          attrs: { stroke: item.color, strokeWidth: 2 },
+          geometry: { kind: 'line', x1: cellX, y1: centerY, x2: cellX + swatchWidth, y2: centerY },
         });
       } else if (item.shape === 'circle') {
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {fill: item.color},
-          geometry: {kind: 'path', path: circlePath(cellX + swatchWidth / 2, centerY, Math.min(swatchWidth, swatchHeight) / 2)},
+          attrs: { fill: item.color },
+          geometry: { kind: 'path', path: circlePath(cellX + swatchWidth / 2, centerY, Math.min(swatchWidth, swatchHeight) / 2) },
         });
       } else {
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {fill: item.color},
-          geometry: {kind: 'rect', x: cellX, y: centerY - swatchHeight / 2, width: swatchWidth, height: swatchHeight},
+          attrs: { fill: item.color },
+          geometry: { kind: 'rect', x: cellX, y: centerY - swatchHeight / 2, width: swatchWidth, height: swatchHeight },
         });
       }
     }
@@ -118,8 +105,8 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
     out.push({
       id: `${prefix}:item:${i}:label`,
       layer: 'labels',
-      attrs: {fill, fontSize, fontFamily, textAnchor: 'start', dominantBaseline: 'middle'},
-      geometry: {kind: 'text', text: item.label, x: cellX + (item.color ? swatchWidth + swatchGap : 0), y: centerY},
+      attrs: { fill, fontSize, fontFamily, textAnchor: 'start', dominantBaseline: 'middle' },
+      geometry: { kind: 'text', text: item.label, x: cellX + (item.color ? swatchWidth + swatchGap : 0), y: centerY },
     });
   });
 

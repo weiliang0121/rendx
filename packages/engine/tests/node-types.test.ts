@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {Node} from '../src/scene/node';
+import { Node } from '../src/scene/node';
 
 /**
  * `Node.create()` 的类型契约。断言写在 `@ts-expect-error` 上，由 `pnpm typecheck` 把关：
@@ -29,6 +29,6 @@ describe('Node.create：形状名与 from() 参数在编译期检查', () => {
 
   it('带具体形状的节点仍然可以当普通 Node 用', () => {
     const nodes: Node[] = [Node.create('rect'), Node.create('path')];
-    expect(nodes.map(n => n.shapeType)).toEqual(['rect', 'path']);
+    expect(nodes.map((n) => n.shapeType)).toEqual(['rect', 'path']);
   });
 });

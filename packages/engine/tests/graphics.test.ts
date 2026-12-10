@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {Graphics} from '../src/core/graphics';
+import { describe, it, expect } from 'vitest';
+import { Graphics } from '../src/core/graphics';
 
 describe('Graphics - 场景图核心', () => {
   describe('树结构操作', () => {
@@ -112,7 +112,7 @@ describe('Graphics - 场景图核心', () => {
       root.add(c1);
       root.add(c2);
       const visited: Graphics[] = [];
-      root.traverse(g => visited.push(g as Graphics));
+      root.traverse((g) => visited.push(g as Graphics));
       expect(visited).toEqual([root, c1, c2]);
     });
 

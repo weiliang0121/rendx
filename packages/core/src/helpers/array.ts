@@ -1,5 +1,5 @@
-import {isNil, isNull, isNum, isStr, isUndef} from '../guards';
-import {quickselect} from './quick-select';
+import { isNil, isNull, isNum, isStr, isUndef } from '../guards';
+import { quickselect } from './quick-select';
 
 /** 计数（strict=true 时跳过 nil 值） */
 export const count = (arr: unknown[], strict = true): number => {

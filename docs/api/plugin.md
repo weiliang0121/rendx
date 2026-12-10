@@ -51,8 +51,8 @@ App 在 `use()` 时自动创建/复用所需图层。
 ## 使用方式
 
 ```typescript
-import {App} from '@weiliang0121/rendx-engine';
-import type {Plugin} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
+import type { Plugin } from '@weiliang0121/rendx-engine';
 
 const myPlugin: Plugin = {
   name: 'my-plugin',
@@ -67,7 +67,7 @@ const myPlugin: Plugin = {
   },
 };
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.use(myPlugin);
 
 // 获取插件
@@ -99,7 +99,7 @@ const p = app.getPlugin('my-plugin');
 app.bus.emit('editor:ready');
 
 // 订阅信号
-app.bus.on('drag:end', e => {
+app.bus.on('drag:end', (e) => {
   console.log('拖拽结束', e.totalDelta);
 });
 ```

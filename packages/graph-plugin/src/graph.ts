@@ -1,10 +1,10 @@
-import {Group} from '@weiliang0121/rendx-engine';
+import { Group } from '@weiliang0121/rendx-engine';
 
-import {ElementImpl} from './element';
+import { ElementImpl } from './element';
 
-import type {App} from '@weiliang0121/rendx-engine';
-import type {Element, AnyElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits} from './types';
-import type {Plugin} from '@weiliang0121/rendx-engine';
+import type { App } from '@weiliang0121/rendx-engine';
+import type { Element, AnyElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits } from './types';
+import type { Plugin } from '@weiliang0121/rendx-engine';
 
 /**
  * GraphPlugin — 元素生命周期管理器。
@@ -58,7 +58,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
 
     // 注册到交互管理器（提供元素特征查询）
     app.interaction.register('graph');
-    app.interaction.registerTraitProvider('graph', target => {
+    app.interaction.registerTraitProvider('graph', (target) => {
       return this.#resolveTraits(target);
     });
 
@@ -145,16 +145,16 @@ export class GraphPlugin implements Plugin, GraphQuery {
    * 类型定义（render fn）无法序列化，需要应用层在恢复时保证 register 已调用。
    */
   serialize(): Record<string, unknown> {
-    const elements: {typeName: string; data: Record<string, unknown>; layer: string; deps: string[]}[] = [];
+    const elements: { typeName: string; data: Record<string, unknown>; layer: string; deps: string[] }[] = [];
     for (const el of this.#elements.values()) {
       elements.push({
         typeName: el.typeName,
-        data: {...el.data},
+        data: { ...el.data },
         layer: el.layer,
         deps: [...el.deps],
       });
     }
-    return {elements};
+    return { elements };
   }
 
   /**
@@ -167,7 +167,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
    * 4. 使用已注册的类型定义重新创建所有元素（会重新执行 render fn）
    */
   deserialize(data: Record<string, unknown>): void {
-    const saved = data as {elements: {typeName: string; data: Record<string, unknown>; layer: string; deps: string[]}[]};
+    const saved = data as { elements: { typeName: string; data: Record<string, unknown>; layer: string; deps: string[] }[] };
     if (!saved.elements || !Array.isArray(saved.elements)) return;
 
     // 1. 清理当前元素（cleanup 回调、内部状态）
@@ -181,11 +181,11 @@ export class GraphPlugin implements Plugin, GraphQuery {
     this.#resetGroups();
 
     // 4. 批量重建元素（先 node 后 edge，保证 edge 的 source/target 已存在）
-    const nodes = saved.elements.filter(e => {
+    const nodes = saved.elements.filter((e) => {
       const def = this.#types.get(e.typeName);
       return def?.role === 'node';
     });
-    const edges = saved.elements.filter(e => {
+    const edges = saved.elements.filter((e) => {
       const def = this.#types.get(e.typeName);
       return def?.role === 'edge';
     });
@@ -197,7 +197,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
           console.warn(`[rendx-graph-plugin] Cannot restore element: type "${elem.typeName}" not registered`);
           continue;
         }
-        this.add(elem.typeName, elem.data as never, {layer: elem.layer, deps: elem.deps});
+        this.add(elem.typeName, elem.data as never, { layer: elem.layer, deps: elem.deps });
       }
     });
   }
@@ -216,7 +216,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
 
   // ── CRUD ──
 
-  add<T>(type: string, data: T & (NodeBase | EdgeBase), options?: {layer?: string; deps?: string[]}): Element<T> {
+  add<T>(type: string, data: T & (NodeBase | EdgeBase), options?: { layer?: string; deps?: string[] }): Element<T> {
     const def = this.#types.get(type);
     if (!def) throw new Error(`Unknown element type: "${type}"`);
 
@@ -236,7 +236,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
       deps = options?.deps ?? [];
     }
 
-    const el = new ElementImpl<T>(id, type, def, data, this, layer, deps, elId => this.notifyUpdate(elId));
+    const el = new ElementImpl<T>(id, type, def, data, this, layer, deps, (elId) => this.notifyUpdate(elId));
 
     // 挂载到场景
     const targetGroup = layer === 'edges' ? this.#edgesGroup : this.#nodesGroup;
@@ -336,15 +336,15 @@ export class GraphPlugin implements Plugin, GraphQuery {
   }
 
   getNodes(): Element<NodeBase>[] {
-    return [...this.#elements.values()].filter(el => el.role === 'node') as unknown as Element<NodeBase>[];
+    return [...this.#elements.values()].filter((el) => el.role === 'node') as unknown as Element<NodeBase>[];
   }
 
   getEdges(): Element<EdgeBase>[] {
-    return [...this.#elements.values()].filter(el => el.role === 'edge') as unknown as Element<EdgeBase>[];
+    return [...this.#elements.values()].filter((el) => el.role === 'edge') as unknown as Element<EdgeBase>[];
   }
 
   getEdgesOf(nodeId: string): Element<EdgeBase>[] {
-    return [...this.#elements.values()].filter(el => {
+    return [...this.#elements.values()].filter((el) => {
       if (el.role !== 'edge') return false;
       const data = el.data as unknown as EdgeBase;
       return data.source === nodeId || data.target === nodeId;
@@ -390,7 +390,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
     if (!name) return null;
     const el = this.#elements.get(name);
     if (!el) return null;
-    return {...el.traits};
+    return { ...el.traits };
   }
 
   /**

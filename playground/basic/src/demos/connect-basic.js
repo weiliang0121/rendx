@@ -1,8 +1,8 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {createNode, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { createNode, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(container);
 
 // ── connectable: true Demo ──
@@ -31,7 +31,7 @@ const CircleNode = createNode({
     ctx.group.add(label);
   },
   // connectable: true — 整个 element group 作为连接端点
-  traits: {connectable: true},
+  traits: { connectable: true },
 });
 
 // ── 安装插件 ──
@@ -53,22 +53,22 @@ app.use(connect);
 
 // ── 创建节点 ──
 const nodeData = [
-  {id: 'A', x: 150, y: 150, width: 80, height: 80, label: 'A', color: '#a8e6cf'},
-  {id: 'B', x: 400, y: 100, width: 80, height: 80, label: 'B', color: '#dcedc1'},
-  {id: 'C', x: 650, y: 150, width: 80, height: 80, label: 'C', color: '#ffd3b6'},
-  {id: 'D', x: 150, y: 400, width: 80, height: 80, label: 'D', color: '#ffaaa5'},
-  {id: 'E', x: 400, y: 450, width: 80, height: 80, label: 'E', color: '#ff8b94'},
-  {id: 'F', x: 650, y: 400, width: 80, height: 80, label: 'F', color: '#b5ead7'},
+  { id: 'A', x: 150, y: 150, width: 80, height: 80, label: 'A', color: '#a8e6cf' },
+  { id: 'B', x: 400, y: 100, width: 80, height: 80, label: 'B', color: '#dcedc1' },
+  { id: 'C', x: 650, y: 150, width: 80, height: 80, label: 'C', color: '#ffd3b6' },
+  { id: 'D', x: 150, y: 400, width: 80, height: 80, label: 'D', color: '#ffaaa5' },
+  { id: 'E', x: 400, y: 450, width: 80, height: 80, label: 'E', color: '#ff8b94' },
+  { id: 'F', x: 650, y: 400, width: 80, height: 80, label: 'F', color: '#b5ead7' },
 ];
 
-nodeData.forEach(d => graph.add('circle', d));
+nodeData.forEach((d) => graph.add('circle', d));
 
 // ── 事件监听 ──
-app.bus.on('connect:start', e => {
+app.bus.on('connect:start', (e) => {
   console.log(`🔗 开始连线: 从 ${e.source.name}`);
 });
 
-app.bus.on('connect:complete', e => {
+app.bus.on('connect:complete', (e) => {
   console.log(`✅ 连线完成: ${e.source.name} → ${e.target.name}`);
   console.log(`当前连接数: ${connect.getConnections().length}`);
 });

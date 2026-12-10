@@ -1,18 +1,18 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale, CHART_LAYERS} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale, CHART_LAYERS } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Layer} from '@weiliang0121/rendx-engine';
-import type {ChartPluginOptions, MarkContext, MarkDefinition, MarkRow} from '../src/main';
+import type { Layer } from '@weiliang0121/rendx-engine';
+import type { ChartPluginOptions, MarkContext, MarkDefinition, MarkRow } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
 });
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
 interface Row {
   m: string;
@@ -21,24 +21,24 @@ interface Row {
   rate: number;
 }
 
-const rows = (count: number): Row[] => Array.from({length: count}, (_, i) => ({m: `k${i}`, v: i, rate: i * 10}));
+const rows = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ m: `k${i}`, v: i, rate: i * 10 }));
 
 /** 类别 x + 数值 y；子层通过 `children` 叠加 */
 function composeChart<TRow extends Row>(data: readonly TRow[], options: ChartPluginOptions<TRow> = {}) {
-  const app = new App({width: 200, height: 200});
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<TRow>({
     data,
-    key: row => row.m,
+    key: (row) => row.m,
     channels: {
-      x: {field: 'm', scale: domain => bandScale({domain: domainKeys(domain), range: [0, 100]})},
-      y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})},
+      x: { field: 'm', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, 100] }) },
+      y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) },
     },
     coord: cartesian(PLOT),
     ...options,
   });
   app.use(chart);
   const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
-  return {app, chart, layer};
+  return { app, chart, layer };
 }
 
 /** 只记录拿到的 y 值，不做几何：用来确认每个子层读到的是自己的字段 */
@@ -54,10 +54,10 @@ function recorder(type: string, seen: Map<string, unknown>): MarkDefinition<Row>
 
 describe('chart-plugin / mark 组合', () => {
   it('两个子层同时存在，重复 render 不会互相清掉', () => {
-    const {chart, layer} = composeChart(rows(12), {
+    const { chart, layer } = composeChart(rows(12), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -79,10 +79,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('逐行子层与系列子层共存，一轮不错一轮', () => {
-    const {chart, layer} = composeChart(rows(12), {
+    const { chart, layer } = composeChart(rows(12), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'line', id: 'line'},
+        { type: 'bar', id: 'bar' },
+        { type: 'line', id: 'line' },
       ],
     });
 
@@ -100,10 +100,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('节点名带子层前缀，同 key 不互相覆盖', () => {
-    const {chart} = composeChart(rows(3), {
+    const { chart } = composeChart(rows(3), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -115,10 +115,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('子层各自的 join 独立：数据变少时两边各 exit 各的', () => {
-    const {chart} = composeChart(rows(12), {
+    const { chart } = composeChart(rows(12), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -132,10 +132,10 @@ describe('chart-plugin / mark 组合', () => {
 
   it('子层可以各自绑字段：同一个通道名读到不同的值', () => {
     const seen = new Map<string, unknown>();
-    const {chart} = composeChart(rows(3), {
+    const { chart } = composeChart(rows(3), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'rate', id: 'rate', encoding: {y: 'rate'}},
+        { type: 'bar', id: 'bar' },
+        { type: 'rate', id: 'rate', encoding: { y: 'rate' } },
       ],
       marks: [recorder('bar', seen), recorder('rate', seen)],
     });
@@ -147,17 +147,17 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('双轴：两个子层各自聚合自己的域，图级域不受影响', () => {
-    const {chart} = composeChart(rows(12), {
+    const { chart } = composeChart(rows(12), {
       children: [
         {
           type: 'bar',
           id: 'bar',
-          channels: {y: {field: 'v', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})}},
+          channels: { y: { field: 'v', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) } },
         },
         {
           type: 'point',
           id: 'rate',
-          channels: {y: {field: 'rate', baseline: 0, scale: domain => linearScale({domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0]})}},
+          channels: { y: { field: 'rate', baseline: 0, scale: (domain) => linearScale({ domain: [domainRange(domain)[0], domainRange(domain)[1]], range: [100, 0] }) } },
         },
       ],
     });
@@ -172,10 +172,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('removeMark 只摘掉自己，其余子层的节点引用不变', () => {
-    const {chart, layer} = composeChart(rows(12), {
+    const { chart, layer } = composeChart(rows(12), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -189,11 +189,11 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('addMark 在 render 之前只登记不画；重名自动加序号', () => {
-    const {chart, layer} = composeChart(rows(4), {children: [{type: 'bar'}]});
+    const { chart, layer } = composeChart(rows(4), { children: [{ type: 'bar' }] });
 
     expect(chart.children).toEqual(['bar']);
-    expect(chart.addMark({type: 'point'})).toBe('point');
-    expect(chart.addMark({type: 'point'})).toBe('point#2');
+    expect(chart.addMark({ type: 'point' })).toBe('point');
+    expect(chart.addMark({ type: 'point' })).toBe('point#2');
     expect(layer.getQueue()).toHaveLength(4);
 
     chart.render();
@@ -205,10 +205,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('后声明的子层压在上面（绘制顺序 = 声明顺序）', () => {
-    const {chart, layer} = composeChart(rows(3), {
+    const { chart, layer } = composeChart(rows(3), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -217,10 +217,10 @@ describe('chart-plugin / mark 组合', () => {
   });
 
   it('数据增删后仍然按声明顺序分组：晚进的柱不会盖到点上面', () => {
-    const {chart, layer} = composeChart(rows(3), {
+    const { chart, layer } = composeChart(rows(3), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -232,14 +232,14 @@ describe('chart-plugin / mark 组合', () => {
     const barNew = chart.nodesOf('bar').get('k3') as Node;
     expect(queue.indexOf(barNew)).toBeLessThan(queue.indexOf(chart.nodesOf('point').get('k0') as Node));
     // 两个子层各自连续：先全部 bar，再全部 point
-    expect(queue.map(node => (node.name.startsWith('mark-bar-') ? 0 : 1))).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+    expect(queue.map((node) => (node.name.startsWith('mark-bar-') ? 0 : 1))).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
   });
 
   it('删到只剩一行再长回来，顺序仍然不串', () => {
-    const {chart, layer} = composeChart(rows(3), {
+    const { chart, layer } = composeChart(rows(3), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -248,31 +248,31 @@ describe('chart-plugin / mark 组合', () => {
     chart.setData(rows(3));
     chart.render();
 
-    const ranks = layer.getQueue().map(node => (node.name.startsWith('mark-bar-') ? 0 : 1));
+    const ranks = layer.getQueue().map((node) => (node.name.startsWith('mark-bar-') ? 0 : 1));
     expect(ranks).toEqual([...ranks].sort());
   });
 
   it('插入位置按子层算：夹在中间的子层晚进也留在中间', () => {
-    const {chart, layer} = composeChart(rows(2), {
+    const { chart, layer } = composeChart(rows(2), {
       children: [
-        {type: 'bar', id: 'bottom'},
-        {type: 'point', id: 'middle'},
-        {type: 'bar', id: 'top'},
+        { type: 'bar', id: 'bottom' },
+        { type: 'point', id: 'middle' },
+        { type: 'bar', id: 'top' },
       ],
     });
 
     chart.setData(rows(3));
     chart.render();
 
-    const ranks = layer.getQueue().map(node => (node.name.startsWith('mark-bottom-') ? 0 : node.name.startsWith('mark-middle-') ? 1 : 2));
+    const ranks = layer.getQueue().map((node) => (node.name.startsWith('mark-bottom-') ? 0 : node.name.startsWith('mark-middle-') ? 1 : 2));
     expect(ranks).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2]);
   });
 
   it('不带 id 的 getter 仍取第一个子层：单 mark 的旧代码不用改', () => {
-    const {chart} = composeChart(rows(5), {
+    const { chart } = composeChart(rows(5), {
       children: [
-        {type: 'bar', id: 'bar'},
-        {type: 'point', id: 'point'},
+        { type: 'bar', id: 'bar' },
+        { type: 'point', id: 'point' },
       ],
     });
 
@@ -287,7 +287,7 @@ describe('chart-plugin / mark 组合', () => {
   it('子层各自的标度被搬进 mark 的上下文', () => {
     // 不写成 `let captured: MarkContext | null = null`：赋值发生在 mark 回调里，
     // 控制流分析看不到它执行过，会在断言处把变量窄成 `null`，取属性就变成 `never`
-    const box: {ctx?: MarkContext} = {};
+    const box: { ctx?: MarkContext } = {};
     const spy: MarkDefinition<Row> = {
       type: 'spy',
       create: () => Node.create('rect'),
@@ -295,8 +295,8 @@ describe('chart-plugin / mark 组合', () => {
         box.ctx = ctx;
       },
     };
-    const {chart} = composeChart(rows(2), {
-      children: [{type: 'spy', id: 'spy', encoding: {y: 'rate'}}],
+    const { chart } = composeChart(rows(2), {
+      children: [{ type: 'spy', id: 'spy', encoding: { y: 'rate' } }],
       marks: [spy],
     });
 

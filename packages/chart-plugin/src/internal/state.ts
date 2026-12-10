@@ -1,10 +1,10 @@
-import type {Layer, Node} from '@weiliang0121/rendx-engine';
+import type { Layer, Node } from '@weiliang0121/rendx-engine';
 
-import type {Join} from '../channel';
-import type {GuideGeometry} from '../guide';
-import type {HitRow} from '../interaction';
-import type {MarkSpec} from '../options';
-import type {AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, PlotRect, Scale, SeriesMarkDefinition} from '../types';
+import type { Join } from '../channel';
+import type { GuideGeometry } from '../guide';
+import type { HitRow } from '../interaction';
+import type { MarkSpec } from '../options';
+import type { AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, MarkContext, MarkDefinition, PlotRect, Scale, SeriesMarkDefinition } from '../types';
 
 /**
  * 图表内部的运行态形状。
@@ -50,7 +50,7 @@ export interface MarkSpecEntry<T> {
   type: string;
   readonly spec: MarkSpec<T>;
   /** 通道覆盖后的表；`null` 表示没写覆盖，直接复用图级那份 */
-  merged: {version: number; channels: Record<string, ChannelSpec<T>>} | null;
+  merged: { version: number; channels: Record<string, ChannelSpec<T>> } | null;
 }
 
 /**
@@ -71,15 +71,15 @@ export interface MarkCell<T> {
   readonly id: string;
   readonly decl: MarkSpecEntry<T>;
   kind: 'rows' | 'series' | null;
-  readonly rows: {join: Join<Key>; nodes: Map<Key, Node>};
-  readonly series: {join: Join<Key>; nodes: Map<Key, Node>};
+  readonly rows: { join: Join<Key>; nodes: Map<Key, Node> };
+  readonly series: { join: Join<Key>; nodes: Map<Key, Node> };
   /**
    * 正在淡出的 key。
    *
    * 退出得等淡出画完才摘节点，这段时间它已经不在节点表里了（`remove` 侧），
    * 所以必须另存一份：同 key 在淡完之前又回来时，靠它把**同一个节点**抢回来。
    */
-  readonly exiting: Map<Key, {node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove'}>;
+  readonly exiting: Map<Key, { node: Node; side: 'rows' | 'series'; mode: 'park' | 'remove' }>;
   /** 每个 key 上一次真正画出去的值：数据变了，过渡从这里出发 */
   readonly values: Map<Key, Record<string, unknown>>;
   /**
@@ -120,7 +120,7 @@ export interface MarkCell<T> {
    * 之前每次 pointermove 都要为每行新建一个 row 对象加一个 values 对象，10k 行时
    * 这份重建占了命中端到端 1.1ms 里的 0.9ms（`pnpm bench` 的「逻辑命中」一组）。
    */
-  hitRows: {dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow>} | null;
+  hitRows: { dataVersion: number; configVersion: number; all: readonly HitRow[]; byKey: Map<Key, HitRow> } | null;
 }
 
 /**
@@ -161,7 +161,7 @@ export interface Fade<T> {
   /** 销毁时要用的定义：子层的 `nodeDef` 之后可能被换掉 */
   readonly def: AnyMarkDefinition<T> | null;
   /** 过渡开始前这个节点原本的 opacity（内置 mark 都没有，收尾时还原） */
-  readonly restore: {had: boolean; value: unknown};
+  readonly restore: { had: boolean; value: unknown };
 }
 
 /** 一条数据过渡：同一个节点的通道值从 `from` 走到 `to`，几何每帧按插值结果重算 */
@@ -183,7 +183,7 @@ export interface UpdateTween<T> {
    * 和 `fields` 无关——`fields` 管值、这里管映射，两者可以一空一非空。
    * 标度与 plot 分开记：域变了是标度动，面板数变了是格 rect 动，可以只动一个。
    */
-  readonly layout: {readonly from: Readonly<Record<string, Scale>>; readonly to: Readonly<Record<string, Scale>>; readonly fromPlot: PlotRect | null; readonly toPlot: PlotRect | null} | null;
+  readonly layout: { readonly from: Readonly<Record<string, Scale>>; readonly to: Readonly<Record<string, Scale>>; readonly fromPlot: PlotRect | null; readonly toPlot: PlotRect | null } | null;
   /** 首帧用帧时间戳确定；-1 表示还没开始 */
   start: number;
   readonly duration: number;
@@ -205,7 +205,7 @@ export interface SeriesUpdateTween<T> {
   readonly def: SeriesMarkDefinition<T>;
   readonly ctx: MarkContext;
   /** 这一帧要画的行，顺序与渲染时一致（x 升序 / 类别轴原序） */
-  readonly rows: readonly {readonly key: Key; readonly datum: T; readonly index: number}[];
+  readonly rows: readonly { readonly key: Key; readonly datum: T; readonly index: number }[];
   /** 有「上一次值」的行：只装**变了的**数值通道，其余取目标值 */
   readonly from: ReadonlyMap<Key, Record<string, unknown>>;
   /** 目标值：每行一份，过渡期间不动 */
@@ -223,7 +223,7 @@ export interface SeriesUpdateTween<T> {
 /** 一个 guide 节点的进出过渡：只动 opacity，节点仍留在原来的层上 */
 export interface GuideFade {
   readonly node: Node;
-  restore: {had: boolean; value: unknown};
+  restore: { had: boolean; value: unknown };
   /** 首帧用帧时间戳确定；-1 表示还没开始 */
   start: number;
   readonly duration: number;

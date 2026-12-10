@@ -1,8 +1,8 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
-import {createCircle, type CircleOptions, createRect, type RectOptions} from './primitives';
-import {createArc, type ArcOptions, createSector, type SectorOptions} from './polar';
-import {createLine, type LineOptions, createSegmentLine, type SegmentLineOptions, createArea, type AreaOptions, createSegmentArea, type SegmentAreaOptions, createBoxX, type BoxXOptions, createBoxY, type BoxYOptions} from './data';
+import { createCircle, type CircleOptions, createRect, type RectOptions } from './primitives';
+import { createArc, type ArcOptions, createSector, type SectorOptions } from './polar';
+import { createLine, type LineOptions, createSegmentLine, type SegmentLineOptions, createArea, type AreaOptions, createSegmentArea, type SegmentAreaOptions, createBoxX, type BoxXOptions, createBoxY, type BoxYOptions } from './data';
 
 interface ShapeOptionsMap {
   circle: CircleOptions;

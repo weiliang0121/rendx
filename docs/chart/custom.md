@@ -12,10 +12,10 @@
 `MarkRow.values` 提供原始通道值。使用 `project()` 映射到标度空间，再用 `toScreen()` 得到画布坐标。下面的定义可用于快速开始中的 `month` / `sales` 数据。
 
 ```ts
-import {Node} from '@weiliang0121/rendx-engine';
-import type {TextShape} from '@weiliang0121/rendx-engine';
-import {project, toScreen} from '@weiliang0121/rendx-chart-plugin';
-import type {MarkDefinition} from '@weiliang0121/rendx-chart-plugin';
+import { Node } from '@weiliang0121/rendx-engine';
+import type { TextShape } from '@weiliang0121/rendx-engine';
+import { project, toScreen } from '@weiliang0121/rendx-chart-plugin';
+import type { MarkDefinition } from '@weiliang0121/rendx-chart-plugin';
 
 interface SalesRow {
   month: string;
@@ -24,8 +24,8 @@ interface SalesRow {
 
 const valueLabel: MarkDefinition<SalesRow> = {
   type: 'value-label',
-  traits: {pickable: false},
-  create: () => Node.create('text', {fill: '#334155', fontSize: 12, textAnchor: 'middle'}),
+  traits: { pickable: false },
+  create: () => Node.create('text', { fill: '#334155', fontSize: 12, textAnchor: 'middle' }),
   update(node, row, ctx) {
     const point = toScreen(ctx, project(ctx.scales.x, row.values.x), project(ctx.scales.y, row.values.y));
     if (!point) {
@@ -42,7 +42,7 @@ const valueLabel: MarkDefinition<SalesRow> = {
 
 ```ts
 chart.register(valueLabel);
-chart.addMark({type: 'value-label', id: 'label', clip: false});
+chart.addMark({ type: 'value-label', id: 'label', clip: false });
 chart.render();
 app.render();
 ```
@@ -58,7 +58,7 @@ app.render();
 目标线是基于标度和绘图区求值的参考物。为同一条 guide 中的输出分配稳定且唯一的 id，使用 `layer` 指定叠放层。下面的实现用于直角坐标。
 
 ```ts
-import type {CustomGuideOptions} from '@weiliang0121/rendx-chart-plugin';
+import type { CustomGuideOptions } from '@weiliang0121/rendx-chart-plugin';
 
 const targetGuide: CustomGuideOptions = {
   type: 'custom',
@@ -73,20 +73,20 @@ const targetGuide: CustomGuideOptions = {
       {
         id: 'line',
         layer: 'guides',
-        attrs: {stroke: '#64748b', strokeWidth: 1, strokeDasharray: '5,4'},
-        geometry: {kind: 'line', x1: ctx.plot.x, y1: py, x2: ctx.plot.x + ctx.plot.width, y2: py},
+        attrs: { stroke: '#64748b', strokeWidth: 1, strokeDasharray: '5,4' },
+        geometry: { kind: 'line', x1: ctx.plot.x, y1: py, x2: ctx.plot.x + ctx.plot.width, y2: py },
       },
       {
         id: 'label',
         layer: 'labels',
-        attrs: {fill: '#334155', fontSize: 10},
-        geometry: {kind: 'text', text: '目标 16', x: ctx.plot.x + 4, y: py - 6},
+        attrs: { fill: '#334155', fontSize: 10 },
+        geometry: { kind: 'text', text: '目标 16', x: ctx.plot.x + 4, y: py - 6 },
       },
     ];
   },
 };
 
-chart.setGuides([{type: 'axis', axis: 'x'}, {type: 'axis', axis: 'y'}, targetGuide]).render();
+chart.setGuides([{ type: 'axis', axis: 'x' }, { type: 'axis', axis: 'y' }, targetGuide]).render();
 app.render();
 ```
 

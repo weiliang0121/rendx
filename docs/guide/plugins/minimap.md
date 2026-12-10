@@ -7,9 +7,9 @@ Minimap 用场景节点的世界包围盒绘制缩略图，并描出当前视口
 在已挂载的 `app` 中安装插件。
 
 ```ts
-import {minimapPlugin} from '@weiliang0121/rendx-minimap-plugin';
+import { minimapPlugin } from '@weiliang0121/rendx-minimap-plugin';
 
-const minimap = minimapPlugin({width: 200, height: 150, position: 'bottom-right', margin: 10});
+const minimap = minimapPlugin({ width: 200, height: 150, position: 'bottom-right', margin: 10 });
 app.use(minimap);
 
 minimap.draw();

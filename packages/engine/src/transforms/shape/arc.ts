@@ -1,4 +1,4 @@
-import {BaseTransform} from '../base';
+import { BaseTransform } from '../base';
 
 interface ArcTransformValues {
   startAngle: number;
@@ -38,7 +38,7 @@ export class ArcTransform extends BaseTransform {
   }
 
   protected apply(t: number) {
-    const {startAngle, endAngle} = this.attrs;
+    const { startAngle, endAngle } = this.attrs;
     if (startAngle) this.values.startAngle = startAngle[0] + (startAngle[1] - startAngle[0]) * t;
     if (endAngle) this.values.endAngle = endAngle[0] + (endAngle[1] - endAngle[0]) * t;
   }

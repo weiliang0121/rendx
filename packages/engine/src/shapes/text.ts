@@ -1,8 +1,8 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {Shape} from '../core';
+import { Shape } from '../core';
 
-import type {AO, Point} from '@weiliang0121/rendx-core';
+import type { AO, Point } from '@weiliang0121/rendx-core';
 
 /**
  * 文本测量函数签名。

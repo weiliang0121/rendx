@@ -1,7 +1,7 @@
 // 自定义 mark 与自定义 guide：两个扩展点，各写一个最小的真东西
 // 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale, project, toScreen} from '@weiliang0121/rendx-chart-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale, project, toScreen } from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
 const C = chartTheme();
@@ -12,18 +12,18 @@ const HEIGHT = 300;
 // 五个渠道的平均首次响应时长，单位小时；目标 24 小时是业务给的，不是这份数据算出来的
 const TARGET = 24;
 const rows = [
-  {channel: '自助', hours: 2.4},
-  {channel: '在线', hours: 6.1},
-  {channel: '电话', hours: 11.8},
-  {channel: '邮件', hours: 26.5},
-  {channel: '现场', hours: 41.2},
+  { channel: '自助', hours: 2.4 },
+  { channel: '在线', hours: 6.1 },
+  { channel: '电话', hours: 11.8 },
+  { channel: '邮件', hours: 26.5 },
+  { channel: '现场', hours: 41.2 },
 ];
 
-const plot = {x: 56, y: 24, width: WIDTH - 88, height: HEIGHT - 72};
-const app = new App({width: WIDTH, height: HEIGHT});
+const plot = { x: 56, y: 24, width: WIDTH - 88, height: HEIGHT - 72 };
+const app = new App({ width: WIDTH, height: HEIGHT });
 app.mount(container);
 
-const backdrop = Node.create('rect', {fill: C.plot, stroke: C.ring});
+const backdrop = Node.create('rect', { fill: C.plot, stroke: C.ring });
 backdrop.shape.from(plot.x, plot.y, plot.width, plot.height);
 app.scene.add(backdrop);
 
@@ -33,8 +33,8 @@ app.scene.add(backdrop);
 const valueLabel = {
   type: 'value-label',
   // 文字不参与命中：点在标签上应该命中所属的那根柱子，而不是这块没有意义的空白
-  traits: {pickable: false},
-  create: () => Node.create('text', {fontSize: 10, fill: C.muted, textAnchor: 'middle', fontFamily: 'system-ui, sans-serif'}),
+  traits: { pickable: false },
+  create: () => Node.create('text', { fontSize: 10, fill: C.muted, textAnchor: 'middle', fontFamily: 'system-ui, sans-serif' }),
   update(node, row, ctx) {
     // 两个通道各过一次标度，再把标度空间的点交给坐标：mark 不自己去读字段，也不自己缩放
     const point = toScreen(ctx, project(ctx.scales.x, row.values.x), project(ctx.scales.y, row.values.y));
@@ -56,20 +56,20 @@ const valueLabel = {
 const targetGuide = {
   type: 'custom',
   id: 'target',
-  build: ctx => {
+  build: (ctx) => {
     const y = project(ctx.scales.y, TARGET);
     if (y === undefined) return [];
     const [, py] = ctx.coord.map(0, y);
     const right = ctx.plot.x + ctx.plot.width;
     return [
-      {id: 'line', layer: 'guides', attrs: {stroke: C.axis, strokeWidth: 1, strokeDasharray: '5,4'}, geometry: {kind: 'line', x1: ctx.plot.x, y1: py, x2: right, y2: py}},
+      { id: 'line', layer: 'guides', attrs: { stroke: C.axis, strokeWidth: 1, strokeDasharray: '5,4' }, geometry: { kind: 'line', x1: ctx.plot.x, y1: py, x2: right, y2: py } },
       // 标注放 labels 层：它与轴标签同类，都画在 plot 之外，不能被 marks 的裁剪框裁掉。
       // 靠左端写字：右端那里站着最高的那根柱子，压在柱子上就读不出来
       {
         id: 'label',
         layer: 'labels',
-        attrs: {fill: C.muted, fontSize: 10, textAnchor: 'start', dominantBaseline: 'middle', fontFamily: 'system-ui, sans-serif'},
-        geometry: {kind: 'text', text: `目标 ${TARGET}h`, x: ctx.plot.x + 2, y: py - 9},
+        attrs: { fill: C.muted, fontSize: 10, textAnchor: 'start', dominantBaseline: 'middle', fontFamily: 'system-ui, sans-serif' },
+        geometry: { kind: 'text', text: `目标 ${TARGET}h`, x: ctx.plot.x + 2, y: py - 9 },
       },
     ];
   },
@@ -77,21 +77,21 @@ const targetGuide = {
 
 const chart = chartPlugin({
   data: rows,
-  key: row => row.channel,
+  key: (row) => row.channel,
   channels: {
-    x: {field: 'channel', scale: domain => bandScale({domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.34})},
+    x: { field: 'channel', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.34 }) },
     // y 的域只向上取整到 12 的倍数：柱顶那行字要落在 plot 里，而 41.2 顶到 48 就够了
-    y: {field: 'hours', baseline: 0, scale: () => linearScale({domain: [0, 48], range: [plot.height, 0]})},
+    y: { field: 'hours', baseline: 0, scale: () => linearScale({ domain: [0, 48], range: [plot.height, 0] }) },
   },
   coord: cartesian(plot),
   // 注册在这里的类型，children 里就能按 type 用；也可以之后 chart.register(定义)。
   // 同名就是覆盖：createBarMark() 的 type 就叫 'bar'，于是内置那根柱子换成这个颜色
-  marks: [createBarMark({fill: C.series[3]}), valueLabel],
-  guides: [{type: 'grid', ...C.guide.grid, axis: 'y', tick: {count: 4}}, {type: 'axis', ...C.guide.axis, axis: 'x', size: 26}, {type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: {count: 4}, title: {text: '小时'}}, targetGuide],
+  marks: [createBarMark({ fill: C.series[3] }), valueLabel],
+  guides: [{ type: 'grid', ...C.guide.grid, axis: 'y', tick: { count: 4 } }, { type: 'axis', ...C.guide.axis, axis: 'x', size: 26 }, { type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: { count: 4 }, title: { text: '小时' } }, targetGuide],
   children: [
-    {type: 'bar'},
+    { type: 'bar' },
     // 标签必须关掉裁剪：柱顶那行字本来就压在 plot 边缘，裁一半就不像标签了
-    {type: 'value-label', clip: false},
+    { type: 'value-label', clip: false },
   ],
 });
 app.use(chart);

@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-core
 ## 用法
 
 ```ts
-import {ascending, extent, count, isNil} from '@weiliang0121/rendx-core';
+import { ascending, extent, count, isNil } from '@weiliang0121/rendx-core';
 
 extent([3, 1, 5]); // [1, 5]
 [3, 1, 5].sort(ascending); // [1, 3, 5]

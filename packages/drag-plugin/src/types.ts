@@ -1,5 +1,5 @@
-import type {Graphics} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Graphics } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
 
 // ── 约束 ─────────────────────────────────────────────────
 
@@ -14,7 +14,7 @@ export interface DragConstraint {
   grid?: number | [number, number];
 
   /** 拖拽边界（场景坐标） */
-  bounds?: {minX?: number; minY?: number; maxX?: number; maxY?: number};
+  bounds?: { minX?: number; minY?: number; maxX?: number; maxY?: number };
 }
 
 // ── 位置快照 ──────────────────────────────────────────────

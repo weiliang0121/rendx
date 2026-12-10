@@ -1,14 +1,14 @@
-import {h} from 'vue';
+import { h } from 'vue';
 import DefaultTheme from 'vitepress/theme';
 import HomeScene from './HomeScene.vue';
 import RendxDiagram from './RendxDiagram.vue';
 
-import type {Theme} from 'vitepress';
+import type { Theme } from 'vitepress';
 import './style.css';
 
 export default {
   extends: DefaultTheme,
-  enhanceApp({app}) {
+  enhanceApp({ app }) {
     app.component('RendxDiagram', RendxDiagram);
   },
   Layout() {

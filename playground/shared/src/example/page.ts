@@ -1,10 +1,10 @@
-import {applyEditorTheme, editorTheme, monaco} from '../monaco';
-import {onThemeChange, themeState} from '../theme';
-import {mountShell} from './layout';
-import {runExample} from './runtime';
+import { applyEditorTheme, editorTheme, monaco } from '../monaco';
+import { onThemeChange, themeState } from '../theme';
+import { mountShell } from './layout';
+import { runExample } from './runtime';
 
-import type {ExampleRun} from './runtime';
-import type {Example, SectionKey} from './types';
+import type { ExampleRun } from './runtime';
+import type { Example, SectionKey } from './types';
 
 /**
  * 用例页：两节共用。
@@ -29,7 +29,7 @@ export interface ExamplePageOptions {
 
 function format(args: unknown[]): string {
   return args
-    .map(arg => {
+    .map((arg) => {
       if (typeof arg === 'string') return arg;
       try {
         return JSON.stringify(arg);
@@ -43,7 +43,7 @@ function format(args: unknown[]): string {
 export function mountExamplePage(options: ExamplePageOptions): void {
   const index = Math.max(
     0,
-    options.entries.findIndex(entry => entry.id === options.id),
+    options.entries.findIndex((entry) => entry.id === options.id),
   );
   const entry = options.entries[index];
   const main = mountShell(options.section);
@@ -88,7 +88,7 @@ export function mountExamplePage(options: ExamplePageOptions): void {
       </section>
       <section class="notes-block">
         <h2>说明</h2>
-        <ol class="notes">${entry.notes.map(note => `<li>${note}</li>`).join('')}</ol>
+        <ol class="notes">${entry.notes.map((note) => `<li>${note}</li>`).join('')}</ol>
         <nav class="pager">
           ${prev ? `<a class="pager-link" href="?id=${prev.id}"><span class="pager-dir">← 上一个</span><span class="pager-title">${prev.title}</span></a>` : '<span></span>'}
           ${next ? `<a class="pager-link pager-next" href="?id=${next.id}"><span class="pager-dir">下一个 →</span><span class="pager-title">${next.title}</span></a>` : '<span></span>'}
@@ -118,19 +118,19 @@ export function mountExamplePage(options: ExamplePageOptions): void {
     value: entry.code,
     language: 'javascript',
     theme: editorTheme(themeState().dark),
-    minimap: {enabled: false},
+    minimap: { enabled: false },
     automaticLayout: true,
     fontSize: 12,
     lineNumbers: 'on',
     scrollBeyondLastLine: false,
-    padding: {top: 12},
+    padding: { top: 12 },
     tabSize: 2,
   });
 
   // 主题切换：编辑器画在 canvas 上，CSS 换了它不知道，得再告诉它一次。
   // 示例的画布同理——颜色是重建时从 CSS 读出来的字面值，所以整页重跑一遍才会换。
   // 只在「上一次跑成功了」时重跑：编辑器里改坏了代码，切主题不该顺手把报错刷成新的一份。
-  onThemeChange(state => {
+  onThemeChange((state) => {
     applyEditorTheme(state.dark);
     if (current) void run();
   });
@@ -157,7 +157,7 @@ export function mountExamplePage(options: ExamplePageOptions): void {
 
   /** 接管 console 三个方法，返回恢复函数——finally 里一定要调 */
   function captureConsole(): () => void {
-    const original = {log: console.log, warn: console.warn, error: console.error};
+    const original = { log: console.log, warn: console.warn, error: console.error };
     console.log = (...args: unknown[]) => {
       original.log(...args);
       log(format(args));
@@ -205,12 +205,12 @@ export function mountExamplePage(options: ExamplePageOptions): void {
 
   // ── 分栏条：默认 50/50，拖动改两栏的 fr 比 ──
   let dragging = false;
-  divider.addEventListener('mousedown', event => {
+  divider.addEventListener('mousedown', (event) => {
     dragging = true;
     divider.classList.add('dragging');
     event.preventDefault();
   });
-  document.addEventListener('mousemove', event => {
+  document.addEventListener('mousemove', (event) => {
     if (!dragging) return;
     const rect = workbenchBody.getBoundingClientRect();
     const ratio = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0.25), 0.75);

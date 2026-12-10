@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface CtxLog {
   lineWidth: number;
@@ -13,7 +13,7 @@ interface CtxLog {
 
 /** 一个只记录写入的 2D 上下文：命中结果由 isPointInPath / isPointInStroke 决定 */
 const installFakeCanvas = (hitPath: boolean, hitStroke: boolean) => {
-  const log: CtxLog = {lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, dash: [], saves: 0, restores: 0};
+  const log: CtxLog = { lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, dash: [], saves: 0, restores: 0 };
   const ctx = {
     get lineWidth() {
       return log.lineWidth;
@@ -80,14 +80,14 @@ const path = {} as Path2D;
 describe('isHit - 逻辑命中', () => {
   it('没有 OffscreenCanvas 时一律不命中（不能拿包围盒冒充）', async () => {
     vi.stubGlobal('OffscreenCanvas', undefined);
-    const {isHit} = await load();
+    const { isHit } = await load();
 
     expect(isHit(path, [0, 0], '#fff', '#000')).toBe(false);
   });
 
   it('填充色为空且描边色为空时不命中：没墨的地方点不到', async () => {
     installFakeCanvas(true, true);
-    const {isHit} = await load();
+    const { isHit } = await load();
 
     expect(isHit(path, [0, 0], '', '')).toBe(false);
     expect(isHit(path, [0, 0], undefined as unknown as string, '')).toBe(false);
@@ -95,7 +95,7 @@ describe('isHit - 逻辑命中', () => {
 
   it('填充命中即返回，不再问描边', async () => {
     const log = installFakeCanvas(true, false);
-    const {isHit} = await load();
+    const { isHit } = await load();
 
     expect(isHit(path, [0, 0], '#fff', '#000')).toBe(true);
     // 走了填充分支就不会 save/restore
@@ -104,9 +104,9 @@ describe('isHit - 逻辑命中', () => {
 
   it('填充没命中时再看描边，命中则算命中', async () => {
     const log = installFakeCanvas(false, true);
-    const {isHit} = await load();
+    const { isHit } = await load();
 
-    expect(isHit(path, [0, 0], '#fff', '#000', {strokeWidth: 4})).toBe(true);
+    expect(isHit(path, [0, 0], '#fff', '#000', { strokeWidth: 4 })).toBe(true);
     expect(log.saves).toBe(1);
     expect(log.restores).toBe(1);
     expect(log.lineWidth).toBe(4);
@@ -114,7 +114,7 @@ describe('isHit - 逻辑命中', () => {
 
   it('两个都不命中时返回 false', async () => {
     installFakeCanvas(false, false);
-    const {isHit} = await load();
+    const { isHit } = await load();
 
     expect(isHit(path, [0, 0], '#fff', '#000')).toBe(false);
   });
@@ -123,7 +123,7 @@ describe('isHit - 逻辑命中', () => {
 describe('setCanvasRenderingContext2StrokeAttrs', () => {
   it('数字类属性只在是数字时写入', async () => {
     const log = installFakeCanvas(false, false);
-    const {setCanvasRenderingContext2StrokeAttrs} = await load();
+    const { setCanvasRenderingContext2StrokeAttrs } = await load();
     const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
 
     setCanvasRenderingContext2StrokeAttrs(ctx as never, {
@@ -143,10 +143,10 @@ describe('setCanvasRenderingContext2StrokeAttrs', () => {
 
   it('类型不对的值被忽略，不会把 ctx 写成 NaN 或乱字符串', async () => {
     const log = installFakeCanvas(false, false);
-    const {setCanvasRenderingContext2StrokeAttrs} = await load();
+    const { setCanvasRenderingContext2StrokeAttrs } = await load();
     const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
 
-    setCanvasRenderingContext2StrokeAttrs(ctx as never, {strokeWidth: '3', strokeLinecap: 5, strokeMiterlimit: '7', strokeDashoffset: null});
+    setCanvasRenderingContext2StrokeAttrs(ctx as never, { strokeWidth: '3', strokeLinecap: 5, strokeMiterlimit: '7', strokeDashoffset: null });
 
     expect(log.lineWidth).toBe(1);
     expect(log.lineCap).toBe('butt');
@@ -156,17 +156,17 @@ describe('setCanvasRenderingContext2StrokeAttrs', () => {
 
   it('strokeDasharray 是逗号分隔的字符串，转成数字数组', async () => {
     const log = installFakeCanvas(false, false);
-    const {setCanvasRenderingContext2StrokeAttrs} = await load();
+    const { setCanvasRenderingContext2StrokeAttrs } = await load();
     const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
 
-    setCanvasRenderingContext2StrokeAttrs(ctx as never, {strokeDasharray: '5, 4'});
+    setCanvasRenderingContext2StrokeAttrs(ctx as never, { strokeDasharray: '5, 4' });
 
     expect(log.dash).toEqual([[5, 4]]);
   });
 
   it('空属性对象不写入任何东西', async () => {
     const log = installFakeCanvas(false, false);
-    const {setCanvasRenderingContext2StrokeAttrs} = await load();
+    const { setCanvasRenderingContext2StrokeAttrs } = await load();
     const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
 
     setCanvasRenderingContext2StrokeAttrs(ctx as never, {});

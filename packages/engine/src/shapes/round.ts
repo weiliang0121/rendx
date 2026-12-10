@@ -1,8 +1,8 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {createShape} from '@weiliang0121/rendx-shape';
-import {Path} from '@weiliang0121/rendx-path';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { createShape } from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
 
-import {Shape} from '../core';
+import { Shape } from '../core';
 
 export class RoundShape extends Shape {
   command = 'path' as const;
@@ -32,8 +32,8 @@ export class RoundShape extends Shape {
     if (!this.needUpdate) return;
     if (!this.creator) this.creator = new Path();
     else this.creator.clear();
-    const {x, y, width, height, rx, ry} = this;
-    createShape(this.creator, 'rect', {x, y, width, height, rx, ry});
+    const { x, y, width, height, rx, ry } = this;
+    createShape(this.creator, 'rect', { x, y, width, height, rx, ry });
     this.d = this.creator.toString();
     this.p = null;
     this.box();
@@ -45,7 +45,7 @@ export class RoundShape extends Shape {
   }
 
   box() {
-    const {x, y, width, height} = this;
+    const { x, y, width, height } = this;
     this.boundingBox = BoundingBox.fromRect(x, y, width, height);
     return this.boundingBox;
   }

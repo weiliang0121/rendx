@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-path
 ## 用法
 
 ```ts
-import {Path, pathBBox} from '@weiliang0121/rendx-path';
+import { Path, pathBBox } from '@weiliang0121/rendx-path';
 
 const path = new Path();
 path.M(0, 0).L(100, 0).L(100, 100).Z();

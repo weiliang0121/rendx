@@ -1,17 +1,17 @@
-import {isEmpty, isNone, isNum, isStr} from '@weiliang0121/rendx-core';
+import { isEmpty, isNone, isNum, isStr } from '@weiliang0121/rendx-core';
 
-import type {AO, Point} from '@weiliang0121/rendx-core';
+import type { AO, Point } from '@weiliang0121/rendx-core';
 
 const isEmptyOrNone = (v: unknown) => isEmpty(v) || isNone(v);
 
 export function setCanvasRenderingContext2StrokeAttrs(ctx: OffscreenCanvasRenderingContext2D, attributes: AO) {
-  const {strokeWidth, strokeLinecap, strokeLinejoin, strokeMiterlimit, strokeDasharray, strokeDashoffset} = attributes;
+  const { strokeWidth, strokeLinecap, strokeLinejoin, strokeMiterlimit, strokeDasharray, strokeDashoffset } = attributes;
   if (isNum(strokeWidth)) ctx.lineWidth = strokeWidth;
   if (isStr(strokeLinecap)) ctx.lineCap = strokeLinecap as CanvasLineCap;
   if (isStr(strokeLinejoin)) ctx.lineJoin = strokeLinejoin as CanvasLineJoin;
   if (isNum(strokeMiterlimit)) ctx.miterLimit = strokeMiterlimit;
   if (isNum(strokeDashoffset)) ctx.lineDashOffset = strokeDashoffset;
-  if (isStr(strokeDasharray)) ctx.setLineDash(strokeDasharray.split(',').map(x => Number(x.trim())));
+  if (isStr(strokeDasharray)) ctx.setLineDash(strokeDasharray.split(',').map((x) => Number(x.trim())));
 }
 
 let _ctx: OffscreenCanvasRenderingContext2D | null = null;

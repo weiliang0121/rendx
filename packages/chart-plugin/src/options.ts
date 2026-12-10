@@ -1,6 +1,6 @@
-import type {BrushOptions, TooltipOptions} from './interaction';
-import type {GuideSpec} from './guide';
-import type {AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleFactory} from './types';
+import type { BrushOptions, TooltipOptions } from './interaction';
+import type { GuideSpec } from './guide';
+import type { AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleFactory } from './types';
 
 /**
  * 图表的公开选项面。
@@ -121,7 +121,7 @@ export interface FacetOptions<T = Record<string, unknown>> {
   /** 列数，显式给定 */
   readonly columns: number;
   /** 格间距，默认 0 */
-  readonly gap?: {readonly x: number; readonly y: number};
+  readonly gap?: { readonly x: number; readonly y: number };
   /** 每格顶部留给标题的高度，默认 0（写 0 就不画标题） */
   readonly titleHeight?: number;
   /** 标题文本，缺省用面板值本身 */
@@ -171,7 +171,7 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   /** 窗口：按 x 通道的 domain 推出要建节点的数据区间；不传就是全量 */
   window?: ChartWindowOptions | null;
   /** 节点池容量等预算；数字留到按场景标定，这里只留机制 */
-  performance?: {maxParked?: number};
+  performance?: { maxParked?: number };
   /**
    * 坐标轴 / 网格 / 图例。每次 `render()` 按当时的标度重算，节点按 id 复用。
    *

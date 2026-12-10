@@ -1,4 +1,4 @@
-import type {App, Plugin} from '@weiliang0121/rendx-engine';
+import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
 export interface GridPluginOptions {
   /** 点阵间距（px），默认 20 */
@@ -31,7 +31,7 @@ class GridPlugin implements Plugin {
   #height = 0;
 
   constructor(options: GridPluginOptions = {}) {
-    this.#options = {...DEFAULTS, ...options};
+    this.#options = { ...DEFAULTS, ...options };
   }
 
   install(app: App) {
@@ -47,7 +47,7 @@ class GridPlugin implements Plugin {
   #createCanvas(container: HTMLDivElement) {
     // width / height 在 AppConfig 上是必填的，App 构造时由 Renderer 的默认值填满；
     // 再写 `?? 800` 是一段永远走不到的兜底
-    const {width, height} = this.#app!.cfg;
+    const { width, height } = this.#app!.cfg;
     this.#width = width;
     this.#height = height;
 
@@ -82,7 +82,7 @@ class GridPlugin implements Plugin {
 
     const w = this.#width;
     const h = this.#height;
-    const {spacing, dotRadius, color} = this.#options;
+    const { spacing, dotRadius, color } = this.#options;
 
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = color;

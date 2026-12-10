@@ -1,8 +1,8 @@
-import {describe, expect, it, vi} from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // happy-dom 没有 Canvas2D：给渲染层一个最小桩
 const mockCtx = new Proxy(
-  {canvas: document.createElement('canvas'), measureText: () => ({width: 0})},
+  { canvas: document.createElement('canvas'), measureText: () => ({ width: 0 }) },
   {
     get(target, prop) {
       if (prop in target) return (target as Record<string | symbol, unknown>)[prop];
@@ -20,11 +20,11 @@ const mockCtx = new Proxy(
 };
 HTMLCanvasElement.prototype.getContext = (() => mockCtx) as never;
 
-import {App, Node} from '@weiliang0121/rendx-engine';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
-import {graphPlugin, createNode} from '@weiliang0121/rendx-graph-plugin';
-import {historyPlugin} from '@weiliang0121/rendx-history-plugin';
-import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
+import { App, Node } from '@weiliang0121/rendx-engine';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { graphPlugin, createNode } from '@weiliang0121/rendx-graph-plugin';
+import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
+import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
 
 /**
  * 三个插件同时在场的生命周期：撤销一次之后，共享层上别人的常驻节点还在吗。
@@ -40,13 +40,13 @@ import {selectionPlugin} from '@weiliang0121/rendx-selection-plugin';
 function createApp() {
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const app = new App({width: 600, height: 400});
+  const app = new App({ width: 600, height: 400 });
   app.mount(host);
-  return {app, host};
+  return { app, host };
 }
 
 function addRect(app: App, x: number, y: number, w: number, h: number) {
-  const node = Node.create('rect', {fill: '#4dabf7'});
+  const node = Node.create('rect', { fill: '#4dabf7' });
   node.shape.from(x, y, w, h);
   app.scene.add(node);
   return node;
@@ -54,7 +54,7 @@ function addRect(app: App, x: number, y: number, w: number, h: number) {
 
 describe('撤销之后，共享层上的常驻节点还在', () => {
   it('selection + connect + history：undo 之后连线预览线仍在 selection 层上', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const selection = selectionPlugin();
     app.use(selection);
     app.use(connectPlugin());
@@ -77,7 +77,7 @@ describe('撤销之后，共享层上的常驻节点还在', () => {
   });
 
   it('undo 之后选中状态归零，覆盖层容器重建', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const selection = selectionPlugin();
     app.use(selection);
     app.use(connectPlugin());
@@ -105,8 +105,8 @@ describe('撤销之后，共享层上的常驻节点还在', () => {
   });
 });
 
-const Card = createNode<{id: string; x: number; y: number; width: number; height: number; title: string}>((ctx, data) => {
-  const bg = Node.create('rect', {fill: '#1f2430'});
+const Card = createNode<{ id: string; x: number; y: number; width: number; height: number; title: string }>((ctx, data) => {
+  const bg = Node.create('rect', { fill: '#1f2430' });
   bg.shape.from(0, 0, ctx.width, ctx.height);
   bg.name = '__bg__';
   ctx.group.add(bg);
@@ -120,17 +120,17 @@ const Card = createNode<{id: string; x: number; y: number; width: number; height
  */
 describe('app.clear() 之后图插件还能继续用', () => {
   it('clear 之后 add 的元素仍挂在场景上', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const graph = graphPlugin();
     app.use(graph);
     graph.register('card', Card);
 
-    graph.add('card', {id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A'});
+    graph.add('card', { id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A' });
     app.render();
 
     app.clear();
 
-    const el = graph.add('card', {id: 'b', x: 0, y: 0, width: 100, height: 40, title: 'B'});
+    const el = graph.add('card', { id: 'b', x: 0, y: 0, width: 100, height: 40, title: 'B' });
     app.render();
 
     expect(graph.nodesGroup.parent).toBe(app.getLayer('default'));
@@ -139,14 +139,14 @@ describe('app.clear() 之后图插件还能继续用', () => {
   });
 
   it('graph + history：clear 之后 undo 能把图恢复回来', () => {
-    const {app} = createApp();
+    const { app } = createApp();
     const graph = graphPlugin();
     app.use(graph);
     graph.register('card', Card);
     const history = historyPlugin();
     app.use(history);
 
-    graph.add('card', {id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A'});
+    graph.add('card', { id: 'a', x: 10, y: 10, width: 100, height: 40, title: 'A' });
     app.render();
     history.push();
 

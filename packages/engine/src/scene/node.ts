@@ -1,14 +1,14 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { mat2d, vec2 } from 'gl-matrix';
 
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {Graphics, Shape, Attributes} from '../core';
-import {createShape} from '../shapes';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { Graphics, Shape, Attributes } from '../core';
+import { createShape } from '../shapes';
 
-import type {ShapeMap, ShapeType} from '../shapes';
+import type { ShapeMap, ShapeType } from '../shapes';
 
-import {isHit} from '../core/canvas-hit';
+import { isHit } from '../core/canvas-hit';
 
-import type {AO, Point} from '@weiliang0121/rendx-core';
+import type { AO, Point } from '@weiliang0121/rendx-core';
 
 /**
  * 叶子节点（type=3），场景图中的可渲染单元。
@@ -105,7 +105,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
    * 圆角 / 斜角连接与方头线帽不超过 √2 × 半宽；路径的斜接尖角最多到 miterLimit × 半宽。
    */
   private _strokePad(): number {
-    const {stroke, strokeWidth, strokeLinejoin, strokeMiterlimit} = this.attrs.values;
+    const { stroke, strokeWidth, strokeLinejoin, strokeMiterlimit } = this.attrs.values;
     if (!stroke || stroke === 'none') return 0;
     const half = (typeof strokeWidth === 'number' ? strokeWidth : 1) / 2;
     const mitered = this.shape.command === 'path' && strokeLinejoin !== 'round' && strokeLinejoin !== 'bevel';
@@ -229,9 +229,9 @@ export class Node<S extends Shape = Shape> extends Graphics {
     if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
     const local = vec2.transformMat2d(vec2.create(), vec2.fromValues(...point), this.#invertWorldMatrix!) as Point;
     let flag = this.shape.hit(local);
-    const {type, command} = this.shape;
+    const { type, command } = this.shape;
     if (type === 0 && (command === 'path' || command === 'line')) {
-      const {fill, stroke} = this.attrs.values;
+      const { fill, stroke } = this.attrs.values;
       flag = isHit(this.shape.path2d(), local, fill, stroke, this.attrs.values);
     }
     return flag ? this : undefined;

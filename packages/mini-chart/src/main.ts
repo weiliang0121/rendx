@@ -1,12 +1,12 @@
-import {SvgRenderer} from '@weiliang0121/rendx-svg';
+import { SvgRenderer } from '@weiliang0121/rendx-svg';
 
-import {prepare} from './drawing';
+import { prepare } from './drawing';
 
-import type {MiniChart, MiniChartSize, MiniChartSpec} from './types';
+import type { MiniChart, MiniChartSize, MiniChartSpec } from './types';
 
-export type {AreaSpec, BarSegment, BarSpec, BoxSpec, BoxSummary, LineSpec, MiniChart, MiniChartSize, MiniChartSpec, ProgressSpec, QrSpec, SegmentsSpec} from './types';
+export type { AreaSpec, BarSegment, BarSpec, BoxSpec, BoxSummary, LineSpec, MiniChart, MiniChartSize, MiniChartSpec, ProgressSpec, QrSpec, SegmentsSpec } from './types';
 
-function checkSize({width, height}: MiniChartSize) {
+function checkSize({ width, height }: MiniChartSize) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new RangeError('A mini-chart requires positive finite dimensions.');
   }
@@ -16,9 +16,9 @@ function checkSize({width, height}: MiniChartSize) {
 export function createMiniChart(initialSize: MiniChartSize, initialSpec: MiniChartSpec): MiniChart {
   checkSize(initialSize);
   let paint = prepare(initialSpec);
-  let size = {...initialSize};
+  let size = { ...initialSize };
   const renderer = new SvgRenderer(size);
-  const {el} = renderer;
+  const { el } = renderer;
   let disposed = false;
 
   function draw() {
@@ -59,7 +59,7 @@ export function createMiniChart(initialSize: MiniChartSize, initialSpec: MiniCha
       checkMounted();
       checkSize(next);
       if (size.width === next.width && size.height === next.height) return;
-      size = {...next};
+      size = { ...next };
       renderer.resize(size);
       el.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
       draw();
