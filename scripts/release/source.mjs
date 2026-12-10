@@ -44,20 +44,40 @@ function findVersionPR(api, path, repository, dispatch) {
 export function resolveSource(env, api = route => JSON.parse(readCommand('gh', ['api', route])), git = (...args) => readCommand('git', args)) {
   const repository = env.GITHUB_REPOSITORY;
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/, 'Invalid GitHub repository');
-  const source = env.GITHUB_SHA;
+  const dispatch = env.GITHUB_SHA;
   const sha = /^[a-f0-9]{40}$/;
-  assert.match(source, sha, 'Expected the triggering main commit');
-  assert.equal(git('rev-parse', 'HEAD'), source, 'Check out the triggering main commit');
+  assert.match(dispatch, sha, 'Expected the triggering main commit');
+  assert.equal(git('rev-parse', 'HEAD'), dispatch, 'Check out the triggering main commit');
   const path = `repos/${repository}`;
+  let source = dispatch;
+  let runId;
+  if (env.RESTORE_FROM_RUN) {
+    assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch', 'Restore requires manual workflow dispatch');
+    runId = id(env.RESTORE_FROM_RUN, 'original release run ID');
+    const run = api(`${path}/actions/runs/${runId}`);
+    assert.equal(run.id, runId);
+    assert.equal(run.path, '.github/workflows/publish.yml', 'Expected a Publish release run');
+    assert.equal(run.head_repository?.full_name, repository);
+    assert.equal(run.head_branch, 'main');
+    assert.ok(['push', 'workflow_dispatch'].includes(run.event) && run.status === 'completed', 'Expected a completed main release run');
+    source = run.head_sha;
+    assert.match(source, sha, 'Expected the original release commit');
+    git('merge-base', '--is-ancestor', source, dispatch);
+    const {jobs} = api(`${path}/actions/runs/${runId}/jobs?filter=all&per_page=100`);
+    assert.ok(
+      jobs.some(job => job.name === 'prepare' && job.conclusion === 'success'),
+      'The original batch did not pass preparation',
+    );
+  }
   const manual = env.VERSION_PR || env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   const prNumber = manual ? id(env.VERSION_PR, 'version PR number') : findVersionPR(api, path, repository, source);
   if (prNumber === undefined) return {eligible: false};
   const pr = api(`${path}/pulls/${prNumber}`);
   assert.equal(pr.number, prNumber, 'Unexpected version PR number');
-  assert.ok(pr.merged === true && versionMerge(pr, repository, source), 'Expected a merged same-repository version PR at the triggering main SHA');
+  assert.ok(pr.merged === true && versionMerge(pr, repository, source), 'Expected a merged same-repository version PR at the release SHA');
   const base = git('show', '-s', '--format=%P', source);
   assert.match(base, sha, 'Expected a squash merge with one parent');
-  return {eligible: true, pr: prNumber, source, base, artifact: `release-pr-${prNumber}-${source}`};
+  return {eligible: true, pr: prNumber, source, base, artifact: `release-pr-${prNumber}-${source}`, ...(runId ? {run_id: runId} : {})};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

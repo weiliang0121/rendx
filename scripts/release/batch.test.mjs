@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {isAbsolute, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 
-import {checkLatest, isPublished} from './batch.mjs';
+import {checkLatest, isPublished, publishBatch} from './batch.mjs';
 import {archiveName, capture} from './packages.mjs';
 import {resolveSource} from './source.mjs';
 
@@ -24,8 +24,27 @@ test('prepare accepts only the repository version PR at the triggering squash me
     resolveSource(env, () => [], git),
     {eligible: false},
   );
-  assert.throws(() => resolveSource({...env, VERSION_PR: '12'}, () => ({...version, merge_commit_sha: parent}), git), /triggering main SHA/);
+  assert.throws(() => resolveSource({...env, VERSION_PR: '12'}, () => ({...version, merge_commit_sha: parent}), git), /release SHA/);
   assert.throws(() => resolveSource(env, api, command => (command === 'rev-parse' ? source : parent + ' ' + source)), /squash merge/);
+});
+
+test('restore selects the original version PR commit and requires its successful preparation', () => {
+  const dispatch = 'c'.repeat(40);
+  const env = {GITHUB_REPOSITORY: repository, GITHUB_SHA: dispatch, GITHUB_EVENT_NAME: 'workflow_dispatch', VERSION_PR: '12', RESTORE_FROM_RUN: '123'};
+  const version = {number: 12, state: 'closed', merged: true, merged_at: '2026-12-10', merge_commit_sha: source, base: {ref: 'main', repo: {full_name: repository}}, head: {ref: 'changeset-release/main', repo: {full_name: repository}}};
+  const run = {id: 123, path: '.github/workflows/publish.yml', head_repository: {full_name: repository}, head_branch: 'main', head_sha: source, event: 'push', status: 'completed'};
+  const api = (route, outcome = 'success') => {
+    if (route.includes('/jobs?')) return {jobs: [{name: 'prepare', conclusion: outcome}]};
+    return route.endsWith('/123') ? run : version;
+  };
+  const git = (...args) => {
+    if (args[0] === 'rev-parse') return dispatch;
+    if (args[0] === 'show') return parent;
+    assert.deepEqual(args, ['merge-base', '--is-ancestor', source, dispatch]);
+  };
+  assert.deepEqual(resolveSource(env, api, git), {eligible: true, pr: 12, source, base: parent, artifact: 'release-pr-12-' + source, run_id: 123});
+  assert.throws(() => resolveSource(env, route => api(route, 'failure'), git), /did not pass preparation/);
+  assert.throws(() => resolveSource({...env, GITHUB_EVENT_NAME: 'push'}, api, git), /manual workflow dispatch/);
 });
 
 test('existing versions must match the artifact and a delayed run cannot move latest backwards', () => {
@@ -38,7 +57,7 @@ test('existing versions must match the artifact and a delayed run cannot move la
   checkLatest(entry, {'dist-tags': {latest: '0.0.0-stage'}});
 });
 
-test('batch uses verified tarballs for version increases in dependency order', () => {
+test('batch publishes verified tarballs in dependency order using absolute npm arguments', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'rendx-batch-test-'));
   try {
     const git = (...args) => capture('git', args, workspace);
@@ -85,6 +104,36 @@ test('batch uses verified tarballs for version increases in dependency order', (
     assert.equal(prepared.source, commit);
     assert.deepEqual(prepared.packages, [...archives].reverse());
     for (const {file} of archives) assert.deepEqual(readFileSync(join(workspace, 'output', file)), readFileSync(join(verified, file)));
+
+    const byFile = new Map(archives.map(entry => [entry.file, entry]));
+    const published = new Map();
+    const uploads = [];
+    const readRegistry = async url => {
+      const name = decodeURIComponent(new URL(url).pathname.slice(1));
+      const entry = published.get(name);
+      if (!entry) return new Response(null, {status: 404});
+      return Response.json({name, versions: {[entry.version]: {dist: {integrity: entry.integrity}}}});
+    };
+    const runNpm = (command, args) => {
+      const path = args[1];
+      const entry = byFile.get(path.split('/').at(-1));
+      uploads.push({command, args});
+      published.set(entry.name, entry);
+    };
+    const cwd = process.cwd();
+    try {
+      process.chdir(workspace);
+      await publishBatch('publish', 'output', readRegistry, runNpm);
+    } finally {
+      process.chdir(cwd);
+    }
+    assert.equal(uploads.length, 2);
+    uploads.forEach(({command, args}, index) => {
+      assert.equal(command, 'npm');
+      assert.equal(args[0], 'publish');
+      assert.ok(isAbsolute(args[1]), 'npm requires a local absolute path');
+      assert.equal(args[1], realpathSync(join(workspace, 'output', prepared.packages[index].file)));
+    });
 
     writeFileSync(join(verified, archives[0].file), 'Corrupt archive');
     assert.throws(() => assemble('bad'), /Tarball differs/);

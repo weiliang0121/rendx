@@ -9,6 +9,10 @@ on:
         description: Merged Changesets version PR number
         type: string
         required: true
+      restore_from_run:
+        description: Original Publish release run ID when reusing a verified batch
+        type: string
+        required: false
 permissions: {}
 
 jobs:
@@ -19,12 +23,14 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       source: ${{ steps.resolve.outputs.source }}
       base: ${{ steps.resolve.outputs.base }}
       artifact: ${{ steps.resolve.outputs.artifact }}
       eligible: ${{ steps.resolve.outputs.eligible }}
       pr: ${{ steps.resolve.outputs.pr }}
+      run_id: ${{ steps.resolve.outputs.run_id }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -36,36 +42,46 @@ jobs:
       - id: resolve
         env:
           VERSION_PR: ${{ inputs.version_pr }}
+          RESTORE_FROM_RUN: ${{ inputs.restore_from_run }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release/source.mjs
 
   verify:
     needs: source
-    if: needs.source.outputs.eligible == 'true'
+    if: needs.source.outputs.eligible == 'true' && needs.source.outputs.run_id == ''
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
 
   prepare:
     needs: [source, verify]
-    if: needs.source.outputs.eligible == 'true'
+    if: >-
+      ${{ !cancelled() && needs.source.result == 'success' && needs.source.outputs.eligible == 'true' &&
+          (needs.verify.result == 'success' || (needs.source.outputs.run_id != '' && needs.verify.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - if: needs.source.outputs.run_id == ''
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ needs.source.outputs.source }}
           fetch-depth: 2
           persist-credentials: false
-      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - if: needs.source.outputs.run_id == ''
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+      - if: needs.source.outputs.run_id == ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22.23.2
-      - run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org
-      - run: pnpm release:check --artifacts "$RUNNER_TEMP/rendx-verified"
+      - if: needs.source.outputs.run_id == ''
+        run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org
+      - if: needs.source.outputs.run_id == ''
+        run: pnpm release:check --artifacts "$RUNNER_TEMP/rendx-verified"
       - name: Assemble verified batch
+        if: needs.source.outputs.run_id == ''
         env:
           BASE: ${{ needs.source.outputs.base }}
           SOURCE: ${{ needs.source.outputs.source }}
@@ -73,8 +89,23 @@ jobs:
         run: |
           node scripts/release/batch.mjs prepare "$BASE" "$SOURCE" "$PR" "$RUNNER_TEMP/rendx-verified" release-artifact
           printf '\n[Commit checks](%s/%s/commit/%s/checks)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$SOURCE" >> release-artifact/release-notes.md
+      - name: Restore original verified batch
+        if: needs.source.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.source.outputs.artifact }}
+          run-id: ${{ needs.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release-artifact
+      - name: Confirm prepared batch
+        env:
+          VERSION_PR: ${{ needs.source.outputs.pr }}
+          SOURCE_SHA: ${{ needs.source.outputs.source }}
+          ORIGINAL_RUN: ${{ needs.source.outputs.run_id }}
+        run: |
+          jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' release-artifact/release-manifest.json
           cat release-artifact/release-notes.md >> "$GITHUB_STEP_SUMMARY"
-          echo "Preparation run ID: $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preparation run ID: ${ORIGINAL_RUN:-$GITHUB_RUN_ID}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ needs.source.outputs.artifact }}
@@ -112,7 +143,7 @@ jobs:
           SOURCE_SHA: ${{ needs.source.outputs.source }}
         run: |
           jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' release-artifact/release-manifest.json
-          node scripts/release/batch.mjs publish release-artifact
+          node scripts/release/batch.mjs publish "$GITHUB_WORKSPACE/release-artifact"
 
   announce:
     needs: [source, publish]
