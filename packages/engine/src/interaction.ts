@@ -31,7 +31,7 @@
  * ```
  */
 
-import EventEmitter from 'eventemitter3';
+import {EventEmitter} from 'eventemitter3';
 
 // ══════════════════════════════════════════════════════════
 //  类型定义

@@ -9,34 +9,37 @@
  * 做三件事：
  * 1. `pnpm pack` 每个公开包，检查包名、入口文件、依赖声明；
  * 2. 检查产物里的跨包 import 都带 scope，且都声明在 dependencies 里；
- * 3. 在临时目录里把 21 个 tarball 一起装上，ESM 与 CJS 各 import 一遍。
+ * 3. 在仓库外安装 tarball，执行 ESM 与 CJS 入口并严格检查两种声明。
  *
  * 用法：`pnpm build && node scripts/release-check.mjs`（`pnpm release:check` 会先 build）。
  * 只读不发：不碰 registry 上的任何东西（第 3 步会从 registry 下载第三方依赖）。
  */
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 
+import {archiveName, packagePrefix as PREFIX, publicPackages, registry} from './release/packages.mjs';
+
 const ROOT = process.cwd();
-const SCOPE = '@weiliang0121/';
-const PREFIX = `${SCOPE}rendx-`;
+const args = process.argv.slice(2);
+if (args.length !== 0 && (args.length !== 2 || args[0] !== '--artifacts' || !args[1])) {
+  throw new Error('Usage: node scripts/release-check.mjs [--artifacts <directory>]');
+}
+const outputDirectory = args[1] && path.resolve(args[1]);
 
 const problems = [];
 const fail = (pkg, message) => problems.push(`${pkg}: ${message}`);
 const run = (cmd, args, cwd) => execFileSync(cmd, args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
 
-const dirs = fs
-  .readdirSync(path.join(ROOT, 'packages'))
-  .map(name => path.join(ROOT, 'packages', name))
-  .filter(dir => fs.existsSync(path.join(dir, 'package.json')));
-const manifests = dirs.map(dir => ({dir, manifest: JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))})).filter(p => !p.manifest.private);
+const manifests = publicPackages().map(({directory, manifest}) => ({dir: path.join(ROOT, directory), manifest}));
 const versions = new Map(manifests.map(({manifest}) => [manifest.name, manifest.version]));
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rendx-release-check-'));
 const tarballs = [];
+const archives = [];
 
 for (const {dir, manifest} of manifests) {
   const name = manifest.name;
@@ -45,12 +48,13 @@ for (const {dir, manifest} of manifests) {
 
   // pnpm pack 会把 workspace: 协议换成真实版本号，和 changeset publish 走的是同一条路
   run('pnpm', ['pack', '--pack-destination', work], dir);
-  const file = path.join(work, `${name.slice(1).replace('/', '-')}-${manifest.version}.tgz`);
+  const file = path.join(work, archiveName(name, manifest.version));
   if (!fs.existsSync(file)) {
     fail(name, `没有打出 tarball：${path.basename(file)}`);
     continue;
   }
   tarballs.push(file);
+  archives.push({name, version: manifest.version, file: path.basename(file), integrity: 'sha512-' + createHash('sha512').update(fs.readFileSync(file)).digest('base64')});
 
   const listed = new Set(
     run('tar', ['-tzf', file])
@@ -96,7 +100,7 @@ if (problems.length === 0) {
   fs.mkdirSync(consumer);
   fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({name: 'rendx-release-consumer', private: true, type: 'module'}));
   try {
-    run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--registry=https://registry.npmjs.org', ...tarballs], consumer);
+    run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--registry=' + registry, ...tarballs], consumer);
     const names = JSON.stringify([...versions.keys()]);
     const esm = `for (const name of ${names}) { const m = await import(name); if (Object.keys(m).length === 0) throw new Error(name + ' 没有任何导出'); }`;
     const cjs = `for (const name of ${names}) { const m = require(name); if (Object.keys(m).length === 0) throw new Error(name + ' 没有任何导出'); }`;
@@ -104,10 +108,16 @@ if (problems.length === 0) {
     fs.writeFileSync(path.join(consumer, 'cjs.cjs'), cjs);
     run('node', ['esm.mjs'], consumer);
     run('node', ['cjs.cjs'], consumer);
+
+    // Static imports in a .cts file resolve the require condition under Node16.
+    const types = [...versions.keys()].map((name, index) => 'import * as pkg' + index + ' from ' + JSON.stringify(name) + ';').join('\n');
+    fs.writeFileSync(path.join(consumer, 'consumer.mts'), types);
+    fs.writeFileSync(path.join(consumer, 'consumer.cts'), types);
+    run(process.execPath, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--module', 'node16', '--target', 'ES2022', 'consumer.mts', 'consumer.cts'], consumer);
   } catch (error) {
     fail(
       'consumer',
-      `仓库外安装 / 引入失败：\n${String(error.stderr || error.message)
+      `仓库外安装、导入或类型检查失败：\n${String(error.stderr || error.stdout || error.message)
         .trim()
         .split('\n')
         .slice(-12)
@@ -116,11 +126,19 @@ if (problems.length === 0) {
   }
 }
 
-fs.rmSync(work, {recursive: true, force: true});
+try {
+  if (problems.length === 0 && outputDirectory) {
+    fs.mkdirSync(outputDirectory);
+    for (const file of tarballs) fs.copyFileSync(file, path.join(outputDirectory, path.basename(file)));
+    fs.writeFileSync(path.join(outputDirectory, 'verified.json'), JSON.stringify(archives, null, 2) + '\n');
+  }
+} finally {
+  fs.rmSync(work, {recursive: true, force: true});
+}
 
 if (problems.length > 0) {
   console.error(`发布前检查没过（${problems.length} 处）：\n`);
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log(`发布前检查通过：${manifests.length} 个包的 tarball 入口齐全、依赖带 scope 且版本对得上，仓库外 ESM / CJS 都能引入。`);
+console.log(`发布前检查通过：${manifests.length} 个包的 tarball 入口齐全、依赖带 scope 且版本对得上，仓库外 ESM / CJS 均通过导入与严格类型检查。`);

@@ -1,4 +1,4 @@
-import EventEmitter from 'eventemitter3';
+import {EventEmitter} from 'eventemitter3';
 
 import {Scene} from './scene';
 import {Layer} from './scene/layer';
