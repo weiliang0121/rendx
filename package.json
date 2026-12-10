@@ -28,7 +28,7 @@
     "changeset": "changeset",
     "version": "changeset version",
     "release:check": "turbo run build --filter='./packages/*' && node scripts/release-check.mjs",
-    "release": "pnpm release:check && changeset publish",
+    "release:version": "changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts --registry=https://registry.npmjs.org",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -13,7 +13,7 @@ Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm
 | `playground/`      | 引擎示例、图表示例和图编辑器          |
 | `docs/`            | VitePress 指南、API、包参考和维护文档 |
 
-先阅读目标包的 `AGENTS.md`。公开用法见 [文档入口](./README.md#阅读路线)，开发命令见 [本地开发](./docs/guide/development.md)。
+先阅读目标包的 `AGENTS.md`。公开用法见 [文档入口](./README.md#阅读路线)，开发命令见 [本地开发](./docs/guide/development.md)。分支与 PR 遵循 [贡献说明](./CONTRIBUTING.md)，正式发布见 [npm 发布](./docs/guide/publishing.md)。
 
 ## 模块与编码约定
 

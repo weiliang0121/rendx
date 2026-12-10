@@ -1,4 +1,4 @@
-import EventEmitter from 'eventemitter3';
+import {EventEmitter} from 'eventemitter3';
 
 import {isStr} from '@weiliang0121/rendx-core';
 

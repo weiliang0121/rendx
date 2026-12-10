@@ -57,6 +57,7 @@ pnpm --filter rendx-playground dev
 | ------- | ---------------------------------------------------------------------------------------- |
 | CI      | Node 22、24、26 上构建、检查类型和格式、运行单元测试。Node 22 另跑像素、覆盖率和分发检查 |
 | Deploy  | 构建文档与 Playground，合并到同一站点后发布到 GitHub Pages                               |
-| Release | 运行分发检查，再由 Changesets 维护版本 PR 和 npm 发布                                    |
+| Version | 根据 Changesets 创建或更新版本 PR                                                        |
+| Publish | 在版本 PR 的合并提交运行验证，批准后发布 npm 并核验摘要                                  |
 
-所有公开包安装名使用 `@weiliang0121/rendx-<name>`。随包发布的变更通过 `pnpm changeset` 记录。发布检查使用本地打包产物，npm 发布由 Release 工作流完成。
+所有公开包安装名使用 `@weiliang0121/rendx-<name>`。随包发布的变更通过 `pnpm changeset` 记录。发布检查使用本地打包产物。发布授权、核验与重跑见 [npm 发布](./publishing.md)，日常 PR 约定见 [贡献说明](https://github.com/weiliang0121/rendx/blob/main/CONTRIBUTING.md)。
