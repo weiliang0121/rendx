@@ -118,7 +118,8 @@ jobs:
     # A restored batch intentionally skips verify. The prepared artifact gates upload.
     if: ${{ !cancelled() && needs.source.result == 'success' && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Each package can take up to five minutes to appear in the registry.
+    timeout-minutes: 120
     environment: npm
     concurrency:
       group: rendx-npm-publish
@@ -129,7 +130,12 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
           ref: ${{ needs.source.outputs.source }}
+          path: release-source
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -140,12 +146,14 @@ jobs:
           name: ${{ needs.source.outputs.artifact }}
           path: release-artifact
       - name: Publish prepared tarballs
+        working-directory: release-source
         env:
           VERSION_PR: ${{ needs.source.outputs.pr }}
           SOURCE_SHA: ${{ needs.source.outputs.source }}
         run: |
-          jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' release-artifact/release-manifest.json
-          node scripts/release/batch.mjs publish "$GITHUB_WORKSPACE/release-artifact"
+          artifact="$GITHUB_WORKSPACE/release-artifact"
+          jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' "$artifact/release-manifest.json"
+          node ../scripts/release/batch.mjs publish "$artifact"
 
   announce:
     needs: [source, publish]
@@ -160,7 +168,12 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
           ref: ${{ needs.source.outputs.source }}
+          path: release-source
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -170,11 +183,13 @@ jobs:
           name: ${{ needs.source.outputs.artifact }}
           path: release-artifact
       - name: Confirm registry and publish release notes
+        working-directory: release-source
         env:
           SOURCE_SHA: ${{ needs.source.outputs.source }}
           VERSION_PR: ${{ needs.source.outputs.pr }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' release-artifact/release-manifest.json
-          node scripts/release/batch.mjs verify release-artifact
-          node scripts/release/github-release.mjs release-artifact
+          artifact="$GITHUB_WORKSPACE/release-artifact"
+          jq -e --arg sha "$SOURCE_SHA" --arg pr "$VERSION_PR" '.source == $sha and (.pullRequest | tostring) == $pr' "$artifact/release-manifest.json"
+          node ../scripts/release/batch.mjs verify "$artifact"
+          node ../scripts/release/github-release.mjs "$artifact"

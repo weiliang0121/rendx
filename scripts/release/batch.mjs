@@ -12,6 +12,9 @@ const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const head = () => capture('git', ['rev-parse', 'HEAD']);
 const manifestFile = 'release-manifest.json';
 const npmIntegrity = /^sha512-[A-Za-z0-9+/]{86}==$/;
+const registryRequestMs = 15_000;
+const confirmationWindowMs = 300_000;
+const confirmationIntervalMs = 5_000;
 
 function dependencies(manifest) {
   return Object.keys({...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies}).filter(name => name.startsWith(packagePrefix));
@@ -92,16 +95,22 @@ export function prepareBatch(base, source, pr, checked, output) {
   writeFileSync(join(output, 'release-notes.md'), notes.join('\n\n') + '\n');
 }
 
-async function metadata(name, request) {
-  const response = await request(registry + '/' + encodeURIComponent(name), {
+async function readRegistry(url, request, timeout, accept) {
+  const response = await request(url, {
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-    headers: {accept: 'application/vnd.npm.install-v1+json'},
+    signal: AbortSignal.timeout(timeout),
+    headers: {accept},
   });
   if (response.status === 404) return;
-  assert.ok(response.ok, 'Registry returned HTTP ' + response.status + ' for ' + name);
-  const result = await response.json();
+  assert.ok(response.ok, 'Registry returned HTTP ' + response.status + ' for ' + url);
+  return response.json();
+}
+
+async function metadata(name, request) {
+  const url = registry + '/' + encodeURIComponent(name);
+  const result = await readRegistry(url, request, registryRequestMs, 'application/vnd.npm.install-v1+json');
+  if (result === undefined) return;
   assert.equal(result.name, name);
   assert.equal(typeof result.versions, 'object');
   return result;
@@ -120,24 +129,31 @@ export function checkLatest(entry, data) {
   assert.ok(isNewer(entry.version, latest), 'Refusing to move latest from ' + latest + ' to ' + entry.version + ': ' + entry.name);
 }
 
-async function waitForRegistry(entry, request) {
+async function waitForRegistry(entry, request, sleep, now) {
+  const url = registry + '/' + encodeURIComponent(entry.name) + '/' + entry.version;
+  const deadline = now() + confirmationWindowMs;
   let lastError;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    if (attempt) await delay(attempt * 5000);
-    let data;
+  for (let remaining = confirmationWindowMs; remaining > 0; remaining = deadline - now()) {
+    let version;
     try {
-      data = await metadata(entry.name, request);
+      version = await readRegistry(url, request, Math.min(registryRequestMs, Math.ceil(remaining)), 'application/json');
       lastError = undefined;
     } catch (error) {
       lastError = error;
-      continue;
     }
-    if (isPublished(entry, data)) return;
+    if (version !== undefined) {
+      assert.equal(version?.name, entry.name, 'Unexpected registry package');
+      assert.equal(version.version, entry.version, 'Unexpected registry version');
+      assert.equal(version.dist?.integrity, entry.integrity, 'Registry integrity conflict: ' + entry.name + '@' + entry.version);
+      return;
+    }
+    const untilDeadline = deadline - now();
+    if (untilDeadline > 0) await sleep(Math.min(confirmationIntervalMs, untilDeadline));
   }
-  throw new Error('Registry did not confirm ' + entry.name + '@' + entry.version, {cause: lastError});
+  throw new Error('Registry did not confirm ' + entry.name + '@' + entry.version + ' within five minutes', {cause: lastError});
 }
 
-export async function publishBatch(mode, directory, request = fetch, publish = execFileSync) {
+export async function publishBatch(mode, directory, {request = fetch, publish = execFileSync, sleep = delay, now = () => performance.now()} = {}) {
   assert.ok(mode === 'publish' || mode === 'verify');
   const manifest = json(join(directory, manifestFile));
   assert.equal(manifest.schemaVersion, 1);
@@ -183,10 +199,10 @@ export async function publishBatch(mode, directory, request = fetch, publish = e
         try {
           publish('npm', ['publish', path, '--registry=' + registry, '--access=public', '--tag=latest', '--provenance', '--ignore-scripts', '--fetch-retries=0'], {stdio: 'inherit'});
         } catch (error) {
-          console.error('npm returned an error. Checking registry before retrying ' + entry.name + '@' + entry.version + '.', error.message);
+          console.error('npm returned an error. Checking registry for ' + entry.name + '@' + entry.version + '.', error.message);
         }
       }
-      await waitForRegistry(entry, request);
+      await waitForRegistry(entry, request, sleep, now);
     }
     console.log('Verified registry integrity for ' + entry.name + '@' + entry.version);
   }

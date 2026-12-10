@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {lstat, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
 const manifestName = 'release-manifest.json';
@@ -87,7 +88,7 @@ function github(repository, tag, run) {
       write('git/refs', 'POST', {ref, sha: source});
     },
     createDraft(source, name, body) {
-      write('releases', 'POST', {tag_name: tag, target_commitish: source, name, body, draft: true, prerelease: false, make_latest: 'legacy'});
+      return write('releases', 'POST', {tag_name: tag, target_commitish: source, name, body, draft: true, prerelease: false, make_latest: 'legacy'});
     },
     readManifestAsset(id) {
       return api(`releases/assets/${id}`, ['--header', 'Accept: application/octet-stream']);
@@ -108,6 +109,18 @@ function github(repository, tag, run) {
   };
 }
 
+async function confirmCreatedRelease(remote, id, sleep) {
+  assert.ok(Number.isSafeInteger(id) && id > 0, 'Unexpected GitHub Release ID');
+  for (const interval of [0, 1000, 2000, 4000, 8000]) {
+    if (interval) await sleep(interval);
+    const release = remote.findRelease();
+    if (release === undefined) continue;
+    assert.equal(release.id, id, 'GitHub Release changed after draft creation');
+    return release;
+  }
+  throw new Error('Created GitHub Release is not yet listed; check the draft before retrying');
+}
+
 function checkRelease(release, title, notes, manifestBytes, remote) {
   assert.ok(release && Number.isSafeInteger(release.id) && release.id > 0 && typeof release.draft === 'boolean' && release.prerelease === false, 'Unexpected GitHub Release state');
   assert.equal(release.name, title, 'GitHub Release title differs from the prepared release');
@@ -120,7 +133,7 @@ function checkRelease(release, title, notes, manifestBytes, remote) {
   return true;
 }
 
-export async function githubRelease(directory, repository, run = runGh) {
+export async function githubRelease(directory, repository, run = runGh, sleep = delay) {
   assert.ok(typeof repository === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+$/.test(repository) && !repository.endsWith('/.') && !repository.endsWith('/..'), 'Expected GITHUB_REPOSITORY in owner/name form');
   const manifestBytes = await readArtifact(directory, manifestName);
   const {source, pullRequest, packages} = readManifest(manifestBytes);
@@ -137,8 +150,7 @@ export async function githubRelease(directory, repository, run = runGh) {
     remote.createTag(source);
     assert.equal(remote.tagTarget(), source, `GitHub tag ${tag} could not be verified`);
   }
-  if (!existing) remote.createDraft(source, title, notes);
-  const release = existing ?? remote.findRelease();
+  const release = existing ?? (await confirmCreatedRelease(remote, remote.createDraft(source, title, notes)?.id, sleep));
   const hasManifest = checkRelease(release, title, notes, manifestBytes, remote);
   if (!release.draft) {
     assert.ok(hasManifest, 'Published GitHub Release is missing its manifest');
