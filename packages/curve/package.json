@@ -1,6 +1,6 @@
 {
   "name": "@weiliang0121/rendx-curve",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Curve interpolation algorithms (linear, natural, bump, monotone, step)",
   "license": "MIT",
   "author": "wei.liang (https://github.com/weiliang0121)",
