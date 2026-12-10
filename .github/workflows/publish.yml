@@ -115,6 +115,8 @@ jobs:
 
   publish:
     needs: [source, prepare]
+    # A restored batch intentionally skips verify. The prepared artifact gates upload.
+    if: ${{ !cancelled() && needs.source.result == 'success' && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: npm
@@ -147,6 +149,7 @@ jobs:
 
   announce:
     needs: [source, publish]
+    if: ${{ !cancelled() && needs.source.result == 'success' && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
