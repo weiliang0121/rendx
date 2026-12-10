@@ -57,7 +57,7 @@ test('existing versions must match the artifact and a delayed run cannot move la
   checkLatest(entry, {'dist-tags': {latest: '0.0.0-stage'}});
 });
 
-test('batch publishes verified tarballs in dependency order using absolute npm arguments', async () => {
+test('batch waits for exact versions in dependency order and resumes without uploading them again', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'rendx-batch-test-'));
   try {
     const git = (...args) => capture('git', args, workspace);
@@ -108,26 +108,52 @@ test('batch publishes verified tarballs in dependency order using absolute npm a
     const byFile = new Map(archives.map(entry => [entry.file, entry]));
     const published = new Map();
     const uploads = [];
+    const exactVersionChecks = [];
+    let time = 0;
     const readRegistry = async url => {
-      const name = decodeURIComponent(new URL(url).pathname.slice(1));
+      const [encodedName, version] = new URL(url).pathname.slice(1).split('/');
+      const name = decodeURIComponent(encodedName);
       const entry = published.get(name);
-      if (!entry) return new Response(null, {status: 404});
-      return Response.json({name, versions: {[entry.version]: {dist: {integrity: entry.integrity}}}});
+      if (version) exactVersionChecks.push({name, version});
+      if (!entry || entry.visibleAt > time) return new Response(null, {status: 404});
+      const data = {name, version: entry.version, dist: {integrity: entry.integrity}};
+      if (version) {
+        assert.equal(version, entry.version);
+        return Response.json(data);
+      }
+      return Response.json({name, versions: {[entry.version]: data}});
     };
     const runNpm = (command, args) => {
       const path = args[1];
       const entry = byFile.get(path.split('/').at(-1));
-      uploads.push({command, args});
-      published.set(entry.name, entry);
+      uploads.push({command, args, time});
+      published.set(entry.name, {...entry, visibleAt: time + 150_000});
     };
     const cwd = process.cwd();
     try {
       process.chdir(workspace);
-      await publishBatch('publish', 'output', readRegistry, runNpm);
+      const options = {
+        request: readRegistry,
+        publish: runNpm,
+        sleep: async interval => {
+          time += interval;
+        },
+        now: () => time,
+      };
+      await publishBatch('publish', 'output', options);
+      await publishBatch('publish', 'output', options);
     } finally {
       process.chdir(cwd);
     }
     assert.equal(uploads.length, 2);
+    assert.deepEqual(
+      uploads.map(upload => upload.time),
+      [0, 150_000],
+    );
+    assert.deepEqual(
+      [...new Set(exactVersionChecks.map(({name, version}) => name + '@' + version))],
+      prepared.packages.map(({name, version}) => name + '@' + version),
+    );
     uploads.forEach(({command, args}, index) => {
       assert.equal(command, 'npm');
       assert.equal(args[0], 'publish');
