@@ -24,4 +24,4 @@ GitHub 仓库允许 Actions 创建版本 PR。普通 CI 保持只读，版本、
 
 一个批次可能只成功上传部分包。先用原 artifact 逐个查询准确版本的 `dist.integrity`。确认缺项后在原运行选择 **Re-run failed jobs**，沿用已验收产物。仅 GitHub Release 公告失败时可以单独重跑公告。出现版本摘要冲突或 tag 指向不同 SHA 时，先核实公开记录和原批次。
 
-如果分支已经前进，应从对应版本 PR 的原运行重跑。手动运行 Publish release 时，`main` 须仍指向所输入的版本 PR 合并提交。
+原运行会沿用触发时的工作流代码。若需要用修复后的上传步骤恢复，选择 `main` 手动运行 **Publish release**，填入 `version_pr` 和原运行 ID `restore_from_run`。新运行核对旧运行的准备结果、PR、源码提交和产物清单，随后使用原 tarball 等待 npm 审批。GitHub Release 的清单保留原构建提交。

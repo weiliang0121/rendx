@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {copyFileSync, lstatSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
@@ -38,7 +38,8 @@ function verifyArchive(directory, archive) {
   const {name, version, file, integrity} = archive;
   assert.equal(file, archiveName(name, version), 'Unexpected archive filename');
   assert.match(integrity, npmIntegrity);
-  const path = join(directory, file);
+  // npm treats bare owner/repo-shaped paths as Git specs, even when the file exists.
+  const path = resolve(directory, file);
   assert.ok(lstatSync(path).isFile(), 'Expected a regular tarball: ' + file);
   const digest = createHash('sha512').update(readFileSync(path)).digest('base64');
   assert.equal(integrity, 'sha512-' + digest, 'Tarball differs from the verified artifact: ' + file);
