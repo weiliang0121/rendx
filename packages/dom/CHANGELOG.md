@@ -1,5 +1,14 @@
 # @dye/dom
 
+## 0.1.3
+
+### Patch Changes
+
+- [#10](https://github.com/weiliang0121/rendx/pull/10) [`7c60a0c`](https://github.com/weiliang0121/rendx/commit/7c60a0c598696540bdddd483924e223639482c4d) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 为 ESM 与 CommonJS 分别提供匹配的类型声明，修复 Node TypeScript 项目从 CommonJS 导入时的类型解析错误。
+- Updated dependencies [[`7c60a0c`](https://github.com/weiliang0121/rendx/commit/7c60a0c598696540bdddd483924e223639482c4d)]:
+  - @weiliang0121/rendx-bounding@0.2.1
+  - @weiliang0121/rendx-core@0.2.1
+
 ## 0.1.2
 
 ### Patch Changes

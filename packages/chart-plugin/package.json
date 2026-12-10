@@ -1,6 +1,6 @@
 {
   "name": "@weiliang0121/rendx-chart-plugin",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Chart layer for Rendx: data → scale → coord → mark",
   "license": "MIT",
   "author": "wei.liang (https://github.com/weiliang0121)",

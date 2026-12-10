@@ -1,6 +1,6 @@
 {
   "name": "@weiliang0121/rendx-interpolate",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Interpolators for numbers, colors, vectors, and matrices",
   "license": "MIT",
   "author": "wei.liang (https://github.com/weiliang0121)",

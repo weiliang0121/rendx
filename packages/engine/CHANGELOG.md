@@ -1,5 +1,22 @@
 # @vis/engine
 
+## 0.6.1
+
+### Patch Changes
+
+- [#10](https://github.com/weiliang0121/rendx/pull/10) [`7c60a0c`](https://github.com/weiliang0121/rendx/commit/7c60a0c598696540bdddd483924e223639482c4d) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 为 ESM 与 CommonJS 分别提供匹配的类型声明，修复 Node TypeScript 项目从 CommonJS 导入时的类型解析错误。
+
+- [#10](https://github.com/weiliang0121/rendx/pull/10) [`7c60a0c`](https://github.com/weiliang0121/rendx/commit/7c60a0c598696540bdddd483924e223639482c4d) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复 Node TypeScript 项目在严格检查发布声明时遇到的 EventEmitter 类型错误。
+- Updated dependencies [[`7c60a0c`](https://github.com/weiliang0121/rendx/commit/7c60a0c598696540bdddd483924e223639482c4d)]:
+  - @weiliang0121/rendx-bounding@0.2.1
+  - @weiliang0121/rendx-canvas@0.2.1
+  - @weiliang0121/rendx-core@0.2.1
+  - @weiliang0121/rendx-ease@0.1.3
+  - @weiliang0121/rendx-interpolate@0.1.3
+  - @weiliang0121/rendx-path@0.2.2
+  - @weiliang0121/rendx-shape@0.1.4
+  - @weiliang0121/rendx-svg@0.2.1
+
 ## 0.6.0
 
 ### Minor Changes
