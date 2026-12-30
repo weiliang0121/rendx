@@ -67,6 +67,40 @@ test('accepts widening, overloads and optional additions across same-version pac
   assert.deepEqual(check(), { packages: 2, count: 5, failures: [] });
 });
 
+test('compares symbol-keyed class members across builds without losing real signature changes', (t) => {
+  const { base, current, build, check } = workspace(t);
+  const api = (key, result) => `
+    declare const ${key}: unique symbol;
+    declare class Chart<T> {
+      [${key}](input: T): ${result};
+      render(): void;
+    }
+    export { Chart };
+  `;
+  const original = api('APPLY', 'number');
+  build(base, 'chart', original);
+  build(current, 'chart', original);
+  assert.deepEqual(check().failures, []);
+  build(current, 'chart', original.replace('input: T', 'input: unknown'));
+  assert.deepEqual(check().failures, []);
+  build(current, 'chart', original.replace('input: T', 'input: string'));
+  assert.deepEqual(
+    check().failures.map((failure) => failure.member),
+    ['Chart.[APPLY]'],
+  );
+  for (const changed of [api('APPLY', 'string'), api('RESET', 'number'), original.replace('[APPLY](input: T): number;', ''), original.replace('render(): void;', 'render(force: boolean): void;')]) {
+    build(current, 'chart', changed);
+    assert.ok(
+      check().failures.some((failure) => failure.member.startsWith('Chart')),
+      changed,
+    );
+  }
+  // 方法参数在普通赋值中允许双向兼容，仍须单独核对调用签名。
+  build(base, 'chart', original.replace('input: T', 'input: number | string'));
+  build(current, 'chart', original.replace('input: T', 'input: string'));
+  assert.equal(check().failures[0]?.member, 'Chart.[APPLY]');
+});
+
 test('identifies deleted packages, runtime exports, type exports and values changed to type-only exports', (t) => {
   const { base, current, build, check, cli } = workspace(t);
   build(base, 'old', 'export type Old = number;');
