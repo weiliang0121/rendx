@@ -26,7 +26,7 @@ export interface JoinResult<K extends Key = Key> {
   readonly duplicate: readonly K[];
 }
 
-const EMPTY: JoinResult = Object.freeze({
+const EMPTY: JoinResult = /* @__PURE__ */ Object.freeze({
   keys: [],
   enter: [],
   reenter: [],

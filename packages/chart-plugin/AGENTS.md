@@ -10,6 +10,7 @@
 | [`spec/`](./src/spec/)                                                                                                       | 将 `ChartSpec` 编译为 `ChartPluginOptions`，解析图形、坐标与标度默认值。 |
 | [`spec/input.ts`](./src/spec/input.ts)、[`spec/schema.ts`](./src/spec/schema.ts)、[`spec/theme.ts`](./src/spec/theme.ts)     | 校验 JSON 数据与字段引用，解析主题和系列色。                             |
 | [`spec/request.ts`](./src/spec/request.ts)、[`spec/fit.ts`](./src/spec/fit.ts)、[`spec/fit-axis.ts`](./src/spec/fit-axis.ts) | 解析宿主数据集，按轴标签和图例计算绘图区。                               |
+| [`transform/`](./src/transform/)                                                                                             | 数据变换声明、输入约束与按行、分组和窗口运算。                           |
 | [`static/`](./src/static/)                                                                                                   | 无 DOM 的 SVG 字符串导出和浏览器位图合成。                               |
 | [`internal/rows.ts`](./src/internal/rows.ts)、[`internal/facets.ts`](./src/internal/facets.ts)                               | 行键索引、窗口、系列排序、分组与面板布局。                               |
 | [`internal/channels.ts`](./src/internal/channels.ts)、[`internal/marks.ts`](./src/internal/marks.ts)                         | 通道继承与域缓存、节点复用、裁剪和绘制顺序。                             |
@@ -29,6 +30,11 @@
 - `sampling: 'minmax'` 只压缩投影后的连续线段。域、逻辑命中和过渡使用原始行，面积图上下边界同步保留极值。修改后运行 `pnpm bench:real large-series`。
 - 声明式选项变动时同步 JSON Schema、解析器和文档示例。JSON 入口只接受纯数据。可执行的扩展逻辑由宿主通过 `compileChartSpec()` 之后的选项接入。
 - `ChartRequest` 由宿主提供数据集和画布尺寸。通过数据集名称引用 `prepareChartDataset()` 生成的深冻结快照时可跨请求复用，仍逐图校验字段和行键。两种 JSON 入口共用 `validateReferences()`，按完整数据集校验 `tooltip.hit.panel`，空分面允许后续加载。
+- `transform` 只属于 `ChartRequest`。先解析数据集，顺序变换，再按结果行校验字段、行键和面板。`prepareChartRequest()` 冻结变换结果，`layout(size)` 每次从原始布局声明计算，避免沿用上一次的角度和密度。
+- `channels.color` 对柱和点按类别填色，数字类别也不参与插值。折线和面积优先使用显式系列。核对 `theme.colorDomain`、同名图例和标记显式颜色的优先级。
+- 分组柱图在分类带宽内按 `color` 的单位带状标度分配槽位，缺报保留空位。热力图按两个类别轴定位格子，`value` 映射到 `[0, 1]`，缺测格不参与命中。末步 `waterfall` 复用柱图基线，合计行不改变余额。
+- [构建配置](./tsup.config.ts)按渲染、请求、图形和变换拆分 ESM，CJS 保持单文件。保留 ESM 的纯调用注解，只标注无外部副作用的初始化。修改入口或顶层初始化后用 `pnpm quality:check` 核对整包和[按需导入预算](../../scripts/quality/chart-import-budgets.json)。
+- `diagnostics` 只报告最终排版变化和仍存在的冲突，保留输入路径。`compact` 在整轴上共用单位，提示按单值选择单位。
 - 自动布局按字符与字号估算轴和图例尺寸。固定绘图区的缺省坐标由 `spec/frame.ts` 计算。修改布局时核对交互和静态导出的标度、刻度及格式，注意第一个子层的通道覆盖和空分面回退。
 - `accessibility.keyboard` 开启后，按可浏览数据行维护一个列表焦点和一个当前选项，更新时以行键保持位置，卸载时移除 DOM 和挂载订阅。静态图只读取名称与摘要。
 - 静态导出启用 `lazyLayers` 并复用引擎绘制指令。合成时用 `hasRenderer` 跳过空层，避免为读取结果创建新后端。新增图形属性时检查 SVG 写出与 Canvas 的一致性，保持 Node.js 路径不依赖 DOM、Path2D 和 rAF。
@@ -36,11 +42,14 @@
 
 ## 验证
 
-从仓库根目录运行 `pnpm test packages/chart-plugin/tests`。运行 `pnpm test:pixel pixel/chart` 验证 Chromium 下的图表。需要对照三个浏览器时运行 `RENDX_BROWSER=all pnpm test:pixel pixel/chart`。
+从仓库根目录运行 `pnpm test packages/chart-plugin/tests`。变更请求解析或数据变换时，用 `pnpm bench chart-request` 对照数据集快照与请求复用的成本。运行 `pnpm test:pixel pixel/chart` 验证 Chromium 下的图表。需要对照三个浏览器时运行 `RENDX_BROWSER=all pnpm test:pixel pixel/chart`。
 
 | 测试                                                                                                                                                                                                                                                       | 覆盖内容                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | [`accessibility.test.ts`](./tests/accessibility.test.ts)、[`pixel/chart-accessibility.pixel.test.ts`](../../pixel/chart-accessibility.pixel.test.ts)                                                                                                       | 焦点、键盘浏览、可访问性树与触控取消。     |
+| [`report-charts.test.ts`](./tests/report-charts.test.ts)、[`grouped-bar.test.ts`](./tests/grouped-bar.test.ts)、[`heatmap.test.ts`](./tests/heatmap.test.ts)、[`transform-waterfall.test.ts`](./tests/transform-waterfall.test.ts)                         | 分组槽位、色阶、合计行和声明式校验。       |
+| [`prepared-request.test.ts`](./tests/prepared-request.test.ts)、[`transform.test.ts`](./tests/transform.test.ts)、[`transform-reshape.test.ts`](./tests/transform-reshape.test.ts)、[`transform-window.test.ts`](./tests/transform-window.test.ts)         | 变换顺序、结果规模、窗口计算与重新排版。   |
+| [`fit-layout.test.ts`](./tests/fit-layout.test.ts)、[`color-channel.test.ts`](./tests/color-channel.test.ts)、[`tick-compact.test.ts`](./tests/tick-compact.test.ts)、[`pixel/chart-fit.pixel.test.ts`](../../pixel/chart-fit.pixel.test.ts)               | 自动布局、分类颜色和数值单位。             |
 | [`request.test.ts`](./tests/request.test.ts)、[`fit.test.ts`](./tests/fit.test.ts)、[`tick-format.test.ts`](./tests/tick-format.test.ts)、[`pixel/chart-request.pixel.test.ts`](../../pixel/chart-request.pixel.test.ts)                                   | 数据集引用、布局与交互和导出的标签一致性。 |
 | [`spec-input.test.ts`](./tests/spec-input.test.ts)、[`theme.test.ts`](./tests/theme.test.ts)                                                                                                                                                               | 结构化输入、错误路径与主题。               |
 | [`static.test.ts`](./tests/static.test.ts)、[`multi-chart.test.ts`](./tests/multi-chart.test.ts)、[`pixel/chart-static.pixel.test.ts`](../../pixel/chart-static.pixel.test.ts)、[`pixel/chart-multi.pixel.test.ts`](../../pixel/chart-multi.pixel.test.ts) | Node.js SVG、浏览器位图与多图生命周期。    |

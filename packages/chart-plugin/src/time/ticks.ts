@@ -26,7 +26,7 @@ const TICK_TABLE: readonly (readonly [TimeUnit, number])[] = [
   ['year', 1],
 ];
 
-const DURATIONS = TICK_TABLE.map(([unit, step]) => step * UNIT_DURATION[unit]);
+const DURATIONS = /* @__PURE__ */ TICK_TABLE.map(([unit, step]) => step * UNIT_DURATION[unit]);
 
 /**
  * 按目标间隔挑一个日历间隔。

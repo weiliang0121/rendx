@@ -2,7 +2,7 @@ import { easeMap } from '@weiliang0121/rendx-ease';
 
 import { opacityOf, restoreOpacity, snapshotOpacity, writeOpacity } from '../internal/node';
 import { lerpScales } from '../scale/lerp';
-import { lerpPlot, plotsSignature, scaleSignature } from './layout';
+import { lerpPlot, plotsSignature, scaleSignature, SNAP_SCALE } from './layout';
 
 import type { Node } from '@weiliang0121/rendx-engine';
 
@@ -317,13 +317,19 @@ export class TransitionEngine<T = Record<string, unknown>> {
     if (duration <= 0) return { values: target, ctx };
     // 标度或格 rect 变了但值没变，几何照样会跳：`follow` 用同一段时长把映射插过去。
     // 标度那段在 `render()` 里按 cell 算过一次（guide 读的是同一份），格 rect 那段在图级，共用一个进度
-    const layout = this.#layoutOf(child, plotMoved);
+    let layout = this.#layoutOf(child, plotMoved);
+    const snap = SNAP_SCALE in def ? def[SNAP_SCALE] : undefined;
+    if (layout && typeof snap === 'string' && layout.from[snap] !== layout.to[snap]) {
+      layout = { ...layout, from: { ...layout.from, [snap]: layout.to[snap] } };
+    }
 
     const fields: string[] = [];
     for (const name of Object.keys(target)) {
+      // 带状和点标度上的数字是类别键，插值会途经无关类别，甚至落到域外。
+      if (ctx.scales[name]?.bandwidth) continue;
       const a = prev?.[name];
       const b = target[name];
-      // 只插值两边都是有限数值、且确实变了的通道：月份这类字符串没有中间态
+      // 只插值两边都是有限数值、且确实变了的通道。
       if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b) && a !== b) fields.push(name);
     }
     if (fields.length === 0 && !layout) return { values: target, ctx };

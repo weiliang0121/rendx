@@ -51,4 +51,4 @@ export function createAreaMark<T = Record<string, unknown>>(options: AreaMarkOpt
 }
 
 /** 默认面积 mark */
-export const areaMark: SeriesMarkDefinition = createAreaMark();
+export const areaMark: SeriesMarkDefinition = /* @__PURE__ */ createAreaMark();

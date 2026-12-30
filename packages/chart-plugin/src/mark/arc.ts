@@ -276,4 +276,4 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
 }
 
 /** 默认扇形 mark：半径取 y 标度 range，无缝隙 */
-export const arcMark: MarkDefinition = createArcMark();
+export const arcMark: MarkDefinition = /* @__PURE__ */ createArcMark();

@@ -61,4 +61,4 @@ export function createLineMark<T = Record<string, unknown>>(options: LineMarkOpt
 }
 
 /** 默认折线 mark */
-export const lineMark: SeriesMarkDefinition = createLineMark();
+export const lineMark: SeriesMarkDefinition = /* @__PURE__ */ createLineMark();

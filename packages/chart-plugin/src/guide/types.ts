@@ -99,6 +99,8 @@ export interface GuideTick {
 /** 可序列化的数值刻度格式。 */
 export interface NumberTickFormat extends Readonly<NumberFormatOptions> {
   readonly type: 'number';
+  /** 按可见刻度最大绝对值统一缩写单位。提示框按单值选择。不能与 si: true 同用。 */
+  readonly compact?: 'zh' | 'si';
 }
 
 /** 声明式格式由数值选项或 UTC 时间模板指定。 */

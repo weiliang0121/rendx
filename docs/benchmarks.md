@@ -13,20 +13,20 @@ pnpm bench:real
 
 两套基准都直接加载工作区源码。首次运行 Chromium 基准前，执行 `pnpm exec playwright install chromium --only-shell`。只测某个场景时可传文件名，例如 `pnpm bench:real bench/real/pick-index.real.ts`。
 
-| 入口                                               | 测量                                              |
-| -------------------------------------------------- | ------------------------------------------------- |
-| `bench/scene.bench.ts`                             | 场景构建、排序、包围盒命中和变换                  |
-| `bench/render.bench.ts`                            | 使用 `NullRenderer` 测量矩阵、裁剪与绘制命令派发  |
-| `bench/serialize.bench.ts`、`bench/graph.bench.ts` | 快照、图元素操作及关联边更新                      |
-| `bench/chart.bench.ts`                             | 标度、刻度、join 和 mark                          |
-| `bench/chart-request.bench.ts`                     | Node.js 中的绘图请求解析、自动布局与 SVG 导出     |
-| `bench/real/render.real.ts`                        | Chromium 中 Canvas 2D 和 SVG 的绘制与路径拾取     |
-| `bench/real/pick-index.real.ts`                    | 网格索引的首查、复用与重建成本                    |
-| `bench/real/dirty-rect.real.ts`                    | Canvas 少量移动和全层移动的重绘耗时               |
-| `bench/real/large-series.real.ts`                  | 密集折线与面积图的全量更新和像素列采样            |
-| `bench/real/lifecycle.real.ts`                     | 浏览器清场前后的 JS 堆和旧节点引用                |
-| `bench/real/chart-layers.real.ts`                  | 同一 App 下多张图的画布数量、首帧、首次提示与卸载 |
-| `bench/real/history.real.ts`                       | 节点位移的快照与操作记录、撤销重做和 JS 堆增量    |
+| 入口                                               | 测量                                                |
+| -------------------------------------------------- | --------------------------------------------------- |
+| `bench/scene.bench.ts`                             | 场景构建、排序、包围盒命中和变换                    |
+| `bench/render.bench.ts`                            | 使用 `NullRenderer` 测量矩阵、裁剪与绘制命令派发    |
+| `bench/serialize.bench.ts`、`bench/graph.bench.ts` | 快照、图元素操作及关联边更新                        |
+| `bench/chart.bench.ts`                             | 标度、刻度、join 和 mark                            |
+| `bench/chart-request.bench.ts`                     | Node.js 中的绘图请求解析、数据变换、排版与 SVG 导出 |
+| `bench/real/render.real.ts`                        | Chromium 中 Canvas 2D 和 SVG 的绘制与路径拾取       |
+| `bench/real/pick-index.real.ts`                    | 网格索引的首查、复用与重建成本                      |
+| `bench/real/dirty-rect.real.ts`                    | Canvas 少量移动和全层移动的重绘耗时                 |
+| `bench/real/large-series.real.ts`                  | 密集折线与面积图的全量更新和像素列采样              |
+| `bench/real/lifecycle.real.ts`                     | 浏览器清场前后的 JS 堆和旧节点引用                  |
+| `bench/real/chart-layers.real.ts`                  | 同一 App 下多张图的画布数量、首帧、首次提示与卸载   |
+| `bench/real/history.real.ts`                       | 节点位移的快照与操作记录、撤销重做和 JS 堆增量      |
 
 ## 空后端与纯计算采样
 
@@ -96,17 +96,29 @@ pnpm bench:real
 
 ### 绘图请求与数据集复用
 
-运行 `pnpm bench chart-request`，比较同一张 50,000 行折线图的三种输入。画布为 800 × 320，横轴使用千分位，自动布局。基准先核对三份 SVG，比较时忽略随机生成的裁剪标识，再单独测量解析和布局。下表是本机 Vitest 基准的平均耗时。
+运行 `pnpm bench chart-request`，比较同一张 50,000 行折线图的三种输入。画布为 800 × 320，横轴使用千分位，自动布局。基准先核对三份 SVG，比较时忽略随机生成的裁剪标识，再单独测量解析和布局。本节两组请求基准运行于 Apple M3 Max、Node.js 22.23.2，表格列出 Vitest 的平均耗时。
 
 | 输入                   | 请求字节数 | 解析与布局 |
 | ---------------------- | ---------: | ---------: |
-| 内联 JSON 行           |  1,133,548 |   36.39 ms |
-| 按名称引用普通数组     |        251 |   30.54 ms |
-| 按名称引用已准备的快照 |        251 |    4.61 ms |
+| 内联 JSON 行           |  1,133,548 |   34.37 ms |
+| 按名称引用普通数组     |        251 |   28.92 ms |
+| 按名称引用已准备的快照 |        251 |    4.55 ms |
 
-引用普通数组可以缩短请求，解析时仍需校验和复制全部数据。`prepareChartDataset()` 创建快照平均耗时 26.85 ms，适合同一批数据反复绘图、切换主题或调整尺寸。快照仍占用内存，每张图仍需检查字段并计算标度域。
+引用普通数组可以缩短请求，解析时仍需校验和复制全部数据。`prepareChartDataset()` 创建快照平均耗时 25.04 ms，适合同一批数据反复绘图、切换主题或调整尺寸。快照仍占用内存，每张图仍需检查字段并计算标度域。
 
-复用快照并启用折线 `minmax` 采样时，从接收请求到输出 SVG 平均耗时 22.10 ms。这个值包含解析和布局，数据集已在宿主内存中。接入示例见[在 Agent Harness 中绘图](./chart/agent-harness)。
+复用快照并启用折线 `minmax` 采样时，从接收请求到输出 SVG 平均耗时 21.27 ms。这个值包含解析和布局，数据集已在宿主内存中。接入示例见[在 Agent Harness 中绘图](./chart/agent-harness)。
+
+### 同一份订单在三种尺寸下排版
+
+`pnpm bench chart-request` 还会把 50,000 笔订单按 12 种商品和 2 个渠道汇总，按商品堆叠，得到 24 行。画布高度为 320 px，宽度依次为 320、800、1920 px。计时前先核对三种尺寸下的结果行、通道、绘图区和诊断是否一致，并检查多次 `layout()` 是否共用同一份数据。
+
+| 每轮执行的工作                               | 三种尺寸合计 |
+| -------------------------------------------- | -----------: |
+| 每个尺寸分别解析、变换和排版                 |     26.10 ms |
+| `prepareChartRequest()` 准备一次，再排版三次 |      8.79 ms |
+| 直接对已有请求调用三次 `layout()`            |      0.18 ms |
+
+三条路径都引用已准备的数据集，计时不包含数据集快照、绘制和导出。第二行包含一次聚合和堆叠，第三行适合估算拖动容器边缘时重新排版的开销。此例的变换将 50,000 行缩减到 24 行。如果结果仍有数万行，每次排版仍需检查这些行并计算标度，耗时也会随之增加。接入方法见[在容器尺寸变化时重新排版](./chart/agent-harness#在容器尺寸变化时重新排版)。
 
 ### 图表层 · 更新与重排
 

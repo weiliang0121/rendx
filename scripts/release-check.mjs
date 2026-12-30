@@ -81,7 +81,8 @@ for (const { dir, manifest } of manifests) {
   }
 
   // 产物里的每个裸 import 都必须声明过：tsup 把 rendx-* 标成 external，漏声明的话装上就 MODULE_NOT_FOUND
-  for (const entry of ['dist/main.js', 'dist/main.cjs']) {
+  for (const entry of listed) {
+    if (!/^dist\/.+\.[cm]?js$/.test(entry)) continue;
     // 识别产物里的 ESM 和 CJS 依赖，避免把普通字符串当成 import。
     const code = fs.readFileSync(path.join(dir, entry), 'utf8');
     const { importedFiles } = ts.preProcessFile(code, true, true);

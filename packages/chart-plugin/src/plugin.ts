@@ -16,6 +16,7 @@ import { builtinMarks, project } from './mark';
 import { lerpScales } from './scale/lerp';
 import { scaleResolution } from './scale/resolution';
 import { TransitionEngine } from './transition/engine';
+import { SNAP_SCALE } from './transition/layout';
 
 import type { ClipPath } from '@weiliang0121/rendx-core';
 import type { App, Layer, Plugin, RectShape } from '@weiliang0121/rendx-engine';
@@ -41,7 +42,7 @@ function chartLayers<P extends string>(name: P) {
 }
 
 /** 默认图表的五层。具名图表的实际层名通过实例的 layerNames 读取。 */
-export const CHART_LAYERS = chartLayers('chart');
+export const CHART_LAYERS = /* @__PURE__ */ chartLayers('chart');
 
 const NO_JOIN: JoinResult<Key> = { keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: [] };
 const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
@@ -728,10 +729,19 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   #tooltipLines(hit: ChartHit<T>) {
     const driver = this.#hitCell(hit.panel, this.#tooltip?.hit ?? {});
-    return axisTooltipLines(hit, this.#guides, driver?.childId, (child, axis) => {
-      const cell = this.#cell(child, hit.panel);
-      return cell && this.#channels.resolveOf(cell).scales[axis];
-    });
+    const definition = driver && (driver.decl.spec.definition ?? this.#marks.registry.get(driver.decl.type));
+    const grouped = driver?.decl.type === 'bar' && definition && SNAP_SCALE in definition && definition[SNAP_SCALE] === 'color';
+    const mode = driver?.decl.type === 'heatmap' ? 'heatmap' : grouped ? 'grouped' : undefined;
+    return axisTooltipLines(
+      hit,
+      this.#guides,
+      driver?.childId,
+      (child, axis) => {
+        const cell = this.#cell(child, hit.panel);
+        return cell && this.#channels.resolveOf(cell).scales[axis];
+      },
+      mode,
+    );
   }
 
   *#navigationPanels() {
@@ -780,7 +790,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
       rows = picked;
     }
-    return { coord: this.#layout.coordFor(plot), scales, rows, axis, radius: options.radius };
+    return { coord: this.#layout.coordFor(plot), scales, rows, axis, radius: options.radius, cell: cell.decl.type === 'heatmap' };
   }
 
   /**

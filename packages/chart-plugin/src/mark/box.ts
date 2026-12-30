@@ -178,7 +178,7 @@ export function createBoxMark<T = Record<string, unknown>>(options: BoxMarkOptio
 }
 
 /** 默认箱线图 mark */
-export const boxMark: MarkDefinition = createBoxMark();
+export const boxMark: MarkDefinition = /* @__PURE__ */ createBoxMark();
 
 /**
  * `boxValueChannels` 的返回值。

@@ -48,6 +48,10 @@ RENDX_BROWSER=firefox pnpm test:pixel pixel/resources.pixel.test.ts
 
 `scripts/quality/size-budgets.json` 分别记录每个包的 ESM 和 CJS 压缩字节上限。只有超过上限才算超量。缺少入口、空文件和预算与包清单不匹配也会失败。
 
+图表包还会从构建好的 `dist/main.js` 分别导入八个常用 API，用仓库固定版本的 esbuild 打包到 ES2020，移除未使用的导出并压缩，再计算 gzip 字节数。单项读数计入相对路径引用的分块，排除外部依赖。另用 `parseChartRequest` 和 `renderChartSVG` 一起打包，计入引擎等依赖，模拟浏览器从 JSON 请求生成 SVG 的成本。组合读数中共享代码只算一次。
+
+`scripts/quality/chart-import-budgets.json` 分别记录单项（`external`）和组合（`bundle`）的上限。`pnpm quality:check` 同时列出对照提交与当前读数。新增导出在对照列显示「—」，当前产物缺少受检导出或超过预算都会阻止合并。若只导入 `formatNumber` 却带上了图表渲染器，可先检查模块顶层的初始化和 ESM 分块。
+
 新增包或评估扩容时，构建后运行 `node scripts/quality/size.mjs --suggest`。建议值在实测 gzip 字节数上留出 10% 或 512 字节中较大的一项，再向上取整到 256 字节的倍数。命令只打印结果。先排查重复打包和意外引入的依赖，再在 PR 中说明需要调整的具体预算。
 
 ## 性能回退

@@ -368,9 +368,9 @@ document.body.append(svg);`,
     docs: 'packages/diagram',
   },
   '@weiliang0121/rendx-chart-plugin': {
-    usage: '在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。解析后的配置可以交给 `chartFromSpec()`，也可以由 `renderChartSVG()` 导出。',
-    summary: '用数据和字段声明图表，支持数据集引用、自动布局、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。',
-    api: 'chartFromSpec chartPlugin safeParseChartRequest prepareChartDataset renderChartSVG renderChartPNG',
+    usage: '在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。同一请求需要多种尺寸时，用 `prepareChartRequest()` 处理一次数据，再调用 `layout(size)` 分别排版。结果可交给 `chartFromSpec()` 或 `renderChartSVG()`。',
+    summary: '从表格数据绘制柱形、折线、热力图等。用分组柱图并排比较类别，用瀑布图跟踪收支与余额。支持数据变换、自动布局、分面和多图交互，可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。',
+    api: 'chartFromSpec chartPlugin safeParseChartRequest prepareChartDataset prepareChartRequest applyChartTransforms renderChartSVG renderChartPNG',
     dependencies: ['engine'],
     example: `import {App} from '@weiliang0121/rendx-engine';
 import {chartFromSpec} from '@weiliang0121/rendx-chart-plugin';
@@ -392,6 +392,7 @@ app.render();`,
     docs: 'chart/getting-started',
     related: [
       ['配置与组合', 'chart/configuration'],
+      ['数据变换', 'chart/transforms'],
       ['Agent 接入与导出', 'chart/agent-harness'],
     ],
   },

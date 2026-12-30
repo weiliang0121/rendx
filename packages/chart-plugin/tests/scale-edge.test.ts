@@ -17,19 +17,16 @@ import type { Scale } from '../src/main';
 
 const iso = (value: Date) => value.toISOString();
 
-// ── 色卡 mock：让 getPalette 交回一张「档位名被改过」或「根本没有 labels」的卡 ──
-// `palette/series.ts` 靠 labels 查档，卡一旦缺档就必须抛错（静默退回默认色会让颜色不对查不出源头）。
-// mock 只替换 getPalette，其余导出照旧走真实实现——本文件别的用例还要用真的色卡。
+// 只替换默认卡的档位名。模拟模块加载时或后续取色时出现的缺档。
 const paletteCard = vi.hoisted(() => ({ labels: undefined as readonly string[] | 'missing' | undefined }));
 
 vi.mock('../src/palette/palettes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/palette/palettes')>();
   return {
     ...actual,
-    getPalette: (id: string) => {
-      const def = actual.getPalette(id);
+    get RADIX_GRAY_DARK() {
+      const def = actual.RADIX_GRAY_DARK;
       if (paletteCard.labels === undefined) return def;
-      // 'missing' 模拟「这张卡压根没有档位名」（例如换成一张只有色值的卡）
       return { ...def, labels: paletteCard.labels === 'missing' ? undefined : paletteCard.labels };
     },
   };

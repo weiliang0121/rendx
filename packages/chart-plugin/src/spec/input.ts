@@ -1,5 +1,6 @@
 import { toNumber } from '../channel';
 import { FacetLayout } from '../internal/facets';
+import { fail, InputError } from '../internal/input-error';
 import { ChartRows } from '../internal/rows';
 
 import { compileChartSpec } from './index';
@@ -16,22 +17,9 @@ export type ParseResult<T> = { success: true; data: T } | { success: false; erro
 
 export type ChartSpecParseResult = ParseResult<ChartSpec>;
 
-class InputError extends TypeError {
-  constructor(
-    readonly path: string,
-    reason: string,
-  ) {
-    super(`${path} ${reason}`);
-  }
-}
-
-export function fail(path: string, reason: string): never {
-  throw new InputError(path || '$', reason);
-}
-
 const has = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 const at = (path: string, key: string) => (path ? `${path}.${key}` : key);
-const allowedKey = new RegExp(propertyName.pattern);
+const allowedKey = /* @__PURE__ */ new RegExp(propertyName.pattern);
 const resolve = (schema: Schema) => (schema.$ref ? chartSpecSchema.$defs[schema.$ref.slice('#/$defs/'.length)] : schema);
 
 // 分支只按 JSON 类型和对象的 type 区分。确定分支后直接报告该分支内的具体错误。

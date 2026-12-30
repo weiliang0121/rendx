@@ -52,7 +52,8 @@ const chart = chartFromSpec({
 | `line`、`area`、`point`                                              | x 能全部转成数字时用线性标度，其余按类别分配点位。数字编码可显式选 `point`。y 默认线性 |
 | `y: { field: 'sales', baseline: 0 }`                                 | 自动聚合的数值域包含零。柱形的值轴和面积图的 y 轴默认带零基线                          |
 | `series: 'store'` 写在 `channels` 中                                 | 用门店字段将行分组，每个系列生成一条线或一个面积节点                                   |
-| `size: { field: 'visits', scale: { type: 'sqrt', range: [2, 12] } }` | 用访问量控制散点半径。非位置通道默认传递原值，指定映射时需提供范围                     |
+| `color: 'store'` 写在 `channels` 中                                  | 柱和点按门店填色。折线和面积在没有指定系列时按门店分组并取色                           |
+| `size: { field: 'visits', scale: { type: 'sqrt', range: [2, 12] } }` | 用访问量控制散点半径。显式设置尺寸标度时需提供范围                                     |
 
 标度可用名称或带 `type` 的对象声明。可选 `band`、`point`、`linear`、`sqrt`、`pow`、`log`、`time` 和 `identity`。时间值用 `Date` 或毫秒时间戳。对数域不能跨过零，需要基线的图形应给出同号的非零基线。
 
@@ -61,6 +62,14 @@ const chart = chartFromSpec({
 系列和分面使用标量分组。推荐用字符串或有限数字，例如把门店对象的 `id` 单独放到 `storeId` 列。解析器会检查图级和子层最终使用的分组字段，对对象和数组报告具体的行与字段，如 `data[2].storeId`。小提琴图的 `points` 等统计通道仍可接收数组。
 
 省略 `domain` 时换数据会重新聚合。指定 `domain` 后，空数据也可以绘制固定域的坐标轴。位置标度省略 `range` 时跟随绘图区或面板的尺寸。显式 `range` 固定映射范围，`identity` 直接使用已有坐标。
+
+### 固定类别颜色
+
+例如，`channels: { x: 'month', y: 'sales', color: 'region' }` 按地区区分数据。配上 `theme: { colorDomain: ['华东', '华南'], palette: ['#167761', '#485999'] }`，只出现华南的图也会使用第二种颜色。色域只控制取色，堆叠顺序由数据行决定。
+
+- `colorDomain` 中的字符串和有限数字必须唯一，数字 `1` 与字符串 `'1'` 是两个类别。多张图或多个分面共用色域时，列出所有需要固定颜色的类别。
+- 配置主题后，图例中与类别同名的文字可匹配颜色，尚未列入色域的名称按图例顺序补入。标签经过翻译或对应数字类别时，可以直接设置图例项的 `color`。
+- 折线与面积优先按显式 `series` 分组。标记的 `fill` 或折线的 `stroke` 已经指定时，保留指定的颜色。旧配置如果把 `color` 当作普通数据通道，可改用其他名称来保留原来的绘制方式。
 
 ## 在声明上添加函数
 
@@ -102,13 +111,76 @@ const chart = chartPlugin(options);
 | mark                        | 适用数据                                                                  |
 | --------------------------- | ------------------------------------------------------------------------- |
 | `bar`、`point`              | 逐行绘制柱或点。柱可通过 `valueAxis` 选择方向，点可按 `size` 通道设置半径 |
+| `heatmap`                   | 两个类别轴确定单元格，`value` 决定颜色                                    |
 | `line`、`area`              | 按系列绘制，系列身份来自 `series` 指定的通道                              |
 | `arc`                       | 极坐标扇区                                                                |
 | `box`、`violin`、`errorbar` | 使用统计结果绘制分布、区间和误差                                          |
 
 在 `chartPlugin(options)` 中，单个图形用 `markType` 选择，默认是 `bar`。子层可通过 `definition` 使用独立的 mark 工厂结果，定义的 `type` 必须与子层一致。
 
-堆叠柱或堆叠面积可提供 `y` 与 `y0` 作为每段上界和下界。箱线图、小提琴图和误差棒应先计算统计量，再声明相应通道。值轴的域要覆盖整个区间，例如用箱须两端和异常值确定范围。小提琴图使用 `normalize: 'own'` 时，从各组采样点计算峰值。自定义 mark 与 guide 的入口见[扩展图表](./custom)。
+堆叠柱或堆叠面积可提供 `y` 与 `y0` 作为每段的终点和起点。手里只有原始行时，可在 `ChartRequest` 中[先汇总再堆叠](./transforms#按月比较各地区的销售额)。要展示每笔收支如何改变余额，用 [`waterfall` 变换生成瀑布图](./transforms#用瀑布图拆解门店利润)。
+
+箱线图、小提琴图和误差棒应先计算统计量，再声明相应通道。值轴的域要覆盖整个区间，例如用箱须两端和异常值确定范围。小提琴图使用 `normalize: 'own'` 时，从各组采样点计算峰值。自定义 mark 与 guide 的入口见[扩展图表](./custom)。
+
+### 分组柱图
+
+比较同一家门店的堂食和外卖订单量时，让每个渠道的柱子都从零开始。给 `bar` 设置 `grouped: true`，用 `color` 指定渠道。下例中南山店只报了堂食，外卖的位置留空。可在 [Playground 报表图形](/playground#报表图形) 中切换横竖方向，也可试用下节的热力图。
+
+```ts
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
+
+const orderTypes = ['堂食', '外卖'];
+const chart = chartFromSpec({
+  data: [
+    { store: '湖滨店', channel: '堂食', orders: 820 },
+    { store: '湖滨店', channel: '外卖', orders: 510 },
+    { store: '南山店', channel: '堂食', orders: 680 },
+  ],
+  plot: { x: 48, y: 40, width: 320, height: 180 },
+  mark: { type: 'bar', options: { grouped: true } },
+  channels: { x: 'store', y: 'orders', color: { field: 'channel', scale: { type: 'band', domain: orderTypes } } },
+  theme: { colorDomain: orderTypes, palette: ['#167761', '#485999'] },
+  guides: [
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
+    { type: 'legend', x: 48, y: 8, columns: 2, items: orderTypes.map((label) => ({ label })) },
+  ],
+  tooltip: { width: 120, lineHeight: 18 },
+});
+```
+
+- **组内位置**　简写 `color: 'channel'` 时，按数据中渠道首次出现的顺序排柱。`color.scale.domain` 固定位置，`theme.colorDomain` 固定颜色。两者使用同一份列表，筛选后各渠道仍容易对照。`width` 相对于单个渠道的带宽。
+- **数据粒度**　同一门店同一渠道的多行会重叠。原始订单可先用 [`aggregate`](./transforms#按问题选择变换) 按门店和渠道汇总。
+- **横向排列**　交换 `x` 和 `y` 的字段，设置 `valueAxis: 'x'`。将 `tooltip.hit.axis` 设为 `'y'`，即可按门店一次查看各渠道的订单量。
+
+### 热力图
+
+用 `x` 和 `y` 定位星期和时段，用 `value` 表示访问量。周一上午记录了零次访问，显示第一档颜色。周二上午缺测，格子留白。
+
+```ts
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
+
+const chart = chartFromSpec({
+  data: [
+    { day: '周一', period: '上午', visits: 0 },
+    { day: '周二', period: '上午', visits: null },
+    { day: '周一', period: '下午', visits: 130 },
+    { day: '周二', period: '下午', visits: 240 },
+  ],
+  plot: { x: 48, y: 12, width: 280, height: 140 },
+  mark: { type: 'heatmap', options: { palette: ['#c9e8df', '#57ae96', '#116451'], gap: 2 } },
+  channels: { x: 'day', y: 'period', value: { field: 'visits', scale: { type: 'linear', domain: [0, 300] } } },
+  guides: [
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
+  ],
+  tooltip: { width: 132, lineHeight: 18 },
+});
+```
+
+两个位置通道都用 `band`，数字类别也按行列排列。每个组合准备一行数据。悬停时按行列同时定位，显示原始数值。格间距 `gap` 默认是 1 个逻辑像素，设为 0 可让格子相接。
+
+`value` 默认用线性标度，也可用 `sqrt`、`pow` 或 `log`。标度把数值映射到 `[0, 1]`，再按色表长度等分。上例在 100 和 200 处换色，超出域的值使用首尾颜色。比较多张图时，固定 `value.scale.domain` 和色表。`options.palette` 按低值到高值排列，优先于 `theme.palette`。
 
 ## 绘图区、轴与分面
 
@@ -143,11 +215,14 @@ const chart = chartPlugin(options);
 | `thousands`、`group`、`decimal` | 开启 `thousands` 后每三位分组。分组符默认是逗号，小数点默认是句点                                          |
 | `percent`                       | 先乘以 100，再加百分号。例如 `0.125` 配合 `precision: 1` 显示为 `12.5%`                                    |
 | `si`                            | 按数量级缩写为 k、M、G、T、P 或 E。例如 `2500` 配合 `precision: 1` 显示为 `2.5k`                           |
+| `compact`                       | 整条轴选用同一单位。`'zh'` 使用万、亿、万亿，`'si'` 使用 k、M、G、T、P、E。不能与 `si: true` 同时使用      |
 | `prefix`、`suffix`              | 在正负号之前和完整数值之后添加文字。例如 `prefix: '同比'`、`suffix: '（估算）'` 可显示 `同比12.5%（估算）` |
+
+`compact` 是刻度格式专用选项。`{ type: 'number', compact: 'zh' }` 把 `[0, 5000, 10000]` 标成 `0万、0.5万、1万`。轴根据可见刻度的最大绝对值选择单位，默认从两位小数起尝试，去掉多余的零，并在刻度难以区分时提高精度。指定 `precision` 可以固定小数位，极小的非零值会保留有效数字。悬停提示按当前值选单位，因此同一个数在提示里可能显示为 `5000`。
 
 省略 `tick.format` 时，轴沿用默认刻度文本。数值格式适用于线性、幂、平方根、对数和恒等标度。类别标度即使使用数字作为类别，也保留类别含义。把数值格式用在类别轴或时间轴上时，解析器会指出对应的 `guides[i].tick.format`。
 
-默认悬停提示沿用轴上显式声明的数值或 UTC 时间格式。标题取命中轴的值，下面每行取对应子层另一条轴的值。指定 `child` 的轴优先，未指定 `child` 的轴只影响与第一个子层共用该标度的通道。网格和刻度回调不参与提示格式化。需要自定义提示时，在 `chartPlugin(options)` 中传入 `tooltip.format(hit)`。
+默认悬停提示沿用轴上显式声明的数值或 UTC 时间格式。通常标题取命中轴的值，下面每行取对应子层另一条轴的值。分组柱图按组内类别列出读数，热力图显示两个类别和单元格的值。指定 `child` 的轴优先，未指定 `child` 的轴只影响与第一个子层共用该标度的通道。网格和刻度回调不参与提示格式化。需要自定义提示时，在 `chartPlugin(options)` 中传入 `tooltip.format(hit)`。
 
 ### 时间轴标签
 

@@ -1,16 +1,14 @@
 import { channelType, channelValue, groupKey } from '../channel/channel';
 import { checkTickFormat } from '../guide/format';
 import { validateChartId } from '../internal/id';
-import { chartPlugin } from '../plugin';
 
 import { compileChannels } from './channels';
 import { compileLayout } from './layout';
 import { bandAxis, markDefinition, markLayers } from './marks';
 import { compileScale } from './scale';
-import { applyChartTheme, applySeriesTheme, resolveChartTheme } from './theme';
+import { applyChartTheme, applyMarkTheme, colorLayer, specTheme } from './theme';
 
 import type { ChartPluginOptions, MarkSpec } from '../options';
-import type { ChartPlugin } from '../plugin';
 import type { ChannelSpec } from '../types';
 import type { ChartLayerSpec, ChartSpec } from './types';
 
@@ -29,8 +27,8 @@ function checkGroupFields<T>(spec: ChartSpec<T>, layers: readonly ChartLayerSpec
   const fields = new Set<string>();
   if (spec.facet) fields.add(spec.facet.field);
   for (const layer of layers) {
-    if (layer.type !== 'line' && layer.type !== 'area') continue;
-    const name = layer.series ?? spec.series ?? 'series';
+    if (layer.type !== 'line' && layer.type !== 'area' && layer.type !== 'bar' && layer.type !== 'point') continue;
+    const name = layer.type === 'bar' || layer.type === 'point' ? 'color' : (layer.series ?? spec.series ?? 'series');
     const channel = layer.channels?.[name] ?? spec.channels[name];
     if (channel) fields.add(typeof channel === 'string' ? channel : channel.field);
   }
@@ -67,9 +65,9 @@ function checkGuides<T>(spec: ChartSpec<T>, ids: Map<string, number>, channels: 
 export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<T> {
   if (!original || !Array.isArray(original.data)) throw new TypeError('data must be an array');
   validateChartId(original.id);
-  const theme = original.theme === undefined ? undefined : resolveChartTheme(original.theme);
+  const theme = specTheme(original);
   const spec = applyChartTheme(original, theme);
-  const layers = markLayers(spec);
+  const layers = markLayers(spec).map((layer) => colorLayer(spec, layer));
   const pathOf = (i: number) => (spec.children ? `children[${i}]` : 'mark');
   const { coord, facet, radial } = compileLayout(spec, layers);
   const channels = compileChannels<T>(spec.channels, layers, radial);
@@ -81,14 +79,17 @@ export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<
   const ids = new Map<string, number>();
   const children: MarkSpec<T>[] = layers.map((layer, i) => {
     const path = pathOf(i);
-    const definition = applySeriesTheme(markDefinition<T>(layer, path, radial), original, layer, theme, i);
+    const definition = applyMarkTheme(markDefinition<T>(layer, path, radial), original, layer, theme, i);
     if (radial && bandAxis(layer)) throw new TypeError(`${path}.type requires cartesian coordinates`);
     if (layer.id !== undefined && (typeof layer.id !== 'string' || !layer.id || ids.has(layer.id))) throw new TypeError(`${path}.id must be a unique non-empty string`);
     let id = layer.id ?? layer.type;
     for (let n = 2; ids.has(id); n++) id = `${layer.type}#${n}`;
     ids.set(id, i);
     const overrides = layer.channels === undefined ? undefined : compileChannels<T>(layer.channels, layers, radial, i);
-    for (const name of ['x', 'y']) {
+    const names = ['x', 'y'];
+    if (layer.type === 'heatmap') names.push('value');
+    if (layer.type === 'bar' && layer.options?.grouped) names.push('color');
+    for (const name of names) {
       if (!overrides?.[name] && !channels[name]) throw new TypeError(`${spec.children ? path + '.' : ''}channels.${name} is required`);
     }
     return { type: layer.type, id, definition, channels: overrides, series: layer.series, clip: layer.clip };
@@ -97,9 +98,4 @@ export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<
   checkGuides(spec, ids, channels, children, !!radial);
   const { id, data, key, guides, window, performance, clip, transition, warnings, series, brush, tooltip, accessibility } = spec;
   return { id, background: theme?.background, data, key: key === undefined ? undefined : keyAccessor<T>(key), channels, children, coord, facet, guides, window, performance, clip, transition, warnings, series, brush, tooltip, accessibility };
-}
-
-/** 用声明创建和 chartPlugin() 同一个可更新的图表插件。 */
-export function chartFromSpec<T>(spec: ChartSpec<T>): ChartPlugin<T> {
-  return chartPlugin(compileChartSpec(spec));
 }

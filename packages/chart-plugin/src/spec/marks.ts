@@ -1,4 +1,4 @@
-import { createArcMark, createAreaMark, createBarMark, createBoxMark, createErrorMark, createLineMark, createPointMark, createViolinMark } from '../mark';
+import { createArcMark, createAreaMark, createBarMark, createBoxMark, createErrorMark, createHeatmapMark, createLineMark, createPointMark, createViolinMark } from '../mark';
 
 import type { AnyMarkDefinition } from '../types';
 import type { ChartCoordSpec, ChartLayerSpec, ChartMarkSpec, ChartSpec } from './types';
@@ -25,6 +25,8 @@ export function markDefinition<T>(mark: ChartMarkSpec, path: string, polar?: Ext
   switch (mark.type) {
     case 'bar':
       return mark.options && createBarMark<T>(mark.options);
+    case 'heatmap':
+      return mark.options && createHeatmapMark<T>(mark.options);
     case 'line':
       return mark.options && createLineMark<T>(mark.options);
     case 'area':
@@ -47,6 +49,8 @@ export function markDefinition<T>(mark: ChartMarkSpec, path: string, polar?: Ext
 
 export function bandAxis(mark: ChartMarkSpec) {
   switch (mark.type) {
+    case 'heatmap':
+      return 'xy';
     case 'bar':
     case 'box':
     case 'violin':

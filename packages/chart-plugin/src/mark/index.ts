@@ -3,6 +3,7 @@ import { areaMark } from './area';
 import { barMark } from './bar';
 import { boxMark } from './box';
 import { errorMark } from './error';
+import { heatmapMark } from './heatmap';
 import { lineMark } from './line';
 import { pointMark } from './point';
 import { violinMark } from './violin';
@@ -19,6 +20,8 @@ export { createBoxMark, boxMark, boxDomain, boxValueChannels, DEFAULT_BOX_CHANNE
 export type { BoxChannelNames, BoxMarkOptions, BoxValueChannelsOptions } from './box';
 export { createErrorMark, errorMark, DEFAULT_ERROR_CHANNELS } from './error';
 export type { ErrorChannelNames, ErrorMarkOptions } from './error';
+export { createHeatmapMark, heatmapMark } from './heatmap';
+export type { HeatmapMarkOptions } from './heatmap';
 export { createLineMark, lineMark } from './line';
 export type { LineMarkOptions } from './line';
 export { createPointMark, pointMark } from './point';
@@ -30,8 +33,7 @@ export { areaSegments, baselineOf, pointSegments, project, toScreen } from './ba
 /**
  * 内置 mark 表。
  *
- * 逐行的六个（bar / arc / point / box / violin / errorbar）走 join 的逐行语义，
- * 两个系列 mark（line / area）一个系列一个节点。
- * 插件的内置表就包含这八个，`markType` 不必再传一次定义。
+ * line / area 每个系列一个节点，其余 mark 每行一个节点。
+ * 使用内置 `markType` 时无需再传定义。
  */
-export const builtinMarks: readonly AnyMarkDefinition[] = [barMark, arcMark, pointMark, boxMark, violinMark, errorMark, lineMark, areaMark];
+export const builtinMarks: readonly AnyMarkDefinition[] = [barMark, arcMark, pointMark, boxMark, violinMark, errorMark, heatmapMark, lineMark, areaMark];

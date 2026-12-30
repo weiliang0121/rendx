@@ -20,7 +20,21 @@ export interface NumberFormatOptions {
 }
 
 const SI_PREFIXES = ['', 'k', 'M', 'G', 'T', 'P', 'E'];
+const ZH_PREFIXES = ['', '万', '亿', '万亿'];
 export const MAX_PRECISION = 20;
+
+/** 直接比较阈值，避免对数舍入把临界值提前进位。 */
+export function compactUnit(magnitude: number, mode: 'zh' | 'si') {
+  const units = mode === 'zh' ? ZH_PREFIXES : SI_PREFIXES;
+  const base = mode === 'zh' ? 10_000 : 1000;
+  let index = 0;
+  let factor = 1;
+  while (index + 1 < units.length && magnitude >= factor * base) {
+    index++;
+    factor *= base;
+  }
+  return { factor, unit: units[index] };
+}
 
 /**
  * 数字格式化。

@@ -1,10 +1,11 @@
+import { mountChartDemo } from './chart-demo';
 import { chartTheme } from './chart-theme';
 
-import type { App } from '@weiliang0121/rendx-engine';
+import type { DemoOptions, PrepareDemo } from './chart-demo';
 
 /**
  * 将白名单中的包导入映射到运行时模块，再执行示例源码。
- * 宿主提供 container、chartTheme() 及 ./data/ 下的数据集。
+ * 宿主提供 container、chartTheme()、chartDemo() 及 ./data/ 下的数据集。
  * 复制到独立项目时，需要自行准备这些依赖并管理 App 生命周期。
  */
 
@@ -113,40 +114,51 @@ export interface ExampleRun {
  * 执行示例代码。`container` 是示例代码里可以直接用的那个变量：
  * `app.mount(container)` 之后 App 会自己在里面建 canvas。
  */
-export async function runExample(code: string, container: HTMLElement): Promise<ExampleRun> {
+export async function runExample(code: string, container: HTMLElement, onSize?: (width: number, height: number) => void): Promise<ExampleRun> {
   const created: Disposable[] = [];
   const modules: Record<string, unknown> = {};
 
-  for (const name of PACKAGE_NAMES) {
-    const module = await LOADERS[name]();
-    modules[name] = name === '@weiliang0121/rendx-engine' ? recordApps(module as EngineModule, created) : module;
-  }
+  for (const name of PACKAGE_NAMES) modules[name] = await LOADERS[name]();
+  const engine = modules['@weiliang0121/rendx-engine'] as EngineModule;
+  modules['@weiliang0121/rendx-engine'] = recordApps(engine, created);
 
   const body = rewriteImports(code, PACKAGE_NAMES);
   const data = Object.fromEntries(DATA_BY_NAME);
-  const fn = new Function('__modules', '__data', 'container', 'chartTheme', `"use strict";\n${body}\n`);
-  const result = fn(modules, data, container, chartTheme) as App | undefined;
+  // 使用已加载的模块。示例不需要重复处理按钮、观察器与图表卸载。
+  function chartDemo(options: DemoOptions, prepare: PrepareDemo) {
+    const charts = modules['@weiliang0121/rendx-chart-plugin'] as typeof import('@weiliang0121/rendx-chart-plugin');
+    const demo = mountChartDemo(container, options, prepare, { App: engine.App, chartFromSpec: charts.chartFromSpec, renderChartSVG: charts.renderChartSVG, onSize });
+    created.push(demo);
+    return demo;
+  }
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const instance of created.splice(0)) {
+      try {
+        instance.dispose();
+      } catch {
+        // 单个实例释放失败时继续清理其余实例。
+      }
+    }
+    container.replaceChildren();
+  }
 
-  // chart 的示例结尾会 return app；basic 不会，靠上面的 Proxy 收
-  if (isDisposable(result) && !created.includes(result)) created.push(result);
+  try {
+    const fn = new Function('__modules', '__data', 'container', 'chartTheme', 'chartDemo', `"use strict";\n${body}\n`);
+    const result: unknown = fn(modules, data, container, chartTheme, chartDemo);
+    if (isDisposable(result) && !created.includes(result)) created.push(result);
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 
   const canvas = container.querySelector('canvas');
   const rect = canvas?.getBoundingClientRect();
 
-  let disposed = false;
   return {
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      for (const app of created) {
-        try {
-          app.dispose();
-        } catch {
-          // 已经销毁过：重置连点两下不该报错
-        }
-      }
-      container.innerHTML = '';
-    },
+    dispose,
     width: rect ? Math.round(rect.width) : 0,
     height: rect ? Math.round(rect.height) : 0,
   };

@@ -93,6 +93,7 @@ const chartGroup = {
   items: [
     { text: '快速开始', link: '/chart/getting-started' },
     { text: '图表配置', link: '/chart/configuration' },
+    { text: '数据变换', link: '/chart/transforms' },
     { text: 'Agent 接入与导出', link: '/chart/agent-harness' },
     { text: '表格行内图', link: '/packages/mini-chart' },
     { text: '自定义 mark 与 guide', link: '/chart/custom' },

@@ -1,5 +1,8 @@
 import type { PlotRect, Scale } from '../types';
 
+/** 逐行标记可指定一个直接切到目标布局的标度。内部标识随主题包装的对象展开保留。 */
+export const SNAP_SCALE = Symbol('snapScale');
+
 /**
  * 重排的三个判据与本一轮的插值。
  *

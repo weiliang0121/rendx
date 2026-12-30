@@ -41,13 +41,32 @@ const RADIX = 'https://www.radix-ui.com/colors';
 const TAILWIND = 'https://v3.tailwindcss.com/docs/customizing-colors';
 const CARBON = 'https://carbondesignsystem.com/elements/color/overview';
 
+// 默认系列直接引用单张卡。保留按标签取色的校验，单独导入时可移除其余卡片。
+export const SERIES_PALETTE = 'mono.radix-gray-dark';
+export const RADIX_GRAY_DARK: PaletteDef = {
+  id: SERIES_PALETTE,
+  name: 'Radix Gray (dark)',
+  group: 'mono',
+  kind: 'linear',
+  steps: ['#111111', '#191919', '#222222', '#2a2a2a', '#313131', '#3a3a3a', '#484848', '#606060', '#6e6e6e', '#7b7b7b', '#b4b4b4', '#eeeeee'],
+  labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
+  source: RADIX,
+  note: '同一套的深色版。注意方向是反的：深色下 1 最暗（页面底），12 最亮（正文）。',
+};
+
+/** 独立列出 id，让只枚举名称的应用也能移除色值与说明。顺序由 palette.test.ts 对照色卡表检查。 */
+export const paletteIds: readonly string[] = ['d3.category10', 'd3.observable10', 'd3.tableau10', 'd3.set1', 'd3.set2', 'd3.set3', 'd3.paired', 'd3.accent', 'd3.dark2', 'd3.pastel1', 'd3.pastel2', 'd3.greys', 'mono.radix-gray', SERIES_PALETTE, 'mono.tw-neutral', 'mono.tw-zinc', 'mono.tw-gray', 'mono.tw-stone', 'mono.carbon-gray', 'mono.ref-dark-5'];
+
 /**
- * d3 的定性色（取自 d3-scale-chromatic 的 categorical 源码；Set/Pastel/Accent/Paired/Dark2
- * 以及 schemeGreys 本身来自 Cynthia Brewer 的 ColorBrewer）。
+ * 全部色卡按页面顺序排列。
  *
- * 顺序照原样保留：第 1 档就是 d3 会给第一个类别的颜色，这样和直接用 d3 的项目对得上。
+ * - d3 定性色保留 d3-scale-chromatic 源码的顺序。Set、Pastel、Accent、Paired、Dark2
+ *   及 schemeGreys 来自 Cynthia Brewer 的 ColorBrewer。
+ * - 黑白灰阶保留各设计系统的原值，便于对照原系统选择底色、边框和文字。
+ * - Reference Dark 5 取自 Contribution History 截图。柱色对应 Tailwind Neutral 的
+ *   300、500、600、700、800 档，页面底色 #171717 对应 900 档。
  */
-const d3Palettes: readonly PaletteDef[] = [
+export const palettes: readonly PaletteDef[] = [
   {
     id: 'd3.category10',
     name: 'Category 10',
@@ -156,16 +175,6 @@ const d3Palettes: readonly PaletteDef[] = [
     source: D3,
     note: 'ColorBrewer 的单色相九档（d3.schemeGreys 的 9 档）。热力、密度、贡献格子用它；两端是纯白与纯黑，当分类色会有一档消失。',
   },
-];
-
-/**
- * 黑白灰阶：全部来自公开设计系统，**逐条抄**，没有一处插值。
- *
- * 单独拎出来是因为图表里的灰常常不是「一个颜色」，而是一整套：
- * 页面底、卡片底、边框、次要文字、正文、深底上的柱——
- * 它们在原系统里已经对齐过对比度，自己拼一套几乎必然对不齐。
- */
-const monoSchemes: readonly PaletteDef[] = [
   {
     id: 'mono.radix-gray',
     name: 'Radix Gray (light)',
@@ -176,16 +185,7 @@ const monoSchemes: readonly PaletteDef[] = [
     source: RADIX,
     note: 'Radix 的十二阶中性灰（浅色）。分工固定：1–2 页面底、3–5 组件底、6–8 边框、9–10 实心块、11–12 文字。',
   },
-  {
-    id: 'mono.radix-gray-dark',
-    name: 'Radix Gray (dark)',
-    group: 'mono',
-    kind: 'linear',
-    steps: ['#111111', '#191919', '#222222', '#2a2a2a', '#313131', '#3a3a3a', '#484848', '#606060', '#6e6e6e', '#7b7b7b', '#b4b4b4', '#eeeeee'],
-    labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
-    source: RADIX,
-    note: '同一套的深色版。注意方向是反的：深色下 1 最暗（页面底），12 最亮（正文）。',
-  },
+  RADIX_GRAY_DARK,
   {
     id: 'mono.tw-neutral',
     name: 'Tailwind Neutral',
@@ -236,16 +236,6 @@ const monoSchemes: readonly PaletteDef[] = [
     source: CARBON,
     note: 'IBM Carbon 的十阶灰：10 是浅色主题的页面底，100 是深色主题的页面底。台阶比 Tailwind 粗，界面里层级更少。',
   },
-];
-
-/**
- * 参考图实测。一张深色界面截图（Contribution History）里逐点取色：
- * 五根柱 #d4d4d4 / #737373 / #525252 / #404040 / #262626，卡片与页面底 #171717。
- *
- * 和 Tailwind Neutral 的 300 / 500 / 600 / 700 / 800 / 900 逐值相同——
- * 所以「高级感」不是玄学，是同一套灰阶在深底上的四五个台阶，而不是十二个都用上。
- */
-const measuredPalettes: readonly PaletteDef[] = [
   {
     id: 'mono.ref-dark-5',
     name: 'Reference Dark 5',
@@ -258,13 +248,8 @@ const measuredPalettes: readonly PaletteDef[] = [
   },
 ];
 
-/** 全部色卡，顺序即页面上的顺序 */
-export const palettes: readonly PaletteDef[] = [...d3Palettes, ...monoSchemes, ...measuredPalettes];
-
-const byId = new Map(palettes.map((def) => [def.id, def]));
-
-/** 全部 id，报错时列给调用方看 */
-export const paletteIds: readonly string[] = palettes.map((def) => def.id);
+// 只使用默认色或枚举色卡时，无需创建查找表。
+let byId: Map<string, PaletteDef> | undefined;
 
 /**
  * 按 id 取一张色卡。
@@ -272,6 +257,7 @@ export const paletteIds: readonly string[] = palettes.map((def) => def.id);
  * 找不到就抛错并列出可用的 id：静默退回某个默认色板，会让「颜色不对」变成一个查不出源头的问题。
  */
 export function getPalette(id: string): PaletteDef {
+  byId ??= new Map(palettes.map((def) => [def.id, def]));
   const found = byId.get(id);
   if (!found) throw new Error(`未知色卡 "${id}"。可用：${paletteIds.join('、')}`);
   return found;

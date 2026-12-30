@@ -1,9 +1,9 @@
-import { toKey } from '../channel';
+import { channelValue, toKey } from '../channel';
 import { defaultSeries } from '../palette/series';
 
 import { markLayers } from './marks';
 
-import type { AnyMarkDefinition, Key, SeriesMarkDefinition } from '../types';
+import type { AnyMarkDefinition, Key, MarkDefinition, SeriesMarkDefinition } from '../types';
 import type { ChartGuideSpec, ChartLayerSpec, ChartSpec } from './types';
 
 /** 解析后的图表主题。颜色交由绘制后端解释，解析过程不访问 DOM。 */
@@ -16,6 +16,8 @@ export interface ChartTheme {
   readonly axis: string;
   /** 子层和图例项按顺序循环取色，折线与面积按系列键取色，扇区按原始行下标取色。 */
   readonly palette: readonly string[];
+  /** 固定类别到色表的对应顺序，子层、分面和不同图表可共用。 */
+  readonly colorDomain?: readonly Key[];
   readonly fontFamily: string;
 }
 
@@ -40,8 +42,19 @@ export function resolveChartTheme(theme: ChartThemeSpec = 'light'): ChartTheme {
   const preset = PRESETS[base];
   const { background = preset.background, foreground = preset.foreground, muted = preset.muted, grid = preset.grid, axis = preset.axis, fontFamily = 'sans-serif', palette = defaultSeries(base) } = options;
   if (!Array.isArray(palette) || !palette.length) throw new TypeError('theme.palette must be a non-empty array');
+  const { colorDomain } = options;
+  if (colorDomain !== undefined) {
+    if (!Array.isArray(colorDomain)) throw new TypeError('theme.colorDomain must be an array');
+    const seen = new Set<Key>();
+    for (const [i, key] of colorDomain.entries()) {
+      if (typeof key !== 'string' && !Number.isFinite(key)) throw new TypeError(`theme.colorDomain[${i}] must be a string or finite number`);
+      if (seen.has(key)) throw new TypeError(`theme.colorDomain[${i}] must be unique`);
+      seen.add(key);
+    }
+  }
   return {
     base,
+    ...(colorDomain && { colorDomain: [...colorDomain] }),
     background: nonEmpty(background, 'theme.background'),
     foreground: nonEmpty(foreground, 'theme.foreground'),
     muted: nonEmpty(muted, 'theme.muted'),
@@ -52,12 +65,27 @@ export function resolveChartTheme(theme: ChartThemeSpec = 'light'): ChartTheme {
   };
 }
 
-function styleLayer(layer: ChartLayerSpec, i: number, theme: ChartTheme): ChartLayerSpec {
+// 图例补足未列在色域中的类别，保证图例和标记共同使用同一顺序。
+export function specTheme<T>(spec: ChartSpec<T>) {
+  if (spec.theme === undefined) return;
+  const theme = resolveChartTheme(spec.theme);
+  if (!Array.isArray(spec.guides) || (!theme.colorDomain && !spec.channels?.color && !spec.children?.some((layer) => layer.channels?.color))) return theme;
+  const domain = new Set(theme.colorDomain);
+  for (const guide of spec.guides) {
+    if (guide?.type === 'legend') for (const item of guide.items) domain.add(item.label);
+  }
+  return { ...theme, colorDomain: [...domain] };
+}
+
+function styleLayer(layer: ChartLayerSpec, i: number, theme: ChartTheme, palette?: readonly string[]): ChartLayerSpec {
   const color = theme.palette[i % theme.palette.length];
   switch (layer.type) {
     case 'line':
     case 'errorbar':
       return { ...layer, options: { ...layer.options, stroke: layer.options?.stroke ?? color } };
+    case 'heatmap':
+      // 默认色表第一档对比度最高。热力图按低值到高值排列，显式色表保持原序。
+      return { ...layer, options: { ...layer.options, palette: layer.options?.palette ?? palette ?? [...theme.palette].reverse() } };
     case 'box':
       return { ...layer, options: { ...layer.options, fill: layer.options?.fill ?? color, stroke: layer.options?.stroke ?? theme.muted } };
     case 'violin':
@@ -71,9 +99,14 @@ function styleLayer(layer: ChartLayerSpec, i: number, theme: ChartTheme): ChartL
   }
 }
 
-/** 按首次绘制顺序取色。色表用完后按系列键复用颜色，缓存最多保留与色表等长的键。 */
-function seriesColors(palette: readonly string[], offset: number) {
+/** 按首次绘制顺序取色。色表用完后按系列键复用颜色，自动分配的键数受色表长度限制。 */
+function seriesColors(palette: readonly string[], offset: number, domain?: readonly Key[]) {
   const colors = new Map<Key, string>();
+  // 显式类别在所有子层从同一颜色开始，缺少某一类时其余颜色仍然稳定。
+  if (domain?.length) {
+    offset = 0;
+    domain.forEach((key, i) => colors.set(key, palette[i % palette.length]));
+  }
   return (key: Key) => {
     const known = colors.get(key);
     if (known !== undefined) return known;
@@ -89,15 +122,41 @@ function seriesColors(palette: readonly string[], offset: number) {
   };
 }
 
-/** 同一子层的所有面板共用一个局部定义。只读每个系列的第一行，无须扫描窗口外的数据。 */
-export function applySeriesTheme<T>(definition: AnyMarkDefinition<T> | undefined, original: ChartSpec<T>, layer: ChartLayerSpec, theme: ChartTheme | undefined, index: number): AnyMarkDefinition<T> | undefined {
-  if (!theme || !definition?.series || theme.palette.length === 1) return definition;
-  const series = layer.series ?? (original.series || 'series');
-  if (!layer.channels?.[series] && !original.channels[series]) return definition;
+/** 声明 color 后按类别填充柱与点。折线和面积优先沿用显式的系列通道。 */
+export function colorLayer<T>(spec: ChartSpec<T>, layer: ChartLayerSpec): ChartLayerSpec {
+  if (!layer.channels?.color && !spec.channels?.color) return layer;
+  if (layer.type !== 'line' && layer.type !== 'area' && layer.type !== 'bar' && layer.type !== 'point') return layer;
+  const groupByColor = (layer.type === 'line' || layer.type === 'area') && !layer.series && !spec.series && !layer.channels?.series && !spec.channels?.series;
+  return { ...layer, options: layer.options ?? {}, ...(groupByColor && { series: 'color' }) };
+}
+
+/** 同一子层的所有面板共用一个局部定义。系列只读第一行，无须扫描窗口外的数据。 */
+export function applyMarkTheme<T>(definition: AnyMarkDefinition<T> | undefined, original: ChartSpec<T>, layer: ChartLayerSpec, theme: ChartTheme | undefined, index: number): AnyMarkDefinition<T> | undefined {
+  if (!definition) return definition;
   const mark = original.children?.[index] ?? original.mark;
+  const series = layer.series ?? (original.series || 'series');
+  if (!definition.series) {
+    if (layer.type !== 'bar' && layer.type !== 'point') return definition;
+    const color = layer.channels?.color ?? original.channels?.color;
+    if (!color) return definition;
+    const channel = typeof color === 'string' ? { field: color } : color;
+    if (typeof mark === 'object' && (mark.type === 'bar' || mark.type === 'point') && mark.options?.fill !== undefined) return definition;
+    const colorOf = seriesColors(theme?.palette ?? defaultSeries('light'), 0, theme?.colorDomain);
+    return {
+      ...definition,
+      update(node, row, ctx) {
+        // 分类值不参与几何插值，数字类别也直接使用目标行的值。
+        const color = colorOf(toKey(channelValue(channel, row.datum, row.index)));
+        if (node.attrs.get('fill') !== color) node.attrs.set('fill', color);
+        definition.update(node, row, ctx);
+      },
+    } satisfies MarkDefinition<T>;
+  }
+  if (!theme && series !== 'color') return definition;
+  if (!layer.channels?.[series] && !original.channels?.[series]) return definition;
   if (typeof mark === 'object' && ((mark.type === 'line' && mark.options?.stroke !== undefined) || (mark.type === 'area' && mark.options?.fill !== undefined))) return definition;
   const attribute = layer.type === 'line' ? 'stroke' : 'fill';
-  const colorOf = seriesColors(theme.palette, index);
+  const colorOf = seriesColors(theme?.palette ?? defaultSeries('light'), series === 'color' ? 0 : index, theme?.colorDomain);
   return {
     ...definition,
     update(node, rows, ctx) {
@@ -121,23 +180,26 @@ function styleGuide(guide: ChartGuideSpec, theme: ChartTheme): ChartGuideSpec {
         label: { ...guide.label, fill: guide.label?.fill ?? theme.muted, fontFamily: guide.label?.fontFamily ?? theme.fontFamily },
         title: guide.title && { ...guide.title, fill: guide.title.fill ?? theme.foreground },
       };
-    case 'legend':
+    case 'legend': {
+      const domain = new Map(theme.colorDomain?.map((key, i) => [key, i]));
       return {
         ...guide,
         fill: guide.fill ?? theme.muted,
         fontFamily: guide.fontFamily ?? theme.fontFamily,
         title: guide.title && { ...guide.title, fill: guide.title.fill ?? theme.foreground },
-        items: guide.items.map((item, i) => ({ ...item, color: item.color ?? theme.palette[i % theme.palette.length] })),
+        items: guide.items.map((item, i) => ({ ...item, color: item.color ?? theme.palette[(domain.get(item.label) ?? i) % theme.palette.length] })),
       };
+    }
     default:
       return guide;
   }
 }
 
 /** 仅为已经声明的组件填充样式，省略主题时保留原有 mark 注册表和默认值。 */
-export function applyChartTheme<T>(spec: ChartSpec<T>, theme = spec.theme === undefined ? undefined : resolveChartTheme(spec.theme)): ChartSpec<T> {
+export function applyChartTheme<T>(spec: ChartSpec<T>, theme: ChartTheme | undefined): ChartSpec<T> {
   if (theme === undefined) return spec;
-  const layers = markLayers(spec).map((layer, i) => styleLayer(layer, i, theme));
+  const palette = typeof spec.theme === 'object' ? spec.theme.palette : undefined;
+  const layers = markLayers(spec).map((layer, i) => styleLayer(layer, i, theme, palette));
   const { facet, guides, tooltip, brush } = spec;
   return {
     ...spec,
