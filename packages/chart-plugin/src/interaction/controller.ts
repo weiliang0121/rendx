@@ -1,7 +1,7 @@
-import { Node, bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+import { Node, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import { brushBox, brushSelection } from './brush';
-import { defaultTooltipLines, tooltipLayout } from './tooltip';
+import { tooltipLayout } from './tooltip';
 
 import type { App, Layer, LineShape, RectShape, SimulatedEvent, TextShape } from '@weiliang0121/rendx-engine';
 
@@ -25,6 +25,7 @@ export interface InteractionHost<T> {
   /** 覆盖层；没装就是 `null`（那时不画任何东西） */
   overlay(): Layer | null;
   tooltip(): TooltipOptions<T> | null;
+  tooltipLines(hit: ChartHit<T>): readonly string[];
   brush(): BrushOptions | null;
   hitTest(px: number, py: number, options: HitOptions): ChartHit<T> | null;
   panelAt(px: number, py: number): FacetPanel | undefined;
@@ -116,12 +117,13 @@ export class InteractionController<T = Record<string, unknown>> {
     };
     const scene = app.scene;
     const onMove = (event: SimulatedEvent) => {
-      if (!matchesPointer(this.#brush?.pointerId, event.nativeEvent)) return;
+      if (isSecondaryTouch(event.nativeEvent) || !matchesPointer(this.#brush?.pointerId, event.nativeEvent)) return;
       // 正在刷选时，即使指针移出本图，预览仍跟随发起手势的指针。
       if (!this.#brush && !accepts(event)) return this.reset();
       this.handleMove(event.offsetX, event.offsetY);
     };
     const onDown = (event: SimulatedEvent) => {
+      if (this.#brush || isSecondaryTouch(event.nativeEvent)) return;
       if (!accepts(event)) return this.reset();
       this.handleDown(event);
     };
@@ -134,7 +136,9 @@ export class InteractionController<T = Record<string, unknown>> {
     const host = app.container ?? app.observer.renderer.el;
     if (typeof host?.addEventListener === 'function') {
       // 指针离开画布时不会再收到 pointermove，提示会一直挂在上面，所以额外听一次
-      const onLeave = () => this.reset();
+      const onLeave = (event: Event) => {
+        if (!isSecondaryTouch(event)) this.reset();
+      };
       host.addEventListener('pointerleave', onLeave);
       this.#cleanup.push(() => host.removeEventListener('pointerleave', onLeave));
     }
@@ -340,7 +344,7 @@ export class InteractionController<T = Record<string, unknown>> {
     const plot = this.#host.plotAt(hit.panel);
     if (!plot) return;
 
-    const lines = (options.format ?? defaultTooltipLines)(hit);
+    const lines = options.format ? options.format(hit) : this.#host.tooltipLines(hit);
     const layout = tooltipLayout(options, plot, [hit.px, hit.py], lines);
     const tip = this.#ensureTip(lines.length, Boolean(options.crosshair));
 

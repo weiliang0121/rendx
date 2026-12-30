@@ -1,4 +1,4 @@
-import { bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+import { bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import { applyConstraint } from './constraint';
 
@@ -117,16 +117,11 @@ export class DragPlugin implements Plugin {
   }
 
   dispose() {
-    // 如果正在拖拽中，取消
-    if (this.#state === DragState.Dragging) {
-      this.#cancel();
-    }
-
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
 
+    this.cancel();
     this.#app?.interaction.unregister('drag');
-    this.#app?.resetCursor();
     this.#reset();
     this.#app = null;
   }
@@ -185,7 +180,7 @@ export class DragPlugin implements Plugin {
   };
 
   #onPointerDown = (e: SimulatedEvent) => {
-    if (this.#state !== DragState.Idle) return;
+    if (this.#state !== DragState.Idle || isSecondaryTouch(e.nativeEvent)) return;
 
     // 通道锁检查：pointer-exclusive 被其他插件占用时跳过
     if (this.#app!.interaction.isLockedByOther('pointer-exclusive', 'drag')) return;
@@ -315,15 +310,17 @@ export class DragPlugin implements Plugin {
 
     this.#refreshSelectionOverlay();
 
-    this.#app!.bus.emit('drag:end', {
+    const app = this.#app!;
+    const event: DragEndEvent = {
       targets: [...this.#targets],
       totalDelta: [...this.#totalDelta] as Point,
       startPositions: [...this.#snapshots],
       endPositions,
-    } satisfies DragEndEvent);
+    };
 
     this.#skipNextClick = true;
     this.#cleanup();
+    app.bus.emit('drag:end', event);
   }
 
   /**
@@ -341,22 +338,22 @@ export class DragPlugin implements Plugin {
     this.#app!.requestRender();
     this.#refreshSelectionOverlay();
 
-    this.#app!.bus.emit('drag:cancel', {
-      targets: [...this.#targets],
-    } satisfies DragCancelEvent);
-
+    // 监听器可以同步卸载插件，通知前先结束手势。
+    const app = this.#app!;
+    const targets = [...this.#targets];
     this.#cleanup();
+    app.bus.emit('drag:cancel', { targets } satisfies DragCancelEvent);
   }
 
   /**
    * 拖拽结束后的通用清理
    */
   #cleanup() {
-    this.#app!.interaction.release('pointer-exclusive', 'drag');
     this.#app!.resetCursor();
     this.#app!.setState('drag:dragging', false);
     this.#app!.setState('drag:targets', []);
     this.#reset();
+    this.#app!.interaction.release('pointer-exclusive', 'drag');
   }
 
   /**

@@ -9,7 +9,9 @@ import { validateChartId } from './internal/id';
 import { MarkRenderer } from './internal/marks';
 import { channelValues, ChartRows } from './internal/rows';
 import { containsPoint, logicalHit } from './interaction';
+import { ChartAccessibility } from './interaction/accessibility';
 import { InteractionController } from './interaction/controller';
+import { axisTooltipLines } from './interaction/tooltip';
 import { builtinMarks, project } from './mark';
 import { lerpScales } from './scale/lerp';
 import { scaleResolution } from './scale/resolution';
@@ -21,7 +23,7 @@ import type { App, Layer, Plugin, RectShape } from '@weiliang0121/rendx-engine';
 import type { JoinResult, WindowRange } from './channel';
 import type { GuideLayerName, GuideSpec } from './guide';
 import type { FacetPanel, MarkCell, MarkSpecEntry } from './internal/state';
-import type { BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, TooltipOptions } from './interaction';
+import type { BrushOptions, BrushSelection, ChartHit, HitOptions, HitQuery, HitRow, LogicalHit, TooltipOptions } from './interaction';
 import type { ChartPluginOptions, ChartTransitionOptions, ChartWindowOptions, FacetOptions, MarkSpec } from './options';
 import type { ResolutionOptions, ScaleResolution } from './scale/resolution';
 import type { AnyMarkDefinition, ChannelDomain, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleFactory } from './types';
@@ -82,6 +84,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   readonly #guideRenderer: GuideRenderer;
   /** 提示与刷选框：覆盖层节点 + 指针状态机 */
   readonly #interaction: InteractionController<T>;
+  readonly #accessibility?: ChartAccessibility;
   /** 子层的声明，按声明顺序；顺序即 z 序 */
   #specs: MarkSpecEntry<T>[] = [];
   /** 运行态：每个声明 × 每个面板一份，按「声明主序、面板次序」排列 */
@@ -158,6 +161,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       app: () => this.#app,
       overlay: () => this.#overlayLayer,
       tooltip: () => this.#tooltip,
+      tooltipLines: (hit) => this.#tooltipLines(hit),
       brush: () => this.#brushOptions,
       hitTest: (px, py, hitOptions) => this.hitTest(px, py, hitOptions),
       panelAt: (px, py) => this.#panelAt(px, py),
@@ -166,6 +170,17 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       panels: () => this.#layout.panels,
       kick: () => this.#kick(),
     });
+
+    if (options.accessibility) {
+      this.#accessibility = new ChartAccessibility(options.accessibility, {
+        plot: () => this.#layout.coord?.plot,
+        panels: () => this.#navigationPanels(),
+        describe: ({ panel, query, row, x, y }) => {
+          const hit = this.#makeHit({ panel, query }, { rows: [row], x: row.values.x, y: row.values.y }, x, y);
+          return hit ? this.#tooltipLines(hit) : [];
+        },
+      });
+    }
   }
 
   validateInstall(app: App) {
@@ -216,6 +231,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 逐帧推进过渡：引擎在 tick 之后、绘制之前调它，改完 opacity 当帧就画出来
     this.#offFrame = app.onFrame(this.#step);
     this.render();
+    this.#accessibility?.bind(app);
   }
 
   /** 注册一种 mark 类型 */
@@ -574,6 +590,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
     // 数据或布局变了：提示按新标度重算一遍，不然它会停在旧值上（刷选进行中时不弹）
     this.#interaction.refresh();
+    this.#accessibility?.refresh();
 
     // 有过渡就要有帧：挂载时靠 rAF 链推进；未挂载（测试 / 静态导出）交给调用方 advance
     this.#kick();
@@ -626,8 +643,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const context = this.#hitContext(px, py, options);
     if (!context) return null;
     const hit = logicalHit(context.query, px, py);
-    if (!hit) return null;
+    return hit && this.#makeHit(context, hit, px, py);
+  }
 
+  #makeHit(context: { panel: FacetPanel; query: HitQuery }, hit: LogicalHit, px: number, py: number): ChartHit<T> | null {
     const primary = hit.rows[0];
     const datum = this.#rows.byKey.get(primary.key);
     const index = this.#rows.indexOf.get(primary.key);
@@ -714,21 +733,44 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return query ? { panel, query } : null;
   }
 
+  #tooltipLines(hit: ChartHit<T>) {
+    const driver = this.#hitCell(hit.panel, this.#tooltip?.hit ?? {});
+    return axisTooltipLines(hit, this.#guides, driver?.childId, (child, axis) => {
+      const cell = this.#cell(child, hit.panel);
+      return cell && this.#channels.resolveOf(cell).scales[axis];
+    });
+  }
+
+  *#navigationPanels() {
+    const options = this.#tooltip?.hit ?? {};
+    for (const panel of this.#layout.panels) {
+      if (options.panel !== undefined && panel.id !== options.panel) continue;
+      const query = this.#queryOf(panel, options, true);
+      if (query) yield { panel, query };
+    }
+  }
+
+  #hitCell(panel: string | null, options: ChartHitOptions) {
+    const axis = options.axis ?? 'x';
+    return this.#cells.find((item) => item.panel === panel && (options.by === undefined ? this.#channels.resolveOf(item).scales[axis] : item.childId === options.by));
+  }
+
   /**
    * 一个面板的命中输入。
    *
    * 驱动子层默认取第一个带这个通道标度的子层；重排进行中交给它**混合标度**，
    * 这样命中的是画面上那一列，而不是 600ms 后才会到的那一列（与 guides 同一口径）。
    */
-  #queryOf(panel: FacetPanel, options: ChartHitOptions): HitQuery | null {
+  #queryOf(panel: FacetPanel, options: ChartHitOptions, target = false): HitQuery | null {
     const axis = options.axis ?? 'x';
-    const cell = this.#cells.find((item) => item.panel === panel.id && (options.by === undefined ? this.#channels.resolveOf(item).scales[axis] : item.childId === options.by));
+    const cell = this.#hitCell(panel.id, options);
     if (!cell) return null;
 
     const resolved = this.#channels.resolveOf(cell);
-    const layout = cell.layout;
+    // 键盘按目标数据行浏览，不在过渡的每一帧改变可读顺序。
+    const layout = target ? null : cell.layout;
     const scales = layout ? lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout)) : resolved.scales;
-    const plot = this.#plotOf(panel);
+    const plot = target ? panel.plot : this.#plotOf(panel);
     const cache = this.#hitRowsOf(cell);
     // 与 render 共用图级窗口，按子层自己的标度反解命中位置。
     const candidates = this.#rows.visibleKeys(this.#channels.resolve().scales.x, this.#channels.merged.x);
@@ -960,6 +1002,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#offFrame?.();
     this.#offFrame = null;
     // 提示、刷选框与事件监听都是交互控制器的：它自己拔干净，插件不代管
+    this.#accessibility?.dispose();
     this.#interaction.dispose();
     if (this.#brushOptions) this.#app?.interaction.unregister(this.name);
     this.#clearBackground();

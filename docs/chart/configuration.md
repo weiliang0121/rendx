@@ -2,7 +2,7 @@
 
 [快速开始](./getting-started)用 `chartFromSpec(spec)` 画了一张柱状图。下面继续用 `ChartSpec<T>` 配置双轴、分面和标度。需要取值函数、自定义标记或格式化器时，可以先编译声明，再扩展 `ChartPluginOptions<T>`。两种方式返回相同的 `ChartPlugin<T>`。
 
-需要让 Agent 生成配置、切换主题、导出图片或在同一页面安装多张图时，见[在 Agent Harness 中绘图](./agent-harness)。
+要为图表提供[键盘浏览和图表摘要](./agent-harness#键盘浏览和图表摘要)，可设置 `accessibility`。需要让 Agent 生成配置、切换主题、导出图片或在同一页面安装多张图时，见[在 Agent Harness 中绘图](./agent-harness)。
 
 ## 用一张图比较销量与转化率
 
@@ -27,14 +27,17 @@ const chart = chartFromSpec({
   guides: [
     { type: 'axis', axis: 'x' },
     { type: 'axis', axis: 'y' },
-    { type: 'axis', axis: 'y', side: 'right', child: 'rate' },
+    { type: 'axis', axis: 'y', side: 'right', child: 'rate', tick: { format: { type: 'number', percent: true } } },
   ],
+  tooltip: { width: 120, lineHeight: 16 },
 });
 ```
 
 单个图形使用 `mark: 'bar'` 或 `mark: { type: 'bar', options: { width: 0.8 } }`。组合图使用 `children`，两者互斥。每个子层只替换自己声明的通道，包括该通道的域、标度和基线。未替换的通道沿用图级配置。子层按声明顺序绘制，后画的位于上方。
 
 子层的 `options` 只影响当前图形。同类子层默认依次命名为 `bar`、`bar#2` 等。需要在轴或查询中引用子层时，建议给它明确的 `id`。例如 `chart.scalesOf('rate').y.domain` 返回 `[0, 1]`。
+
+右轴将转化率显示为百分比。悬停在一月时，提示框分别显示 `bar 120` 和 `rate 35%`。通过 `chart.hitTest()` 读取的转化率仍是 `0.35`。
 
 ## 字段与默认标度
 
@@ -111,12 +114,36 @@ const chart = chartPlugin(options);
 
 使用 `chartPlugin(options)` 可直接指定坐标系和扩展函数。
 
-- `cartesian(plot)` 将标度空间平移到绘图区。轴带和图例留白由调用方留出。
+- `cartesian(plot)` 将标度空间平移到绘图区。显式布局由调用方预留轴带和图例空间，也可以先用 [`fitChartSpec()`](./agent-harness#让预览和导出共用布局) 从画布尺寸推算。
 - `polar({plot, ...})` 将 x 作为弧度，y 作为半径像素。饼图的角度区间可来自 `x0` 和 `x`，雷达图可用闭合折线。极轴和极坐标网格由宿主绘制。
 - 圆环可用 `createArcMark({gap: 4, cornerRadius: 6})` 设置 4 像素平行缝。窄扇区会自动收小缝宽。内半径大于 0 时正值 `gap` 优先采用，`padAngle` 仍以弧度设置间隙。
 - `guides` 声明 `axis`、`grid`、`legend` 或 `custom`。可用显式刻度值、最大标签数和格式化函数控制轴。自定义 guide 的输出可落在 grid、labels 或 guides 层。
 - 启用 `transition.enter` 时，轴、网格和图例会随标记淡入。自定义 guide 可在 `attrs.opacity` 指定淡入终点，省略时淡入至完全不透明。
 - `facet` 按字段分组并按 `columns` 排成网格。配置 `gap`、`titleHeight` 和 `title` 控制面板布局。`scales: 'shared'` 共用域，`'free'` 按面板计算域。标度工厂应使用传入的面板尺寸作为 range。`guides: 'edge'` 让轴沿外围排列，网格仍逐面板绘制。
+
+### 数值轴标签
+
+在数值轴的 `tick.format` 中传入 `{ type: 'number' }`，即可使用与 `formatNumber()` 相同的选项。比如下面的配置将 `1234.5` 显示为 `¥1,234.50`。
+
+```json
+{
+  "type": "axis",
+  "axis": "y",
+  "tick": { "format": { "type": "number", "precision": 2, "thousands": true, "prefix": "¥" } }
+}
+```
+
+| 选项                            | 显示效果                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `precision`、`trim`             | 小数位数为 0 到 20 的整数，默认 0。开启 `trim` 可去掉小数末尾的零                                          |
+| `thousands`、`group`、`decimal` | 开启 `thousands` 后每三位分组。分组符默认是逗号，小数点默认是句点                                          |
+| `percent`                       | 先乘以 100，再加百分号。例如 `0.125` 配合 `precision: 1` 显示为 `12.5%`                                    |
+| `si`                            | 按数量级缩写为 k、M、G、T、P 或 E。例如 `2500` 配合 `precision: 1` 显示为 `2.5k`                           |
+| `prefix`、`suffix`              | 在正负号之前和完整数值之后添加文字。例如 `prefix: '同比'`、`suffix: '（估算）'` 可显示 `同比12.5%（估算）` |
+
+省略 `tick.format` 时，轴沿用默认刻度文本。数值格式适用于线性、幂、平方根、对数和恒等标度。类别标度即使使用数字作为类别，也保留类别含义。把数值格式用在类别轴或时间轴上时，解析器会指出对应的 `guides[i].tick.format`。
+
+默认悬停提示沿用轴上显式声明的数值或 UTC 时间格式。标题取命中轴的值，下面每行取对应子层另一条轴的值。指定 `child` 的轴优先，未指定 `child` 的轴只影响与第一个子层共用该标度的通道。网格和刻度回调不参与提示格式化。需要自定义提示时，在 `chartPlugin(options)` 中传入 `tooltip.format(hit)`。
 
 ### 时间轴标签
 
@@ -138,7 +165,7 @@ const chart = chartPlugin(options);
 }
 ```
 
-`tick.format` 的声明式选项有 `HH:mm`、`HH:mm:ss`、`HH:mm:ss.SSS`、`YYYY-MM-DD` 和 `YYYY-MM-DD HH:mm`，只适用于时间标度。若需其他时区或格式，可在 `chartPlugin(options)` 的 `tick.format` 中传入格式化函数。函数接收原始刻度值和下标，自动时间刻度为 `Date`，按 `interval` 生成的刻度为毫秒数。
+`tick.format` 支持的 UTC 时间模板有 `HH:mm`、`HH:mm:ss`、`HH:mm:ss.SSS`、`YYYY-MM-DD` 和 `YYYY-MM-DD HH:mm`，只适用于时间标度。若需其他时区或格式，可在 `chartPlugin(options)` 的 `tick.format` 中传入格式化函数。函数接收原始刻度值和下标，自动时间刻度为 `Date`，按 `interval` 生成的刻度为毫秒数。
 
 ## 窗口、过渡与交互
 

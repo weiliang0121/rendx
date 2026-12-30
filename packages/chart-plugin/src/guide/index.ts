@@ -20,7 +20,7 @@ export type { AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, Axi
 export type { CustomGuideOptions } from './custom';
 export type { GridGuideOptions } from './grid';
 export type { LegendGuideOptions, LegendItem } from './legend';
-export type { GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, TickOptions } from './types';
+export type { GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, NumberTickFormat, TickFormat, TickOptions } from './types';
 
 /**
  * 一张图上可以挂的 guide。

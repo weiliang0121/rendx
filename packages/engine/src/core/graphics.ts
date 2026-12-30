@@ -464,7 +464,11 @@ export class Graphics extends EventTarget {
     const [tx, ty] = this._translate;
     const [sx, sy] = this._scale;
     const rotate = this._rotate;
-    this.transform = new GraphicsTransform({ tx, ty, sx, sy, rotate });
+    this.transform = new GraphicsTransform({ tx, ty, sx, sy, rotate }, ({ tx, ty, sx, sy, rotate }) => {
+      if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
+      if (!isNil(rotate)) this.rotate(rotate);
+      if (!isNil(sx) && !isNil(sy)) this.scale(sx, sy);
+    });
     return this;
   }
 
@@ -534,14 +538,8 @@ export class Graphics extends EventTarget {
   tick(time: number, frame?: AnimationFrameState) {
     if (!this._display) return;
     if (this.transform) {
-      this.transform.interpolate(time);
+      this.transform.interpolate(time, frame);
       if (frame && this.transform.active) frame.pending = true;
-      if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const { tx, ty, sx, sy, rotate } = this.transform.values;
-        if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
-        if (!isNil(rotate)) this.rotate(rotate);
-        if (!isNil(sx) && !isNil(sy)) this.scale(sx, sy);
-      }
     }
 
     for (let i = 0; i < this.children.length; i++) {

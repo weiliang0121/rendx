@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, server } from 'vitest/browser';
 import { Node } from '@weiliang0121/rendx-engine';
 
-import { BLUE, EMPTY, RED, cleanup, mountApp, snapshot } from './helpers';
+import { BLUE, EMPTY, RED, cleanup, mountApp, near, snapshot } from './helpers';
 
 import type { GradientOptions } from '@weiliang0121/rendx-core';
+import type { RGBA } from './helpers';
 
 afterEach(cleanup);
 
@@ -24,6 +25,12 @@ const gradient = (left = 'red', right = 'blue'): GradientOptions => ({
   ],
 });
 
+// WebKit 对同色渐变也会做颜色抖动，仅 RGB 分量可能相差 1。
+function expectGradient(actual: RGBA, expected: RGBA) {
+  expect(actual[3]).toBe(expected[3]);
+  expect(near(actual, expected, server.browser === 'webkit' ? 1 : 0), `渐变颜色 [${actual}]，预期 [${expected}]`).toBe(true);
+}
+
 describe.each(['canvas', 'svg'] as const)('%s 裁剪与渐变', (renderer) => {
   it('清空层或应用立即移除画面和定义，重绘可以复用同名资源', async () => {
     const app = mountApp({ renderer });
@@ -42,14 +49,14 @@ describe.each(['canvas', 'svg'] as const)('%s 裁剪与渐变', (renderer) => {
     };
 
     draw('red', 'M0 0H50V100H0Z');
-    expect((await snapshot(app)).at(25, 50)).toEqual(RED);
+    expectGradient((await snapshot(app)).at(25, 50), RED);
     layer.clear();
     await expectEmpty();
 
     draw('blue', 'M0 0H100V100H0Z');
     const shot = await snapshot(app);
-    expect(shot.at(25, 50)).toEqual(BLUE);
-    expect(shot.at(75, 50)).toEqual(BLUE);
+    expectGradient(shot.at(25, 50), BLUE);
+    expectGradient(shot.at(75, 50), BLUE);
     app.clear();
     await expectEmpty();
   });
@@ -93,7 +100,7 @@ describe.each(['canvas', 'svg'] as const)('%s 裁剪与渐变', (renderer) => {
     app.restoreFromJSON(saved);
     app.render();
     const shot = await snapshot(app);
-    expect(shot.at(25, 50)).toEqual(RED);
+    expectGradient(shot.at(25, 50), RED);
     expect(shot.at(75, 50)).toEqual(BLUE);
   });
 

@@ -1,4 +1,5 @@
 import { SimulatedEvent } from './event';
+import { isSecondaryTouch } from './pointer';
 
 import type { Graphics } from '../core';
 
@@ -61,6 +62,8 @@ export class EventDispatcher {
   }
 
   process(event: SimulatedEvent) {
+    // 次触点仍派发原生对应事件，但不改变主指针的悬停目标。
+    if (isSecondaryTouch(event.nativeEvent)) return this.flow(event);
     const generation = this.#generation;
     this.simulateOut(event);
     this.simulateLeave(event);
@@ -68,7 +71,9 @@ export class EventDispatcher {
     this.simulateEnter(event);
     this.flow(event);
     // 监听器可能正在清场或恢复快照，不把旧节点再写回去。
-    if (generation === this.#generation) this.last = event;
+    if (generation !== this.#generation) return;
+    const ended = event.type === 'pointercancel' || (event.type === 'pointerup' && (event.nativeEvent as PointerEvent)?.pointerType === 'touch');
+    this.last = ended ? null : event;
   }
 
   simulateEnter(event: SimulatedEvent) {

@@ -2,6 +2,8 @@
 
 按要测量的成本选择基准。空后端基准测场景图、绘制编排和图表求值。浏览器基准覆盖真实后端的整帧与命中。
 
+合并前自动对比队列重建、拾取和类别标度的耗时。对照提交、采样和阈值见[性能回退](/guide/quality#性能回退)。
+
 ## 运行
 
 ```bash
@@ -17,6 +19,7 @@ pnpm bench:real
 | `bench/render.bench.ts`                            | 使用 `NullRenderer` 测量矩阵、裁剪与绘制命令派发  |
 | `bench/serialize.bench.ts`、`bench/graph.bench.ts` | 快照、图元素操作及关联边更新                      |
 | `bench/chart.bench.ts`                             | 标度、刻度、join 和 mark                          |
+| `bench/chart-request.bench.ts`                     | Node.js 中的绘图请求解析、自动布局与 SVG 导出     |
 | `bench/real/render.real.ts`                        | Chromium 中 Canvas 2D 和 SVG 的绘制与路径拾取     |
 | `bench/real/pick-index.real.ts`                    | 网格索引的首查、复用与重建成本                    |
 | `bench/real/dirty-rect.real.ts`                    | Canvas 少量移动和全层移动的重绘耗时               |
@@ -27,7 +30,7 @@ pnpm bench:real
 
 ## 空后端与纯计算采样
 
-采样环境为 Apple M3 Max、macOS 27.2.1、Node 22.23.2 和 Vitest 5.1.2。表格用于说明各用例的量级。请用当前硬件和相同配置重新采样后比较。
+采样使用 Apple M3 Max、Node 22.23.2 和 Vitest 5.1.2。绘图请求的采样系统为 macOS 27.3.1，其余纯计算基准为 macOS 27.2.1。表格用于说明各用例的量级。请用当前硬件和相同配置重新采样后比较。
 
 ### 场景图（10k 节点 = 100×100 网格）
 
@@ -90,6 +93,20 @@ pnpm bench:real
 | `time.nice(12)`        | 0.0007 ms  | 0.7µs     |
 | `declareTextWidth`×10k | 0.28 ms    | 27.6ns/次 |
 | `formatNumber` × 10k   | 2.08 ms    | 208ns/次  |
+
+### 绘图请求与数据集复用
+
+运行 `pnpm bench chart-request`，比较同一张 50,000 行折线图的三种输入。画布为 800 × 320，横轴使用千分位，自动布局。基准先核对三份 SVG，比较时忽略随机生成的裁剪标识，再单独测量解析和布局。下表是本机 Vitest 基准的平均耗时。
+
+| 输入                   | 请求字节数 | 解析与布局 |
+| ---------------------- | ---------: | ---------: |
+| 内联 JSON 行           |  1,133,548 |   36.39 ms |
+| 按名称引用普通数组     |        251 |   30.54 ms |
+| 按名称引用已准备的快照 |        251 |    4.61 ms |
+
+引用普通数组可以缩短请求，解析时仍需校验和复制全部数据。`prepareChartDataset()` 创建快照平均耗时 26.85 ms，适合同一批数据反复绘图、切换主题或调整尺寸。快照仍占用内存，每张图仍需检查字段并计算标度域。
+
+复用快照并启用折线 `minmax` 采样时，从接收请求到输出 SVG 平均耗时 22.10 ms。这个值包含解析和布局，数据集已在宿主内存中。接入示例见[在 Agent Harness 中绘图](./chart/agent-harness)。
 
 ### 图表层 · 更新与重排
 

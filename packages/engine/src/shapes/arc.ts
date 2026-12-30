@@ -56,20 +56,16 @@ export class ArcShape extends Shape {
 
   useTransform() {
     if (this.transform) return this;
-    this.transform = new ArcTransform({ startAngle: this.startAngle, endAngle: this.endAngle });
+    this.transform = new ArcTransform({ startAngle: this.startAngle, endAngle: this.endAngle }, (values) => {
+      this.from(this.r, values.startAngle ?? this.startAngle, values.endAngle ?? this.endAngle, this.radius);
+    });
     return this;
   }
 
   tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
-      this.transform.interpolate(time);
+      this.transform.interpolate(time, frame);
       if (frame && this.transform.active) frame.pending = true;
-      if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const { startAngle, endAngle } = this.transform.values;
-        if (startAngle !== undefined) this.startAngle = startAngle;
-        if (endAngle !== undefined) this.endAngle = endAngle;
-        this.needUpdate = true;
-      }
     }
     return this;
   }

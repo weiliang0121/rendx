@@ -70,9 +70,10 @@ describe.each(['canvas', 'svg'] as const)('%s 后端：图表', (renderer) => {
     app.use(chart);
     app.advance(0);
     app.advance(50);
-    const mid = await snapshot(app);
+    // 不等 SVG 解码就画下一帧，确保所有层都取自同一时刻。
+    const middle = snapshot(app);
     app.advance(100);
-    const end = await snapshot(app);
+    const [mid, end] = await Promise.all([middle, snapshot(app)]);
 
     for (const y of [50, 100, 150]) {
       expect(mid.at(100, y)[3]).toBeCloseTo(127.5, -1);

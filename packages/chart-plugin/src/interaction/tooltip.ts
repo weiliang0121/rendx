@@ -1,5 +1,8 @@
+import { formatTick } from '../guide/format';
+
+import type { GuideSpec, TickFormat } from '../guide';
 import type { HitAxis, HitOptions } from './hit';
-import type { Key, PlotRect } from '../types';
+import type { Key, PlotRect, Scale } from '../types';
 
 /**
  * 一次命中的结果，交给 `format` 与刷选共用。
@@ -48,7 +51,7 @@ export interface TooltipOptions<T = Record<string, unknown>> {
   readonly fill?: string;
   readonly stroke?: string;
   readonly color?: string;
-  /** 内容：返回字符串数组，第一行当标题（颜色更深）。不给就用内置那套 */
+  /** 返回逐行文本，第一行当标题。省略时沿用对应轴显式声明的数值或 UTC 格式。 */
   readonly format?: (hit: ChartHit<T>) => readonly string[];
   /** 碰哪一行：按哪个通道就近、连续轴的距离上限、用哪个子层做判断 */
   readonly hit?: HitOptions;
@@ -102,14 +105,37 @@ export function tooltipLayout<T>(options: TooltipOptions<T>, plot: PlotRect, poi
  * 的 id 就是 `bar` / `line`）。要写中文名就自己传 `format`——框架不猜字段的含义。
  */
 export function defaultTooltipLines<T>(hit: ChartHit<T>): string[] {
+  return tooltipLines(hit, text);
+}
+
+/** 子层专用轴优先。未指定子层的轴只为共用同一标度的通道提供格式。 */
+export function axisTooltipLines<T>(hit: ChartHit<T>, guides: readonly GuideSpec[], driver: string | undefined, scaleOf: (child: string | undefined, axis: HitAxis) => Scale | undefined): string[] {
+  return tooltipLines(hit, (value, axis, child = driver) => {
+    let shared: TickFormat | undefined;
+    for (const guide of guides) {
+      if (guide.type !== 'axis' || (guide.axis ?? 'x') !== axis) continue;
+      const format = guide.tick?.format;
+      if (format === undefined || typeof format === 'function') continue;
+      if (guide.child === child) return formatTick(value, format);
+      if (guide.child === undefined) shared ??= format;
+    }
+    if (shared) {
+      const scale = scaleOf(child, axis);
+      if (scale && scale === scaleOf(undefined, axis)) return formatTick(value, shared);
+    }
+    return text(value);
+  });
+}
+
+function tooltipLines<T>(hit: ChartHit<T>, label: (value: unknown, axis: HitAxis, child?: string) => string): string[] {
   const valueChannel = hit.axis === 'x' ? 'y' : 'x';
   const primary = hit.rows[0];
   const title = primary ? primary.values[hit.axis] : hit[hit.axis];
-  const lines = [text(title)];
+  const lines = [label(title, hit.axis)];
   for (const [id, values] of Object.entries(hit.values)) {
     const value = values[valueChannel];
     if (value === undefined || value === null || value === '') continue;
-    lines.push(`${id} ${text(value)}`);
+    lines.push(`${id} ${label(value, valueChannel, id)}`);
   }
   return lines;
 }

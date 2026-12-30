@@ -1,3 +1,6 @@
+export { chartRequestSchema, parseChartRequest, prepareChartDataset, safeParseChartRequest } from './spec/request';
+export type { ChartRequest, ChartRequestOptions, ChartRequestParseResult, ResolvedChartRequest } from './spec/request';
+export { fitChartSpec } from './spec/fit';
 export { chartSpecSchema, parseChartSpec, safeParseChartSpec } from './spec/input';
 export type { ChartSpecParseResult } from './spec/input';
 export { renderChartSVG, renderChartCanvas, renderChartPNG } from './static';
@@ -19,7 +22,7 @@ export { formatNumber, formatSI, formatTime } from './format';
 export { timeInterval, timeTickInterval, timeTicks, UNIT_DURATION } from './time';
 export { declareTextSize, declareTextWidth, estimateTextWidth } from './text';
 export { axisSize, buildAxis, buildCustom, buildGrid, buildGuides, buildLegend, defaultMaxLabels, guideScales, guideTicks, inferTickCount } from './guide';
-export type { AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions, CustomGuideOptions, GridGuideOptions, GuideContext, GuideGeometry, GuideLayerName, GuideLineGeometry, GuideNodeSpec, GuidePathGeometry, GuideRectGeometry, GuideSpec, GuideTextGeometry, GuideTick, LegendGuideOptions, LegendItem, TickOptions } from './guide';
+export type { AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions, CustomGuideOptions, GridGuideOptions, GuideContext, GuideGeometry, GuideLayerName, GuideLineGeometry, GuideNodeSpec, GuidePathGeometry, GuideRectGeometry, GuideSpec, GuideTextGeometry, GuideTick, LegendGuideOptions, LegendItem, NumberTickFormat, TickFormat, TickOptions } from './guide';
 export { boxStats, groupBox, quantileSorted, errorStats, groupError, sampleStdev, groupViolin, kernelDensity } from './stat';
 export type { BoxDatum, BoxSummary, GroupBoxOptions, GroupBoxResult, OutlierDatum, ErrorDatum, ErrorStatsOptions, ErrorSummary, ErrorType, GroupErrorOptions, DensityOptions, DensityPoint, DensityResult, GroupViolinOptions, GroupViolinResult, ViolinDatum } from './stat';
 export { channelDomain, channelType, channelValue, domainKeys, domainRange, Join, indexByValue, toKey, toNumber, unionDomain, windowIndices, windowLength, windowSlice } from './channel';
@@ -27,6 +30,7 @@ export { DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR, defaultSeries, getPalette, p
 export type { PaletteDef, PaletteGroup, PaletteKind } from './palette';
 
 export type { JoinOptions, JoinResult, SortedIndex, WindowOptions, WindowRange } from './channel';
+export type { ChartAccessibilityOptions } from './options';
 export type { ChartHitOptions, ChartPluginOptions, ChartTransitionOptions, ChartTransitionStep, ChartUpdateStep, ChartWindowOptions, FacetOptions, MarkSpec } from './plugin';
 export type { ChannelDomain, ChannelSpec, ScaleFactory } from './types';
 export type { BandScaleOptions, ContinuousScaleConfig, LinearScaleOptions, LogScaleOptions, OrdinalScaleOptions, PointScaleOptions, PowScaleOptions, ResolutionOptions, ScaleResolution, ScaleTransform, SequentialScaleOptions, TimeScaleOptions, TimeValue } from './scale';

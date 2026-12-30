@@ -1,3 +1,4 @@
+import type { NumberFormatOptions } from '../format';
 import type { Coord, PlotRect, Scale } from '../types';
 import type { TimeTickFormat } from './time';
 
@@ -95,6 +96,14 @@ export interface GuideTick {
   readonly label: string;
 }
 
+/** 可序列化的数值刻度格式。 */
+export interface NumberTickFormat extends Readonly<NumberFormatOptions> {
+  readonly type: 'number';
+}
+
+/** 声明式格式由数值选项或 UTC 时间模板指定。 */
+export type TickFormat = NumberTickFormat | TimeTickFormat;
+
 /**
  * 刻度生成的选项。全部显式：没有一项来自文本测量。
  *
@@ -110,8 +119,8 @@ export interface TickOptions {
   readonly maxLabels?: number;
   /** 相邻标签的最小间距（CSS px），只用于推 `maxLabels`，默认 24 */
   readonly minGap?: number;
-  /** 时间标度可选 UTC 格式。所有标度均可传格式化函数，接收原始刻度值与下标。 */
-  readonly format?: TimeTickFormat | ((value: unknown, index: number) => string);
+  /** 数值标度可选小数、单位等，时间标度可选 UTC 格式。回调接收原始刻度值与下标。 */
+  readonly format?: TickFormat | ((value: unknown, index: number) => string);
   /** 直接给定刻度值，绕过标度自己生成的列表 */
   readonly values?: readonly unknown[];
 }

@@ -1,8 +1,8 @@
 import { App, Node } from '@weiliang0121/rendx-engine';
 
-import { axisSize } from '../guide';
 import { chartPlugin } from '../plugin';
 import { compileChartSpec } from '../spec';
+import { chartFrame } from '../spec/frame';
 import { ChartSvgLayer, svgDocument } from './svg';
 
 import type { Size } from '@weiliang0121/rendx-core';
@@ -23,43 +23,12 @@ export interface ChartSVGOptions extends ChartExportOptions {
   readonly description?: string;
 }
 
-function dimension(value: number, path: string) {
-  if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${path} must be positive and finite`);
-  return value;
-}
-
-/** 只在缺省位置时为轴留白。显式 plot 坐标、轴带和画布尺寸由调用方控制。 */
-function frame<T>(spec: ChartSpec<T>, options: ChartExportOptions) {
-  const margin = { left: 0, right: 0, top: 0, bottom: 0 };
-  for (const guide of spec.guides ?? []) {
-    if (guide.type !== 'axis') continue;
-    const y = guide.axis === 'y';
-    const side = y ? (guide.side === 'right' ? 'right' : 'left') : guide.side === 'top' ? 'top' : 'bottom';
-    margin[side] = Math.max(margin[side], (guide.offset ?? 0) + (guide.size ?? (y ? 48 : axisSize(guide))));
-    if (y) {
-      margin.top = Math.max(margin.top, 10);
-      margin.bottom = Math.max(margin.bottom, 10);
-    } else {
-      margin.left = Math.max(margin.left, 20);
-      margin.right = Math.max(margin.right, 20);
-    }
-  }
-  const { x = margin.left, y = margin.top, width, height } = spec.plot;
-  return {
-    plot: { x, y, width, height },
-    size: {
-      width: dimension(options.width ?? Math.ceil(x + width + Math.max(spec.plot.x ?? 0, margin.right)), 'width'),
-      height: dimension(options.height ?? Math.ceil(y + height + Math.max(spec.plot.y ?? 0, margin.bottom)), 'height'),
-    },
-  };
-}
-
 /** 独立 App 不挂载到页面，静态图直接取目标值，不推进 rAF 或注册交互。 */
 function snapshot<T, R>(spec: ChartSpec<T>, options: ChartExportOptions, renderer: 'canvas' | RendererFactory, read: (app: App, size: Size) => R): R {
-  const { plot, size } = frame(spec, options);
+  const { plot, size } = chartFrame(spec, options);
   const config = compileChartSpec({ ...spec, plot });
   const background = options.background === undefined ? config.background : options.background;
-  const chart = chartPlugin({ ...config, background: undefined, transition: undefined, tooltip: undefined, brush: undefined });
+  const chart = chartPlugin({ ...config, background: undefined, transition: undefined, accessibility: undefined, tooltip: undefined, brush: undefined });
   // 单帧导出没有后续交互，省去空白图层的位图或命令缓冲。
   const app = new App({ ...size, renderer, lazyLayers: true });
   try {
@@ -89,7 +58,7 @@ export function renderChartSVG<T>(spec: ChartSpec<T>, options: ChartSVGOptions =
     (app, size) => {
       app.render();
       const ordered = app.scene.layers.filter((layer) => !layer.isEventLayer && layer.hasRenderer).map((layer) => layers.get(layer.renderer.el as SVGSVGElement)!);
-      return svgDocument(ordered, size, options.title, options.description);
+      return svgDocument(ordered, size, options.title ?? spec.accessibility?.label, options.description ?? spec.accessibility?.description);
     },
   );
 }

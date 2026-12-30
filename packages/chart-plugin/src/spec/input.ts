@@ -12,7 +12,9 @@ import type { ChartLayerSpec, ChartSpec } from './types';
 
 export { chartSpecSchema };
 
-export type ChartSpecParseResult = { success: true; data: ChartSpec } | { success: false; error: { path: string; message: string } };
+export type ParseResult<T> = { success: true; data: T } | { success: false; error: { path: string; message: string } };
+
+export type ChartSpecParseResult = ParseResult<ChartSpec>;
 
 class InputError extends TypeError {
   constructor(
@@ -23,7 +25,7 @@ class InputError extends TypeError {
   }
 }
 
-function fail(path: string, reason: string): never {
+export function fail(path: string, reason: string): never {
   throw new InputError(path || '$', reason);
 }
 
@@ -178,7 +180,7 @@ function validateFields(spec: ChartSpec, options: ChartPluginOptions) {
   });
 }
 
-function validateReferences(spec: ChartSpec) {
+export function validateReferences(spec: ChartSpec) {
   if (spec.mark !== undefined && spec.children !== undefined) fail('children', 'cannot be used together with mark');
   const options = compileChartSpec(spec);
   const { key, children } = options;
@@ -202,10 +204,16 @@ function validateReferences(spec: ChartSpec) {
     if (plot.width <= 0 || plot.height <= 0) fail('facet', 'must leave positive plot dimensions');
     layout.coordFor(plot);
   }
+  return options;
 }
 
-/** 解析 JSON 文本或纯数据对象。返回可复用的独立声明，错误路径沿用 compileChartSpec 的字段名。 */
-export function parseChartSpec(input: unknown): ChartSpec {
+/** 数据集和内联行使用相同的复制与校验规则。 */
+export function readRows(value: unknown): ChartSpec['data'] {
+  return read(value, chartSpecSchema.properties.data, 'data', new Set()) as ChartSpec['data'];
+}
+
+/** 复用 JSON 读取、结构验证和编译错误的路径转换。 */
+export function parseInput<T>(input: unknown, schema: Schema, resolve: (value: unknown) => T): T {
   if (typeof input === 'string') {
     try {
       input = JSON.parse(input);
@@ -214,9 +222,7 @@ export function parseChartSpec(input: unknown): ChartSpec {
     }
   }
   try {
-    const spec = read(input, chartSpecSchema, '', new Set()) as ChartSpec;
-    validateReferences(spec);
-    return spec;
+    return resolve(read(input, schema, '', new Set()));
   } catch (error) {
     if (error instanceof InputError) throw error;
     const message = error instanceof Error ? error.message : 'Invalid chart specification';
@@ -225,11 +231,24 @@ export function parseChartSpec(input: unknown): ChartSpec {
   }
 }
 
-/** 工具调用时可把 error.path 和 error.message 直接反馈给声明生成方。 */
-export function safeParseChartSpec(input: unknown): ChartSpecParseResult {
+export function tryParse<T>(parse: () => T): ParseResult<T> {
   try {
-    return { success: true, data: parseChartSpec(input) };
+    return { success: true, data: parse() };
   } catch (error) {
     return { success: false, error: { path: error instanceof InputError ? error.path : '$', message: error instanceof Error ? error.message : 'Invalid chart specification' } };
   }
+}
+
+/** 解析 JSON 文本或纯数据对象。返回可复用的独立声明，错误路径沿用 compileChartSpec 的字段名。 */
+export function parseChartSpec(input: unknown): ChartSpec {
+  return parseInput(input, chartSpecSchema, (value) => {
+    const spec = value as ChartSpec;
+    validateReferences(spec);
+    return spec;
+  });
+}
+
+/** 工具调用时可把 error.path 和 error.message 直接反馈给声明生成方。 */
+export function safeParseChartSpec(input: unknown): ChartSpecParseResult {
+  return tryParse(() => parseChartSpec(input));
 }

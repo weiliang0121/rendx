@@ -86,6 +86,9 @@ importers:
       '@weiliang0121/rendx-diagram':
         specifier: workspace:^
         version: link:../packages/diagram
+      '@weiliang0121/rendx-engine':
+        specifier: workspace:^
+        version: link:../packages/engine
     devDependencies:
       vitepress:
         specifier: ^1.6.4

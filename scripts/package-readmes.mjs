@@ -339,8 +339,8 @@ document.body.append(svg);`,
     docs: 'packages/diagram',
   },
   '@weiliang0121/rendx-chart-plugin': {
-    summary: '用数据和字段声明图表，支持 JSON 校验、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。',
-    api: 'chartFromSpec compileChartSpec chartPlugin parseChartSpec safeParseChartSpec chartSpecSchema resolveChartTheme renderChartSVG renderChartCanvas renderChartPNG',
+    summary: '用数据和字段声明图表，支持数据集引用、自动布局、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。',
+    api: 'chartFromSpec compileChartSpec chartPlugin parseChartRequest safeParseChartRequest chartRequestSchema prepareChartDataset fitChartSpec parseChartSpec safeParseChartSpec chartSpecSchema resolveChartTheme renderChartSVG renderChartCanvas renderChartPNG',
     dependencies: ['engine'],
     example: `import {App} from '@weiliang0121/rendx-engine';
 import {chartFromSpec} from '@weiliang0121/rendx-chart-plugin';

@@ -70,22 +70,16 @@ export class SectorShape extends Shape {
   useTransform() {
     if (this.transform) return this;
     const { startAngle, endAngle, innerRadius, outerRadius } = this;
-    this.transform = new SectorTransform({ startAngle, endAngle, innerRadius, outerRadius });
+    this.transform = new SectorTransform({ startAngle, endAngle, innerRadius, outerRadius }, (values) => {
+      this.from(this.r, values.startAngle ?? this.startAngle, values.endAngle ?? this.endAngle, values.innerRadius ?? this.innerRadius, values.outerRadius ?? this.outerRadius, this.padAngle);
+    });
     return this;
   }
 
   tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
-      this.transform.interpolate(time);
+      this.transform.interpolate(time, frame);
       if (frame && this.transform.active) frame.pending = true;
-      if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const { startAngle, endAngle, innerRadius, outerRadius } = this.transform.values;
-        if (startAngle !== undefined) this.startAngle = startAngle;
-        if (endAngle !== undefined) this.endAngle = endAngle;
-        if (innerRadius !== undefined) this.innerRadius = innerRadius;
-        if (outerRadius !== undefined) this.outerRadius = outerRadius;
-        this.needUpdate = true;
-      }
     }
     return this;
   }

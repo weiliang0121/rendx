@@ -10,7 +10,7 @@ import type { Scene } from '../scene';
  */
 const FEAT_NATIVE_EVENTS: Record<string, string[]> = {
   move: ['pointermove'],
-  click: ['pointerdown', 'pointerup', 'click'],
+  click: ['pointerdown', 'pointerup', 'pointercancel', 'click'],
   wheel: ['wheel'],
 };
 

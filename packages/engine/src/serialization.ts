@@ -93,6 +93,7 @@ const SHAPE_FROM_KEYS: Record<string, string[]> = {
 
 /** 每种 shape 的 options() 参数对应的实例属性名（仅有 options 的 shape） */
 const SHAPE_OPTIONS_KEYS: Record<string, string[]> = {
+  text: ['layoutOptions'],
   curve: ['curve', 'closed'],
   area: ['curve'],
   polygon: ['curve', 'closed'],

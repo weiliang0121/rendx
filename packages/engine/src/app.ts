@@ -17,6 +17,8 @@ export interface AppConfig extends LayerConfig {
   layers?: string[];
   /** 是否监听容器尺寸变化自动 resize（默认 false） */
   autoResize?: boolean;
+  /** 内部容器的 CSS touch-action。省略时沿用浏览器与宿主样式。 */
+  touchAction?: string;
 }
 
 /**
@@ -159,6 +161,7 @@ export class App {
     this.#container.style.width = `${this.cfg.width ?? 800}px`;
     this.#container.style.height = `${this.cfg.height ?? 600}px`;
     this.#container.style.overflow = 'hidden';
+    if (this.cfg.touchAction !== undefined) this.#container.style.touchAction = this.cfg.touchAction;
     container.appendChild(this.#container);
 
     // 按 layerIndex 顺序挂载各层 Canvas
@@ -183,6 +186,8 @@ export class App {
       this.#resizeObserver.observe(container);
     }
 
+    // 允许先安装的插件等到容器和事件层都就绪后再挂载 DOM。
+    this.bus.emit('app:mount');
     return this;
   }
 
@@ -459,8 +464,9 @@ export class App {
     // 先清标记，推进期间如果又有新请求会重新标脏
     this.#renderDirty = false;
 
-    const frame = { pending: false };
+    const frame = { pending: false, completions: [] as (() => void)[] };
     this.scene.tick(time, frame);
+    for (const complete of frame.completions) complete();
 
     for (const hook of this.#frameHooks.keys()) {
       if (hook(time)) frame.pending = true;

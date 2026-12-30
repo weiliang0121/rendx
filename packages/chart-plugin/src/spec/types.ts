@@ -1,5 +1,4 @@
-import type { AxisGuideOptions, GridGuideOptions, LegendGuideOptions, TickOptions } from '../guide';
-import type { TimeTickFormat } from '../guide/time';
+import type { AxisGuideOptions, GridGuideOptions, LegendGuideOptions, TickFormat, TickOptions } from '../guide';
 import type { BrushOptions, TooltipOptions } from '../interaction';
 import type { ArcMarkOptions, AreaMarkOptions, BarMarkOptions, BoxMarkOptions, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinMarkOptions } from '../mark';
 import type { ChartPluginOptions, FacetOptions } from '../options';
@@ -37,11 +36,11 @@ export type ChartLayerSpec = ChartMarkSpec & {
   readonly series?: string;
 };
 
-type Ticks = { readonly tick?: Omit<TickOptions, 'format'> & { readonly format?: TimeTickFormat } };
+type Ticks = { readonly tick?: Omit<TickOptions, 'format'> & { readonly format?: TickFormat } };
 export type ChartGuideSpec = (Omit<AxisGuideOptions, 'tick'> & Ticks) | (Omit<GridGuideOptions, 'tick'> & Ticks) | LegendGuideOptions;
 
 /** 一张图的声明。绘图区使用画布像素，数据和配置可与调用方的函数式扩展分开维护。 */
-export interface ChartSpec<T = Record<string, unknown>> extends Pick<ChartPluginOptions<T>, 'window' | 'performance' | 'clip' | 'transition' | 'warnings' | 'series'> {
+export interface ChartSpec<T = Record<string, unknown>> extends Pick<ChartPluginOptions<T>, 'accessibility' | 'window' | 'performance' | 'clip' | 'transition' | 'warnings' | 'series'> {
   /** 同一 App 内的图表标识。省略时沿用单图插件名 chart。 */
   readonly id?: string;
   /** 省略时沿用各图形的默认样式，背景透明。 */

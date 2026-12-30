@@ -29,6 +29,7 @@ const engineeringGroup = {
   text: '开发与维护',
   items: [
     { text: '本地开发', link: '/guide/development' },
+    { text: '合并前检查', link: '/guide/quality' },
     { text: 'npm 发布', link: '/guide/publishing' },
     { text: '性能基准', link: '/benchmarks' },
     { text: '路线图', link: '/roadmap' },

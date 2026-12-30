@@ -18,17 +18,19 @@ export class AttributeTransform extends BaseTransform {
   V: AO;
   attrs: TransformAttrs = {};
 
-  constructor(values: AO) {
+  private readonly _commit?: () => void;
+
+  constructor(values: AO, commit?: () => void) {
     super();
+    this._commit = commit;
     this.V = values;
   }
 
   /** 设置属性动画目标值（属性应在调用前已设置初始值） */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   attr(key: string, value: any) {
+    this.start();
     this.attrs[key] = [this.V[key] ?? value, value];
-    this.status = 'start';
-    this._time = -1;
     return this;
   }
 
@@ -39,5 +41,10 @@ export class AttributeTransform extends BaseTransform {
     if (fillOpacity) this.V.fillOpacity = fillOpacity[0] + (fillOpacity[1] - fillOpacity[0]) * t;
     if (stroke) this.V.stroke = interpolateColor(stroke[0], stroke[1])(t);
     if (strokeOpacity) this.V.strokeOpacity = strokeOpacity[0] + (strokeOpacity[1] - strokeOpacity[0]) * t;
+    this._commit?.();
+  }
+
+  protected onEnd() {
+    this.attrs = {};
   }
 }

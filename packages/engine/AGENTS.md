@@ -14,6 +14,9 @@
 ## 修改约束
 
 - App.render() 同步绘制脏层，App.advance(time) 依次 tick、执行帧钩子并绘制。等待中的动画通过 `frame.pending` 保持调度，帧钩子返回 true 也能请求下一帧。修改后运行 `frame-contract.test.ts` 和 `pixel/render-contract.pixel.test.ts`。
+- 自然完成回调在 `scene.tick()` 遍历后执行，允许回调摘除节点。`finish()` 同步提交终值，`cancel()` 保持当前值，暂停期间不请求帧。
+- 文本布局按需开启。`TextShape.layout` 的逐行基线和范围由绘制、包围盒与拾取共用。快照只存原文和排版选项。
+- 事件层保留多指指针事件，单指插件用 `isSecondaryTouch()` 过滤入口、`bindPointerEnd()` 处理结束与取消。`app:mount` 在挂载结束时通知提前安装的插件。
 - 视口矩阵写入 Scene 一次，调整尺寸时保留已有平移、旋转与缩放。独立变换层按自己的坐标工作。图元变更通过 shape.from() / options() 刷新包围盒与路径缓存。
 - 坐标转换使用 `localToWorld()` 和 `worldToLocal()`。矩阵不可逆时，`worldToLocal()` 与 `Scene.position()` 返回 `null`，命中与事件派发应跳过此次输入。
 - visible、pointerEvents 允许子级覆盖，display=false 剪掉整个子树。渲染和命中修改同时验证相同几何与坐标。
@@ -28,6 +31,9 @@
 
 | 测试                                                                                                                                                                                                 | 覆盖内容                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| [`animation-control.test.ts`](./tests/animation-control.test.ts)、[`pixel/animation-control.pixel.test.ts`](../../pixel/animation-control.pixel.test.ts)                                             | 动画中断、完成和回调时序。           |
+| [`text-layout.test.ts`](./tests/text-layout.test.ts)、[`pixel/text-layout.pixel.test.ts`](../../pixel/text-layout.pixel.test.ts)                                                                     | 多行测量、绘制、拾取与快照。         |
+| [`touch.test.ts`](./tests/touch.test.ts)、[`drag-plugin/tests/touch.test.ts`](../drag-plugin/tests/touch.test.ts)、[`pixel/touch.pixel.test.ts`](../../pixel/touch.pixel.test.ts)                    | 单指手势、系统取消和页面滚动。       |
 | [`lifecycle-contract.test.ts`](./tests/lifecycle-contract.test.ts)、[`frame.test.ts`](./tests/frame.test.ts)、[`invalidation.test.ts`](./tests/invalidation.test.ts)                                 | 生命周期、帧推进与脏标记。           |
 | [`graphics.test.ts`](./tests/graphics.test.ts)、[`events.test.ts`](./tests/events.test.ts)、[`canvas-hit.test.ts`](./tests/canvas-hit.test.ts)、[`interaction.test.ts`](./tests/interaction.test.ts) | 继承、事件、命中与通道锁。           |
 | [`serialization.test.ts`](./tests/serialization.test.ts)、[`attributes-serialization.test.ts`](./tests/attributes-serialization.test.ts)                                                             | 快照数据、可见性和恢复。             |

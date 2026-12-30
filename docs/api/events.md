@@ -4,17 +4,18 @@ Rendx 将原生指针事件转换为场景图事件，并沿命中目标的祖�
 
 ## 事件类型
 
-| 事件           | 触发方式       |
-| -------------- | -------------- |
-| `click`        | 从原生事件派发 |
-| `pointerdown`  | 从原生事件派发 |
-| `pointerup`    | 从原生事件派发 |
-| `pointermove`  | 从原生事件派发 |
-| `pointerenter` | 从指针移动合成 |
-| `pointerleave` | 从指针移动合成 |
-| `pointerover`  | 从指针移动合成 |
-| `pointerout`   | 从指针移动合成 |
-| `wheel`        | 从原生事件派发 |
+| 事件            | 触发方式       |
+| --------------- | -------------- |
+| `click`         | 从原生事件派发 |
+| `pointerdown`   | 从原生事件派发 |
+| `pointerup`     | 从原生事件派发 |
+| `pointercancel` | 从原生事件派发 |
+| `pointermove`   | 从原生事件派发 |
+| `pointerenter`  | 从指针移动合成 |
+| `pointerleave`  | 从指针移动合成 |
+| `pointerover`   | 从指针移动合成 |
+| `pointerout`    | 从指针移动合成 |
+| `wheel`         | 从原生事件派发 |
 
 ## 使用方式
 
@@ -56,6 +57,23 @@ node.on('pointerleave', () => {
 });
 ```
 
+## 触屏输入
+
+默认情况下，Rendx 保留浏览器和宿主页面的滚动与缩放设置。若浏览器接管滑动，场景会收到 `pointercancel`。内置插件会放弃尚未提交的手势，例如拖拽中的节点会回到起点，刷选会保留上次确认的选区。
+
+横向刷选的图表可以保留页面纵向滚动和双指缩放。
+
+```typescript
+import { App } from '@weiliang0121/rendx-engine';
+
+const app = new App({ width: 360, height: 240, touchAction: 'pan-y pinch-zoom' });
+app.mount(document.getElementById('chart')!);
+```
+
+`touchAction` 在挂载时写入 `app.container`，宿主元素的样式保持不变。需要在任意方向拖拽的编辑区可以使用 `'none'`，这会限制从该区域开始的页面滚动和缩放。
+
+使用 `isSecondaryTouch(event.nativeEvent)` 可以在自定义单指手势入口忽略次触点。自定义监听器可通过 `event.nativeEvent` 读取各触点的 `pointerId` 和 `isPrimary`。次触点仍会派发按下、移动、松手和取消事件，但不会改变主指针的悬停目标。内置插件只用主触点启动单指手势，结束规则见[指针手势](./interaction#指针手势)。
+
 ## SimulatedEvent
 
 事件提供目标、坐标和原生事件。
@@ -93,7 +111,7 @@ node.on('pointerleave', () => {
 app.observer.feats = { move: true, click: true, wheel: false }; // 不监听滚轮
 ```
 
-`move → pointermove`、`click → pointerdown/pointerup/click`、`wheel → wheel`；
+`move → pointermove`、`click → pointerdown/pointerup/pointercancel/click`、`wheel → wheel`。
 `pointerenter` / `leave` / `over` / `out` 由 dispatcher 从 `pointermove` 合成，没有单独的开关。
 
 在 `mount()` 前设置特性。原生事件在绑定时按配置注册；已绑定时可用 `observer.unbindEvents()` 和 `observer.bindEvents()` 重新注册。

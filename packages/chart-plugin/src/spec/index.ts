@@ -1,5 +1,5 @@
-import { channelValue, groupKey } from '../channel/channel';
-import { checkTimeFormat } from '../guide/time';
+import { channelType, channelValue, groupKey } from '../channel/channel';
+import { checkTickFormat } from '../guide/format';
 import { validateChartId } from '../internal/id';
 import { chartPlugin } from '../plugin';
 
@@ -11,7 +11,8 @@ import { applyChartTheme, applySeriesTheme, resolveChartTheme } from './theme';
 
 import type { ChartPluginOptions, MarkSpec } from '../options';
 import type { ChartPlugin } from '../plugin';
-import type { ChartGuideSpec, ChartLayerSpec, ChartSpec } from './types';
+import type { ChannelSpec } from '../types';
+import type { ChartLayerSpec, ChartSpec } from './types';
 
 function keyAccessor<T>(field: string) {
   if (typeof field !== 'string' || !field) throw new TypeError('key must be a non-empty field name');
@@ -39,21 +40,25 @@ function checkGroupFields<T>(spec: ChartSpec<T>, layers: readonly ChartLayerSpec
   }
 }
 
-function checkGuides(guides: readonly ChartGuideSpec[], ids: Map<string, ChartLayerSpec>, channels: ChartSpec['channels'], polar: boolean) {
+function checkGuides<T>(spec: ChartSpec<T>, ids: Map<string, number>, channels: Record<string, ChannelSpec<T>>, children: readonly MarkSpec<T>[], polar: boolean) {
+  const { guides } = spec;
+  if (guides === undefined) return;
   if (!Array.isArray(guides)) throw new TypeError('guides must be an array');
   guides.forEach((guide, i) => {
     if (guide?.type === 'legend') return;
     if (guide?.type !== 'axis' && guide?.type !== 'grid') throw new TypeError(`guides[${i}].type must be axis, grid or legend`);
     if (polar) throw new TypeError(`guides[${i}] requires cartesian coordinates`);
-    if (guide.child !== undefined && !ids.has(guide.child)) throw new TypeError(`guides[${i}].child references an unknown layer`);
+    // 无 child 的 guide 读取第一个子层的有效标度，含该层覆盖的通道。
+    const index = guide.child === undefined ? 0 : ids.get(guide.child);
+    if (index === undefined) throw new TypeError(`guides[${i}].child references an unknown layer`);
     if (guide.tick?.format !== undefined) {
       const axis = guide.axis ?? (guide.type === 'grid' ? 'y' : 'x');
-      // 无 child 的 guide 读取第一个子层的有效标度，含该层覆盖的通道。
-      const layer = guide.child === undefined ? ids.values().next().value : ids.get(guide.child);
-      const channel = layer?.channels?.[axis] ?? channels[axis];
+      if (axis !== 'x' && axis !== 'y') throw new TypeError(`guides[${i}].axis must be x or y`);
+      const channel = spec.children?.[index].channels?.[axis] ?? spec.channels[axis];
       const scale = typeof channel === 'object' ? channel.scale : undefined;
       const kind = typeof scale === 'string' ? scale : scale?.type;
-      checkTimeFormat(guide.tick.format, kind === 'time', `guides[${i}].tick.format`);
+      const compiled = children[index].channels?.[axis] ?? channels[axis];
+      checkTickFormat(guide.tick.format, kind === 'time' ? 'time' : channelType(compiled, spec.data), `guides[${i}].tick.format`);
     }
   });
 }
@@ -73,7 +78,7 @@ export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<
     channels.y = { field: () => undefined, ...compileScale({ type: 'linear', domain: [0, 1] }, 'y', 'channels.y.scale', radial) };
   }
   if (spec.window && !channels.x) throw new TypeError('window requires channels.x');
-  const ids = new Map<string, ChartLayerSpec>();
+  const ids = new Map<string, number>();
   const children: MarkSpec<T>[] = layers.map((layer, i) => {
     const path = pathOf(i);
     const definition = applySeriesTheme(markDefinition<T>(layer, path, radial), original, layer, theme, i);
@@ -81,7 +86,7 @@ export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<
     if (layer.id !== undefined && (typeof layer.id !== 'string' || !layer.id || ids.has(layer.id))) throw new TypeError(`${path}.id must be a unique non-empty string`);
     let id = layer.id ?? layer.type;
     for (let n = 2; ids.has(id); n++) id = `${layer.type}#${n}`;
-    ids.set(id, layer);
+    ids.set(id, i);
     const overrides = layer.channels === undefined ? undefined : compileChannels<T>(layer.channels, layers, radial, i);
     for (const name of ['x', 'y']) {
       if (!overrides?.[name] && !channels[name]) throw new TypeError(`${spec.children ? path + '.' : ''}channels.${name} is required`);
@@ -89,9 +94,9 @@ export function compileChartSpec<T>(original: ChartSpec<T>): ChartPluginOptions<
     return { type: layer.type, id, definition, channels: overrides, series: layer.series, clip: layer.clip };
   });
   checkGroupFields(spec, layers);
-  if (spec.guides !== undefined) checkGuides(spec.guides, ids, spec.channels, !!radial);
-  const { id, data, key, guides, window, performance, clip, transition, warnings, series, brush, tooltip } = spec;
-  return { id, background: theme?.background, data, key: key === undefined ? undefined : keyAccessor<T>(key), channels, children, coord, facet, guides, window, performance, clip, transition, warnings, series, brush, tooltip };
+  checkGuides(spec, ids, channels, children, !!radial);
+  const { id, data, key, guides, window, performance, clip, transition, warnings, series, brush, tooltip, accessibility } = spec;
+  return { id, background: theme?.background, data, key: key === undefined ? undefined : keyAccessor<T>(key), channels, children, coord, facet, guides, window, performance, clip, transition, warnings, series, brush, tooltip, accessibility };
 }
 
 /** 用声明创建和 chartPlugin() 同一个可更新的图表插件。 */

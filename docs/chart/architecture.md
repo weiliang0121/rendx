@@ -4,6 +4,8 @@
 
 ## 从配置到图表实例
 
+[绘图请求](./agent-harness)经过 `parseChartRequest()` 解析后得到 `spec` 和 `size`。解析器从宿主提供的映射中取出数据，校验字段和行键。自动布局时，它复用编译后的标度和分面配置，按格式化后的刻度计算绘图区。交互插件和静态导出都使用这份显式布局。
+
 `chartFromSpec(spec)` 依次调用 `compileChartSpec(spec)` 和 `chartPlugin(options)`。编译阶段选择图形、创建标度工厂，并把字段名转换为取值规则。此时无需挂载画布。传给 `app.use()` 后，实例负责数据更新、交互和帧调度。
 
 ## 数据管线
@@ -75,6 +77,8 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层的 `offsetX/Y`，经过坐标系和标度反解后，在可见候选行中选取结果。类别轴取最近类别，连续轴可通过 `radius` 限制像素距离。组合图的 tooltip 可从一次命中取得多个子层的通道值。
 
+[键盘浏览](./agent-harness#键盘浏览和图表摘要)从同一组面板、有效子层和窗口取行。按行键定位可区分同一类别的多条记录。焦点标记由浏览器管理，卸载实例时移除其元素、监听器和待执行的挂载回调。
+
 ## 成本与限制
 
 - 每个 App 可安装一个默认图表和多个[具名图表](./agent-harness)。各实例独立维护图层和指针交互。卸载一个实例使用 `app.unuse(chart)`。
@@ -82,7 +86,7 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 - 开启 [`lazyLayers`](/api/engine#按需创建渲染器) 后，实际画布数量取决于用到的图层。事件层始终保留，背景、坐标轴、标记、标签和交互等内容按各自所在的层分配。独立图表的实测开销见[多图基准](/benchmarks#多图的图层分配)。相同结构的小图可优先使用分面。
 - `performance.maxParked` 限制停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
 - 折线和面积可启用[按像素列采样](./configuration#密集折线与面积图)。mark 只压缩投影后的点列，过渡仍按行插值，每帧重新选择极值。运行 `pnpm bench:real large-series` 对比两种后端在相同数据下的更新耗时和绘制点数。
-- Guide 使用显式布局尺寸。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
+- `fitChartSpec()` 将自动布局的结果写入绘图区和辅助元素配置，guide 按这些显式尺寸绘制。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
 - 图表数据、标度与运行状态由宿主持有。场景快照跳过图表声明层，持久化方式见[插件协作与持久化](./boundaries)。
 
 ## 实现与验证
@@ -90,11 +94,13 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 | 契约                 | 源码                                                 | 测试入口                                                                                                       |
 | -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | 工具输入与主题       | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`   | `spec-input.test.ts`、`theme.test.ts`                                                                          |
+| 数据集与自动布局     | `spec/request.ts`、`spec/fit.ts`、`guide/format.ts`  | `request.test.ts`、`fit.test.ts`、`tick-format.test.ts`、`pixel/chart-request.pixel.test.ts`                   |
 | 静态导出与多图       | `static/`、`plugin.ts`                               | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts` |
 | 通道、域与窗口       | `internal/rows.ts`、`internal/channels.ts`、`scale/` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                           |
 | 节点复用、组合与分面 | `internal/marks.ts`、`internal/facets.ts`、`mark/`   | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                       |
 | 系列采样             | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`       | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                     |
 | 布局与过渡           | `transition/`、`guide/`                              | `transition.test.ts`、`reflow-guides.test.ts`                                                                  |
+| 键盘与辅助技术       | `interaction/accessibility.ts`                       | `accessibility.test.ts`、`pixel/chart-accessibility.pixel.test.ts`                                             |
 | 交互与后端           | `interaction/`、`guide/`                             | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                         |
 
 包级路径分别以 `packages/chart-plugin/src/` 与 `packages/chart-plugin/tests/` 为根。

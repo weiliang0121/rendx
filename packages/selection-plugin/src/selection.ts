@@ -2,7 +2,7 @@ import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 import { getWorldBBox } from './bbox';
 
-import { Group, Node, bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+import { Group, Node, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
 import type { Point } from '@weiliang0121/rendx-core';
@@ -441,7 +441,7 @@ export class SelectionPlugin implements Plugin {
     }
 
     // ── 悬停高亮 ──
-    if (!this.#opts.enableHover) return;
+    if (!this.#opts.enableHover || (e.nativeEvent as PointerEvent)?.pointerType === 'touch') return;
 
     const hit = this.#resolve(e.target);
     if (hit === this.#hovering) return;
@@ -466,7 +466,7 @@ export class SelectionPlugin implements Plugin {
 
   #onPointerDown = (e: SimulatedEvent) => {
     // 其他插件交互进行中 → 跳过框选
-    if (this.#dragStartOffset || this.#isOtherPluginBusy()) return;
+    if (isSecondaryTouch(e.nativeEvent) || this.#dragStartOffset || this.#isOtherPluginBusy()) return;
     this.#skipNextClick = false;
 
     // 仅空白区域开始框选

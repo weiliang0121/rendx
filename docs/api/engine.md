@@ -19,15 +19,16 @@ const app = new App({
 
 `AppConfig` 继承 `LayerConfig`，包含后端和图层配置。
 
-| 属性         | 类型                                               | 说明                                                    |
-| ------------ | -------------------------------------------------- | ------------------------------------------------------- |
-| `width`      | `number`                                           | 画布宽度（默认 800）                                    |
-| `height`     | `number`                                           | 画布高度（默认 600）                                    |
-| `renderer`   | `'canvas' \| 'svg' \| (size) => IGraphicsRenderer` | 默认使用 Canvas。自定义工厂在每个层分配渲染器时调用一次 |
-| `lazyLayers` | `boolean`                                          | 按需分配非事件层的渲染器，默认 `false`                  |
-| `viewport`   | `[number, number, number, number]`                 | 映射到画布的逻辑区域，默认 `[0, 0, width, height]`      |
-| `layers`     | `string[]`                                         | 额外渲染层名称                                          |
-| `autoResize` | `boolean`                                          | 使用 ResizeObserver 跟随容器尺寸，默认 `false`          |
+| 属性          | 类型                                               | 说明                                                         |
+| ------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| `width`       | `number`                                           | 画布宽度（默认 800）                                         |
+| `height`      | `number`                                           | 画布高度（默认 600）                                         |
+| `renderer`    | `'canvas' \| 'svg' \| (size) => IGraphicsRenderer` | 默认使用 Canvas。自定义工厂在每个层分配渲染器时调用一次      |
+| `lazyLayers`  | `boolean`                                          | 按需分配非事件层的渲染器，默认 `false`                       |
+| `viewport`    | `[number, number, number, number]`                 | 映射到画布的逻辑区域，默认 `[0, 0, width, height]`           |
+| `layers`      | `string[]`                                         | 额外渲染层名称                                               |
+| `autoResize`  | `boolean`                                          | 使用 ResizeObserver 跟随容器尺寸，默认 `false`               |
+| `touchAction` | `string`                                           | [内部容器的 CSS touch-action](./events#触屏输入)，默认不设置 |
 
 ### 切换渲染后端
 
@@ -122,6 +123,8 @@ console.log(notes.hasRenderer); // true
 状态声明与通知协议见[插件 API](./plugin)。
 
 ## 事件总线
+
+`app.mount()` 完成容器创建、图层挂载和事件绑定后，发出一次 `app:mount`。提前安装的插件可用 `app.bus.once('app:mount', attach)` 注册挂载逻辑，卸载时用 `app.bus.off('app:mount', attach)` 清理。安装时已有 `app.container` 则直接挂载。
 
 | 属性  | 类型           | 说明                                    |
 | ----- | -------------- | --------------------------------------- |

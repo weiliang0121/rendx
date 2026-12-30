@@ -1,5 +1,5 @@
 import { uid8 } from '@weiliang0121/rendx-core';
-import { Node as EngineNode, bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+import { Node as EngineNode, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import type { App, Plugin, Graphics, SimulatedEvent, Layer } from '@weiliang0121/rendx-engine';
 import type { Point } from '@weiliang0121/rendx-core';
@@ -219,9 +219,9 @@ export class ConnectPlugin implements Plugin {
   }
 
   dispose() {
-    if (this.#state === ConnectState.Connecting) {
-      this.#cancelConnect();
-    }
+    for (const fn of this.#cleanups) fn();
+    this.#cleanups = [];
+    this.cancel();
 
     // 清理纯引擎模式的连接线
     for (const { record: conn } of this.#connections.values()) {
@@ -237,11 +237,9 @@ export class ConnectPlugin implements Plugin {
     }
     this.#previewLine = null;
 
-    for (const fn of this.#cleanups) fn();
-    this.#cleanups = [];
-
     this.#app?.interaction.unregister('connect');
-    this.#app?.resetCursor();
+    if (this.#hoveringPort && !this.#app?.interaction.isLocked('pointer-exclusive')) this.#app?.resetCursor();
+    this.#hoveringPort = null;
     this.#reset();
     this.#app = null;
   }
@@ -381,7 +379,7 @@ export class ConnectPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   #onPointerDown = (e: SimulatedEvent) => {
-    if (this.#state !== ConnectState.Idle) return;
+    if (this.#state !== ConnectState.Idle || isSecondaryTouch(e.nativeEvent)) return;
 
     // 通道锁检查：pointer-exclusive 被其他插件占用时跳过
     if (this.#app!.interaction.isLockedByOther('pointer-exclusive', 'connect')) return;
@@ -419,6 +417,7 @@ export class ConnectPlugin implements Plugin {
   #onPointerMove = (e: SimulatedEvent) => {
     if (!matchesPointer(this.#pointerId, e.nativeEvent)) return;
     if (this.#state !== ConnectState.Connecting) {
+      if ((e.nativeEvent as PointerEvent)?.pointerType === 'touch') return;
       if (this.#app!.interaction.isLockedByOther('pointer-exclusive', this.name)) return;
       // ── Idle 状态：hover 到可连接端口时显示 crosshair ──
       const connectable = this.#resolveConnectable(e.target);
@@ -509,12 +508,9 @@ export class ConnectPlugin implements Plugin {
       return;
     }
 
-    this.#app!.bus.emit('connect:complete', {
-      source,
-      target,
-    } satisfies ConnectCompleteEvent);
-
+    const app = this.#app!;
     this.#cleanupState();
+    app.bus.emit('connect:complete', { source, target } satisfies ConnectCompleteEvent);
   }
 
   /**
@@ -523,23 +519,22 @@ export class ConnectPlugin implements Plugin {
   #cancelConnect() {
     this.#hidePreview();
 
-    this.#app!.bus.emit('connect:cancel', {
-      source: this.#source!,
-    } satisfies ConnectCancelEvent);
-
+    const app = this.#app!;
+    const source = this.#source!;
     this.#cleanupState();
+    app.bus.emit('connect:cancel', { source } satisfies ConnectCancelEvent);
   }
 
   /**
    * 连接结束后的状态清理
    */
   #cleanupState() {
-    this.#app!.interaction.release('pointer-exclusive', 'connect');
     this.#app!.resetCursor();
     this.#app!.setState('connect:connecting', false);
     this.#app!.setState('connect:source', null);
     this.#app!.requestRender();
     this.#reset();
+    this.#app!.interaction.release('pointer-exclusive', 'connect');
   }
 
   /**

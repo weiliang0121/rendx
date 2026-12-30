@@ -122,3 +122,11 @@ describe('无 DOM 的静态图表', () => {
     await expect(renderChartPNG(spec)).rejects.toThrow('renderChartSVG');
   });
 });
+
+it('复用图表的无障碍名称与描述，显式导出参数优先，键盘入口不进入静态图', () => {
+  const chart = { ...spec, accessibility: { label: '月度<销量>', description: 'A&B', keyboard: true } };
+  const svg = renderChartSVG(chart);
+  expect(svg).toContain('<title>月度&lt;销量&gt;</title><desc>A&amp;B</desc>');
+  expect(svg).not.toContain('listbox');
+  expect(renderChartSVG(chart, { title: '对比', description: '两个点' })).toContain('<title>对比</title><desc>两个点</desc>');
+});

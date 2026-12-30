@@ -69,6 +69,6 @@ app.render();
 ## 下一步
 
 - [图表配置](./configuration)介绍组合图、分面、窗口和交互。
-- [在 Agent Harness 中绘图](./agent-harness)介绍 JSON 校验、主题、多图与图片导出。
+- [在 Agent Harness 中绘图](./agent-harness)介绍数据集引用、自动布局、JSON 校验、主题和图片导出。
 - [图表架构](./architecture)说明行身份、节点复用、图层和渲染契约。
 - [图表示例](/playground#图表示例)展示更多配置及其渲染结果。

@@ -1,3 +1,4 @@
+import { NUMBER_TICK_FIELDS } from '../guide/format';
 import { TIME_TICK_PATTERNS } from '../guide/time';
 import { CHART_ID_PATTERN } from '../internal/id';
 
@@ -96,7 +97,8 @@ const markOptions = {
 
 const optionsByType = Object.entries(markOptions).map(([type, options]) => ({ type, options: define(type + 'Options', object(options)) }));
 const marks = (extra: Fields) => optionsByType.map(({ type, options }) => tagged(type, { ...extra, options }));
-const tick = object({ count: tickCount, interval: positive, maxLabels: count, minGap: size, values: keys, format: { ...choice(...Object.keys(TIME_TICK_PATTERNS)), description: 'UTC tick label format for time scales.' } });
+const tickFormat = define('tickFormat', anyOf({ ...choice(...Object.keys(TIME_TICK_PATTERNS)), description: 'UTC tick label format for time scales.' }, { ...tagged('number', NUMBER_TICK_FIELDS), description: 'Numeric scale labels. Precision counts decimal places. Percent multiplies by 100 and adds %.' }));
+const tick = object({ count: tickCount, interval: positive, maxLabels: count, minGap: size, values: keys, format: tickFormat });
 const axisLine = object({ color, strokeWidth: size, hidden: flag });
 const font = { fontSize: positive, fill: color, fontFamily: nonBlank };
 const guideAxis = { id: name, axis, child: name, tick };
@@ -121,6 +123,7 @@ const properties = {
   guides: array(guide),
   facet: object({ field: name, columns: count, gap: object({ x: size, y: size }, 'x', 'y'), titleHeight: size, titleStyle: object({ fill: color, fontFamily: nonBlank }), scales: choice('shared', 'free'), guides: choice('each', 'edge') }, 'field', 'columns'),
   tooltip: object({ ...font, width: positive, lineHeight: positive, padding: size, offset: pair, stroke: color, color, hit: object({ axis, radius: size, by: name, panel: text }), crosshair: object({ stroke: color }) }, 'width', 'lineHeight'),
+  accessibility: object({ label: nonBlank, description: text, keyboard: flag }, 'label'),
   brush: object({ axes: choice('x', 'y', 'xy'), fill: color, stroke: color, threshold: size }),
   window: anyOf({ type: 'null' }, object({ overscan: budget, pad: budget })),
   performance: object({ maxParked: budget }),
@@ -130,7 +133,7 @@ const properties = {
 } satisfies Record<keyof ChartSpec, Schema>;
 
 // 解析器也使用这些规则，不允许调用方修改公开 Schema 时改变后续校验。
-function freeze<T extends object>(schema: T): Readonly<T> {
+export function freeze<T extends object>(schema: T): Readonly<T> {
   for (const value of Object.values(schema)) {
     if (value && typeof value === 'object' && !Object.isFrozen(value)) freeze(value);
   }

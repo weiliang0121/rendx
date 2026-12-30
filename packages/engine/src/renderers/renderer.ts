@@ -39,8 +39,11 @@ const DEFAULT_CONFIG: RendererConfig = {
 type DrawFn = (renderer: IGraphicsRenderer, node: Node) => void;
 
 const drawText: DrawFn = (r, n) => {
-  const { x, y, text } = n.shape as TextShape;
-  r.text(text, x, y);
+  const { x, y, text, layout } = n.shape as TextShape;
+  if (!layout) return r.text(text, x, y);
+  for (const line of layout.lines) {
+    if (line.text) r.text(line.text, x, line.y);
+  }
 };
 const drawCircle: DrawFn = (r, n) => {
   const { cx, cy, r: radius } = n.shape as CircleShape;
@@ -161,7 +164,8 @@ export class Renderer {
         if (attrs.gradientOptions) r.gradient(attrs.gradientOptions);
         if (attrs.clipPath) r.clipPath(attrs.clipPath);
         r.setTransform(...(node.worldMatrix as Mat2d));
-        r.setAttributes(attrs.values);
+        const layout = node.shape.command === 'text' ? (node.shape as TextShape).layout : undefined;
+        r.setAttributes(layout?.attrs ?? attrs.values);
         const draw = DRAW_MAP[node.shape.command];
         if (draw) draw(r, node);
       } finally {

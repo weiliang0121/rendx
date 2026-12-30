@@ -41,8 +41,7 @@ function defaultPattern(domain: readonly unknown[], values: readonly unknown[]) 
   return date + TIME_TICK_PATTERNS[clock];
 }
 
-export function timeTickLabel(scale: Scale, values: readonly unknown[], format?: TimeTickFormat) {
-  if (format !== undefined) checkTimeFormat(format, scale.kind === 'time', 'tick.format');
-  const pattern = format === undefined ? defaultPattern(scale.domain, values) : TIME_TICK_PATTERNS[format];
+export function timeTickLabel(scale: Scale, values: readonly unknown[]) {
+  const pattern = defaultPattern(scale.domain, values);
   return (value: unknown) => formatTime(Number(value), pattern);
 }

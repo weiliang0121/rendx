@@ -1,4 +1,4 @@
-import { bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+import { bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
@@ -403,7 +403,7 @@ class ZoomPlugin implements Plugin {
   }
 
   #onPointerDown(e: PointerEvent, container: HTMLElement) {
-    if (this.isPanning() || (!this.#spaceDown && !(this.#opts.enableMiddleButtonPan && e.button === 1))) return;
+    if (isSecondaryTouch(e) || this.isPanning() || (!this.#spaceDown && !(this.#opts.enableMiddleButtonPan && e.button === 1))) return;
     const interaction = this.#app!.interaction;
     if (interaction.isLockedByOther('pointer-exclusive', this.name)) return;
     if (!interaction.acquire('pointer-exclusive', this.name)) return;

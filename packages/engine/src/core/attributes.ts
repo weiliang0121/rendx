@@ -93,7 +93,9 @@ export class Attributes {
   /** 启用属性动画（可对 opacity/fill/stroke 等做插值动画） */
   useTransform() {
     if (this.transform) return this;
-    this.transform = new AttributeTransform(this.values);
+    this.transform = new AttributeTransform(this.values, () => {
+      this.needUpdate = true;
+    });
     return this;
   }
 
@@ -101,28 +103,26 @@ export class Attributes {
   useClipBoxTransform() {
     if (this.clipBoxTransform) return this;
     this.clip({ id: this.uid, path: '' });
-    this.set('clipPath', `url(#${this.uid})`);
-    this.clipBoxTransform = new ClipBoxTransform(this.clipPath!);
+    this.clipBoxTransform = new ClipBoxTransform(this.clipPath!, (clip) => {
+      if (clip) {
+        if (this.clipPath !== clip) this.clip(clip);
+      } else if (this.clipPath === this.clipBoxTransform?.clipPath) {
+        this.unclip();
+      }
+      this.needUpdate = true;
+    });
     return this;
   }
 
   tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
-      this.transform.interpolate(time);
+      this.transform.interpolate(time, frame);
       if (frame && this.transform.active) frame.pending = true;
-      if (this.transform.status === 'running' || this.transform.status === 'last') this.needUpdate = true;
     }
 
     if (this.clipBoxTransform) {
-      this.clipBoxTransform.interpolate(time);
-      if (frame && this.clipBoxTransform.boundingBox && this.clipBoxTransform.active) frame.pending = true;
-      const { status } = this.clipBoxTransform;
-      if (status === 'init' || status === 'running') this.needUpdate = true;
-      if (status === 'clear') {
-        this.clipPath = undefined;
-        delete this.values.clipPath;
-        this.needUpdate = true;
-      }
+      this.clipBoxTransform.interpolate(time, frame);
+      if (frame && this.clipBoxTransform.active) frame.pending = true;
     }
 
     return this;

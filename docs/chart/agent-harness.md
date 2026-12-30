@@ -4,60 +4,130 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
 
 # 在 Agent Harness 中绘图
 
-让 Agent 返回一份 `ChartSpec`，由宿主校验并决定展示方式。报告和对话消息可以直接嵌入 SVG，需要悬停、刷选或持续更新时，再把图表装进页面的 `App`。
+让 Agent 指定数据集、字段和图形。宿主提供数据和可用尺寸，解析出一份 `ChartSpec`，用于交互预览或图片导出。
+
+下面的「每周订单」和「订单转化率」引用同一份 `weekly` 数据。「访问来源」把三行数据直接写进请求。前两个示例支持指针悬停和[键盘浏览](#键盘浏览和图表摘要)。可以编辑 JSON 或调整窗口宽度，观察刻度与图例如何变化。下载的图片使用当前预览的尺寸和主题。
 
 <ClientOnly>
   <ChartHarness />
 </ClientOnly>
 
-展开「编辑 JSON」修改数值或字段名。上方的预览和两种下载格式使用同一份声明。示例默认跟随页面配色，写入 `theme` 后以 JSON 中的主题为准。
-
 ## 约定工具输入
 
-从 `@weiliang0121/rendx-chart-plugin` 导入 `chartSpecSchema`，作为宿主绘图工具的输入约束。它使用 JSON Schema 2020-12，包含 `$defs`、`$ref` 和 `anyOf`。如果宿主只接受部分关键字，可以对外提供更小的字段集合，接收结果后仍由解析器检查。
+将 `chartRequestSchema` 作为工具的输入约束。它使用 JSON Schema 2020-12，含 `$defs`、`$ref` 和 `anyOf`。如果宿主只接受部分关键字，可以对外提供更小的字段集合，再用解析器检查返回值。
 
-下例给出一份工具调用参数。把字段名写进 `channels`，只发送作图需要的行和列。
+例如，宿主告诉 Agent，`monthly` 有 `month` 和 `sales` 两个字段。Agent 就可以用下面的 `ChartRequest` 比较月销量，无需重复发送数据行或计算轴的位置。
 
 ```json
 {
-  "data": [
-    { "month": "一月", "sales": 12 },
-    { "month": "二月", "sales": 18 },
-    { "month": "三月", "sales": 15 }
-  ],
+  "data": { "dataset": "monthly" },
   "key": "month",
-  "plot": { "x": 44, "y": 24, "width": 392, "height": 210 },
+  "plot": "auto",
   "channels": { "x": "month", "y": "sales" },
   "mark": "bar",
-  "guides": [{ "type": "grid" }, { "type": "axis", "axis": "x" }, { "type": "axis", "axis": "y" }]
+  "guides": [
+    { "type": "grid", "axis": "y" },
+    { "type": "axis", "axis": "x" },
+    { "type": "axis", "axis": "y", "tick": { "format": { "type": "number", "thousands": true } } }
+  ],
+  "tooltip": { "width": 120, "lineHeight": 18 }
 }
 ```
 
-## 校验并生成 SVG
+也可以把 `data` 写成 JSON 对象数组。行中的日期使用 Unix 毫秒时间戳，缺值用 `null`，指定 `key` 时每行的键必须唯一。图形和标度沿用[图表配置](./configuration)。已经有内联数据和明确绘图区的系统可以继续使用 `chartSpecSchema`、`parseChartSpec()` 和 `safeParseChartSpec()`。
 
-`safeParseChartSpec()` 接收 JSON 文本或已解析的对象。成功时返回独立的配置副本，失败时返回错误路径和原因。下例可在 Node.js 中运行，无需挂载画布。
+## 在宿主中解析和绘制
+
+下面的工具可在 Node.js 中运行。`datasets` 只列出本次调用允许读取的数据集，解析器按名称从映射中取值。请求不能指定网络地址或文件路径来加载数据。
 
 ```ts
-import { chartSpecSchema, renderChartSVG, safeParseChartSpec } from '@weiliang0121/rendx-chart-plugin';
+import { chartRequestSchema, prepareChartDataset, renderChartSVG, safeParseChartRequest } from '@weiliang0121/rendx-chart-plugin';
+
+const monthly = prepareChartDataset([
+  { month: '一月', sales: 1200 },
+  { month: '二月', sales: 1800 },
+  { month: '三月', sales: 1500 },
+]);
+const datasets = new Map([['monthly', monthly]]);
 
 export const salesChartTool = {
   name: 'draw_sales_chart',
-  inputSchema: chartSpecSchema,
+  inputSchema: chartRequestSchema,
   run(input: unknown) {
-    const result = safeParseChartSpec(input);
+    const result = safeParseChartRequest(input, { datasets, size: { width: 480, height: 260 } });
     if (!result.success) return { ok: false, error: result.error };
 
-    const svg = renderChartSVG(result.data, { title: '月度销量', description: '按月份比较销量' });
+    const { spec, size } = result.data;
+    const svg = renderChartSVG(spec, { ...size, title: '月度销量', description: '按月份比较销量' });
     return { ok: true, mimeType: 'image/svg+xml', content: svg };
   },
 };
 ```
 
-例如，`channels.y` 误写成不存在的字段会返回 `channels.y`，重复的月份键会指出具体的 `data[i].month`。宿主可以把错误反馈给 Agent 重新生成。已有异常处理时，直接用 `parseChartSpec(input)` 取得声明，失败时会抛出异常。
+`datasets` 可以直接放普通数组，解析器每次都会校验并复制数据。多张图使用同一批行时，`prepareChartDataset(rows)` 可提前校验、复制并深度冻结一份快照。各图复用快照，仍分别校验字段、行键和标度。原数组改变后，需要用新快照替换映射中的值。三种输入方式的成本见[绘图请求与数据集复用](/benchmarks#绘图请求与数据集复用)。
 
-- **输入范围**　JSON 入口支持[声明式图表配置](./configuration)中的内置图形、标度和辅助元素。行必须是对象，日期使用毫秒时间戳。允许缺值和空数据，指定行键时必须唯一。
-- **运行时检查**　解析器会检查引用的字段、子层、标度和分面，并拒绝函数、访问器、非有限数字和保留键。单独校验 Schema 无法检查数据中的字段引用。
-- **资源限制**　按产品需要限制输入大小、数据行数、面板数和导出尺寸。结构校验不代替宿主的资源预算。把 SVG 作为图片显示即可，保留原始声明用于下次更新。
+### 把错误返回给 Agent
+
+`safeParseChartRequest()` 接收 JSON 文本或对象，失败时返回 `error.path` 和 `error.message`。宿主已有异常处理时，也可以用 `parseChartRequest()` 直接取得 `{ spec, size }`。
+
+| 问题               | 错误路径                           | 处理方式                       |
+| ------------------ | ---------------------------------- | ------------------------------ |
+| 数据集不存在       | `data.dataset`                     | 检查本次调用可用的名称         |
+| 销量字段写错       | `channels.y` 或 `channels.y.field` | 改用数据集中的字段名           |
+| 第二行的月份键重复 | `data[1].month`                    | 检查行键或源数据               |
+| 数值格式精度无效   | `guides[2].tick.format.precision`  | 改为 0 到 20 的整数            |
+| 画布容不下轴标签   | `size.width` 或 `size.height`      | 由宿主增加可用尺寸，或精简标签 |
+
+JSON 入口拒绝函数、访问器、非有限数字和保留键。Schema 只能约束结构，运行时解析器还会检查字段、子层和分面。宿主应按产品需求限制输入大小、数据行数、面板数和导出尺寸。
+
+## 让预览和导出共用布局
+
+把解析结果中的 `spec` 交给 `chartFromSpec()`，用 `size` 同时设置 App 和导出画布。下面的浏览器示例接收上一步解析成功的结果。
+
+```ts
+import { App } from '@weiliang0121/rendx-engine';
+import { chartFromSpec, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
+import type { ResolvedChartRequest } from '@weiliang0121/rendx-chart-plugin';
+
+export function showChart(container: HTMLElement, { spec, size }: ResolvedChartRequest) {
+  const app = new App({ ...size, lazyLayers: true });
+  app.mount(container);
+  app.use(chartFromSpec(spec)).render();
+  return { svg: renderChartSVG(spec, size), dispose: () => app.dispose() };
+}
+```
+
+- **自动布局**　省略 `plot` 或写 `"auto"`。`size` 是整张画布的逻辑像素尺寸，默认与 App 一致，为 800 × 600。布局只为声明过的轴、标题和图例留位，并按格式化后的标签估算间距。分面间距作为最小值，图例放不下时会减少列数并调整位置。
+- **响应尺寸变化**　保留原始请求。容器变宽或变窄时，用新的 `size` 重新解析。已经有可信的内联数据和类型化配置时，可直接调用 `fitChartSpec(declaration, size)` 得到带明确 `plot` 的 `ChartSpec`。
+- **固定布局**　显式提供 `plot.width` 和 `plot.height` 可以固定绘图区。省略 `x` 或 `y` 时按静态导出的轴带规则补齐位置。未提供 `size` 时按绘图区和留白推算画布尺寸。指定了 `size` 时由宿主保证绘图区在画布内。
+- **标签和提示**　轴与默认悬停提示共用声明的[数值格式](./configuration#数值轴标签)或 UTC 时间格式。自动布局在浏览器和 Node.js 中都按字符与字号估算宽度。特殊字体可能需要更多空间。显式设置刻度值、数量、间隔或标签密度时优先沿用这些设置，标签过密时可调整 `tick.maxLabels` 或 `label.rotate`。
+
+## 键盘浏览和图表摘要
+
+在 `ChartRequest`、`ChartSpec` 或 `chartPlugin()` 的选项中加入 `accessibility`。用 `label` 说明图表主题，`description` 可以概括趋势、单位或用户需要关注的变化。数据变化时，宿主应同步更新摘要。
+
+```json
+{
+  "accessibility": {
+    "label": "月度销量",
+    "description": "二月销量最高，为 1,800 件，三月回落至 1,500 件。",
+    "keyboard": true
+  }
+}
+```
+
+只提供名称和摘要时，图表作为图像呈现给辅助技术。开启 `keyboard` 后，有可浏览数据的图表会提供一个可聚焦的列表。每张图只占一个 Tab 停靠点，按需显示当前行，焦点标记和读数不进入图片导出。
+
+| 按键             | 操作                                         |
+| ---------------- | -------------------------------------------- |
+| Tab、Shift + Tab | 进入或离开当前图表                           |
+| →、↓ / ←、↑      | 下一行 / 上一行                              |
+| Home、End        | 第一行 / 最后一行                            |
+| Esc              | 收起读数，焦点保留在图表中。按方向键再次显示 |
+
+浏览顺序跟随面板及当前窗口的行序。同一类别的多行可以分别查看。数值和日期采用对应轴声明的格式。`chart.setData(rows).render()` 后仍存在的行会按稳定的 `key` 保留位置。键盘浏览使用目标布局，过渡期间读数对应新数据。启用后，图表在重新布局时为可浏览行建立索引，只有当前行有对应的选项元素。
+
+键盘入口用于读取数据。刷选、修改数据等业务操作需要宿主提供相应控件。若需要逐列比较大量数据，可同时提供可排序的表格。省略 `accessibility` 时，图表插件不增加 DOM 元素。
 
 ## 指定主题
 
@@ -89,6 +159,8 @@ const theme = resolveChartTheme({
 | `renderChartSVG(spec, options)`       | 独立 SVG 字符串，可指定 `title` 与 `description` | Node.js、浏览器 |
 | `renderChartCanvas(spec, options)`    | 合成后的 `HTMLCanvasElement`                     | 浏览器          |
 | `await renderChartPNG(spec, options)` | MIME 类型为 `image/png` 的 `Blob`                | 浏览器          |
+
+`renderChartSVG()` 默认把 `accessibility.label` 和 `accessibility.description` 写入 `<title>` 和 `<desc>`。显式传入的 `title` 和 `description` 分别优先。将 SVG 或 PNG 放在 `<img>` 中时，同时填写 `alt`。
 
 三种入口都绘制最终状态，跳过动画、悬停提示和刷选框。它们根据传入的声明创建临时图表，不会更改页面上的实例。要导出交互后的结果，请把当前数据、窗口和标度域写回声明。
 

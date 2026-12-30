@@ -19,6 +19,8 @@
 
 ## 保存与恢复
 
+使用[绘图请求](./agent-harness)时，保存原始 `ChartRequest` 和数据集版本，恢复时由宿主重新提供数据和尺寸。需要保留当时的画面时，可以保存解析出的 `spec` 和 `size`。其中 `spec.data` 包含实际数据行，存储前应检查数据范围。
+
 使用[声明式配置](./configuration)时，可以保存 `ChartSpec` 中可序列化的数据和选项。恢复时先还原日期等特殊类型，再调用 `chartFromSpec()`。如果使用格式化函数或自定义 mark，先用 `compileChartSpec()` 还原选项，再由宿主补上函数和定义。
 
 图表插件没有 `serialize()`，`App.toJSON()` 跳过通过 `Plugin.layers` 声明的五个图表层。`restoreFromJSON()` 保留这些层。
@@ -27,6 +29,6 @@
 
 ## 绘制预算
 
-窗口控制参与当前更新的行数；`performance.maxParked` 控制离开窗口后缓存的节点数。轴和标签的布局依赖显式尺寸，密集标签可通过 `tick.interval`、`tick.maxLabels` 和 `label.rotate` 调整。
+窗口控制参与当前更新的行数；`performance.maxParked` 控制离开窗口后缓存的节点数。`fitChartSpec()` 可从画布尺寸推导轴带和标签密度。固定布局的密集标签可通过 `tick.interval`、`tick.maxLabels` 和 `label.rotate` 调整。
 
 图表的图层开销与基准入口分别见[图表架构](./architecture#成本与限制)和[性能基准](/benchmarks)。

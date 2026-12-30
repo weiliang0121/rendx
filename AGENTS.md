@@ -4,14 +4,14 @@
 
 Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm workspace、Turborepo、tsup、Vitest、ESLint、Prettier 与 Changesets。Node.js 要求和 pnpm 固定版本以根目录 `package.json` 为准。
 
-| 目录               | 职责                                  |
-| ------------------ | ------------------------------------- |
-| `packages/*/src`   | 各包实现与公开入口 `main.ts`          |
-| `packages/*/tests` | 行为与 API 测试                       |
-| `pixel/`           | Chromium 中的 Canvas 与 SVG 像素断言  |
-| `bench/`           | 空后端与真实后端基准                  |
-| `playground/`      | 引擎示例、图表示例和图编辑器          |
-| `docs/`            | VitePress 指南、API、包参考和维护文档 |
+| 目录               | 职责                                                  |
+| ------------------ | ----------------------------------------------------- |
+| `packages/*/src`   | 各包实现与公开入口 `main.ts`                          |
+| `packages/*/tests` | 行为与 API 测试                                       |
+| `pixel/`           | Chromium、Firefox 和 WebKit 的 Canvas 与 SVG 像素断言 |
+| `bench/`           | 空后端与真实后端基准                                  |
+| `playground/`      | 引擎示例、图表示例和图编辑器                          |
+| `docs/`            | VitePress 指南、API、包参考和维护文档                 |
 
 先阅读目标包的 `AGENTS.md`。公开用法见 [文档入口](./README.md#阅读路线)，开发命令见 [本地开发](./docs/guide/development.md)。分支与 PR 遵循 [贡献说明](./CONTRIBUTING.md)，正式发布见 [npm 发布](./docs/guide/publishing.md)。
 
@@ -38,6 +38,7 @@ Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm
 | 源码与契约                 | `pnpm lint`、`pnpm typecheck`、`pnpm test`                                                |
 | 后端、包围盒、命中或可见性 | 再运行 `pnpm test:pixel`，首次安装用 `pnpm exec playwright install chromium --only-shell` |
 | 文档                       | `pnpm format:check`、`pnpm --filter rendx-docs build`；可运行示例应对照源码和测试         |
+| 公开 API、包体积或性能     | `pnpm quality:check --ref origin/main`，对比口径见[合并前检查](./docs/guide/quality.md)   |
 | 发布包                     | `pnpm release:check`，验证打包、安装和两种模块入口                                        |
 
 单元测试、像素测试和根类型检查解析到源码。Playground 的独立类型检查消费 `dist` 中的声明文件。

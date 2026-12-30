@@ -12,6 +12,13 @@ import type { AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, Scale
  * 对外仍是同一份东西：`main.ts` 与 `plugin.ts` 都照旧导出这些名字。
  */
 
+/** 可访问名称与摘要由宿主提供。键盘浏览只为当前图表创建一个焦点入口。 */
+export interface ChartAccessibilityOptions {
+  readonly label: string;
+  readonly description?: string;
+  readonly keyboard?: boolean;
+}
+
 export interface ChartWindowOptions {
   /** 两侧各多留几行；会画到 plot 之外，等裁剪就位才有意义，默认 0 */
   readonly overscan?: number;
@@ -215,6 +222,8 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    * 框架不测量文本，也不猜字段含义。
    */
   tooltip?: TooltipOptions<T>;
+  /** 可选的图表摘要和按数据行浏览。省略时不创建额外 DOM。 */
+  accessibility?: ChartAccessibilityOptions;
   /** 刷选。不传就没有刷选，也不占用 `pointer-exclusive` 通道 */
   brush?: BrushOptions;
   /**

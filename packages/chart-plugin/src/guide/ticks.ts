@@ -1,4 +1,5 @@
 import { scaleResolution } from '../scale/resolution';
+import { checkTickFormat, formatTick } from './format';
 import { timeTickLabel } from './time';
 
 import type { Scale } from '../types';
@@ -50,6 +51,14 @@ function defaultTickLabel(value: unknown): string {
   }
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value);
+}
+
+function tickLabel(scale: Scale, values: readonly unknown[], format: TickOptions['format']) {
+  if (typeof format === 'function') return format;
+  if (format === undefined) return scale.kind === 'time' ? timeTickLabel(scale, values) : defaultTickLabel;
+  const ordinal = scale.kind === 'band' || scale.kind === 'point' || typeof scale.step === 'function';
+  checkTickFormat(format, scale.kind === 'time' ? 'time' : ordinal ? 'ordinal' : 'continuous', 'tick.format');
+  return (value: unknown) => formatTick(value, format);
 }
 
 /** 按显式步长铺刻度，锚在 interval 的整数倍上（不是从域下界起算） */
@@ -111,7 +120,7 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
   const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, { dpr, minGap: options.minGap }));
   const values = clampTicks(tickValues(scale, extent, options), limit);
-  const format = typeof options.format === 'function' ? options.format : scale.kind === 'time' || options.format !== undefined ? timeTickLabel(scale, values, options.format) : defaultTickLabel;
+  const format = tickLabel(scale, values, options.format);
 
   const out: GuideTick[] = [];
   for (let i = 0; i < values.length; i += 1) {

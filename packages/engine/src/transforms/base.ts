@@ -5,13 +5,11 @@ export type TransformStatus = 'start' | 'init' | 'waiting' | 'running' | 'last' 
 /** 整棵场景树共享一次 tick 的调度结果。等待中的动画需要后续帧，但不必重绘。 */
 export interface AnimationFrameState {
   pending: boolean;
+  /** App 提供的收尾队列。独立推进单个变换时仍同步通知。 */
+  completions?: (() => void)[];
 }
 
-/**
- * 动画变换基类
- * 统一管理 duration / delay / easing / repeat 和时间状态机
- * 子类只需实现 apply(t) 方法
- */
+/** 动画共用一条以 interpolate(time) 为时钟的时间线。 */
 export abstract class BaseTransform {
   status: TransformStatus = 'start';
   protected _duration = 0;
@@ -19,10 +17,18 @@ export abstract class BaseTransform {
   protected _easing = 'linear';
   protected _repeat = false;
   protected _time = -1;
+  protected _hold = 0;
+  private _elapsed = 0;
+  private _paused = false;
+  #complete?: () => void;
 
-  /** 是否仍在活跃状态（未结束） */
+  /** 是否需要继续推进。暂停时保留原来的 status，但不请求帧。 */
   get active() {
-    return this.status !== 'end';
+    return this.status !== 'end' && !this._paused;
+  }
+
+  get paused() {
+    return this._paused;
   }
 
   duration(time: number) {
@@ -45,40 +51,103 @@ export abstract class BaseTransform {
     return this;
   }
 
-  /** 子类实现具体的插值逻辑 */
+  /** 注册本段的一次性完成回调。取消或中途换目标时丢弃。 */
+  onComplete(callback?: () => void) {
+    this.#complete = callback;
+    return this;
+  }
+
+  /** 冻结在最近一次推进的位置，包括尚未走完的延迟。 */
+  pause() {
+    if (this.active) this._paused = true;
+    return this;
+  }
+
+  /** 下一次推进从冻结的位置重新计时。 */
+  resume() {
+    if (this._paused) {
+      this._paused = false;
+      this._time = -1;
+    }
+    return this;
+  }
+
+  /** 保留目前的画面，终止本段及其循环，不触发完成回调。 */
+  cancel() {
+    if (this.status !== 'end') this.#end(false);
+    return this;
+  }
+
+  /** 跳过延迟和循环，同步提交终值并完成本段。 */
+  finish() {
+    if (this.status === 'end') return this;
+    if (this.status !== 'last' && this.status !== 'clear') this.last();
+    this.#end(true);
+    return this;
+  }
+
+  #end(completed: boolean, frame?: AnimationFrameState) {
+    const callback = this.#complete;
+    this.#complete = undefined;
+    this._paused = false;
+    this.status = 'end';
+    this.onEnd();
+    // 回调可以在同一实例上配置下一段，之后不能再清理状态。
+    if (!completed || !callback) return;
+    if (!frame?.completions) return callback();
+    // 遍历结束后再执行用户回调，避免摘掉当前节点时跳过它后面的兄弟节点。
+    frame.completions.push(() => {
+      callback();
+      if (this.active) frame.pending = true;
+    });
+  }
+
+  /** 首帧前允许连续设置多个通道，已推进时换目标则从当前值开始新段。 */
+  protected start() {
+    if (this.status !== 'start') this.cancel();
+    this.#resetClock();
+  }
+
+  #resetClock() {
+    this.status = 'start';
+    this._time = -1;
+    this._elapsed = 0;
+  }
+
   protected abstract apply(t: number): void;
 
-  /** 动画结束时的清理，子类可覆盖 */
+  protected wait() {
+    this.status = 'waiting';
+  }
+
+  protected last() {
+    this.status = 'last';
+    this.apply(1);
+  }
+
+  /** 完成或取消时清理本段的插值通道。 */
   protected onEnd() {}
 
-  interpolate(time: number) {
-    if (this.status === 'end') return;
+  interpolate(time: number, frame?: AnimationFrameState) {
+    if (!this.active) return;
 
-    if (this.status === 'last') {
-      if (this._repeat) {
-        this.status = 'start';
-        this._time = -1;
-        // fall through — immediately start next cycle so the rAF loop stays alive
-      } else {
-        this.status = 'end';
-        this.onEnd();
+    if (this.status === 'last' || this.status === 'clear') {
+      if (!this._repeat) {
+        this.#end(true, frame);
         return;
       }
+      this.#resetClock();
     }
 
-    if (this._time === -1) this._time = time;
-    const elapsed = time - this._time;
+    if (this._time === -1) this._time = this.status === 'start' ? time : time - this._elapsed;
+    this._elapsed = time - this._time;
+    const progress = this._elapsed - this._delay;
+    if (progress < 0) return this.wait();
+    if (progress > this._duration + this._hold) return this.last();
 
-    if (elapsed < this._delay) {
-      this.status = 'waiting';
-      return;
-    }
-
-    this.status = elapsed > this._delay + this._duration ? 'last' : 'running';
-
+    this.status = 'running';
     const ease = easeMap[this._easing] ?? easeMap['linear'];
-    const raw = this._duration > 0 ? (elapsed - this._delay) / this._duration : 1;
-    const t = ease(Math.max(0, Math.min(1, raw)));
-    this.apply(t);
+    const raw = this._duration > 0 ? progress / this._duration : 1;
+    this.apply(ease(Math.min(1, raw)));
   }
 }

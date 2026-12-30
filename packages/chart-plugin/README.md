@@ -1,6 +1,6 @@
 # @weiliang0121/rendx-chart-plugin
 
-用数据和字段声明图表，支持 JSON 校验、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。
+用数据和字段声明图表，支持数据集引用、自动布局、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。
 
 ## 安装
 
@@ -41,7 +41,7 @@ app.render();
 
 ## 参考
 
-常用入口为 `chartFromSpec`、`compileChartSpec`、`chartPlugin`、`parseChartSpec`、`safeParseChartSpec`、`chartSpecSchema`、`resolveChartTheme`、`renderChartSVG`、`renderChartCanvas`、`renderChartPNG`。
+常用入口为 `chartFromSpec`、`compileChartSpec`、`chartPlugin`、`parseChartRequest`、`safeParseChartRequest`、`chartRequestSchema`、`prepareChartDataset`、`fitChartSpec`、`parseChartSpec`、`safeParseChartSpec`、`chartSpecSchema`、`resolveChartTheme`、`renderChartSVG`、`renderChartCanvas`、`renderChartPNG`。
 
 - [使用文档](https://weiliang0121.github.io/rendx/chart/getting-started.html)
 - [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin)

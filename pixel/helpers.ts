@@ -48,10 +48,13 @@ export async function snapshot(app: App): Promise<{ at(x: number, y: number): RG
   out.width = width;
   out.height = height;
   const ctx = out.getContext('2d', { willReadFrequently: true })!;
-  for (const layer of app.scene.layers) {
-    if (layer.isEventLayer || !layer.hasRenderer) continue;
-    const el = layer.renderer.el;
-    const src = el instanceof HTMLCanvasElement ? el : await rasterizeSvg(el, width, height);
+  // 等待首张 SVG 解码时，rAF 可能已推进动画。先同步克隆所有 SVG，再按层序合成。
+  const sources = app.scene.layers
+    .filter((layer) => !layer.isEventLayer && layer.hasRenderer)
+    .map((layer) => layer.renderer.el)
+    .map((el) => (el instanceof HTMLCanvasElement ? el : rasterizeSvg(el, width, height)));
+  for (const source of sources) {
+    const src = source instanceof HTMLCanvasElement ? source : await source;
     ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, width, height);
   }
   return {

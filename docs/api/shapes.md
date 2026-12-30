@@ -68,9 +68,38 @@ img.shape.from('/path/to/image.png', 0, 0, 200, 150);
 
 `hit(point)` 接收本地坐标 `[x, y]`，14 个形状都不收 `attrs`。
 
-文本可以通过 `node.shape.measure` 或 `TextShape.defaultMeasure` 注入测量函数。文字或节点属性改变后，下一次绘制会重新测量并更新拾取范围。空文本、缺少测量函数或测量返回 `null` 时，节点没有可命中的文字范围。
-
 `useTransform()` 在形状基类是空实现（返回 `this`）；只有 `sector` 与 `arc` 覆写了它，用来创建 `SectorTransform` / `ArcTransform`，动画实例落在 `shape.transform`。
+
+## 文本换行与拾取
+
+`text` 默认把原文交给后端绘制一次。调用 `shape.options({})` 后按 `\n`、`\r\n` 或 `\r` 换行，连续换行保留空行。传入 `maxWidth` 可继续按行宽折行。每次调用都替换整组选项，调用 `shape.options()` 恢复单行。
+
+```typescript
+import { App, Node } from '@weiliang0121/rendx-engine';
+
+const app = new App({ width: 280, height: 160, renderer: 'svg' });
+app.mount(document.body);
+const label = Node.create('text', { fill: '#333', fontSize: 18, textAnchor: 'middle' });
+label.shape.from('本月销售额\n华东和华南地区合计', 140, 32);
+label.shape.options({ maxWidth: 110, lineHeight: 26 });
+app.scene.add(label);
+app.render();
+
+const lines = label.shape.layout?.lines;
+const first = lines?.[0].box;
+if (first) console.log(app.scene.pick([first.cx, first.cy]) === label);
+```
+
+| `TextLayoutOptions` | 含义                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxWidth`          | 本地坐标系中的可用行宽。优先在词间空白处断行。中文或超长单词按字素拆开，缺少 `Intl.Segmenter` 时按 Unicode 码点拆开。单个超宽字素独占一行。 |
+| `lineHeight`        | 相邻两行的基线间距，默认字号的 1.2 倍。多行模式的缺省字体是 10px sans-serif。                                                               |
+
+两项都可省略，传入时必须是有限正数。第一行使用 `from(text, x, y)` 的锚点和基线，后续各行沿本地 y 轴依次下移。`textAnchor` 可取 `start`、`middle` 或 `end`。多行模式把 `dominantBaseline: 'middle'` 和 `'central'` 都按居中处理。
+
+绘制后，`shape.layout.lines` 保存每行的文本、基线位置 `y` 和本地包围盒 `box`。`shape.boundingBox` 包含所有可见行，拾取逐行检查，因此行间、空行和短行末尾的留白不会命中。文字、样式、排版选项或实例测量函数变化后，下一次绘制会重新排版。
+
+测量优先使用 `shape.measure`，其次是 `TextShape.defaultMeasure`。注入函数接收文本和节点属性，返回含宽高的 `BoundingBox` 或 `null`。未注入时，单行模式默认不测量，多行模式使用 `OffscreenCanvas`。无法测量时仍绘制显式分行的原文，无法测量的行没有拾取范围，整段也不参与视口裁剪。快照保留原文和排版选项，恢复后按当前环境重新测量，实例测量函数需要重新指定。
 
 ## Attributes
 
