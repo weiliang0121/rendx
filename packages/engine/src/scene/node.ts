@@ -1,12 +1,10 @@
-import { mat2d, vec2 } from 'gl-matrix';
-
 import { BoundingBox } from '@weiliang0121/rendx-bounding';
 import { Graphics, Shape, Attributes } from '../core';
 import { createShape } from '../shapes';
 
 import type { ShapeMap, ShapeType } from '../shapes';
 
-import { isHit } from '../core/canvas-hit';
+import { isHit, isInClip } from '../core/canvas-hit';
 
 import type { AO, Point } from '@weiliang0121/rendx-core';
 
@@ -30,8 +28,6 @@ export class Node<S extends Shape = Shape> extends Graphics {
 
   shape: S;
   attrs: Attributes;
-
-  #invertWorldMatrix: mat2d | null = null;
 
   /**
    * 世界空间的保守包围盒（min / max 四个数）：本地包围盒按描边留出余量后，
@@ -96,7 +92,6 @@ export class Node<S extends Shape = Shape> extends Graphics {
     this.shape.build();
     this.attrs.setBox(this.shape.boundingBox);
     this.attrs.update();
-    this.#invertWorldMatrix = null;
     this._refreshBounds(changed);
   }
 
@@ -226,8 +221,10 @@ export class Node<S extends Shape = Shape> extends Graphics {
       const y = point[1];
       if (x < this._minX || x > this._maxX || y < this._minY || y > this._maxY) return;
     }
-    if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
-    const local = vec2.transformMat2d(vec2.create(), vec2.fromValues(...point), this.#invertWorldMatrix!) as Point;
+    const local = this.worldToLocal(point);
+    if (!local) return;
+    const clip = this.attrs.clipPath;
+    if (clip && this.attrs.values.clipPath === `url(#${clip.id})` && !isInClip(clip, local)) return;
     let flag = this.shape.hit(local);
     const { type, command } = this.shape;
     if (type === 0 && (command === 'path' || command === 'line')) {

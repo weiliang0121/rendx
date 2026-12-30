@@ -25,6 +25,8 @@ newTranslate = screen − world × newZoom
 | 空格 + 拖拽      | 平移，光标 `grab/grabbing`     | 同左                   |
 | 鼠标中键拖拽     | 平移                           | 同左                   |
 
+按住空格或使用鼠标中键时，Zoom 在容器捕获阶段开始平移。它以优先级 0 获取 `pointer-exclusive`，已有其他手势时会让出操作。平移期间从节点上拖动只移动视口。松开指针、取消、失焦或清场都会结束平移，保留已移动的距离。
+
 触控板 pinch 由浏览器自动带上 `ctrlKey`，因此与 Ctrl + 滚轮走同一条分支。
 
 ## 使用

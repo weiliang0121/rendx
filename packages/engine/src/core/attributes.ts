@@ -23,6 +23,7 @@ export class Attributes {
   clipBoxTransform: ClipBoxTransform | null = null;
 
   #boundingBox: BoundingBox | null = null;
+  #autoRegion: GradientOptions['region'];
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   set(key: string, value: any) {
@@ -51,8 +52,9 @@ export class Attributes {
 
   /** 关联渐变配置 */
   gradient(gradientOptions: GradientOptions) {
-    this.gradientOptions = gradientOptions;
-    if (isNil(this.gradientOptions.id)) this.gradientOptions.id = this.uid;
+    // 派生区域属于当前节点，不能写回可能被其他节点复用的输入对象。
+    this.gradientOptions = { ...gradientOptions, id: gradientOptions.id ?? this.uid };
+    this.#autoRegion = undefined;
     this.values.fill = `url(#${this.gradientOptions.id})`;
     if (this.autoNeedUpdate) this.needUpdate = true;
     return this;
@@ -122,23 +124,32 @@ export class Attributes {
     return this;
   }
 
+  /** 快照只保存显式指定的区域，自动区域在恢复后的首次绘制时重算。 */
+  get hasAutoGradientRegion() {
+    return this.#autoRegion !== undefined && this.gradientOptions?.region === this.#autoRegion;
+  }
+
   #updateBoundingBoxForGradient() {
-    if (!this.#boundingBox) return;
-    if (!this.gradientOptions) return;
-    if (this.gradientOptions.region) return;
+    if (!this.#boundingBox || !this.gradientOptions) return;
+    const { region } = this.gradientOptions;
+    if (region && !this.hasAutoGradientRegion) return;
     const { x, y, width, height } = this.#boundingBox;
-    this.gradientOptions.region = [x, y, width, height];
+    if (region && region[0] === x && region[1] === y && region[2] === width && region[3] === height) return;
+    this.#autoRegion = [x, y, width, height];
+    this.gradientOptions.region = this.#autoRegion;
   }
 
   update() {
+    // shape.from() 只标记几何变化，不会置脏 attrs。
+    if (this.gradientOptions) this.#updateBoundingBoxForGradient();
     if (!this.needUpdate) return;
-    this.#updateBoundingBoxForGradient();
     this.needUpdate = false;
   }
 
   clear() {
     this.values = {};
     this.gradientOptions = undefined;
+    this.#autoRegion = undefined;
     this.clipPath = undefined;
     return this;
   }

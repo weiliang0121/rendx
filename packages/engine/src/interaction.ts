@@ -134,16 +134,9 @@ export class InteractionManager {
    * 释放该插件持有的所有锁。
    */
   unregister(pluginName: string): void {
-    // 释放所有该插件持有的锁
-    for (const [channel, lock] of this.#channels) {
-      if (lock.owner === pluginName) {
-        this.release(channel, pluginName);
-      }
-    }
     this.#registrations.delete(pluginName);
-
-    // 移除特征提供者
     this.#traitProviders = this.#traitProviders.filter((p) => p.pluginName !== pluginName);
+    this.releaseAll(pluginName);
   }
 
   /**
@@ -201,6 +194,9 @@ export class InteractionManager {
       const preempted = existing.owner;
       this.#channels.delete(channel);
       this.events.emit('interaction:preempted', { channel, preempted, by: pluginName });
+      // 旧持有者的取消回调也可能同步发起新手势，不能覆盖已经授予的锁。
+      const current = this.#channels.get(channel);
+      if (current) return current.owner === pluginName;
       return this.#setLock(channel, pluginName);
     }
 
@@ -224,11 +220,15 @@ export class InteractionManager {
    * 释放指定插件持有的所有通道锁。
    */
   releaseAll(pluginName: string): void {
+    // 先释放全部锁再发同步通知，监听器即使抛错也不会留下未释放的通道。
+    const released: string[] = [];
     for (const [channel, lock] of this.#channels) {
       if (lock.owner === pluginName) {
-        this.release(channel, pluginName);
+        this.#channels.delete(channel);
+        released.push(channel);
       }
     }
+    for (const channel of released) this.events.emit('interaction:released', { channel, owner: pluginName });
   }
 
   /**
@@ -263,7 +263,8 @@ export class InteractionManager {
     const priority = this.#registrations.get(pluginName)?.priority ?? 0;
     this.#channels.set(channel, { owner: pluginName, priority });
     this.events.emit('interaction:acquired', { channel, owner: pluginName });
-    return true;
+    // 通知完成时锁可能已被抢占或释放。
+    return this.getOwner(channel) === pluginName;
   }
 
   // ═══════════════════════════════════════════

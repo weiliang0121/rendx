@@ -5,7 +5,11 @@ import { uid8, uniqueArray, isNil } from '@weiliang0121/rendx-core';
 import { GraphicsTransform } from '../transforms';
 import { EventTarget } from '../events/target';
 
-import type { AO, GF, Mat2d } from '@weiliang0121/rendx-core';
+import type { AO, GF, Mat2d, Point } from '@weiliang0121/rendx-core';
+
+function transformPoint(matrix: mat2d, [x, y]: Point): Point {
+  return [matrix[0] * x + matrix[2] * y + matrix[4], matrix[1] * x + matrix[3] * y + matrix[5]];
+}
 
 /**
  * 场景图所有节点的基类。提供树操作、变换、脏标记、动画驱动等核心能力。
@@ -148,6 +152,29 @@ export class Graphics extends EventTarget {
    * 用途：视口映射这类「不是靠 translate/rotate/scale 表达」的变换。
    */
   #baseMatrix: mat2d | null = null;
+  #inverseVersion = -1;
+  #inverse: mat2d | null = null;
+
+  /** 显式设置的本地基准矩阵副本，尚未叠加平移、旋转和缩放。 */
+  get baseMatrix(): Mat2d | null {
+    const m = this.#baseMatrix;
+    return m ? [m[0], m[1], m[2], m[3], m[4], m[5]] : null;
+  }
+
+  /** 按最近一次更新的世界矩阵将本地坐标转换为画布像素坐标。 */
+  localToWorld(point: Point): Point {
+    return transformPoint(this.worldMatrix, point);
+  }
+
+  /** 画布像素坐标转本地坐标。零缩放等不可逆变换返回 null。 */
+  worldToLocal(point: Point): Point | null {
+    // 成功和失败都按世界矩阵版本缓存，父级变换、直接设置世界矩阵也会使缓存失效。
+    if (this.#inverseVersion !== this.worldMatrixVersion) {
+      this.#inverse = mat2d.invert(this.#inverse ?? mat2d.create(), this.worldMatrix);
+      this.#inverseVersion = this.worldMatrixVersion;
+    }
+    return this.#inverse && transformPoint(this.#inverse, point);
+  }
 
   transform: GraphicsTransform | null = null;
 
@@ -367,19 +394,15 @@ export class Graphics extends EventTarget {
   }
 
   /**
-   * 设置本地矩阵，作为 TRS 的基准（之后的 translate/scale 在它之上叠加）。
+   * 设置本地基准矩阵。替换基准（如视口尺寸变化）时保留已有的 TRS。
    *
-   * 这里刻意不动 `needUpdate`：它表示「local matrix 需要由 TRS 重算」，而传进来的矩阵
-   * 已经算好了。写成 `this.needUpdate = needUpdate` 会让下一次 `update()` 把矩阵按
-   * TRS（默认全零/单位）重算一遍，等于丢掉这次设置——之前 viewport 映射就是这样静默失效的。
-   *
-   * @param matrix - [a, b, c, d, e, f] 2x3 仿射矩阵
+   * @param matrix - [a, b, c, d, e, f] 2x3 仿射矩阵，传 null 清除基准矩阵
    * @param needUpdate - 是否触发世界矩阵更新（默认 true）
    */
-  setMatrix(matrix: Mat2d, needUpdate: boolean = true) {
-    this.#baseMatrix = mat2d.fromValues(...matrix);
-    this.matrix = mat2d.fromValues(...matrix);
-    this.needUpdate = false;
+  setMatrix(matrix: Mat2d | null, needUpdate: boolean = true) {
+    this.#baseMatrix = matrix ? mat2d.fromValues(...matrix) : null;
+    this.needUpdate = true;
+    this.#updateMat2d();
     this.worldMatrixNeedUpdate = needUpdate;
     return this;
   }

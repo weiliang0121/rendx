@@ -109,8 +109,7 @@ describe('Scene - 场景管理', () => {
     it('默认无变换时原样返回', () => {
       const scene = new Scene();
       const pos = scene.position([100, 200]);
-      expect(pos[0]).toBeCloseTo(100);
-      expect(pos[1]).toBeCloseTo(200);
+      expect(pos).toEqual([100, 200]);
     });
 
     it('带缩放矩阵时逆变换', () => {
@@ -119,13 +118,12 @@ describe('Scene - 场景管理', () => {
       scene.scale(2, 2);
       scene.update();
       const pos = scene.position([200, 100]);
-      expect(pos[0]).toBeCloseTo(100);
-      expect(pos[1]).toBeCloseTo(50);
+      expect(pos).toEqual([100, 50]);
     });
   });
 
   describe('setMatrix() 缓存失效', () => {
-    it('setMatrix 后 invertWorldMatrix 失效', () => {
+    it('按实际绘制的矩阵映射，更新前后分别使用对应帧的逆矩阵', () => {
       const scene = new Scene();
       scene.scale(1, 1);
       scene.update();
@@ -134,11 +132,28 @@ describe('Scene - 场景管理', () => {
       // 修改缩放
       scene.scale(2, 2);
       scene.update();
-      // setMatrix 内部被 Scene 重写，会清除 invertWorldMatrix 缓存
-      scene.setMatrix([...scene.matrix] as [number, number, number, number, number, number]);
-      const pos = scene.position([20, 20]);
-      expect(pos[0]).toBeCloseTo(10);
-      expect(pos[1]).toBeCloseTo(10);
+      scene.setMatrix([3, 0, 0, 3, 0, 0]);
+      expect(scene.position([12, 12])).toEqual([6, 6]);
+      scene.updateMatrix();
+      expect(scene.position([12, 12])).toEqual([expect.closeTo(2, 5), expect.closeTo(2, 5)]);
+    });
+
+    it('节点零缩放时跳过命中，恢复后重新计算逆矩阵', () => {
+      const n = createNode('a');
+      n.shape.from(0, 0, 50, 50);
+      n.translate(50, 50);
+      n.update();
+      expect(n.hit([60, 65])).toBe(n);
+      n.scale(0, 1);
+      n.update();
+      expect(n.hit([50, 65])).toBeUndefined();
+      expect(n.worldToLocal([50, 65])).toBeNull();
+      n.scale(1, 1);
+      n.update();
+      expect(n.hit([60, 65])).toBe(n);
+      n.setWorldMatrix([2, 0, 0, 2, 10, 30], false);
+      expect(n.worldToLocal([18, 42])).toEqual([4, 6]);
+      expect(n.localToWorld([4, 6])).toEqual([18, 42]);
     });
   });
 });

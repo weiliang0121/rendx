@@ -64,6 +64,15 @@ click A href "https://example.com"`);
     expect(svg.textContent).toContain('应用入口');
   });
 
+  it.each(['A<<->>B', 'B<<-->>A', 'A<<->>A'])('keeps the start arrow of %s clear of its number', (message) => {
+    const svg = renderDiagram(`sequenceDiagram\nautonumber\nparticipant A\nparticipant B\n${message}: ping`);
+    const number = svg.querySelector('circle')!;
+    const head = svg.querySelector('path[stroke="none"][d$=" Z"]')!;
+    const tip = Number(head.getAttribute('d')!.split(' ')[4]);
+    const distance = Math.abs(tip - Number(number.getAttribute('cx')));
+    expect(distance).toBeGreaterThan(Number(number.getAttribute('r')) + Number(number.getAttribute('stroke-width')) / 2);
+  });
+
   it('fits sequence cards to participant labels independently of the space between lifelines', () => {
     const { scene } = createDiagram(`sequenceDiagram
 actor A as App

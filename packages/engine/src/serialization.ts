@@ -3,7 +3,7 @@ import { Node } from './scene/node';
 import { Group } from './scene/group';
 import { Layer } from './scene/layer';
 
-import type { AO, GradientOptions, ClipPath } from '@weiliang0121/rendx-core';
+import type { AO, GradientOptions, ClipPath, Mat2d } from '@weiliang0121/rendx-core';
 import type { RendererConfig } from './renderers/renderer';
 import type { ShapeType } from './shapes';
 
@@ -24,12 +24,23 @@ export interface LayerJSON {
   name: string;
   index: number;
   culling?: boolean;
+  /** 旧版快照没有此字段，就地恢复时保留图层现有变换。 */
+  transform?: TransformJSON;
   children: ChildJSON[];
 }
 
 export type ChildJSON = NodeJSON | GroupJSON;
 
-export interface GraphicsJSON {
+export interface TransformJSON {
+  independentTransform?: boolean;
+  /** 显式设置的基准矩阵。旧快照省略此项，默认单位阵。 */
+  baseMatrix?: Mat2d;
+  translate?: [number, number];
+  rotate?: number;
+  scale?: [number, number];
+}
+
+export interface GraphicsJSON extends TransformJSON {
   name?: string;
   className?: string;
   z?: number;
@@ -38,9 +49,6 @@ export interface GraphicsJSON {
   display?: boolean;
   /** 显式设置过的 pointerEvents；缺省 = 跟随父级 */
   pointerEvents?: boolean;
-  translate?: [number, number];
-  rotate?: number;
-  scale?: [number, number];
   data?: AO;
 }
 
@@ -128,8 +136,22 @@ function warnOnce(key: string, message: string) {
 // Serialization
 // ========================
 
+function serializeTransform(g: Graphics): TransformJSON {
+  const json: TransformJSON = {};
+  if (g.independentTransform) json.independentTransform = true;
+  const base = g.baseMatrix;
+  if (base) json.baseMatrix = base;
+  const [tx, ty] = g._translate;
+  if (tx !== 0 || ty !== 0) json.translate = [tx, ty];
+  if (g._rotate !== 0) json.rotate = g._rotate;
+  const [sx, sy] = g._scale;
+  if (sx !== 1 || sy !== 1) json.scale = [sx, sy];
+
+  return json;
+}
+
 function serializeGraphicsProps(g: Graphics): GraphicsJSON {
-  const json: GraphicsJSON = {};
+  const json: GraphicsJSON = serializeTransform(g);
   if (g.name) json.name = g.name;
   if (g.className) json.className = g.className;
   if (g.z !== 0) json.z = g.z;
@@ -138,12 +160,6 @@ function serializeGraphicsProps(g: Graphics): GraphicsJSON {
   if (g.ownVisible !== null) json.visible = g.ownVisible;
   if (!g.ownDisplay) json.display = false;
   if (g.ownPointerEvents !== null) json.pointerEvents = g.ownPointerEvents;
-
-  const [tx, ty] = g._translate;
-  if (tx !== 0 || ty !== 0) json.translate = [tx, ty];
-  if (g._rotate !== 0) json.rotate = g._rotate;
-  const [sx, sy] = g._scale;
-  if (sx !== 1 || sy !== 1) json.scale = [sx, sy];
 
   if (Object.keys(g.data).length > 0) json.data = cloneValue(g.data);
   return json;
@@ -188,6 +204,7 @@ function serializeNode(node: Node): NodeJSON | null {
   if (node.attrs.gradientOptions) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id, ...rest } = node.attrs.gradientOptions;
+    if (node.attrs.hasAutoGradientRegion) delete rest.region;
     json.gradient = cloneValue(rest) as GradientOptions;
   }
 
@@ -225,6 +242,7 @@ export function serializeLayer(layer: Layer): LayerJSON {
   const json: LayerJSON = {
     name: layer.layerName,
     index: layer.layerIndex,
+    transform: serializeTransform(layer),
     children: [],
   };
 
@@ -258,6 +276,15 @@ export function serialize(layers: Layer[], width: number, height: number): Rendx
 // Deserialization
 // ========================
 
+// 恢复已有图层时还要清掉快照中省略的变换。新建的节点和组已经具有默认值。
+function deserializeTransform(g: Graphics, json: TransformJSON, reset = false) {
+  g.independentTransform = json.independentTransform ?? false;
+  if (reset || json.translate) g.translate(...(json.translate ?? [0, 0]));
+  if (reset || json.rotate !== undefined) g.rotate(json.rotate ?? 0);
+  if (reset || json.scale) g.scale(...(json.scale ?? [1, 1]));
+  if (reset || json.baseMatrix) g.setMatrix(json.baseMatrix ?? null);
+}
+
 function deserializeGraphicsProps(g: Graphics, json: GraphicsJSON) {
   if (json.name) g.setName(json.name);
   if (json.className) g.setClassName(json.className);
@@ -265,9 +292,7 @@ function deserializeGraphicsProps(g: Graphics, json: GraphicsJSON) {
   if (json.visible !== undefined) g.setVisible(json.visible);
   if (json.display === false) g.setDisplay(false);
   if (json.pointerEvents !== undefined) g.setPointerEvents(json.pointerEvents);
-  if (json.translate) g.translate(json.translate[0], json.translate[1]);
-  if (json.rotate !== undefined) g.rotate(json.rotate);
-  if (json.scale) g.scale(json.scale[0], json.scale[1]);
+  deserializeTransform(g, json);
   if (json.data) g.data = cloneValue(json.data);
 }
 
@@ -314,6 +339,7 @@ export function assertJSONVersion(json: RendxJSON) {
 export function deserializeLayerInto(layer: Layer, json: LayerJSON) {
   layer.removeChildren();
   layer.culling = json.culling !== false;
+  if (json.transform) deserializeTransform(layer, json.transform, true);
   for (const child of json.children) {
     layer.add(deserializeChild(child));
   }

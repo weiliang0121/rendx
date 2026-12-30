@@ -124,7 +124,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /** 这一帧的面板（目标布局） */
   #panels: FacetPanel[] = [];
   /** 面板计算结果：与数据 / 配置版本绑定，`render()` 每帧都问它 */
-  #panelCache: { dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]> } | null = null;
+  #panelCache: { dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; indices: Map<string, number[]> } | null = null;
   /** 面板自己的标度（`scales: 'free'` 时与图级那份不同） */
   #panelResolved = new Map<string, { dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number> }>();
   /** 上一帧各面板的 plot：格 rect 变没变靠它判断 */
@@ -165,8 +165,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #configVersion = 0;
   #rowVersion = -1;
   #sorted: { dataVersion: number; configVersion: number; index: SortedIndex } | null = null;
+  #categories: { dataVersion: number; field: ChannelSpec<T>['field']; rows: Map<Key, Key[]> } | null = null;
+  #categoryRanks = new WeakMap<Scale, Map<Key, number>>();
   #resolved: { dataVersion: number; configVersion: number; scales: Record<string, Scale>; domains: Record<string, ChannelDomain>; baselines: Record<string, number> } | null = null;
-  #domains = new Map<string, { dataVersion: number; field: ChannelSpec<T>['field']; domain: ChannelDomain }>();
+  #domains = new Map<string, { dataVersion: number; field: ChannelSpec<T>['field']; type: ChannelSpec<T>['type']; baseline: number | undefined; domain: ChannelDomain }>();
   #windowRange: WindowRange | null = null;
 
   constructor(options: ChartPluginOptions<T> = {}) {
@@ -334,6 +336,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 需要再调一次 `render()`。面板集合可能整个换掉，多出来的 cell 会整批卸掉重建。
    */
   setFacet(facet: FacetOptions<T> | null) {
+    // 同名面板及其子层可能换了一批行。只调整列数、间距时仍复用聚合结果。
+    if (this.#facet?.field !== facet?.field) this.#domains.clear();
     this.#facet = facet;
     this.#configVersion += 1;
     this.#panelCache = null;
@@ -458,10 +462,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /**
    * 面板 id，按首次出现顺序；没开 facet 时是空表。
    *
-   * 空串在这里不会出现：没开 facet 就没有「面板」这个概念，而不是有一个名字为空的面板。
+   * 空字符串是合法的分面值，只有 null 表示未分面。
    */
   get panels(): readonly string[] {
-    return this.#facet ? this.#panels.map((panel) => panel.id) : [];
+    return this.#facet ? this.#panels.map((panel) => panel.id).filter((id) => id !== null) : [];
   }
 
   /** 还在跑过渡的节点数：全淡完就回到 0，可用来判断「动画是否结束」 */
@@ -546,16 +550,16 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 于是格子的排列顺序与类别轴上的顺序是同一件事，不需要再排一次。
    * 缺值的行不进任何一格——给它一个「空面板」等于把「没填」画成一种分类。
    */
-  #computePanelCache(): { dataVersion: number; configVersion: number; panels: FacetPanel[]; ofKey: Map<Key, string>; rows: Map<string, T[]> } {
+  #computePanelCache() {
     const coord = this.#coord;
     const facet = this.#facet;
     const ofKey = new Map<Key, string>();
-    const rows = new Map<string, T[]>();
+    const indices = new Map<string, number[]>();
     const panels: FacetPanel[] = [];
 
     if (coord && !facet) {
       // 没开 facet：外层 plot 就是它自己的 plot，与以前逐值一致
-      panels.push({ id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null });
+      panels.push({ id: null, value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null });
     } else if (coord && facet) {
       const outer = coord.plot;
       const data = this.#data;
@@ -575,10 +579,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
           idOf.set(key, id);
           order.push(id);
           valueOf.set(id, raw);
-          rows.set(id, []);
+          indices.set(id, []);
         }
         ofKey.set(this.#keyFn(data[i], i), id);
-        (rows.get(id) as T[]).push(data[i]);
+        indices.get(id)!.push(i);
       }
 
       const columns = Math.max(1, Math.floor(facet.columns));
@@ -599,7 +603,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       });
     }
 
-    return { dataVersion: this.#dataVersion, configVersion: this.#configVersion, panels, ofKey, rows };
+    return { dataVersion: this.#dataVersion, configVersion: this.#configVersion, panels, ofKey, indices };
   }
 
   /** 面板 → cell 对齐：多了面板就补 cell，少了就整批卸掉 */
@@ -613,7 +617,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const used = new Set<MarkCell<T>>();
     for (const decl of this.#specs) {
       for (const panel of next.panels) {
-        const key = `${decl.id}\u0000${panel.id}`;
+        const key = JSON.stringify([decl.id, panel.id]);
         let cell = this.#cellIndex.get(key);
         if (!cell) {
           cell = this.#createCell(decl, panel);
@@ -647,21 +651,21 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   /** 某一面板这一帧的 plot：重排中返回插值结果 */
   #plotOf(panel: FacetPanel): PlotRect {
-    return this.#engine.plotOf(panel.id, panel.plot);
+    return panel.id === null ? panel.plot : this.#engine.plotOf(panel.id, panel.plot);
   }
 
   /** 各面板的目标 plot；没开 facet 时是 `null`（不参与重排） */
   #plotMap(): Readonly<Record<string, PlotRect>> | null {
     if (!this.#facet || this.#panels.length === 0) return null;
     const out: Record<string, PlotRect> = {};
-    for (const panel of this.#panels) out[panel.id] = panel.plot;
+    for (const panel of this.#panels) if (panel.id !== null) out[panel.id] = panel.plot;
     return out;
   }
 
-  /** 某一面板的数据子集；没开 facet 时就是全量 */
-  #dataOf(panel: string | null): readonly T[] {
-    if (panel === null) return this.#data;
-    return this.#panelCache?.rows.get(panel) ?? [];
+  /** 按原表下标取行，保证面板聚合和 mark 调用字段函数时用同一份 index。 */
+  #indicesOf(panel: string | null): readonly number[] | undefined {
+    if (panel === null) return undefined;
+    return this.#panelCache?.indices.get(panel) ?? [];
   }
 
   /** 这一格该画哪些 key：窗口之内，且属于这一格 */
@@ -685,9 +689,9 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache;
     // `shared` 共用的是**域**，不是标度实例：每格的 plot 不同，位置标度的 range 也就不一样
     const free = this.#facet.scales === 'free';
-    const data = free ? (this.#panelCache?.rows.get(panel) ?? []) : this.#data;
+    const indices = free ? this.#indicesOf(panel) : undefined;
     const found = this.#panels.find((item) => item.id === panel);
-    const next = this.#resolveWith(this.#merged, free ? `panel\u0000${panel}` : '', data, found?.plot ?? this.#coord?.plot ?? DRAWABLE);
+    const next = this.#resolveWith(this.#merged, free ? `panel\u0000${panel}` : '', indices, found?.plot ?? this.#coord?.plot ?? DRAWABLE);
     this.#panelResolved.set(panel, next);
     return next;
   }
@@ -698,10 +702,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    * 只给子层 id 时取**第一个面板**的那一份——facet 下同一个子层有几份，这个默认值
    * 与「不传 id 就取第一个子层」是同一套口径。要多面板的其它格就把面板 id 一起写上。
    */
-  #cell(childId?: string, panel?: string): MarkCell<T> | undefined {
+  #cell(childId?: string, panel?: string | null): MarkCell<T> | undefined {
     for (const cell of this.#cells) {
       if (childId !== undefined && cell.childId !== childId) continue;
-      if (panel !== undefined && (cell.panel ?? '') !== panel) continue;
+      if (panel !== undefined && cell.panel !== panel) continue;
       return cell;
     }
     return undefined;
@@ -855,7 +859,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 每个子层里这一行的通道值：柱 + 线的组合图因此一次能拿到两列数
     const values: Record<string, Readonly<Record<string, unknown>>> = {};
     for (const cell of this.#cells) {
-      if ((cell.panel ?? '') !== context.panel.id) continue;
+      if (cell.panel !== context.panel.id) continue;
       values[cell.childId] = this.#valuesOf(datum, index, this.#mergeFor(cell.decl));
     }
 
@@ -867,7 +871,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const snap: [number, number] = at === undefined ? [px, py] : axis === 'x' ? context.query.coord.map(at, ly) : context.query.coord.map(lx, at);
 
     return {
-      panel: context.panel.id === '' ? null : context.panel.id,
+      panel: context.panel.id,
       axis,
       key: primary.key,
       keys: hit.rows.map((row) => row.key),
@@ -921,7 +925,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   #plotAt(panel: string | null): PlotRect | null {
-    const found = this.#panels.find((item) => (item.id === '' ? null : item.id) === panel);
+    const found = this.#panels.find((item) => item.id === panel);
     return found ? this.#plotOf(found) : null;
   }
 
@@ -942,7 +946,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
    */
   #queryOf(panel: FacetPanel, options: ChartHitOptions): HitQuery | null {
     const axis = options.axis ?? 'x';
-    const inPanel = this.#cells.filter((cell) => (cell.panel ?? '') === panel.id);
+    const inPanel = this.#cells.filter((cell) => cell.panel === panel.id);
     const cell = options.by === undefined ? inPanel.find((item) => this.#resolveOf(item).scales[axis]) : inPanel.find((item) => item.childId === options.by);
     if (!cell) return null;
 
@@ -951,7 +955,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const scales = layout ? lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout)) : resolved.scales;
     const plot = this.#plotOf(panel);
     const cache = this.#hitRowsOf(cell);
-    const visible = this.#visibleOf(cell, this.#visibleKeys(scales));
+    // 与 render 共用图级窗口，按子层自己的标度反解命中位置。
+    const visible = this.#visibleOf(cell, this.#visibleKeys(this.#resolve().scales));
     // 没开窗口时 `#visibleKeys` 返回的就是全量顺序表本身（同一个引用），整表直接给；
     // 开了窗口、或这一格只有一部分行，才按可见 key 取——代价随可见行数走，不随总行数
     let rows: readonly HitRow[];
@@ -1056,7 +1061,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     // 一个 cell 都没有（空数据 / 没有子层）：退回图级，别让轴整条消失
     const layout = this.#engine.graphLayout;
     if (layout && this.#facet?.scales !== 'free') return lerpScales(layout.from, layout.to, this.#engine.layoutProgress(layout));
-    return this.#resolvePanel(panel.id === '' ? null : panel.id).scales;
+    return this.#resolvePanel(panel.id).scales;
   }
 
   /**
@@ -1160,7 +1165,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const signature = this.#noteScales(child, ctx.scales);
     const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
 
-    const groups = this.#groupRows(child, visible);
+    const groups = this.#groupRows(child, visible, ctx.scales.x);
     this.#engine.resurrect(child, [...groups.keys()]);
     const join = child.series.join.compare([...groups.keys()], (key) => groups.has(key));
 
@@ -1197,18 +1202,18 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     child.lastPlot = child.plot;
   }
 
-  /**
-   * 把窗口内的行按系列分组，组内保证 x 升序。
-   *
-   * 顺序不能交给调用方：折线按数据顺序画会来回折，而“数据恰好已经排好”不能当作假设。
-   * 类别轴不排序——类别的顺序就是轴上的顺序，它来自 domain，不是数值大小。
-   */
-  #groupRows(child: MarkCell<T>, visible: readonly Key[]): Map<Key, MarkRow<T>[]> {
+  /** 按系列分组，组内按该子层实际使用的 x 轴顺序连线。 */
+  #groupRows(child: MarkCell<T>, visible: readonly Key[], x: Scale | undefined): Map<Key, MarkRow<T>[]> {
     const groups = new Map<Key, MarkRow<T>[]>();
     const merged = this.#mergeFor(child.decl);
     const spec = merged[child.decl.spec.series ?? this.#seriesChannel];
+    const ordinal = typeof x?.bandwidth === 'function';
+    const sharedField = merged.x?.field === this.#merged.x?.field;
+    const graphX = this.#resolve().scales.x;
+    const sharedNumericOrder = !ordinal && sharedField && graphX && !graphX.bandwidth;
+    const ordered = sharedNumericOrder && !this.#windowRange ? this.#inXOrder(visible) : visible;
 
-    for (const key of this.#inXOrder(visible)) {
+    for (const key of ordered) {
       const datum = this.#rows.get(key);
       if (datum === undefined) continue;
       const index = this.#indexOf.get(key) ?? 0;
@@ -1221,14 +1226,33 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       bucket.push({ key, datum, index, values: this.#valuesOf(datum, index, merged) });
     }
 
+    // 图级类别窗口已按域顺序取行。未开窗口或子层另有横轴时，按实际域排序。
+    if (ordinal && !(this.#window && sharedField && x === graphX)) {
+      const rank = this.#categoryOrder(x);
+      const position = (row: MarkRow<T>) => (row.values.x == null ? undefined : rank.get(toKey(row.values.x)));
+      const compare = (a: MarkRow<T>, b: MarkRow<T>) => position(a)! - position(b)! || a.index - b.index;
+      // 缺失或域外的 x 是断点。只在连续段内排序，避免把断点移到末尾后连出假线。
+      for (const rows of groups.values()) {
+        let start = 0;
+        for (let end = 0; end <= rows.length; end++) {
+          if (end < rows.length && position(rows[end]) !== undefined) continue;
+          if (start === 0 && end === rows.length) rows.sort(compare);
+          else if (end - start > 1) {
+            const segment = rows.slice(start, end).sort(compare);
+            for (let i = 0; i < segment.length; i++) rows[start + i] = segment[i];
+          }
+          start = end + 1;
+        }
+      }
+    } else if (x && !ordinal && !sharedNumericOrder) {
+      const position = (row: MarkRow<T>) => toNumber(row.values.x) ?? Infinity;
+      for (const rows of groups.values()) rows.sort((a, b) => position(a) - position(b) || a.index - b.index);
+    }
     return groups;
   }
 
-  /** 按 x 升序重排可见 key；类别轴原样返回 */
+  /** 连续横轴未开窗口时，按全量索引重排可见 key。 */
   #inXOrder(visible: readonly Key[]): readonly Key[] {
-    const x = this.#resolve().scales.x;
-    if (!x || typeof x.bandwidth === 'function') return visible;
-
     const sorted = this.#sortedByX();
     const wanted = new Set(visible);
     const out: Key[] = [];
@@ -1392,8 +1416,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #createCell(decl: MarkSpecEntry<T>, panel: FacetPanel): MarkCell<T> {
     return {
       childId: decl.id,
-      panel: panel.id === '' ? null : panel.id,
-      id: panel.id === '' ? decl.id : `${decl.id}@${panel.id}`,
+      panel: panel.id,
+      id: panel.id === null ? decl.id : `${decl.id}@${panel.id}`,
       decl,
       kind: null,
       rows: { join: new Join<Key>({ maxParked: this.#maxParked }), nodes: new Map<Key, Node>() },
@@ -1421,6 +1445,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#clearSeriesOf(cell);
   }
 
+  beforeRestore() {
+    this.#interaction.interrupt();
+  }
+
   /**
    * `app.clear()` 之后调用：图表声明的五层都被清空了。
    *
@@ -1444,7 +1472,6 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#offFrame = null;
     // 提示、刷选框与事件监听都是交互控制器的：它自己拔干净，插件不代管
     this.#interaction.dispose();
-    this.#app?.interaction.release('pointer-exclusive', 'chart');
     this.#overlayLayer = null;
     for (const cell of this.#cells) this.#unmount(cell);
     this.#cells = [];
@@ -1459,6 +1486,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#rows.clear();
     this.#order.length = 0;
     this.#indexOf.clear();
+    this.#categories = null;
+    this.#domains.clear();
     this.#rank.clear();
     this.#app = null;
     this.#marksLayer = null;
@@ -1528,13 +1557,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /**
    * 第一遍：域 → 标度。传工厂的通道拿全量数据聚合，传实例的照用。
    *
-   * 域按通道缓存：平移只换 x 的 domain，y 的聚合不该跟着重跑（那是 O(n) 的一遂）。
-   * 失效条件只有两个：数据换了，或者字段换了一一域只跟这两个东西有关。
+   * 域按通道缓存。平移只换 x 标度时，复用 y 域，避免重复扫描全量数据。
    */
   #resolve() {
     const cache = this.#resolved;
     if (cache && cache.dataVersion === this.#dataVersion && cache.configVersion === this.#configVersion) return cache;
-    const next = this.#resolveWith(this.#merged, '', this.#data, this.#coord?.plot ?? DRAWABLE);
+    const next = this.#resolveWith(this.#merged, '');
     this.#resolved = next;
     return next;
   }
@@ -1571,7 +1599,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const def = channel.scale;
       if (!def) continue;
       if (typeof def === 'function') {
-        const domain = this.#domainOf(cell.id, name, channel, this.#dataOf(cell.panel));
+        const domain = this.#domainOf(JSON.stringify([cell.childId, cell.panel]), name, channel, this.#indicesOf(cell.panel));
         if (!domain) continue;
         domains[name] = domain;
         // 位置标度的 range 常写成 `[0, plot.width]`：这一格多宽就交给它多宽
@@ -1587,7 +1615,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   }
 
   /** 一组通道 → 标度。`scope` 只用来把域缓存分开：两个子层 / 两个面板可以给同名通道绑不同字段 */
-  #resolveWith(merged: Record<string, ChannelSpec<T>>, scope: string, data: readonly T[] = this.#data, plot: PlotRect = this.#coord?.plot ?? DRAWABLE) {
+  #resolveWith(merged: Record<string, ChannelSpec<T>>, scope: string, indices?: readonly number[], plot: PlotRect = this.#coord?.plot ?? DRAWABLE) {
     const scales: Record<string, Scale> = {};
     const domains: Record<string, ChannelDomain> = {};
     const baselines: Record<string, number> = {};
@@ -1596,7 +1624,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       const def = spec.scale;
       if (!def) continue;
       if (typeof def === 'function') {
-        const domain = this.#domainOf(scope, name, spec, data);
+        const domain = this.#domainOf(scope, name, spec, indices);
         if (!domain) continue;
         domains[name] = domain;
         scales[name] = def(domain, plot);
@@ -1608,17 +1636,18 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return { dataVersion: this.#dataVersion, configVersion: this.#configVersion, scales, domains, baselines };
   }
 
-  /** 按通道缓存域：域只跟数据与字段有关，与标度怎么建无关 */
-  #domainOf(scope: string, name: string, spec: ChannelSpec<T>, data: readonly T[] = this.#data): ChannelDomain | undefined {
-    const key = `${scope}\u0000${name}`;
+  /** 对齐 channelDomain 的聚合输入，标度工厂和绘图区变化不影响域。 */
+  #domainOf(scope: string, name: string, spec: ChannelSpec<T>, indices?: readonly number[]): ChannelDomain | undefined {
+    const key = JSON.stringify([scope, name]);
     const cached = this.#domains.get(key);
-    if (cached && cached.dataVersion === this.#dataVersion && cached.field === spec.field) return cached.domain;
-    const domain = channelDomain(spec, data);
+    const { field, type, baseline } = spec;
+    if (cached && cached.dataVersion === this.#dataVersion && cached.field === field && cached.type === type && cached.baseline === baseline) return cached.domain;
+    const domain = indices ? channelDomain<number>({ ...spec, field: (index) => channelValue(spec, this.#data[index], index) }, indices) : channelDomain(spec, this.#data);
     if (!domain) {
       this.#domains.delete(key);
       return undefined;
     }
-    this.#domains.set(key, { dataVersion: this.#dataVersion, field: spec.field, domain });
+    this.#domains.set(key, { dataVersion: this.#dataVersion, field, type, baseline, domain });
     return domain;
   }
 
@@ -1631,10 +1660,14 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       return this.#order;
     }
 
-    // 类别标度：domain 本身就是“这一屏有哪几类”，缩放换的是它保留哪些 key
+    // domain 决定类别的可见性和顺序，每个类别下保留所有独立行键。
     if (typeof x.bandwidth === 'function') {
+      const rows = this.#rowsByCategory();
       const keys: Key[] = [];
-      for (const key of x.domain as readonly Key[]) if (this.#rows.has(key)) keys.push(key);
+      for (const category of this.#categoryOrder(x).keys()) {
+        const bucket = rows.get(category);
+        if (bucket) for (const key of bucket) keys.push(key);
+      }
       this.#windowRange = { start: 0, end: keys.length };
       return keys;
     }
@@ -1651,6 +1684,39 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const keys: Key[] = [];
     for (let i = range.start; i < range.end; i += 1) keys.push(this.#order[sorted.order[i]]);
     return keys;
+  }
+
+  /** 窗口与系列共用同一个类别顺序。重复类别按 bandScale.map 的最后一次位置取一次。 */
+  #categoryOrder(scale: Scale) {
+    const cached = this.#categoryRanks.get(scale);
+    if (cached) return cached;
+    const rank = new Map<Key, number>();
+    for (const [index, key] of (scale.domain as readonly Key[]).entries()) {
+      rank.delete(key);
+      rank.set(key, index);
+    }
+    this.#categoryRanks.set(scale, rank);
+    return rank;
+  }
+
+  /** 只换窗口时沿用类别索引，不再对屏外的行求值。 */
+  #rowsByCategory() {
+    const spec = this.#merged.x ?? { field: 'x' };
+    const cache = this.#categories;
+    if (cache && cache.dataVersion === this.#dataVersion && cache.field === spec.field) return cache.rows;
+    const rows = new Map<Key, Key[]>();
+    for (const key of this.#order) {
+      const datum = this.#rows.get(key);
+      if (datum === undefined) continue;
+      const value = channelValue(spec, datum, this.#indexOf.get(key) ?? 0);
+      if (value === null || value === undefined) continue;
+      const category = toKey(value);
+      const bucket = rows.get(category);
+      if (bucket) bucket.push(key);
+      else rows.set(category, [key]);
+    }
+    this.#categories = { dataVersion: this.#dataVersion, field: spec.field, rows };
+    return rows;
   }
 
   /** x 通道值的升序索引：输入有序时只扫一遍，乱序才排序 */

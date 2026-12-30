@@ -24,7 +24,7 @@ import type { LineShape, PathShape, RectShape, TextShape } from '@weiliang0121/r
 export interface GuideRenderHost {
   /** 图级坐标系；`null` 表示还没装配好（不画） */
   coord(): Coord | null;
-  /** 目标面板；空数据时调用方给一个退化面板（id 为 `''`，plot 就是外层 plot） */
+  /** 目标面板；未分面时调用方给一个退化面板（id 为 `null`，plot 就是外层 plot） */
   panels(): readonly FacetPanel[];
   /** 某一面板这一帧的 plot：重排中返回插值结果 */
   plotOf(panel: FacetPanel): PlotRect;
@@ -99,7 +99,7 @@ export class GuideRenderer {
     this.#scalesCache.clear();
     const wanted: GuideNodeSpec[] = [];
     // 空数据时没有面板，但仍要把轴画出来：退回外层 plot，刻度由标度自己给
-    const panels = host.panels().length === 0 ? [{ id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null }] : host.panels();
+    const panels = host.panels().length === 0 ? [{ id: null, value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null }] : host.panels();
     const edge = host.edge();
     const guides = host.guides();
     for (const panel of panels) {
@@ -113,7 +113,7 @@ export class GuideRenderer {
         if (edge && !this.#onEdge(spec, panel, panels.length)) continue;
         for (const node of buildGuides([spec], { coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr() })) {
           // 图例是整张图的一份，不挂面板前缀：否则某格消失时它会被当成新节点重建
-          const global = panel.id === '' || spec.type === 'legend';
+          const global = panel.id === null || spec.type === 'legend';
           wanted.push(global ? node : { ...node, id: `${panel.id}/${node.id}` });
         }
       }
@@ -246,7 +246,7 @@ export class GuideRenderer {
   /** 面板标题：贴在画图区正上方，水平居中；标题带高度是调用方给的，所以位置不用量 */
   #title(panel: FacetPanel, plot: PlotRect): GuideNodeSpec {
     return {
-      id: panel.id === '' ? 'facet:title' : `${panel.id}/facet:title`,
+      id: panel.id === null ? 'facet:title' : `${panel.id}/facet:title`,
       layer: 'labels',
       attrs: { fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto' },
       geometry: { kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6 },

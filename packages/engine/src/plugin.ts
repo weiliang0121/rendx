@@ -52,7 +52,7 @@ export interface Plugin {
   /** 声明需要使用的渲染层 */
   layers?: PluginLayerDeclaration[];
 
-  /** 安装插件，在 `app.use()` 时调用 */
+  /** 安装插件。安装抛错时 App 会尝试调用 dispose，插件应能释放已完成的那部分初始化。 */
   install(app: App): void;
 
   /** 当 App resize 时调用 */
@@ -63,6 +63,12 @@ export interface Plugin {
 
   /** 从持久化数据恢复插件状态 */
   deserialize?(data: Record<string, unknown>): void;
+
+  /** 快照版本校验通过、替换用户节点前结束手势，释放指向旧场景的临时引用。 */
+  beforeRestore?(): void;
+
+  /** 所有插件完成 deserialize 后重绑跨插件引用。没有对应快照数据时也会调用。 */
+  afterRestore?(): void;
 
   /**
    * `app.clear()` 清空所有层之后调用。

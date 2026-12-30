@@ -57,4 +57,6 @@ accDescr: App 接到浏览器帧回调后推进场景动画，执行帧回调，
 
 `visible` 和 `pointerEvents` 默认继承父级，显式布尔值可覆盖继承。`display: false` 会让整棵子树退出 tick、更新、绘制和命中。对于随交互频繁显隐的临时节点，可参考[覆盖层节点的复用](/guide/overlay-nodes)。
 
+通过 `node.attrs.clip()` 裁剪节点后，`scene.pick()` 会在节点的局部坐标中检查裁剪路径。点击被裁掉的部分可以选中下层节点。`node.attrs.unclip()` 会解除裁剪。如果运行环境缺少 `Path2D` 或 `OffscreenCanvas` 的 2D 上下文，引擎会跳过非空裁剪路径的检查，矩形等图形仍按自身几何命中，此时裁剪区域外也可能选中该节点。
+
 下一步可以通过[插件总览](./plugins/)选择所需交互，或者查阅[场景图 API](/api/scene)。

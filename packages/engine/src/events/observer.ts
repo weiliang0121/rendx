@@ -35,6 +35,7 @@ export class EventObserver {
       const { clientX, clientY } = evt as PointerEvent;
       const offset = this.renderer.position([clientX, clientY]);
       const world = this.scene.position(offset);
+      if (!world) return;
       const target = this.scene.pick(offset) || this.scene;
       target.setDispatcher(this.dispatcher);
       const event = new SimulatedEvent(type, target, evt);

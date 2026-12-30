@@ -18,16 +18,24 @@
 
 ### 交互
 
-| 方法              | 说明                                      |
-| ----------------- | ----------------------------------------- |
-| `pick(point)`     | 跨层命中检测（从高 layerIndex 向下搜索）  |
-| `position(point)` | 逆矩阵坐标映射                            |
-| `getQueue()`      | 收集所有层的渲染队列                      |
-| `viewMatrix`      | 视口矩阵（场景单位 → 画布像素），只读副本 |
+| 方法              | 说明                                        |
+| ----------------- | ------------------------------------------- |
+| `pick(point)`     | 跨层命中检测（从高 layerIndex 向下搜索）    |
+| `position(point)` | 画布像素转场景坐标，矩阵不可逆时返回 `null` |
+| `getQueue()`      | 收集所有层的渲染队列                        |
+| `viewMatrix`      | 视口矩阵（场景单位 → 画布像素），只读副本   |
 
-`viewMatrix` 是 App 在 `mount()` / `resize()` 时按 renderer 的 `viewport` 写进 `setMatrix()` 的那一层。
-`viewport` 不是默认值时 1 个场景单位对应多个像素（`viewport: [0, 0, w/2, h/2]` 下是 2 个）：
-按屏幕像素表达位移的地方（例如 `zoom.panBy`）要先用它除回场景单位，否则位移量会跟着放大。
+App 在 `mount()` 和 `resize()` 时根据 `viewport` 更新视口矩阵，保留场景已有的平移、旋转和缩放。画布宽高为 w、h，视口为 `[0, 0, w/2, h/2]` 时，每个场景单位占两个画布像素。
+
+手动处理拖放时，先把相对画布的像素坐标换算到目标坐标系。场景缩放为零时无法反解坐标，引擎会跳过本次指针事件。直接调用 `position()` 也应处理空结果。
+
+```typescript
+const point = app.scene.position([offsetX, offsetY]);
+if (point) {
+  const [x, y] = point;
+  node.translate(x, y);
+}
+```
 
 ## Node
 
@@ -52,7 +60,9 @@ node.shape.from(100, 200, 50); // cx, cy, r
 
 ### 命中检测
 
-`hit(point)` — 先把输入的画布局部坐标通过逆世界矩阵换算到节点本地坐标，再交给形状判定。`circle` / `rect` / `image` 用解析式，`text` 用包围盒；`path` / `line` 的命中在粗筛之后使用 OffscreenCanvas 的 `isPointInPath` / `isPointInStroke` 覆盖（按 `fill` / `stroke` 判断），环境里没有 `OffscreenCanvas` 时这两类恒不命中。`visible=false` 或 `pointerEvents=false` 的节点不参与命中。
+`hit(point)` 接受画布像素坐标。节点先检查世界包围盒，再把点换算到本地坐标，依次检查裁剪路径和形状。节点矩阵不可逆、节点不可见或禁用指针事件时跳过该节点。
+
+`circle`、`rect`、`image` 使用几何判断，`text` 使用包围盒。`path` 和 `line` 按填充和描边调用 `isPointInPath` 和 `isPointInStroke`。裁剪检查所需的浏览器能力见[场景图、坐标与帧](/guide/concepts)。
 
 ## Group
 
@@ -131,7 +141,18 @@ node.setWorldMatrix(mat2d);
 node.translation; // [tx, ty]
 node.rotation; // radian
 node.scaling; // [sx, sy]
+node.baseMatrix; // 显式设置的基准矩阵副本，未设置时为 null
 ```
+
+`setMatrix(matrix)` 替换基准矩阵，`setMatrix(null)` 清除基准矩阵。两种操作均保留平移、旋转与缩放。本地矩阵依次组合基准矩阵、平移、旋转与缩放。坐标转换读取最近一次更新的世界矩阵，修改变换后可调用 `app.render()` 刷新。
+
+| 方向                   | 调用                           |
+| ---------------------- | ------------------------------ |
+| 节点本地坐标转画布像素 | `node.localToWorld([x, y])`    |
+| 画布像素转节点本地坐标 | `node.worldToLocal([px, py])`  |
+| 画布像素转某一图层坐标 | `layer.worldToLocal([px, py])` |
+
+后两种逆向转换在矩阵不可逆时返回 `null`。这里的世界矩阵包含视口投影。事件里的 `worldX` 和 `worldY` 表示场景坐标，等价于用 `scene.position()` 换算事件的 `offsetX` 和 `offsetY`。
 
 ### Z 排序
 

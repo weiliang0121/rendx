@@ -1,7 +1,7 @@
 import { createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs } from '@weiliang0121/rendx-dom';
 import { createSVGGradient } from '@weiliang0121/rendx-gradient';
 
-import { r2d } from '@weiliang0121/rendx-core';
+import { r2d, uid } from '@weiliang0121/rendx-core';
 
 import type { IGraphicsRenderer, ClipPath, GradientOptions, AO, Size } from '@weiliang0121/rendx-core';
 
@@ -20,8 +20,8 @@ const attrName = (key: string): string => {
 
 /** 渐变定义的签名：签名没变就不必重建 `<linearGradient>` */
 const gradientSignature = (options: GradientOptions): string => {
-  const { type, direction, stops, region } = options;
-  return `${type}|${direction.join(',')}|${region ? region.join(',') : ''}|${stops.map((s) => `${s[0]}:${s[1]}`).join(',')}`;
+  const { type, direction, stops } = options;
+  return `${type}|${direction.join(',')}|${stops.map((s) => `${s[0]}:${s[1]}`).join(',')}`;
 };
 
 interface ClipDef {
@@ -63,14 +63,17 @@ export class SvgRenderer implements IGraphicsRenderer {
   #wantTransform = new Map<SVGGElement, string>();
   #appliedTransform = new WeakMap<SVGGElement, string>();
 
+  /** url(#id) 在整个文档内解析。DOM id 按渲染器和资源类型隔离，外部仍使用原始 id。 */
+  #scope = `rendx-${uid()}`;
   /** 跨帧保留的定义，按 id 复用 */
   #clips = new Map<string, ClipDef>();
   #gradients = new Map<string, GradientDef>();
   /** 这一帧用到的定义元素；`flush()` 时不在里面的摘掉 */
   #usedDefs = new Set<Element>();
-  /** 这一帧已经处理过的 id：同一份定义被 N 个节点引用时只处理一次 */
-  #clipIds = new Set<string>();
-  #gradientIds = new Set<string>();
+  /** 调用方的 id → 本帧绘制时使用的 DOM id */
+  #clipIds = new Map<string, string>();
+  #gradientIds = new Map<string, string>();
+  #gradientSeq = 0;
 
   /** 有一帧开着、还没 `flush()` */
   #pending = false;
@@ -219,13 +222,27 @@ export class SvgRenderer implements IGraphicsRenderer {
     this.#commitTransform(this.#g);
   }
 
+  /** 只改本帧已登记资源的片段引用，允许引用页面上其他 SVG 定义。 */
+  #resolveReference(name: string, value: string): string {
+    if (!value.startsWith('url(')) return value;
+    const match = /^url\(\s*(['"]?)#([^'")]+)\1\s*\)/.exec(value);
+    if (!match) return value;
+    const clip = name === 'clip-path';
+    if (!clip && name !== 'fill' && name !== 'stroke') return value;
+    const id = (clip ? this.#clipIds : this.#gradientIds).get(match[2]);
+    return id ? `url(#${id})${value.slice(match[0].length)}` : value;
+  }
+
   /** 把属性写到元素上，只写和上一次不一样的；上一次有、这一次没有的摘掉 */
   #apply(el: Element, shared: AO, own: AO) {
     const prev = this.#applied.get(el);
     const next: Record<string, string> = {};
     for (const key in shared) {
       const value = shared[key];
-      if (value != null && !(key in own)) next[attrName(key)] = `${value}`;
+      if (value != null && !(key in own)) {
+        const name = attrName(key);
+        next[name] = this.#resolveReference(name, `${value}`);
+      }
     }
     for (const key in own) {
       const value = own[key];
@@ -308,9 +325,9 @@ export class SvgRenderer implements IGraphicsRenderer {
     const { id, path } = clipPath;
     if (id) {
       if (this.#clipIds.has(id)) return;
-      this.#clipIds.add(id);
       const def = this.#clips.get(id);
       if (def) {
+        this.#clipIds.set(id, def.el.id);
         if (def.path !== path) {
           def.pathEl.setAttribute('d', path);
           def.path = path;
@@ -321,40 +338,41 @@ export class SvgRenderer implements IGraphicsRenderer {
     }
 
     const el = createSvgEl<SVGClipPathElement>('clipPath');
-    el.setAttribute('id', id);
+    el.setAttribute('id', id ? `${this.#scope}-clip-${id}` : id);
     const pathEl = createSvgEl<SVGPathElement>('path');
     pathEl.setAttribute('d', path);
     el.appendChild(pathEl);
     this.#defs.appendChild(el);
     this.#usedDefs.add(el);
-    if (id) this.#clips.set(id, { el, pathEl, path });
+    if (id) {
+      this.#clipIds.set(id, el.id);
+      this.#clips.set(id, { el, pathEl, path });
+    }
   }
 
   /**
-   * 登记一份渐变定义。与裁剪同一套规矩：一帧里同一个 id 只处理一次，
-   * 跨帧按签名比较——没变就留着原来的元素，变了才重建并替换。
+   * 同一渐变可以用于不同大小或位置的节点。按实际绘制区域区分定义，
+   * 同一区域只处理一次，跨帧继续按色标与方向签名复用。
    */
   gradient(options: GradientOptions): void {
-    const { id } = options;
-    if (id && this.#gradientIds.has(id)) return;
-
-    const signature = gradientSignature(options);
-    const def = id ? this.#gradients.get(id) : undefined;
-    if (def && def.signature === signature) {
-      this.#gradientIds.add(id);
+    const { id, region } = options;
+    const key = `${region?.join(',') ?? ''}|${id}`;
+    const def = id ? this.#gradients.get(key) : undefined;
+    if (def && (this.#usedDefs.has(def.el) || def.signature === gradientSignature(options))) {
+      this.#gradientIds.set(id, def.el.id);
       this.#usedDefs.add(def.el);
       return;
     }
 
-    const el = createSVGGradient(options);
+    const el = createSVGGradient(id ? { ...options, id: def?.el.id ?? `${this.#scope}-gradient-${++this.#gradientSeq}` } : options);
     // 造不出来就不登记：这个 id 之后还能再试
     if (!el) return;
     if (def) this.#defs.replaceChild(el, def.el);
     else this.#defs.appendChild(el);
     this.#usedDefs.add(el);
     if (id) {
-      this.#gradientIds.add(id);
-      this.#gradients.set(id, { el, signature });
+      this.#gradientIds.set(id, el.id);
+      this.#gradients.set(key, { el, signature: gradientSignature(options) });
     }
   }
 }

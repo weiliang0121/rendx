@@ -11,6 +11,7 @@ import type { Head, Point } from './drawing';
 import type { DiagramContext } from './types';
 
 type PlacedLabel = NonNullable<SequenceLayout['title']>;
+const NUMBER_RADIUS = 10;
 
 function center({ x, y, width, height }: PlacedLabel): Point {
   return { x: x + width / 2, y: y + height / 2 };
@@ -116,15 +117,22 @@ export function drawSequence(model: SequenceModel, context: DiagramContext) {
     const [end, start] = heads(arrow);
     const created = creations.get(message.ast) === message.to ? lanes.get(message.to) : undefined;
     const endX = created ? stopX + (Math.sign(created.lifeline.x - startX) * (created.width - created.cardWidth)) / 2 : stopX;
+    // Only the outgoing leg of a self message shares the number's baseline.
+    let sourceX = startX;
+    if (message.number && start) {
+      const direction = Math.sign((self?.right ?? endX) - startX);
+      const clearance = NUMBER_RADIUS + (1 + theme.strokeWidth) / 2;
+      sourceX += direction * Math.max(0, clearance - direction * (startX - message.number.x));
+    }
     const points = self
       ? [
-          { x: startX, y },
+          { x: sourceX, y },
           { x: self.right, y },
           { x: self.right, y: self.bottom },
           { x: startX, y: self.bottom },
         ]
       : [
-          { x: startX, y },
+          { x: sourceX, y },
           { x: endX, y },
         ];
     draw.connector(points, color, end, start, dashed ? '5,5' : undefined);
@@ -138,7 +146,7 @@ export function drawSequence(model: SequenceModel, context: DiagramContext) {
     if (message.number) {
       const { x, value } = message.number;
       const size = String(value).length > 2 ? 9 : 11;
-      draw.circle({ x, y }, 10, c.primaryFill, c.primaryBorder);
+      draw.circle({ x, y }, NUMBER_RADIUS, c.primaryFill, c.primaryBorder);
       draw.text(String(value), { x, y: y + size * 0.35 }, c.text, size, 650);
     }
     if (message.central) {

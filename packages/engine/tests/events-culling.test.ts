@@ -47,6 +47,24 @@ const makePointer = (type: string, x: number, y: number) => {
 };
 
 describe('EventObserver：绑定与转发', () => {
+  it('不可逆的场景不派发错误坐标，恢复矩阵后继续派发', () => {
+    const app = new App({ width: 100, height: 100 });
+    app.mount(document.createElement('div'));
+    const el = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
+    const move = vi.fn();
+    app.scene.on('pointermove', move);
+    app.scene.scale(0, 0);
+    app.render();
+    expect(app.scene.position([12, 12])).toBeNull();
+    el.dispatchEvent(makePointer('pointermove', 12, 12));
+    expect(move).not.toHaveBeenCalled();
+    app.scene.scale(2, 2);
+    app.render();
+    el.dispatchEvent(makePointer('pointermove', 12, 12));
+    expect(move).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ worldX: 6, worldY: 6 }));
+    app.dispose();
+  });
+
   it('mount 之后原生事件会走 scene.pick → dispatchEvent', () => {
     const app = new App({ width: 100, height: 100 });
     app.mount(document.createElement('div'));

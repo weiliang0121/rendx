@@ -45,6 +45,167 @@ const rect = () => {
   return node;
 };
 
+describe('插件安装和快照恢复', () => {
+  const state = (key: string) => ({ key, description: key, initial: 1 });
+
+  it('先验证全部声明，冲突不留下半份状态', () => {
+    const app = track(makeApp());
+    app.use({ name: 'a', state: [state('shared')], install() {} });
+    for (const key of ['shared', 'new']) {
+      expect(() => app.use({ name: 'b', state: [state('new'), state(key)], install() {} })).toThrow(/already declared/);
+      expect(app.getState('new')).toBeUndefined();
+      expect(app.getState('shared')).toBe(1);
+    }
+  });
+
+  it('安装失败可重试，回收新增资源并保留共享层与用户层', async () => {
+    const app = track(makeApp());
+    app.mount(document.createElement('div'));
+    const user = app.addLayer('user', 1);
+    app.use({ name: 'a', layers: [{ name: 'shared' }], install() {} });
+    const shared = app.getLayer('shared');
+    const dispose = vi.fn();
+    const notified = vi.fn();
+    const frame = vi.fn();
+    app.bus.on('state:temporary', notified);
+    const decl = { name: 'b', state: [state('temporary')], layers: [{ name: 'shared' }, { name: 'user' }, { name: 'owned' }] };
+    expect(() =>
+      app.use({
+        ...decl,
+        install(a) {
+          a.setState('temporary', 3);
+          a.interaction.register('b', { channels: ['test'] });
+          a.interaction.acquire('test', 'b');
+          a.onFrame(frame);
+          throw new Error('setup failed');
+        },
+        dispose,
+      }),
+    ).toThrow('setup failed');
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(app.getPlugin('b')).toBeUndefined();
+    expect(app.getLayer('user')).toBe(user);
+    expect(app.getLayer('shared')).toBe(shared);
+    expect(app.getLayer('owned')).toBeUndefined();
+    expect(app.toJSON().layers.map((l) => l.name)).toEqual(['default', 'user']);
+    expect(app.interaction.isLocked('test')).toBe(false);
+    expect(() => app.setState('temporary', 1)).toThrow();
+    const install = vi.fn();
+    app.use({ ...decl, install });
+    await Promise.resolve();
+    app.advance(0);
+    expect(notified).not.toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
+    expect(install).toHaveBeenCalledOnce();
+    expect(app.getState('temporary')).toBe(1);
+  });
+
+  it('清理回调抛错不掩盖安装异常，也不妨碍后续清理与重试', ({ onTestFinished }) => {
+    const app = track(makeApp());
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const cause = new Error('install failed');
+    const frame = vi.fn();
+    const spec = { name: 'failed', state: [state('temporary')], layers: [{ name: 'first' }, { name: 'second' }] };
+    app.interaction.events.on('interaction:released', () => {
+      throw new Error('release failed');
+    });
+    expect(() =>
+      app.use({
+        ...spec,
+        install(a) {
+          a.interaction.register('failed', { priority: 15 });
+          a.interaction.registerTraitProvider('failed', () => ({ stale: true }));
+          a.interaction.acquire('pointer-exclusive', 'failed');
+          a.interaction.acquire('keyboard-exclusive', 'failed');
+          a.onFrame(frame);
+          throw cause;
+        },
+        dispose() {
+          throw new Error('dispose failed');
+        },
+      }),
+    ).toThrow(cause);
+    expect(warn).toHaveBeenCalled();
+    expect(app.interaction.getPriority('failed')).toBe(0);
+    expect(app.interaction.queryTrait({}, 'stale')).toBeUndefined();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(app.interaction.getOwner('keyboard-exclusive')).toBeNull();
+    expect(app.getLayer('first')).toBeUndefined();
+    expect(app.getLayer('second')).toBeUndefined();
+    expect(app.getState('temporary')).toBeUndefined();
+    expect(app.getPlugin('failed')).toBeUndefined();
+    app.advance(0);
+    expect(frame).not.toHaveBeenCalled();
+    const install = vi.fn();
+    app.use({ ...spec, install });
+    expect(install).toHaveBeenCalledOnce();
+  });
+
+  it('外层安装失败只撤回自己的订阅，内层复用同一个帧回调和层仍可工作', () => {
+    const app = track(makeApp());
+    const frame = vi.fn();
+    const layers = [{ name: 'shared' }];
+    let unsubscribe: () => void;
+    expect(() =>
+      app.use({
+        name: 'outer',
+        layers,
+        install(a) {
+          a.onFrame(frame);
+          a.use({
+            name: 'inner',
+            layers,
+            install(b) {
+              unsubscribe = b.onFrame(frame);
+            },
+          });
+          throw new Error('outer failed');
+        },
+      }),
+    ).toThrow('outer failed');
+    expect(app.getPlugin('inner')).toBeDefined();
+    expect(app.getLayer('shared')).toBeDefined();
+    app.advance(0);
+    expect(frame).toHaveBeenCalledOnce();
+    unsubscribe!();
+    app.advance(1);
+    expect(frame).toHaveBeenCalledOnce();
+  });
+
+  it('恢复前可访问旧节点，所有插件反序列化后再绑定新引用', () => {
+    const app = track(makeApp());
+    const n = rect();
+    app.scene.add(n);
+    const calls: string[] = [];
+    app.use({
+      name: 'consumer',
+      install() {},
+      beforeRestore() {
+        expect(n.parent).toBe(app.getLayer('default'));
+        calls.push('before');
+      },
+      afterRestore() {
+        expect(n.parent).toBeNull();
+        calls.push('after');
+      },
+    });
+    app.use({
+      name: 'provider',
+      install() {},
+      serialize: () => ({}),
+      deserialize() {
+        calls.push('deserialize');
+      },
+    });
+    const snapshot = app.toJSON();
+    expect(() => app.restoreFromJSON({ ...snapshot, version: 0 as 1 })).toThrow();
+    expect(calls).toEqual([]);
+    app.restoreFromJSON(snapshot);
+    expect(calls).toEqual(['before', 'deserialize', 'after']);
+  });
+});
+
 describe('App.clear()：通知插件', () => {
   it('先清空各层，再逐个调 plugin.clear()——插件在回调里看到的是空层', () => {
     const app = track(makeApp());

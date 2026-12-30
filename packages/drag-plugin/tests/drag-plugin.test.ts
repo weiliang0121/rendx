@@ -335,6 +335,27 @@ describe('drag flow — pure engine', () => {
     expect(node.translation[1]).toBe(100);
   });
 
+  it.each(['pointercancel', 'blur'])('%s 回滚拖拽并释放互斥锁，也能丢弃尚未达到阈值的手势', (type) => {
+    const interrupt = () => window.dispatchEvent(type === 'blur' ? new FocusEvent(type) : new PointerEvent(type));
+    const move = () => app.scene.emit('pointermove', createSimEvent('pointermove', node, { worldX: 30 }));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node));
+    interrupt();
+    move();
+    expect(plugin.getTargets()).toHaveLength(0);
+
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node));
+    move();
+    expect(node.translation[0]).toBe(130);
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 42 }));
+    expect(plugin.isDragging()).toBe(true);
+    interrupt();
+    expect(node.translation[0]).toBe(100);
+    expect(app.getState('drag:dragging')).toBe(false);
+    expect(app.getState('drag:targets')).toEqual([]);
+    expect(app.interaction.isLockedByOther('pointer-exclusive', 'selection')).toBe(false);
+    app.dispose();
+  });
+
   it('should cancel programmatically via cancel()', () => {
     const cancelSpy = vi.fn();
     app.bus.on('drag:cancel', cancelSpy);
@@ -648,6 +669,34 @@ describe('drag — 进入拖拽前的门禁', () => {
     expect((startSpy.mock.calls[0][0] as DragStartEvent).origin).toEqual([120, 120]);
   });
 
+  it.each(['acquired', 'moving'])('拖拽被抢占时恢复起点，旧手势不再写入 (%s)', (stage) => {
+    const { app, node, plugin } = setup();
+    const cancel = vi.fn();
+    const end = vi.fn();
+    app.bus.on('drag:cancel', cancel);
+    app.bus.on('drag:end', end);
+    const { interaction } = app;
+    interaction.register('chart', { priority: 25 });
+    const preempt = () => interaction.acquire('pointer-exclusive', 'chart');
+    if (stage === 'acquired') interaction.events.once('interaction:acquired', preempt);
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', node));
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, { worldX: 30 }));
+    if (stage === 'moving') {
+      expect(node.translation[0]).toBe(130);
+      preempt();
+      expect(cancel).toHaveBeenCalledOnce();
+    }
+    expect(plugin.isDragging()).toBe(false);
+    expect(app.getState('drag:dragging')).toBe(false);
+    expect(node.translation[0]).toBe(100);
+    app.scene.emit('pointermove', createSimEvent('pointermove', node, { worldX: 60 }));
+    window.dispatchEvent(new Event('pointerup'));
+    expect(node.translation[0]).toBe(100);
+    expect(end).not.toHaveBeenCalled();
+    expect(interaction.getOwner('pointer-exclusive')).toBe('chart');
+    app.dispose();
+  });
+
   it('通道被更高优先级插件占着 → 不进入拖拽', () => {
     const { app, node, plugin } = setup();
     app.interaction.register('grabby', { channels: ['pointer-exclusive'], priority: 50 });
@@ -811,6 +860,31 @@ describe('drag — graph 模式', () => {
 
     return { app, graph, plugin, refreshOverlay };
   }
+
+  it.each(['clear', 'restore', 'replace'])('%s 同名节点后，旧手势不能移动或回滚新节点', (operation) => {
+    const { app, graph, plugin } = setup();
+    const snapshot = app.toJSON();
+    const group = graph.get('n1')!.group;
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', group));
+    app.scene.emit('pointermove', createSimEvent('pointermove', group, { worldX: 30 }));
+    expect(graph.get('n1')!.data.x).toBe(130);
+    if (operation === 'restore') {
+      app.restoreFromJSON(snapshot);
+      graph.get('n1')!.update({ x: 200 });
+    } else {
+      if (operation === 'clear') app.clear();
+      else graph.remove('n1');
+      graph.add('node', { id: 'n1', x: 200, y: 100, width: 50, height: 50 });
+    }
+    if (operation !== 'replace') expect(plugin.getTargets()).toHaveLength(0);
+    app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { worldX: 40 }));
+    expect(graph.get('n1')!.data.x).toBe(200);
+    expect(app.getState('drag:dragging')).toBe(false);
+    expect(app.interaction.isLockedByOther('pointer-exclusive', 'selection')).toBe(false);
+    plugin.cancel();
+    expect(graph.get('n1')!.data.x).toBe(200);
+    app.dispose();
+  });
 
   it('拖元素组：快照与写回都走 element data', () => {
     const { app, graph, refreshOverlay } = setup();

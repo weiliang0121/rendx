@@ -1,3 +1,5 @@
+import { bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
+
 import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
 // ── Types ─────────────────────────────────────────────────
@@ -56,10 +58,10 @@ class ZoomPlugin implements Plugin {
   #zoom = 1;
 
   // Pan state
-  #isPanning = false;
+  #panMode: 'space' | 'middle' | null = null;
   #spaceDown = false;
   #panStart: [number, number] = [0, 0];
-  #middleButtonPanning = false;
+  #panPointer?: number;
 
   // Cleanup
   #cleanups: (() => void)[] = [];
@@ -82,6 +84,7 @@ class ZoomPlugin implements Plugin {
     if (!container) {
       throw new Error('[rendx-zoom-plugin] App must be mounted before calling use(). ' + 'Call app.mount(el) first, then app.use(zoomPlugin(...)).');
     }
+    app.interaction.register(this.name, { channels: ['pointer-exclusive'], priority: 0 });
     this.#bindEvents(container);
   }
 
@@ -89,16 +92,24 @@ class ZoomPlugin implements Plugin {
     // no-op — zoom state is independent of canvas size
   }
 
+  /** 仅结束手势，保留当前视口。空闲时不改其他插件的光标。 */
+  clear() {
+    if (this.#spaceDown || this.isPanning()) this.#app?.resetCursor();
+    this.#spaceDown = false;
+    this.#panMode = null;
+    this.#panPointer = undefined;
+    this.#app?.interaction.release('pointer-exclusive', this.name);
+  }
+
+  beforeRestore() {
+    this.clear();
+  }
+
   dispose() {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
-    // 手势状态属于指针流：监听器拆掉之后不会再有 pointerup 来收尾。
-    // 不在这里归位，isPanning() 会永远停在 true，光标也停在 grabbing。
-    const container = this.#app?.container;
-    if (container) container.style.cursor = '';
-    this.#spaceDown = false;
-    this.#isPanning = false;
-    this.#middleButtonPanning = false;
+    this.clear();
+    this.#app?.interaction.unregister(this.name);
     this.#app = null;
   }
 
@@ -286,7 +297,7 @@ class ZoomPlugin implements Plugin {
 
   /** 判断是否正在平移 */
   isPanning(): boolean {
-    return this.#isPanning || this.#middleButtonPanning;
+    return this.#panMode !== null;
   }
 
   /**
@@ -332,15 +343,13 @@ class ZoomPlugin implements Plugin {
     // Pointer events for panning
     const onPointerDown = (e: PointerEvent) => this.#onPointerDown(e, container);
     const onPointerMove = (e: PointerEvent) => this.#onPointerMove(e);
-    const onPointerUp = () => this.#onPointerUp(container);
-
-    container.addEventListener('pointerdown', onPointerDown);
+    // 捕获阶段先识别平移，避免同一次按下又被图层解释为拖动节点。
+    container.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    this.#cleanups.push(bindPointerEnd(this.#app!.interaction, this.name, { pointerId: () => this.#panPointer, end: () => this.#onPointerUp(container), cancel: () => this.clear() }));
     this.#cleanups.push(() => {
-      container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
     });
   }
 
@@ -378,7 +387,7 @@ class ZoomPlugin implements Plugin {
   }
 
   #onKeyDown(e: KeyboardEvent, container: HTMLElement) {
-    if (e.code === 'Space' && !e.repeat && !this.#isEditing()) {
+    if (e.code === 'Space' && !e.repeat && !this.#isEditing() && !this.#app?.interaction.isLockedByOther('pointer-exclusive', this.name)) {
       e.preventDefault();
       this.#spaceDown = true;
       container.style.cursor = 'grab';
@@ -386,35 +395,28 @@ class ZoomPlugin implements Plugin {
   }
 
   #onKeyUp(e: KeyboardEvent, container: HTMLElement) {
-    if (e.code === 'Space') {
-      this.#spaceDown = false;
-      this.#isPanning = false;
-      container.style.cursor = '';
-    }
+    if (e.code !== 'Space' || !this.#spaceDown) return;
+    this.#spaceDown = false;
+    if (this.#panMode === 'middle') return;
+    if (this.isPanning()) this.#onPointerUp(container);
+    else container.style.cursor = '';
   }
 
   #onPointerDown(e: PointerEvent, container: HTMLElement) {
-    // Space + click → start panning
-    if (this.#spaceDown) {
-      this.#isPanning = true;
-      this.#panStart = [e.clientX, e.clientY];
-      container.style.cursor = 'grabbing';
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-
-    // Middle button → start panning
-    if (this.#opts.enableMiddleButtonPan && e.button === 1) {
-      this.#middleButtonPanning = true;
-      this.#panStart = [e.clientX, e.clientY];
-      container.style.cursor = 'grabbing';
-      e.preventDefault();
-    }
+    if (this.isPanning() || (!this.#spaceDown && !(this.#opts.enableMiddleButtonPan && e.button === 1))) return;
+    const interaction = this.#app!.interaction;
+    if (interaction.isLockedByOther('pointer-exclusive', this.name)) return;
+    if (!interaction.acquire('pointer-exclusive', this.name)) return;
+    this.#panMode = this.#spaceDown ? 'space' : 'middle';
+    this.#panPointer = e.pointerId;
+    this.#panStart = [e.clientX, e.clientY];
+    container.style.cursor = 'grabbing';
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   #onPointerMove(e: PointerEvent) {
-    if (!this.#isPanning && !this.#middleButtonPanning) return;
+    if (!this.isPanning() || !matchesPointer(this.#panPointer, e)) return;
     const dx = e.clientX - this.#panStart[0];
     const dy = e.clientY - this.#panStart[1];
     this.#panStart = [e.clientX, e.clientY];
@@ -422,14 +424,11 @@ class ZoomPlugin implements Plugin {
   }
 
   #onPointerUp(container: HTMLElement) {
-    if (this.#isPanning) {
-      this.#isPanning = false;
-      container.style.cursor = this.#spaceDown ? 'grab' : '';
-    }
-    if (this.#middleButtonPanning) {
-      this.#middleButtonPanning = false;
-      container.style.cursor = '';
-    }
+    if (!this.isPanning()) return;
+    this.#panMode = null;
+    this.#panPointer = undefined;
+    container.style.cursor = this.#spaceDown ? 'grab' : '';
+    this.#app?.interaction.release('pointer-exclusive', this.name);
   }
 
   #isEditing(): boolean {

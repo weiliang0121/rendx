@@ -1341,6 +1341,121 @@ describe('SelectionPlugin — 事件门禁', () => {
 //  框选结算
 // ════════════════════════════════════════════════════════════
 
+describe('SelectionPlugin — 框选中断', () => {
+  function setup() {
+    const { app } = createApp();
+    const plugin = selectionPlugin({ enableMarquee: true });
+    app.use(plugin);
+    const inside = addRect(app, 20, 20, 40, 40);
+    const outside = addRect(app, 200, 200, 40, 40);
+    app.render();
+    plugin.select([outside]);
+    const start = () => app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene));
+    const move = () => app.scene.emit('pointermove', createSimEvent('pointermove', app.scene, { offsetX: 100, offsetY: 100 }));
+    const marquee = () => app.getLayer('selection')!.children.find((child) => child.type === 3)!;
+    return { app, plugin, inside, outside, start, move, marquee };
+  }
+
+  it.for(['blur', 'pointercancel'])('%s 不结算选区，不吞掉下一次点击', (event, { onTestFinished }) => {
+    const { app, plugin, inside, outside, start, move, marquee } = setup();
+    onTestFinished(() => app.dispose());
+    start();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    move();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('selection');
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 99 }));
+    expect(marquee().display).toBe(true);
+    window.dispatchEvent(event === 'blur' ? new Event('blur') : new PointerEvent('pointercancel'));
+    expect(marquee().display).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(app.container!.style.cursor).toBe('');
+    move();
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toEqual([outside]);
+    app.scene.emit('click', createSimEvent('click', inside));
+    expect(plugin.getSelected()).toEqual([inside]);
+  });
+
+  it('忽略其他指针的松手，兼容无 pointerId 的合成移动和松手', ({ onTestFinished }) => {
+    const { app, plugin, inside, start, marquee } = setup();
+    onTestFinished(() => app.dispose());
+    start();
+    const move = new SimulatedEvent('pointermove', app.scene, new Event('pointermove'));
+    move.offsetX = move.offsetY = 100;
+    app.scene.emit('pointermove', move);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 42 }));
+    expect(marquee().display).toBe(true);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('selection');
+    window.dispatchEvent(new Event('pointerup'));
+    expect(plugin.getSelected()).toEqual([inside]);
+    expect(marquee().display).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+  });
+
+  it('取得锁的通知中立刻被抢占，不再启动框选', ({ onTestFinished }) => {
+    const { app, plugin, start, move, marquee, outside } = setup();
+    onTestFinished(() => app.dispose());
+    app.interaction.register('drag', { priority: 10 });
+    app.interaction.events.once('interaction:acquired', () => app.interaction.acquire('pointer-exclusive', 'drag'));
+    start();
+    move();
+    expect(marquee().display).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('drag');
+    window.dispatchEvent(new Event('pointerup'));
+    expect(plugin.getSelected()).toEqual([outside]);
+  });
+
+  it.for(['clear', 'restore', 'restoreWithoutPlugins'])('%s 后旧指针不能框选新场景', (action, { onTestFinished }) => {
+    const { app, plugin, start, move, marquee } = setup();
+    onTestFinished(() => app.dispose());
+    const saved = app.toJSON();
+    start();
+    move();
+    if (action === 'clear') {
+      app.clear();
+      addRect(app, 20, 20, 40, 40);
+    } else {
+      if (action === 'restoreWithoutPlugins') delete saved.plugins;
+      app.restoreFromJSON(saved);
+    }
+    app.render();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(app.container!.style.cursor).toBe('');
+    expect(marquee().display).toBe(false);
+    move();
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toEqual([]);
+    start();
+    move();
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toHaveLength(1);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+  });
+
+  it('低于阈值时取消、框选被抢占、释放插件都不会遗留锁或框选', ({ onTestFinished }) => {
+    const { app, plugin, outside, start, move, marquee } = setup();
+    onTestFinished(() => app.dispose());
+    start();
+    window.dispatchEvent(new PointerEvent('pointercancel'));
+    move();
+    expect(marquee().display).toBe(false);
+    start();
+    move();
+    app.interaction.register('drag', { priority: 10 });
+    app.interaction.acquire('pointer-exclusive', 'drag');
+    expect(marquee().display).toBe(false);
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toEqual([outside]);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('drag');
+    app.interaction.release('pointer-exclusive', 'drag');
+    start();
+    move();
+    plugin.dispose();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(marquee().display).toBe(false);
+  });
+});
+
 describe('SelectionPlugin — 框选结算', () => {
   function marquee(app: App, x1: number, y1: number, x2: number, y2: number) {
     app.scene.emit('pointerdown', createSimEvent('pointerdown', app.scene, { offsetX: x1, offsetY: y1 }));

@@ -30,6 +30,29 @@ describe('pathBBox 的分词边界', () => {
 });
 
 describe('pathBBox 的相对命令', () => {
+  it('连续 T 和 S 反射上一段同类控制点，相对命令与绝对命令一致', () => {
+    expect(pathBBox('M0 0 Q10 20 20 0 T40 0 60 0')).toEqual([0, -20, 60, 20]);
+    expect(pathBBox('M0 0 q10 20 20 0 t20 0 20 0')).toEqual([0, -20, 60, 20]);
+    expect(pathBBox('M0 0 C5 5 10 20 20 0 S30 0 40 0')).toEqual([0, -20, 40, 20]);
+    expect(pathBBox('M0 0 c5 5 10 20 20 0 s10 0 20 0')).toEqual([0, -20, 40, 20]);
+  });
+
+  it('换曲线类型、直线和新子路径都中断控制点反射', () => {
+    for (const next of ['S30 0 40 0', 'L30 0 T40 0', 'M30 0 T40 0', 'Z t40 0']) {
+      expect(pathBBox('M0 0 Q10 20 20 0 ' + next)).toEqual([0, 0, 40, 20]);
+    }
+  });
+
+  it('弧线按旋转和弦长修正半径，并覆盖大弧远端', () => {
+    expect(pathBBox('M10 100 A10 10 0 0 0 170 100Z')![3]).toBeGreaterThanOrEqual(180);
+    expect(pathBBox('M50 100 a40 10 90 0 0 20 0Z')![3]).toBeGreaterThanOrEqual(140);
+    expect(pathBBox('M0 0 A50 50 0 1 1 10 0')![1]).toBeLessThan(-99);
+    expect(pathBBox('M0 0 A50 50 0 1 0 10 0')![3]).toBeGreaterThan(99);
+    expect(pathBBox('M0 0 A50 50 0 1010 0')).toEqual(pathBBox('M0 0 A50 50 0 1 0 10 0'));
+    expect(pathBBox('M10 20 a0 30 45 0 0 30 40')).toEqual([10, 20, 40, 60]);
+    expect(pathBBox('M10 20 A5 10 0 1 1 10 20')).toEqual([10, 20, 10, 20]);
+  });
+
   it('相对 m 之后的隐式 lineto 也按相对处理', () => {
     expect(pathBBox('m10 10 5 5')).toEqual([10, 10, 15, 15]);
   });

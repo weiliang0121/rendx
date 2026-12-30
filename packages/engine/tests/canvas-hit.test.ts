@@ -77,6 +77,37 @@ afterEach(() => {
 
 const path = {} as Path2D;
 
+describe('裁剪命中预筛', () => {
+  it('共用一个裁剪只解析一次，原地改路径才重建', async () => {
+    installFakeCanvas(true, false);
+    const parsed: string[] = [];
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        constructor(d: string) {
+          parsed.push(d);
+        }
+      },
+    );
+    const { isInClip } = await load();
+    const clip = { id: 'plot', path: 'M0 0H20V20Z' };
+    expect(isInClip(clip, [10, 10])).toBe(true);
+    expect(isInClip(clip, [15, 10])).toBe(true);
+    clip.path = 'M0 0H30V30Z';
+    expect(isInClip(clip, [25, 10])).toBe(true);
+    expect(parsed).toEqual(['M0 0H20V20Z', 'M0 0H30V30Z']);
+  });
+
+  it.each(['Path2D', 'OffscreenCanvas'])('缺少 %s 时保留原有形状命中，空路径仍不可见', async (missing) => {
+    installFakeCanvas(false, false);
+    vi.stubGlobal('Path2D', class {});
+    vi.stubGlobal(missing, undefined);
+    const { isInClip } = await load();
+    expect(isInClip({ id: 'c', path: 'M0 0H20V20Z' }, [60, 60])).toBe(true);
+    expect(isInClip({ id: 'c', path: '' }, [0, 0])).toBe(false);
+  });
+});
+
 describe('isHit - 逻辑命中', () => {
   it('没有 OffscreenCanvas 时一律不命中（不能拿包围盒冒充）', async () => {
     vi.stubGlobal('OffscreenCanvas', undefined);

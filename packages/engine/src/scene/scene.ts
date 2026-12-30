@@ -1,5 +1,3 @@
-import { mat2d, vec2 } from 'gl-matrix';
-
 import { Graphics } from '../core/graphics';
 
 import type { Mat2d, Point } from '@weiliang0121/rendx-core';
@@ -13,9 +11,6 @@ export class Scene extends Graphics {
   #queue: Node[] = [];
   /** 队列缓存是否过期（与 `dirty` 分开，理由见 `Layer`） */
   #queueStale = true;
-  #invertWorldMatrix: mat2d | null = null;
-  /** 最近一次 `setMatrix()` 写入的视口矩阵（App 在 mount / resize 时写入） */
-  #viewMatrix: Mat2d = [1, 0, 0, 1, 0, 0];
 
   /** 有序层列表（按 layerIndex 排序） */
   layers: Layer[] = [];
@@ -113,12 +108,11 @@ export class Scene extends Graphics {
   }
 
   /**
-   * 屏幕坐标 → 场景坐标（通过逆 worldMatrix 变换，缓存逆矩阵）
+   * 屏幕坐标 → 场景坐标。场景变换不可逆时返回 null。
    * @param point - 画布像素坐标 [x, y]
    */
-  position(point: Point): Point {
-    if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
-    return vec2.transformMat2d(vec2.create(), point, this.#invertWorldMatrix) as Point;
+  position(point: Point): Point | null {
+    return this.worldToLocal(point);
   }
 
   /**
@@ -130,25 +124,6 @@ export class Scene extends Graphics {
    * 要先用它把像素换算回场景单位，否则 viewport 一改位移量就跟着放大。
    */
   get viewMatrix(): Mat2d {
-    const m = this.#viewMatrix;
-    return [m[0], m[1], m[2], m[3], m[4], m[5]];
-  }
-
-  /**
-   * 更新 Scene 自身的 local/world matrix，并清除逆矩阵缓存。
-   * 由 App.render() / App.#frame() 在每帧渲染前调用。
-   *
-   * 返回值传回 App：Scene 变了，所有非独立变换层的 worldMatrix 都过期了。
-   */
-  override updateMatrix(): boolean {
-    const changed = super.updateMatrix();
-    this.#invertWorldMatrix = null;
-    return changed;
-  }
-
-  override setMatrix(matrix: Mat2d, needUpdate?: boolean) {
-    this.#invertWorldMatrix = null;
-    this.#viewMatrix = [matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]];
-    return super.setMatrix(matrix, needUpdate);
+    return this.baseMatrix ?? [1, 0, 0, 1, 0, 0];
   }
 }

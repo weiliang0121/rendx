@@ -30,7 +30,16 @@
 | `interaction:released`  | `{channel, owner}`         |
 | `interaction:preempted` | `{channel, preempted, by}` |
 
-抢占时先发出 `interaction:preempted`，再设置新持有者并发送 `interaction:acquired`。插件可订阅抢占事件，收尾正在进行的手势。
+抢占时先发出 `interaction:preempted`，再设置新持有者并发送 `interaction:acquired`。监听器可能同步获取或释放锁，`acquire()` 仅在返回时仍持有锁的情况下返回 `true`。
+
+### 指针手势
+
+拖拽、框选、连线、图表刷选和视口平移使用同一套结束规则。自定义插件可从 `@weiliang0121/rendx-engine` 导入以下两个函数。
+
+- `matchesPointer(pointerId, event)` 检查事件是否来自发起手势的指针。两端都有 ID 且不同才会忽略事件，合成事件可以省略 ID。
+- `bindPointerEnd(app.interaction, pluginName, handlers)` 在窗口上监听松手、取消和失焦。指针匹配时，`pointerup` 调用 `handlers.end()`，`pointercancel` 调用 `handlers.cancel()`。失焦或插件被抢占也会调用 `cancel()`。
+
+`handlers.pointerId()` 应返回当前手势的指针 ID。空闲时让结束和取消回调直接返回。回调负责清理临时状态并释放锁，插件卸载时调用 `bindPointerEnd()` 返回的函数解除监听。
 
 ## 元素特征
 

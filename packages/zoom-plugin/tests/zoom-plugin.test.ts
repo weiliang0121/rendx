@@ -152,7 +152,32 @@ describe('装载与生命周期', () => {
   it('未 mount 就 use() 直接报错，并指明应先 mount', () => {
     const app = new App({ width: 600, height: 400 });
     expect(() => app.use(zoomPlugin())).toThrow(/mount/);
+    expect(app.getPlugin('zoom')).toBeUndefined();
+    app.mount(document.createElement('div'));
+    const zoom = zoomPlugin();
+    app.use(zoom);
+    expect(app.getPlugin('zoom')).toBe(zoom);
+    wheelOn(app.container!, { deltaY: 5 });
+    expect(zoom.getPan()).toEqual([0, -5]);
     app.dispose();
+  });
+
+  it.each(['clear', 'restore', 'blur', 'pointercancel'])('%s 中断平移，保留视口且不再响应旧手势', (reason) => {
+    const { app, zoom, container } = createApp();
+    zoom.setZoom(2, 0, 0);
+    keyOn('keydown');
+    pointerOn(container, 'pointerdown', { clientX: 100 });
+    pointerOn(window, 'pointermove', { clientX: 125 });
+    expect(zoom.isPanning()).toBe(true);
+    if (reason === 'clear') app.clear();
+    else if (reason === 'restore') app.restoreFromJSON(app.toJSON());
+    else if (reason === 'blur') window.dispatchEvent(new Event('blur'));
+    else pointerOn(window, 'pointercancel');
+    expect(zoom.isPanning()).toBe(false);
+    expect(container.style.cursor).toBe('');
+    pointerOn(window, 'pointermove', { clientX: 250 });
+    expect(zoom.getPan()).toEqual([25, 0]);
+    expect(zoom.getZoom()).toBe(2);
   });
 
   it('未安装时所有方法都是空操作，不抛错', () => {

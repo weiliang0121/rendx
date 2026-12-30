@@ -314,7 +314,9 @@ container.addEventListener('drop', (e: DragEvent) => {
   const containerRect = container.getBoundingClientRect();
   const offsetX = e.clientX - containerRect.left;
   const offsetY = e.clientY - containerRect.top;
-  const [sx, sy] = app.scene.position([offsetX, offsetY]);
+  const position = app.scene.position([offsetX, offsetY]);
+  if (!position) return;
+  const [sx, sy] = position;
 
   const id = `${nodeType}_${++nodeCounter}`;
   history.push();

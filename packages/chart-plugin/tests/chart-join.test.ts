@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App, Node } from '@weiliang0121/rendx-engine';
 
@@ -33,6 +33,27 @@ function rows(count: number): Row[] {
 }
 
 describe('chart-plugin / P2 two-pass 求值', () => {
+  it('保留字段时，基线与域类型的变化也要重新聚合', () => {
+    const app = new App({ width: 200, height: 200 });
+    const scale = (domain: ChannelDomain) => (domain.type === 'ordinal' ? bandScale({ domain: domain.keys, range: [100, 0] }) : linearScale({ domain: domainRange(domain), range: [100, 0] }));
+    const x = { field: 't', scale: bandScale({ domain: [1, 2], range: [0, 100] }) };
+    const chart = chartPlugin({
+      data: [
+        { t: 1, v: 10 },
+        { t: 2, v: 20 },
+      ],
+      coord: cartesian(PLOT),
+      channels: { x, y: { field: 'v', baseline: 0, scale } },
+    });
+    app.use(chart);
+    expect(chart.scales.y.domain).toEqual([0, 20]);
+    chart.setChannels({ x, y: { field: 'v', baseline: -10, scale } }).render();
+    expect(chart.scales.y.domain).toEqual([-10, 20]);
+    expect((chart.nodes.get(0)!.shape as RectShape).height).toBeCloseTo(200 / 3);
+    chart.setChannels({ x, y: { field: 'v', baseline: -10, type: 'ordinal', scale } }).render();
+    expect(chart.domains.y).toEqual({ type: 'ordinal', keys: [10, 20] });
+  });
+
   it('先由数据聚合域，再造标度、再算几何', () => {
     const data = [
       { m: 'a', v: 20 },
@@ -99,6 +120,40 @@ describe('chart-plugin / P2 two-pass 求值', () => {
 });
 
 describe('chart-plugin / P2 窗口', () => {
+  it('类别窗口按 x 取行，保留默认索引，同一类别的多行一起进出窗口', () => {
+    const app = new App({ width: 200, height: 200 });
+    const data = [
+      { m: 'B', v: 1 },
+      { m: 'A', v: 2 },
+      { m: 'B', v: 3 },
+    ];
+    const band = (...domain: string[]) => bandScale({ domain, range: [0, 100] });
+    const field = vi.fn((row: (typeof data)[number]) => row.m);
+    const chart = chartPlugin({
+      data,
+      channels: { x: { field, scale: band('A', 'B') }, y: { field: 'v', scale: linearScale({ domain: [0, 4], range: [100, 0] }) } },
+      coord: cartesian(PLOT),
+      window: {},
+    });
+    app.use(chart);
+    expect(chart.keys).toEqual([1, 0, 2]);
+    expect(chart.windowRange).toEqual({ start: 0, end: 3 });
+    const node = chart.nodes.get(2);
+    field.mockClear();
+    chart.setScales({ x: band('A') }).render();
+    expect(chart.keys).toEqual([1]);
+    expect(field).toHaveBeenCalledTimes(1);
+    chart.setScales({ x: band('B') }).render();
+    expect(chart.keys).toEqual([0, 2]);
+    expect(chart.nodes.get(2)).toBe(node);
+    chart.setData([...data, { m: 'B', v: 4 }]).render();
+    expect(chart.keys).toEqual([0, 2, 3]);
+    chart.setKey((row) => row.v).render();
+    expect(chart.keys).toEqual([1, 3, 4]);
+    chart.setChannels({ x: { field: (row) => (row.m === 'A' ? 'B' : 'A') }, y: { field: 'v' } }).render();
+    expect(chart.keys).toEqual([2]);
+  });
+
   it('窗口由 x 的 domain 推出，只给窗口内的行建节点', () => {
     const counter = { create: 0 };
     const app = new App({ width: 200, height: 200 });

@@ -286,6 +286,26 @@ describe('defaultTooltipLines', () => {
 });
 
 describe('指针事件驱动（bind 之后的真实路径）', () => {
+  it('只响应发起刷选的指针，抢占后不会提交被取消的刷选', () => {
+    const onSelect = vi.fn();
+    const { app, chart } = makeChart(rows([10, 20, 30, 40]), { brush: { onSelect } });
+    const send = (type: string, pointerId: number, offsetX: number) => app.scene.emit(type, { offsetX, offsetY: 50, nativeEvent: new PointerEvent(type, { pointerId }) });
+    send('pointerdown', 1, FIRST_CENTER);
+    send('pointermove', 2, 75);
+    expect(chart.brushNode).toBeNull();
+    send('pointermove', 1, 75);
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 2 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2 }));
+    expect(chart.brushNode).not.toBeNull();
+    app.interaction.register('higher', { priority: 30 });
+    expect(app.interaction.acquire('pointer-exclusive', 'higher')).toBe(true);
+    expect(chart.brushNode).toBeNull();
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('higher');
+    app.dispose();
+  });
+
   it('pointermove 在 plot 里弹出提示，移到 plot 外收起', () => {
     const { app, chart } = makeChart(rows([10, 20, 30, 40]), { tooltip: { width: 120, lineHeight: 16, crosshair: { stroke: '#999' } } });
 
@@ -307,6 +327,43 @@ describe('指针事件驱动（bind 之后的真实路径）', () => {
     app.scene.emit('pointermove', pointer(PLOT.x + 5, 2));
     expect(chart.tooltipNodes).toHaveLength(0);
     expect(kick).not.toHaveBeenCalled();
+  });
+
+  it.each(['pointercancel', 'blur', 'restore', 'clear', 'clearBrush'])('%s 中断刷选，释放指针且后续松手不提交', (reason) => {
+    const onSelect = vi.fn();
+    const { app, chart } = makeChart(rows([10, 20, 30, 40]), { brush: { onSelect } });
+    const snapshot = app.toJSON();
+    chart.startBrush(FIRST_CENTER, 50);
+    chart.brushTo(75, 50);
+    expect(chart.brushNode).not.toBeNull();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBe('chart');
+    if (reason === 'restore') app.restoreFromJSON(snapshot);
+    else if (reason === 'clear') app.clear();
+    else if (reason === 'clearBrush') chart.clearBrush();
+    else window.dispatchEvent(new Event(reason));
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(chart.brushNode).toBeNull();
+    window.dispatchEvent(new Event('pointerup'));
+    expect(chart.brushSelection).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(chart.startBrush(FIRST_CENTER, 50)).toBe(true);
+    chart.brushTo(75, 50);
+    chart.endBrush();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    app.dispose();
+  });
+
+  it('取消第二次刷选后恢复上次确认的框与结果', () => {
+    const { app, chart } = makeChart(rows([10, 20, 30, 40]), { brush: {} });
+    chart.startBrush(FIRST_CENTER, 50);
+    chart.brushTo(60, 50);
+    const selected = chart.endBrush();
+    chart.startBrush(60, 50);
+    chart.brushTo(90, 50);
+    window.dispatchEvent(new Event('pointercancel'));
+    expect(chart.brushSelection).toBe(selected);
+    expect(chart.brushNode?.shape).toMatchObject(selected!.box);
+    app.dispose();
   });
 
   it('容器的 pointerleave 收起提示，window 的 pointerup 结束刷选', () => {

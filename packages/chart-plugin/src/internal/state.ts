@@ -130,8 +130,8 @@ export interface MarkCell<T> {
  * 两者都由外层 plot 均分算出来 —— 不测量、也不去问字体，标题带高度是调用方给的常量。
  */
 export interface FacetPanel {
-  /** 面板 id，同时是 guide 节点 id 的前缀 */
-  readonly id: string;
+  /** 未分面时为 null。分面 id 也用作 guide 节点 id 的前缀。 */
+  readonly id: string | null;
   readonly value: unknown;
   readonly index: number;
   /** 整格矩形 */

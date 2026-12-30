@@ -1,4 +1,4 @@
-import { Node } from '@weiliang0121/rendx-engine';
+import { Node, bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import { brushBox, brushSelection } from './brush';
 import { defaultTooltipLines, tooltipLayout } from './tooltip';
@@ -49,7 +49,7 @@ export class InteractionController<T = Record<string, unknown>> {
   #hover: ChartHit<T> | null = null;
   #tip: { box: Node; crosshair: Node | null; lines: Node[] } | null = null;
   #brushRect: Node | null = null;
-  #brush: { panel: string | null; from: [number, number]; last: [number, number]; moved: boolean } | null = null;
+  #brush: { pointerId?: number; panel: string | null; from: [number, number]; last: [number, number]; moved: boolean } | null = null;
   #brushSelection: BrushSelection | null = null;
   #cleanup: (() => void)[] = [];
 
@@ -95,18 +95,15 @@ export class InteractionController<T = Record<string, unknown>> {
   bind(app: App) {
     if (!this.#host.tooltip() && !this.#host.brush()) return;
     const scene = app.scene;
-    const onMove = (event: SimulatedEvent) => this.handleMove(event.offsetX, event.offsetY);
+    const onMove = (event: SimulatedEvent) => {
+      if (matchesPointer(this.#brush?.pointerId, event.nativeEvent)) this.handleMove(event.offsetX, event.offsetY);
+    };
     const onDown = (event: SimulatedEvent) => this.handleDown(event);
-    const onUp = () => this.handleUp();
     scene.on('pointermove', onMove);
     scene.on('pointerdown', onDown);
     this.#cleanup.push(() => scene.off('pointermove', onMove));
     this.#cleanup.push(() => scene.off('pointerdown', onDown));
-    // 松手绑在 window：顺着拖到画布外面再松手也要收尾，与 drag-plugin 同一口径
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pointerup', onUp);
-      this.#cleanup.push(() => window.removeEventListener('pointerup', onUp));
-    }
+    this.#cleanup.push(bindPointerEnd(app.interaction, 'chart', { pointerId: () => this.#brush?.pointerId, end: () => this.handleUp(), cancel: () => this.interrupt() }));
     const host = app.container;
     if (host) {
       // 指针离开画布时不会再收到 pointermove，提示会一直挂在上面，所以额外听一次
@@ -150,7 +147,7 @@ export class InteractionController<T = Record<string, unknown>> {
   }
 
   /** 开始在某个像素刷选；`false` 表示这个位置不在 plot 里（或没配 brush / 通道被占） */
-  startBrush(px: number, py: number): boolean {
+  startBrush(px: number, py: number, pointerId?: number): boolean {
     const options = this.#host.brush();
     const app = this.#host.app();
     if (!options || !app || this.#brush) return false;
@@ -159,7 +156,7 @@ export class InteractionController<T = Record<string, unknown>> {
     if (!panel) return false;
     // 拿不到锁就不画：另一只手（拖拽 / 框选）已经在用这条通道了
     if (!app.interaction.acquire('pointer-exclusive', 'chart')) return false;
-    this.#brush = { panel: panel.id === '' ? null : panel.id, from: [px, py], last: [px, py], moved: false };
+    this.#brush = { pointerId, panel: panel.id, from: [px, py], last: [px, py], moved: false };
     // 拖的时候先收起提示：盒子会挡住框
     this.#pointer = null;
     this.#setHover(null);
@@ -183,20 +180,31 @@ export class InteractionController<T = Record<string, unknown>> {
     this.#drawBrush(brushBox(plot, brush.from, brush.last, axes));
   }
 
+  #releaseBrush() {
+    const brush = this.#brush;
+    this.#brush = null;
+    if (brush) this.#host.app()?.interaction.release('pointer-exclusive', 'chart');
+    return brush;
+  }
+
+  /** 中断手势时丢弃预览，保留上次已确认的选区。 */
+  interrupt() {
+    const brush = this.#releaseBrush();
+    this.reset();
+    if (brush?.moved) this.#drawBrush(this.#brushSelection?.box ?? null);
+  }
+
   /** 松手收尾：算选中了哪些行并回调。框留在画布上，直到 `clearBrush()` */
   endBrush(): BrushSelection | null {
-    const brush = this.#brush;
-    const app = this.#host.app();
+    const brush = this.#releaseBrush();
     if (!brush) return null;
-    this.#brush = null;
-    app?.interaction.release('pointer-exclusive', 'chart');
     const options = this.#host.brush();
     const plot = this.#host.plotAt(brush.panel);
     // 没拖开（当作点击）就不算刷选，上一次的选择保持不动
     if (!brush.moved || !options || !plot) return null;
 
     const axes = options.axes ?? 'x';
-    const panel = this.#host.panels().find((item) => (item.id === '' ? null : item.id) === brush.panel);
+    const panel = this.#host.panels().find((item) => item.id === brush.panel);
     if (!panel) return null;
     const query = this.#host.queryOf(panel, { axis: axes === 'y' ? 'y' : 'x' });
     if (!query) return null;
@@ -210,6 +218,7 @@ export class InteractionController<T = Record<string, unknown>> {
 
   /** 收起刷选框与选择结果（框只是隐藏，节点留在池里复用） */
   clearBrush() {
+    this.#releaseBrush();
     this.#brushSelection = null;
     this.#drawBrush(null);
   }
@@ -223,9 +232,9 @@ export class InteractionController<T = Record<string, unknown>> {
   }
 
   handleDown(event: SimulatedEvent) {
-    const button = (event.nativeEvent as PointerEvent | undefined)?.button;
+    const { button, pointerId } = (event.nativeEvent as PointerEvent | undefined) ?? {};
     if (button !== undefined && button !== 0) return;
-    this.startBrush(event.offsetX, event.offsetY);
+    this.startBrush(event.offsetX, event.offsetY, pointerId);
   }
 
   handleUp() {
@@ -241,6 +250,7 @@ export class InteractionController<T = Record<string, unknown>> {
    * 已经不在图上了。
    */
   clear() {
+    this.#releaseBrush();
     const tip = this.#tip;
     if (tip) {
       for (const node of [tip.box, ...(tip.crosshair ? [tip.crosshair] : []), ...tip.lines]) node.dispose();
@@ -250,12 +260,12 @@ export class InteractionController<T = Record<string, unknown>> {
     this.#brushRect = null;
     this.#hover = null;
     this.#pointer = null;
-    this.#brush = null;
     this.#brushSelection = null;
   }
 
   /** 拆插件：提示与刷选框是本控制器建的节点，拔的时候一并摘掉，不留给层 */
   dispose() {
+    this.#releaseBrush();
     for (const off of this.#cleanup) off();
     this.#cleanup = [];
     const overlay = this.#host.overlay();
@@ -276,7 +286,6 @@ export class InteractionController<T = Record<string, unknown>> {
     this.#tip = null;
     this.#hover = null;
     this.#pointer = null;
-    this.#brush = null;
     this.#brushSelection = null;
   }
 

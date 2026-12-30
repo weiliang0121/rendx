@@ -26,7 +26,11 @@ npm install @weiliang0121/rendx-connect-plugin
 | `snapRadius`                           | `number`                                                          | 20，使用画布像素                           |
 | `cursor`                               | `string`                                                          | `'crosshair'`                              |
 
-插件从端口沿父链查询元素 id。Graph 模式的重复连接检测按方向比较两端，使用具体端口时还比较端口数据。普通线模式下，位置变更后可调用 `syncConnections()`。
+插件从端口沿父链查询元素 id。Graph 模式的重复连接检测按方向比较两端，使用具体端口时还比较端口数据。
+
+未设置 `edgeType` 时，预览线使用画布像素，普通线的端点会换算到所属层的本地坐标。移动节点后，先调用 `app.render()` 或 `app.advance(time)` 更新世界矩阵，再调用 `syncConnections()`。插件会请求重绘。
+
+使用历史记录时，普通线通过连接 ID、元素 ID 和端口标识重新绑定。建议为可重排的端口设置稳定的名称或 `data.id`。匿名端口的数据相同时按出现顺序区分。旧快照如果只记录了运行时 UID，恢复后会保留静态线条，无法重建端点绑定。
 
 ## ConnectPlugin
 

@@ -838,6 +838,63 @@ describe('Round-trip - 序列化/反序列化往返', () => {
 });
 
 describe('App.toJSON / App.fromJSON', () => {
+  it('普通层的变换可以往返和撤销，旧快照继续沿用已有层的变换', () => {
+    const app = new App({ width: 200, height: 100 });
+    const layer = app.getLayer('default')!;
+    layer.add(createRect('child'));
+    const independent = createRect('independent');
+    independent.independentTransform = true;
+    layer.add(independent);
+    const initial = app.toJSON();
+    layer.independentTransform = true;
+    layer.setMatrix([1, 0.2, 0, 1, 7, 3]).scale(2, 1).translate(5, 4).rotate(0.1);
+    app.scene.translate(40, 10);
+    app.scene.update();
+    const expected = Array.from(layer.children[0].worldMatrix);
+    const saved = JSON.parse(JSON.stringify(app.toJSON())) as RendxJSON;
+    const restored = App.fromJSON(saved);
+    restored.scene.translate(15, 20);
+    restored.scene.update();
+    const copy = restored.getLayer('default')!;
+    expect(Array.from(copy.children[0].worldMatrix)).toEqual(expected);
+    expect(Array.from(copy.children[1].worldMatrix)).toEqual([1, 0, 0, 1, 0, 0]);
+
+    app.restoreFromJSON(initial);
+    app.scene.update();
+    expect(layer.baseMatrix).toBeNull();
+    expect(Array.from(layer.children[0].worldMatrix)).toEqual([1, 0, 0, 1, 40, 10]);
+    app.restoreFromJSON(saved);
+    delete initial.layers[0].transform;
+    app.restoreFromJSON(initial);
+    app.scene.update();
+    expect(Array.from(layer.children[0].worldMatrix)).toEqual(expected);
+    app.dispose();
+    restored.dispose();
+  });
+
+  it('基准矩阵与 TRS 分开存储，嵌套后多次恢复也只叠加一次', () => {
+    const app = new App({ width: 200, height: 100 });
+    const group = new Group();
+    group.setMatrix([2, 0, 0, 1, 5, 0]);
+    const rect = createRect('matrix');
+    rect.setMatrix([1, 0, 0.5, -1, 10, 8]).translate(3, 4);
+    group.add(rect);
+    app.scene.add(group);
+    app.scene.update();
+    const expected = Array.from(rect.worldMatrix);
+    const json = JSON.parse(JSON.stringify(app.toJSON())) as RendxJSON;
+    const restored = App.fromJSON(json);
+    restored.restoreFromJSON(restored.toJSON());
+    restored.scene.update();
+    const copy = restored.scene.getQueue()[0];
+    expect(Array.from(copy.worldMatrix)).toEqual(expected);
+    const base = copy.baseMatrix!;
+    base[4] = 0;
+    expect(copy.baseMatrix![4]).toBe(10);
+    app.dispose();
+    restored.dispose();
+  });
+
   it('App 序列化和反序列化', () => {
     const app = new App({ width: 800, height: 600 });
     const defaultLayer = app.getLayer('default')!;

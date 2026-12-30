@@ -82,7 +82,10 @@ export class App {
   #eventLayer: Layer;
   #resizeObserver: ResizeObserver | null = null;
   #plugins: Plugin[] = [];
-  #frameHooks = new Set<FrameHook>();
+  /** 同一函数每帧执行一次，订阅可分别撤回。 */
+  #frameHooks = new Map<FrameHook, number>();
+  /** 只在同步安装期间记录撤销操作，嵌套安装各自管理自己的资源。 */
+  #installUndo?: (() => void)[];
   /** 插件声明过的层名：这些层的内容由插件自己重建，不进快照 */
   #pluginLayerNames = new Set<string>();
 
@@ -260,30 +263,62 @@ export class App {
       return this;
     }
 
-    // 注册 state 声明
-    if (plugin.state) {
-      for (const decl of plugin.state) {
-        if (this.#stateMeta.has(decl.key)) {
-          const owner = this.#stateMeta.get(decl.key)!.owner;
-          throw new Error(`State key "${decl.key}" already declared by plugin "${owner}". ` + `Plugin "${plugin.name}" cannot redeclare it.`);
+    // 先校验所有声明，包含同一插件内部的重复键。
+    const state = plugin.state ?? [];
+    const keys = new Set<string>();
+    for (const { key } of state) {
+      const owner = this.#stateMeta.get(key)?.owner ?? (keys.has(key) ? plugin.name : undefined);
+      if (owner !== undefined) {
+        throw new Error(`State key "${key}" already declared by plugin "${owner}". Plugin "${plugin.name}" cannot redeclare it.`);
+      }
+      keys.add(key);
+    }
+    const layers = [...(plugin.layers ?? [])].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+    const parent = this.#installUndo;
+    const undo: (() => void)[] = [];
+    this.#installUndo = undo;
+    try {
+      for (const decl of state) {
+        const { key } = decl;
+        undo.push(() => {
+          this.#scheduler.forgetState(key);
+          this.#stateMeta.delete(key);
+          this.#state.delete(key);
+        });
+        this.#stateMeta.set(key, { owner: plugin.name, description: decl.description });
+        this.#state.set(key, decl.initial);
+      }
+      for (const { name, zIndex } of layers) {
+        const created = this.getLayer(name) ? undefined : this.acquireLayer(name, zIndex);
+        this.#pluginLayerNames.add(name);
+        undo.push(() => {
+          if (this.#plugins.some((p) => p.layers?.some((l) => l.name === name))) return;
+          this.#pluginLayerNames.delete(name);
+          if (created && this.getLayer(name) === created) this.scene.removeLayer(name);
+        });
+      }
+      const index = this.#plugins.push(plugin) - 1;
+      undo.push(() => {
+        if (this.#plugins[index] === plugin) this.#plugins.splice(index, 1);
+        this.interaction.unregister(plugin.name);
+      });
+      plugin.install(this);
+      return this;
+    } catch (error) {
+      // dispose 仍可访问声明的层与状态。每个清理步骤独立失败，始终抛出原始安装异常。
+      if (this.#plugins.includes(plugin)) undo.push(() => plugin.dispose?.());
+      while (undo.length) {
+        const rollback = undo.pop()!;
+        try {
+          rollback();
+        } catch (cleanupError) {
+          console.warn(`Plugin "${plugin.name}" cleanup failed during installation rollback.`, cleanupError);
         }
-        this.#stateMeta.set(decl.key, { owner: plugin.name, description: decl.description });
-        this.#state.set(decl.key, decl.initial);
       }
+      throw error;
+    } finally {
+      this.#installUndo = parent;
     }
-
-    // 自动创建/复用图层（按 zIndex 排序后依次创建，传透 zIndex 保留全局层级意图）
-    if (plugin.layers) {
-      const sorted = [...plugin.layers].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
-      for (const decl of sorted) {
-        this.#pluginLayerNames.add(decl.name);
-        this.acquireLayer(decl.name, decl.zIndex);
-      }
-    }
-
-    this.#plugins.push(plugin);
-    plugin.install(this);
-    return this;
   }
 
   /** 获取已注册的插件 */
@@ -362,10 +397,17 @@ export class App {
    * 与引擎无关的 rAF。
    */
   onFrame(hook: FrameHook): () => void {
-    this.#frameHooks.add(hook);
-    return () => {
-      this.#frameHooks.delete(hook);
+    this.#frameHooks.set(hook, (this.#frameHooks.get(hook) ?? 0) + 1);
+    let active = true;
+    const off = () => {
+      if (!active) return;
+      active = false;
+      const count = this.#frameHooks.get(hook) ?? 0;
+      if (count > 1) this.#frameHooks.set(hook, count - 1);
+      else this.#frameHooks.delete(hook);
     };
+    this.#installUndo?.push(off);
+    return off;
   }
 
   /**
@@ -382,7 +424,7 @@ export class App {
     this.scene.tick(time);
 
     let pending = false;
-    for (const hook of this.#frameHooks) {
+    for (const hook of this.#frameHooks.keys()) {
       if (hook(time)) pending = true;
     }
 
@@ -623,6 +665,7 @@ export class App {
    */
   restoreFromJSON(json: RendxJSON) {
     assertJSONVersion(json);
+    for (const plugin of this.#plugins) plugin.beforeRestore?.();
 
     // 就地恢复：名字与层级都对得上的层留着（层对象、画布元素都不换），只换内容。
     // 整层删了重建的话，外面拿着的 `getLayer()` 引用全部指向一张已经不在页面上的画布。
@@ -660,5 +703,6 @@ export class App {
         }
       }
     }
+    for (const plugin of this.#plugins) plugin.afterRestore?.();
   }
 }

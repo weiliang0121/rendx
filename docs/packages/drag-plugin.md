@@ -55,6 +55,8 @@ interface DragConstraint {
 
 位置快照为 `{target, x, y}`。通过 `drag:dragging` 与 `drag:targets` 查询 App 状态。拖拽占用 `pointer-exclusive`，默认优先级是 10。
 
+按 Escape、收到当前指针的 `pointercancel` 或窗口失焦时，插件会取消拖拽并回滚仍在场景中的原目标。清场或恢复快照时则丢弃本次手势，防止旧位置覆盖同 ID 的新节点。
+
 ## 工具函数
 
 ```typescript

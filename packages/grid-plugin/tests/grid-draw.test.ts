@@ -105,6 +105,43 @@ afterEach(() => {
 });
 
 describe('点阵网格的绘制', () => {
+  it.each([0, -1, NaN, Infinity, -Infinity])('拒绝间距 %s，更新失败保留原画布与配置', (spacing) => {
+    expect(() => gridPlugin({ spacing })).toThrow(/spacing/);
+    const { app, el } = mountApp(60, 60);
+    const plugin = gridPlugin();
+    app.use(plugin);
+    rec.reset();
+    rec.ctx.arc = () => {
+      throw new Error('invalid update attempted to draw');
+    };
+    expect(() => plugin.update({ spacing, color: 'red', zIndex: 3 })).toThrow(/spacing/);
+    expect(rec.clearRect).not.toHaveBeenCalled();
+    expect(gridCanvasOf(el)!.style.zIndex).toBe('-1');
+    rec.ctx.arc = (x, y, r) => rec.arcs.push([x, y, r]);
+    plugin.draw();
+    expect(rec.arcs).toHaveLength(4);
+    expect(rec.fillStyle).toBe('#d0d0d0');
+    app.dispose();
+  });
+
+  it('极小的合法间距按预算抽样，缩小画布后恢复原间距', () => {
+    const { app } = mountApp(600, 400);
+    const plugin = gridPlugin({ spacing: Number.MIN_VALUE });
+    let count = 0;
+    rec.ctx.arc = () => {
+      if (++count > 65536) throw new Error('grid exceeded its drawing budget');
+    };
+    app.use(plugin);
+    expect(count).toBeGreaterThan(0);
+    count = 0;
+    plugin.update({ spacing: 1 });
+    expect(count).toBeGreaterThan(0);
+    count = 0;
+    plugin.resize(20, 20);
+    expect(count).toBe(19 * 19);
+    app.dispose();
+  });
+
   it('按 spacing 铺满画布：100×100 上是 4×4 个点，坐标从 spacing 起', () => {
     const { app } = mountApp(100, 100);
     const plugin = gridPlugin();
@@ -239,12 +276,14 @@ describe('网格插件的生命周期', () => {
 
   it('拿不到 2d 上下文时抛错', () => {
     const { app } = mountApp(400, 300);
+    const childCount = app.container!.childElementCount;
     // 网格 canvas 在 getContext 之前就把 zIndex 写好了，按它区分
     HTMLCanvasElement.prototype.getContext = vi.fn(function (this: HTMLCanvasElement) {
       return this.style.zIndex === '-1' ? null : rec.ctx;
     }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
     expect(() => app.use(gridPlugin())).toThrow(/Could not get 2d context/);
+    expect(app.container!.childElementCount).toBe(childCount);
   });
 
   it('未安装时 draw() / resize() 什么也不做', () => {

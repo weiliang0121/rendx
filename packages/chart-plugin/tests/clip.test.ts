@@ -150,14 +150,15 @@ describe('chart-plugin / plot 裁剪', () => {
     const svg = (app.getLayer(CHART_LAYERS.marks) as Layer).renderer.el as unknown as SVGSVGElement;
     const defs = svg.querySelectorAll('defs clipPath');
     expect(defs.length).toBe(1);
-    expect(defs[0].getAttribute('id')).toBe(chart.plotClip?.id);
+    expect(defs[0].id).toBeTruthy();
+    expect(defs[0].querySelector('path')?.getAttribute('d')).toBe(chart.plotClip?.path);
 
     const rects = [...svg.querySelectorAll('rect')];
     expect(rects.length).toBe(6);
-    for (const rect of rects) expect(rect.getAttribute('clip-path')).toBe(`url(#${chart.plotClip?.id})`);
+    for (const rect of rects) expect(rect.getAttribute('clip-path')).toBe(`url(#${defs[0].id})`);
   });
 
-  it('SVG 后端：同页两张图各写各的 clipPath，id 不掞', () => {
+  it('SVG 后端：同页两张图各写各的 clipPath，id 不冲突', () => {
     const build = () => {
       const app = new App({ width: 300, height: 200, renderer: 'svg' });
       const chart = chartPlugin<Row>({
@@ -173,6 +174,9 @@ describe('chart-plugin / plot 裁剪', () => {
       app.render();
       const svg = (app.getLayer(CHART_LAYERS.marks) as Layer).renderer.el as unknown as SVGSVGElement;
       const ids = [...svg.querySelectorAll('defs clipPath')].map((el) => el.getAttribute('id'));
+      expect(ids).toHaveLength(1);
+      expect(ids[0]).toBeTruthy();
+      expect(svg.querySelector('rect')?.getAttribute('clip-path')).toBe(`url(#${ids[0]})`);
       return { chart, ids };
     };
 
@@ -180,8 +184,6 @@ describe('chart-plugin / plot 裁剪', () => {
     const b = build();
     expect(a.chart.plotClip?.id).not.toBe(b.chart.plotClip?.id);
     // 每张图自己一份；两份 id 不能在文档里撞（撞上时 url(#id) 会解析到第一个）
-    expect(a.ids).toEqual([a.chart.plotClip?.id]);
-    expect(b.ids).toEqual([b.chart.plotClip?.id]);
     expect(a.ids[0]).not.toBe(b.ids[0]);
   });
 });

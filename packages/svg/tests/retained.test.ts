@@ -156,6 +156,37 @@ describe('SvgRenderer — 定义跨帧保留', () => {
     renderer = new SvgRenderer({ width: 200, height: 200 });
   });
 
+  it('同名渐变和裁剪各自复用，其他实例、外部引用和调用方属性不受影响', () => {
+    const attrs = { fill: 'url(#g)', stroke: 'url(#g)', clipPath: 'url(#g)' };
+    const draw = (r: SvgRenderer) => {
+      r.clear();
+      for (let i = 0; i < 2; i++) {
+        r.gradient(gradient('#000'));
+        r.clipPath({ id: 'g', path: 'M0 0H10V10Z' });
+        r.setAttributes(attrs);
+        r.rect(0, 0, 10, 10);
+      }
+      r.setAttributes({ fill: 'url(#external)', clipPath: 'url(#external)' });
+      r.circle(0, 0, 10);
+      r.flush();
+      const defs = r.el.querySelectorAll('defs > *');
+      expect(defs).toHaveLength(2);
+      for (const el of r.el.querySelectorAll('rect')) {
+        expect(el.getAttribute('fill')).toBe(`url(#${defs[0].id})`);
+        expect(el.getAttribute('stroke')).toBe(`url(#${defs[0].id})`);
+        expect(el.getAttribute('clip-path')).toBe(`url(#${defs[1].id})`);
+      }
+      const external = r.el.querySelector('circle')!;
+      expect(external.getAttribute('fill')).toBe('url(#external)');
+      expect(external.getAttribute('clip-path')).toBe('url(#external)');
+      return [defs[0].id, defs[1].id];
+    };
+    const ids = draw(renderer);
+    expect(draw(renderer)).toEqual(ids);
+    expect(new Set([...ids, ...draw(new SvgRenderer())]).size).toBe(4);
+    expect(attrs).toEqual({ fill: 'url(#g)', stroke: 'url(#g)', clipPath: 'url(#g)' });
+  });
+
   it('渐变没变：还是同一个元素；同一帧里 N 个节点引用只留一份', () => {
     renderer.clear();
     for (let i = 0; i < 5; i++) renderer.gradient(gradient('#000'));

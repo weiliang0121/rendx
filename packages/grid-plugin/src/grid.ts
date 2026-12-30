@@ -1,7 +1,7 @@
 import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
 export interface GridPluginOptions {
-  /** 点阵间距（px），默认 20 */
+  /** 点阵间距（px），必须是有限正数，默认 20。超过单帧点数预算时按原间距的整数倍抽样。 */
   spacing?: number;
   /** 点半径（px），默认 1 */
   dotRadius?: number;
@@ -18,6 +18,12 @@ const DEFAULTS: Required<GridPluginOptions> = {
   zIndex: -1,
 };
 
+const MAX_DOTS = 65536;
+
+function validateSpacing(spacing: number) {
+  if (!Number.isFinite(spacing) || spacing <= 0) throw new RangeError('[rendx-grid-plugin] spacing must be a finite positive number');
+}
+
 class GridPlugin implements Plugin {
   name = 'grid';
 
@@ -32,6 +38,7 @@ class GridPlugin implements Plugin {
 
   constructor(options: GridPluginOptions = {}) {
     this.#options = { ...DEFAULTS, ...options };
+    validateSpacing(this.#options.spacing);
   }
 
   install(app: App) {
@@ -63,13 +70,12 @@ class GridPlugin implements Plugin {
     canvas.style.zIndex = String(this.#options.zIndex);
     canvas.style.pointerEvents = 'none';
 
-    // 插入为容器第一个子元素（在所有渲染层下方）
-    container.insertBefore(canvas, container.firstChild);
-
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('[rendx-grid-plugin] Could not get 2d context');
     ctx.scale(ratio, ratio);
 
+    // 取得上下文后再挂载，安装失败时容器里不留下空画布。
+    container.insertBefore(canvas, container.firstChild);
     this.#canvas = canvas;
     this.#ctx = ctx;
   }
@@ -87,8 +93,13 @@ class GridPlugin implements Plugin {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = color;
 
-    for (let x = spacing; x < w; x += spacing) {
-      for (let y = spacing; y < h; y += spacing) {
+    // 极小的正数同样会卡住画布。两轴同步隔点取样，保留网格原点和比例。
+    let step = spacing;
+    while (step < w && step < h && (w / step) * (h / step) > MAX_DOTS) step *= 2;
+    if (step >= w || step >= h) return;
+
+    for (let x = step; x < w; x += step) {
+      for (let y = step; y < h; y += step) {
         ctx.beginPath();
         ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
         ctx.fill();
@@ -115,7 +126,9 @@ class GridPlugin implements Plugin {
 
   /** 更新配置并重绘 */
   update(options: Partial<GridPluginOptions>) {
-    Object.assign(this.#options, options);
+    const next = { ...this.#options, ...options };
+    validateSpacing(next.spacing);
+    this.#options = next;
     if (options.zIndex !== undefined && this.#canvas) {
       this.#canvas.style.zIndex = String(options.zIndex);
     }

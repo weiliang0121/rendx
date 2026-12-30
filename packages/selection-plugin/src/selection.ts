@@ -2,7 +2,7 @@ import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 import { getWorldBBox } from './bbox';
 
-import { Group, Node } from '@weiliang0121/rendx-engine';
+import { Group, Node, bindPointerEnd, matchesPointer } from '@weiliang0121/rendx-engine';
 
 import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
 import type { Point } from '@weiliang0121/rendx-core';
@@ -86,6 +86,7 @@ export class SelectionPlugin implements Plugin {
 
   // ── 框选拖拽状态 ──
   #isDragging = false;
+  #pointerId: number | undefined;
   #dragStartOffset: Point | null = null;
   #lastDragOffset: Point | null = null;
   /** 框选完成后跳过下一次 click 事件 */
@@ -169,7 +170,7 @@ export class SelectionPlugin implements Plugin {
     this.#hoverGroup?.removeChildren();
     this.#boxPool = [];
     this.#hoverPool = [];
-    if (this.#marqueeNode) this.#marqueeNode.setDisplay(false);
+    this.#endMarquee();
 
     this.#app?.interaction.unregister('selection');
     this.#app?.resetCursor();
@@ -193,14 +194,18 @@ export class SelectionPlugin implements Plugin {
     this.#buildOverlay();
   }
 
+  /** 快照可能来自没有安装 selection 的应用，这种情况下不会调用 deserialize。 */
+  beforeRestore() {
+    this.#resetState();
+    this.#updateOverlay();
+  }
+
   /** 清掉一切「指向场景里的节点」的交互态（不碰覆盖层容器） */
   #resetState() {
+    this.#endMarquee();
+    if (this.#hovering) this.#app?.resetCursor();
     this.#selected = [];
     this.#hovering = null;
-    this.#isDragging = false;
-    this.#dragStartOffset = null;
-    this.#lastDragOffset = null;
-    this.#skipNextClick = false;
     this.#syncState();
     this.#app?.setState('selection:hovering', null);
   }
@@ -342,9 +347,8 @@ export class SelectionPlugin implements Plugin {
       scene.on('pointerdown', this.#onPointerDown);
       this.#cleanups.push(() => scene.off('pointerdown', this.#onPointerDown));
 
-      const onUp = this.#onPointerUp;
-      window.addEventListener('pointerup', onUp);
-      this.#cleanups.push(() => window.removeEventListener('pointerup', onUp));
+      const { interaction } = this.#app!;
+      this.#cleanups.push(bindPointerEnd(interaction, this.name, { pointerId: () => this.#pointerId, end: this.#onPointerUp, cancel: () => this.#endMarquee(true) }));
     }
 
     // zoom 变化后刷新 overlay（选中节点的 worldBBox 跟随 scene 变换而改变）
@@ -405,8 +409,12 @@ export class SelectionPlugin implements Plugin {
   };
 
   #onPointerMove = (e: SimulatedEvent) => {
+    if (!matchesPointer(this.#pointerId, e.nativeEvent)) return;
     // 其他插件交互进行中 → 跳过
-    if (this.#isOtherPluginBusy()) return;
+    if (this.#isOtherPluginBusy()) {
+      if (this.#dragStartOffset) this.#endMarquee(true);
+      return;
+    }
 
     // ── 框选拖拽中 ──
     if (this.#isDragging && this.#dragStartOffset) {
@@ -420,6 +428,8 @@ export class SelectionPlugin implements Plugin {
       const dx = e.offsetX - this.#dragStartOffset[0];
       const dy = e.offsetY - this.#dragStartOffset[1];
       if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+        const { interaction } = this.#app!;
+        if (!interaction.acquire('pointer-exclusive', this.name)) return;
         this.#isDragging = true;
         this.#lastDragOffset = [e.offsetX, e.offsetY];
         this.#marqueeNode!.setDisplay(true);
@@ -455,32 +465,43 @@ export class SelectionPlugin implements Plugin {
 
   #onPointerDown = (e: SimulatedEvent) => {
     // 其他插件交互进行中 → 跳过框选
-    if (this.#isOtherPluginBusy()) return;
+    if (this.#dragStartOffset || this.#isOtherPluginBusy()) return;
+    this.#skipNextClick = false;
 
     // 仅空白区域开始框选
     const hit = this.#resolve(e.target);
     if (hit) return;
 
+    this.#pointerId = (e.nativeEvent as PointerEvent).pointerId;
     this.#dragStartOffset = [e.offsetX, e.offsetY];
     this.#isDragging = false;
   };
 
   #onPointerUp = () => {
     if (!this.#dragStartOffset) return;
-
-    if (this.#isDragging) {
-      this.#finishMarquee();
-      // 标记跳过下一次 click，防止框选结果被清空
+    const start = this.#dragStartOffset;
+    const end = this.#lastDragOffset;
+    this.#endMarquee(true);
+    if (end && !this.#isOtherPluginBusy()) {
       this.#skipNextClick = true;
-      this.#app!.resetCursor();
+      this.#finishMarquee(start, end);
     }
+  };
 
+  /** 先释放交互状态，再结算正常松手的选区。中断时不改动既有选区。 */
+  #endMarquee(redraw = false) {
+    const active = this.#isDragging;
     this.#isDragging = false;
+    this.#pointerId = undefined;
     this.#dragStartOffset = null;
     this.#lastDragOffset = null;
-    this.#marqueeNode!.setDisplay(false);
-    this.#app!.requestRender();
-  };
+    this.#skipNextClick = false;
+    if (!active) return;
+    this.#marqueeNode?.setDisplay(false);
+    this.#app?.resetCursor();
+    this.#app?.interaction.release('pointer-exclusive', this.name);
+    if (redraw) this.#app?.requestRender();
+  }
 
   // ════════════════════════════════════════════════════════════
   //  Internal — 框选（marquee）
@@ -501,10 +522,7 @@ export class SelectionPlugin implements Plugin {
     this.#app!.requestRender();
   }
 
-  #finishMarquee() {
-    const [sx, sy] = this.#dragStartOffset!;
-    const [ex, ey] = this.#lastDragOffset!;
-
+  #finishMarquee([sx, sy]: Point, [ex, ey]: Point) {
     const mx = Math.min(sx, ex);
     const my = Math.min(sy, ey);
     const mw = Math.abs(ex - sx);

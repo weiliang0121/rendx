@@ -63,6 +63,86 @@ type Chart = ReturnType<typeof makeChart>['chart'];
 const guideIds = (chart: Chart): string[] => [...chart.guideNodes.keys()];
 
 describe('chart-plugin / facet 矩形网格', () => {
+  it('面板与子层聚合域时，字段函数读取全图下标，与窗口、几何和命中一致', () => {
+    const { chart } = makeChart(DATA, {
+      key: (_, index) => index,
+      channels: {
+        x: { field: (_, index) => `列${index}`, scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width] }) },
+        y: { field: (_, index) => index + 1, baseline: 0, scale: (domain) => linearScale({ domain: domainRange(domain), range: [100, 0] }) },
+      },
+      children: [{ type: 'bar' }, { type: 'point', channels: { y: { field: (_, index) => (index + 1) * 10 } } }],
+      window: {},
+      facet: { field: 'q', columns: 2, scales: 'free' },
+    });
+    expect(chart.scalesOf('bar', 'B').x.domain).toEqual(['列2', '列3']);
+    expect(chart.scalesOf('point', 'B').y.domain).toEqual([0, 40]);
+    expect(chart.nodesOf('bar', 'B').get(2)!.visible).toBe(true);
+    expect(chart.hitTest(125, 50)?.key).toBe(2);
+  });
+
+  it('分面值和子层 id 中的 @ 不会让独立域串用', () => {
+    const { chart } = makeChart(
+      [
+        { q: 'a@b', m: '1月', v: 10 },
+        { q: 'b', m: '1月', v: 20 },
+      ],
+      {
+        children: ['foo', 'foo@a'].map((id) => ({ id, type: 'bar', channels: { y: { field: 'v' } } })),
+      },
+    );
+    expect(chart.scalesOf('foo', 'a@b').y.domain).toEqual([0, 10]);
+    expect(chart.scalesOf('foo@a', 'b').y.domain).toEqual([0, 20]);
+  });
+
+  it('类别窗口保留每格中该类别下的所有业务键', () => {
+    const { chart } = makeChart(DATA, { window: {} });
+    expect(chart.keysOf('bar', 'A')).toEqual(['A/1月', 'A/2月']);
+    expect(chart.keysOf('bar', 'B')).toEqual(['B/1月', 'B/2月']);
+    chart.setScales({ x: bandScale({ domain: ['2月'], range: [0, 90] }) }).render();
+    expect(chart.keysOf('bar', 'A')).toEqual(['A/2月']);
+    expect(chart.keysOf('bar', 'B')).toEqual(['B/2月']);
+    expect(chart.hitTest(45, 50)?.key).toBe('A/2月');
+  });
+
+  it('切换分组字段后同名面板和独立子层使用新行集的域', () => {
+    const options: ChartPluginOptions<Row> = {
+      facet: { field: 'q', columns: 2, scales: 'free' },
+      children: [{ type: 'bar' }, { type: 'point', channels: { y: { field: 'v', baseline: 0 } } }],
+    };
+    const { chart } = makeChart(DATA, options);
+    const next = { field: (row: Row) => (row.q === 'A' ? 'B' : 'A'), columns: 2, scales: 'free' as const };
+    chart.setFacet(next).render();
+    const { chart: fresh } = makeChart(DATA, { ...options, facet: next });
+    for (const mark of ['bar', 'point']) {
+      expect(chart.domainsOf(mark, 'A').y).toEqual(fresh.domainsOf(mark, 'A').y);
+      expect(chart.scalesOf(mark, 'A').y.domain).toEqual([0, 40]);
+      expect(chart.scalesOf(mark, 'A').y.ticks?.(4)).toEqual(fresh.scalesOf(mark, 'A').y.ticks?.(4));
+    }
+    expect(rectOf(chart, 'A', 'B/1月').height).toBe(rectOf(fresh, 'A', 'B/1月').height);
+  });
+
+  it('空串是独立分组，渲染、命中、刷选与未分面状态互不混用', () => {
+    const data = [
+      { q: '', m: '1月', v: 10 },
+      { q: 'B', m: '1月', v: 20 },
+      { q: '缺失', m: '1月', v: 30 },
+    ];
+    const facet = { field: (row: Row) => (row.q === '缺失' ? null : row.q), columns: 2 };
+    const { chart } = makeChart(data, { facet: undefined, brush: {}, guides: [{ type: 'axis', axis: 'x', size: 20 }] });
+    chart.setFacet(facet).render();
+    expect(chart.panels).toEqual(['', 'B']);
+    expect(chart.keysOf('bar', '')).toEqual(['/1月']);
+    expect(chart.keysOf('bar', 'B')).toEqual(['B/1月']);
+    expect(guideIds(chart)).toContain('/axis-x:line');
+    expect(chart.hitTest(50, 50)).toMatchObject({ panel: '', key: '/1月' });
+    expect(chart.startBrush(10, 50)).toBe(true);
+    chart.brushTo(90, 50);
+    expect(chart.endBrush()).toMatchObject({ panel: '', keys: ['/1月'] });
+    chart.setFacet(null).render();
+    expect(chart.hitTest(50, 50)?.panel).toBeNull();
+    expect(chart.keys).toHaveLength(3);
+  });
+
   it('按字段切格：顺序是首次出现顺序，每格均分外层 plot', () => {
     const { chart } = makeChart(DATA);
 
@@ -232,7 +312,9 @@ describe('chart-plugin / facet 矩形网格', () => {
     const d = defs[0].querySelector('path')?.getAttribute('d') ?? '';
     expect(d.split('M').length - 1).toBe(2);
     const rects = [...svg.querySelectorAll('rect')];
-    for (const rect of rects) expect(rect.getAttribute('clip-path')).toBe(`url(#${chart.plotClip?.id})`);
+    expect(rects).toHaveLength(DATA.length);
+    expect(defs[0].id).toBeTruthy();
+    for (const rect of rects) expect(rect.getAttribute('clip-path')).toBe(`url(#${defs[0].id})`);
   });
 
   it('多子层：每个子层在每格各有一套节点，绘制顺序仍是声明顺序', () => {

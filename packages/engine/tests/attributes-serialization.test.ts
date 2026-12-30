@@ -89,18 +89,28 @@ describe('Attributes：读写与合并', () => {
     expect(attrs.clipPath!.id).toBe(attrs.uid);
   });
 
-  it('update 把包围盒写进渐变的 region，已有 region 就不覆盖', () => {
+  it('自动渐变区域跟随包围盒，不能把首帧的推导值写回输入', () => {
     const attrs = new Attributes();
-    attrs.gradient(grad());
+    const input = grad();
+    attrs.gradient(input);
     attrs.setBox(BoundingBox.fromRect(0, 0, 10, 20));
 
     attrs.update();
     expect(attrs.gradientOptions!.region).toEqual([0, 0, 10, 20]);
 
     attrs.setBox(BoundingBox.fromRect(5, 5, 50, 50));
-    attrs.needUpdate = true;
     attrs.update();
-    expect(attrs.gradientOptions!.region).toEqual([0, 0, 10, 20]);
+    expect(attrs.gradientOptions!.region).toEqual([5, 5, 50, 50]);
+    expect(input.region).toBeUndefined();
+  });
+
+  it('改为显式区域后，重新计算包围盒也不覆盖它', () => {
+    const attrs = new Attributes().gradient(grad()).setBox(BoundingBox.fromRect(0, 0, 10, 20));
+    attrs.update();
+    attrs.gradient(grad({ region: [1, 2, 3, 4] }));
+    attrs.setBox(BoundingBox.fromRect(5, 5, 50, 50));
+    attrs.update();
+    expect(attrs.gradientOptions!.region).toEqual([1, 2, 3, 4]);
   });
 
   it('没有包围盒或没有渐变时 update 不产生 region', () => {

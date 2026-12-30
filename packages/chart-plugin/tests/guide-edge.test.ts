@@ -255,7 +255,7 @@ describe('guide / 刻度的边缘输入', () => {
 
 type Panel = ReturnType<GuideRenderHost['panels']>[number];
 
-const panel = (id: string, index: number): Panel => ({ id, index, value: id, cell: PLOT, plot: PLOT, title: null });
+const panel = (id: string | null, index: number): Panel => ({ id, index, value: id, cell: PLOT, plot: PLOT, title: null });
 
 /** 一条最简的自定义 guide：只给属性，用来观察节点身份与不透明度 */
 const probe = (fill: string): GuideSpec => ({
@@ -292,7 +292,7 @@ function makeHost(overrides: Partial<HostState> = {}) {
   };
   const state: HostState = {
     coord: cartesian(PLOT),
-    panels: [panel('', 0)],
+    panels: [panel(null, 0)],
     guides: [],
     transition: null,
     edge: false,
@@ -346,7 +346,7 @@ describe('chart / guide 渲染器的边缘分支', () => {
     const { renderer } = makeHost({ panels: [], guides: [{ type: 'axis', axis: 'x', tick: { values: [] } }] });
     renderer.render();
 
-    // 退化面板的 id 是空串：名字不能变成「/axis-x:line」，否则按 id 复用会每帧重建
+    // 退化面板的 id 是 null，名字不带分面前缀。
     expect([...renderer.nodes.keys()]).toEqual(['axis-x:line']);
   });
 
@@ -421,8 +421,8 @@ describe('chart / guide 渲染器的边缘分支', () => {
     expect(where('note')).toEqual(['p0/note:n', 'p1/note:n', 'p2/note:n', 'p3/note:n']);
   });
 
-  it('退化面板（空 id）带标题时标题 id 是 facet:title：不拼出「/facet:title」', () => {
-    const { renderer } = makeHost({ panels: [{ ...panel('', 0), title: '总量' }], guides: [] });
+  it('退化面板（null id）带标题时标题 id 是 facet:title：不拼出「/facet:title」', () => {
+    const { renderer } = makeHost({ panels: [{ ...panel(null, 0), title: '总量' }], guides: [] });
     renderer.render();
 
     // 面板标题贴在画图区正上方、水平居中；y 固定上移 6

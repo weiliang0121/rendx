@@ -84,6 +84,23 @@ describe('App / 逐帧回调', () => {
     app.dispose();
   });
 
+  it('同一个回调每帧只运行一次，各订阅独立取消', () => {
+    const { app } = frameTestApp();
+    const hook = vi.fn(() => false);
+    const first = app.onFrame(hook);
+    const second = app.onFrame(hook);
+    app.advance(0);
+    expect(hook).toHaveBeenCalledOnce();
+    first();
+    first();
+    app.advance(1);
+    expect(hook).toHaveBeenCalledTimes(2);
+    second();
+    app.advance(2);
+    expect(hook).toHaveBeenCalledTimes(2);
+    app.dispose();
+  });
+
   it('有脏层时 advance 会绘制它', () => {
     const app = new App({ width: 100, height: 100 });
     const layer = app.getLayer('default');

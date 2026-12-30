@@ -1,10 +1,10 @@
 # rendx-svg
 
-SVG 渲染器实现，实现 `IGraphicsRenderer` 接口，操作 SVG DOM 元素。
+`SvgRenderer` 实现 `IGraphicsRenderer` 接口，用 SVG DOM 元素绘制图形。
 
 ## SvgRenderer
 
-API 与 `CanvasRenderer` 对称：
+直接使用渲染器时，先调用 `gradient()` 或 `clipPath()` 登记本帧的资源，再用 `url(#id)` 引用它。渲染器会为每个实例分配独立的 DOM 标识，并区分渐变与裁剪。同页多张 SVG 可以复用相同的业务 ID。不要依赖输出 SVG 中的具体 ID 字符串。
 
 | 方法                                         | 说明                                           |
 | -------------------------------------------- | ---------------------------------------------- |

@@ -16,8 +16,12 @@ interface Plugin {
   resize?(width: number, height: number): void;
   /** 序列化插件自身状态 */
   serialize?(): Record<string, unknown>;
+  /** 替换节点前取消手势并释放指向旧场景的引用 */
+  beforeRestore?(): void;
   /** 从持久化数据恢复插件状态 */
   deserialize?(data: Record<string, unknown>): void;
+  /** 所有插件完成反序列化后重绑跨插件引用 */
+  afterRestore?(): void;
   /** app.clear() 清空所有层之后调用：丢弃已离层的常驻节点引用 */
   clear?(): void;
   /** 卸载插件，在 app.dispose() 时自动调用 */
@@ -116,10 +120,11 @@ const selected = app.getState<Graphics[]>('selection:selected');
 
 ## 生命周期与错误
 
-- `use()` 按插件名去重。状态键冲突会抛错，声明的层在调用 `install()` 前获取。
+- `use()` 按插件名去重。App 先校验全部状态键，重复声明会抛错。调用 `install()` 前，App 已注册状态并获取声明的层。
+- `install()` 抛错时，App 尝试调用插件的 `dispose()`，撤销注册、声明的状态、待发送的状态通知、安装期间新增的帧回调和插件自己的交互注册，回收本次声明新建且未共享的层。修正条件后可以重新安装。插件需要自行清理外部监听器、DOM 和写入共享层的节点，`dispose()` 应能处理部分初始化的情况。
 - `resize()` 更新各层尺寸后通知插件。`clear()` 清完层后通知插件，插件可重建分组或丢弃临时节点引用。
 - `dispose()` 清层后释放插件，随后清理总线、帧回调、状态和交互管理器。由插件自行撤销外部监听。
 - `getState()` 读取未声明键时返回 `undefined`。`setState()` 写入已声明键后立即可读，`state:<key>` 在微任务中按键批量通知。写入未声明键抛错。
-- App 根据 `Plugin.layers` 确定快照中需跳过的图层。自定义保存与恢复由 `serialize()` 和 `deserialize()` 负责。
+- App 根据 `Plugin.layers` 确定快照中需跳过的图层。自定义保存与恢复顺序见[场景序列化](./serialization#恢复语义)。
 
 协作模式见[插件总览](/guide/plugins/)，指针锁见 [InteractionManager](./interaction)。

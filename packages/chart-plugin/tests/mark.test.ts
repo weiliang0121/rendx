@@ -240,6 +240,110 @@ describe('chart-plugin / P3 系列 mark', () => {
     return { chart, layer: app.getLayer(CHART_LAYERS.marks) as Layer };
   }
 
+  it('折线和面积图按各自的类别域排序，重复类别保持输入顺序', () => {
+    const data = [
+      { m: '三', v: 30 },
+      { m: '一', v: 10 },
+      { m: '二', v: 20 },
+      { m: '一', v: 40 },
+    ];
+    const band = (...domain: string[]) => bandScale({ domain, range: [0, 180] });
+    const { chart } = barChart(data, {
+      key: (_, i) => i,
+      scales: { x: band('一', '二', '三'), y: linearScale({ domain: [0, 100], range: [100, 0] }) },
+      children: [{ type: 'line' }, { type: 'area', scales: { x: band('三', '二', '一') } }],
+    });
+    const line = [...chart.seriesNodesOf('line').values()][0].shape as CurveShape;
+    const area = [...chart.seriesNodesOf('area').values()][0].shape as AreaShape;
+    expect(line.segments[0]).toEqual([
+      [30, 90],
+      [30, 60],
+      [90, 80],
+      [150, 70],
+    ]);
+    expect(area.upperSegments[0]).toEqual([
+      [30, 70],
+      [90, 80],
+      [150, 90],
+      [150, 60],
+    ]);
+    chart.setWindow({}).render();
+    expect(area.upperSegments[0]).toEqual([
+      [30, 70],
+      [90, 80],
+      [150, 90],
+      [150, 60],
+    ]);
+  });
+
+  it('类别横轴缺值是断点，折线和面积只在各自连续段内排序', () => {
+    const data = ['B', 'A', '缺失', 'D', 'C'].map((m) => ({ m, v: 50 }));
+    const { chart } = barChart(data, {
+      channels: {
+        x: { field: (row) => (row.m === '缺失' ? null : row.m), scale: bandScale({ domain: ['A', 'B', 'C', 'D'], range: [0, 100] }) },
+        y: { field: 'v', scale: linearScale({ domain: [0, 100], range: [100, 0] }) },
+      },
+      children: [{ type: 'line' }, { type: 'area' }],
+    });
+    const line = [...chart.seriesNodesOf('line').values()][0].shape as CurveShape;
+    const area = [...chart.seriesNodesOf('area').values()][0].shape as AreaShape;
+    expect(line.segments.map((segment) => segment.map(([x]) => x))).toEqual([
+      [12.5, 37.5],
+      [62.5, 87.5],
+    ]);
+    expect(area.upperSegments).toEqual(line.segments);
+    expect(area.lowerSegments).toHaveLength(2);
+  });
+
+  it('空字符串可作为类别，窗口内的柱形、逻辑命中和刷选一致', () => {
+    const { chart } = barChart(
+      [
+        { m: '', v: 10 },
+        { m: 'B', v: 20 },
+      ],
+      { window: {}, brush: {} },
+    );
+    expect(chart.keys).toEqual(['', 'B']);
+    expect(chart.nodes.get('')!.visible).toBe(true);
+    expect(chart.hitTest(25, 75)?.key).toBe('');
+    chart.startBrush(0, 50);
+    chart.brushTo(50, 50);
+    expect(chart.endBrush()?.keys).toEqual(['']);
+  });
+
+  it('窗口缩放仅重新解析可见行，重复类别不会复制系列中的点', () => {
+    const data = Array.from({ length: 300 }, (_, i) => ({ m: String(i >> 1), v: (i % 2) + 1 }));
+    const band = (...domain: string[]) => bandScale({ domain, range: [0, 100] });
+    let reads = 0;
+    const { chart } = barChart(data, {
+      key: (_, i) => i,
+      channels: {
+        x: {
+          field: (row) => {
+            reads++;
+            return row.m;
+          },
+          scale: band('0', '1'),
+        },
+        y: { field: 'v', scale: linearScale({ domain: [0, 2], range: [100, 0] }) },
+        series: { field: 'v' },
+      },
+      markType: 'line',
+      window: {},
+    });
+    const first = chart.seriesNodes.get(1);
+    reads = 0;
+    chart.setScales({ x: band('3', '2', '3') }).render();
+    expect(reads).toBe(4);
+    expect(chart.windowRange).toEqual({ start: 0, end: 4 });
+    expect(chart.seriesNodes.get(1)).toBe(first);
+    for (const node of chart.seriesNodes.values()) {
+      const points = (node.shape as CurveShape).segments[0];
+      expect(points).toHaveLength(2);
+      expect(points[0][0]).toBeLessThan(points[1][0]);
+    }
+  });
+
   it('一个系列一个节点，组内按 x 升序（数据乱序也一样）', () => {
     const { chart, layer } = seriesChart(
       [

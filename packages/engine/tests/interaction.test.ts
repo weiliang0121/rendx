@@ -190,6 +190,17 @@ describe('InteractionManager — 交互协调管理器', () => {
   // ════════════════════════════════════════════════════════════
 
   describe('events', () => {
+    it.each(['acquired', 'preempted'])('同步 %s 回调中发生新抢占时，外层请求不会覆盖最终持有者', (event) => {
+      const channel = 'pointer-exclusive';
+      im.register('selection', { priority: 5 });
+      im.register('drag', { priority: 10 });
+      im.register('connect', { priority: 15 });
+      im.acquire(channel, 'selection');
+      im.events.once('interaction:' + event, () => im.acquire(channel, 'connect'));
+      expect(im.acquire(channel, 'drag')).toBe(false);
+      expect(im.getOwner(channel)).toBe('connect');
+    });
+
     it('acquire 触发 interaction:acquired', () => {
       const handler = vi.fn();
       im.events.on('interaction:acquired', handler);

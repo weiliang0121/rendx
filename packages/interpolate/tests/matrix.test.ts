@@ -147,6 +147,35 @@ describe('slerp', () => {
 });
 
 describe('interpolateMat2d', () => {
+  it('大剪切与有符号缩放相消时，中间帧不会因提前取整而偏移', () => {
+    const m = mat2d.fromValues(1, 1, 1e6, 0, 0, 0);
+    approx(interpolateMat2d(m, m)(0.5), [...m]);
+    const to = mat2d.fromValues(3, 3, 2e6, 0, 4, 8);
+    const fn = interpolateMat2d(m, to);
+    const output = fn(0.5);
+    approx(output, [2, 2, 1.5e6, 0, 2, 4]);
+    expect(fn(0)).toBe(output);
+    expect([...output]).toEqual([...m]);
+    expect(fn(1)).toBe(output);
+    expect([...output]).toEqual([...to]);
+  });
+
+  it('镜像和剪切都参与中间帧，保留两个端点', () => {
+    const from = mat2d.create();
+    const to = mat2d.fromValues(1, 0, 2, -1, 10, 20);
+    const f = interpolateMat2d(from, to);
+    approx(f(0), [...from]);
+    approx(f(0.5), [1, 0, 1, 0, 5, 10]);
+    approx(f(1), [...to]);
+  });
+
+  it('带旋转的剪切和退化矩阵能重组，插值连续', () => {
+    for (const m of [mat2d.fromValues(2, 3, 1, -2, 4, 5), mat2d.fromValues(0, 0, -2, 1, 3, 4), mat2d.fromValues(1, 2, 2, 4, 5, 6), mat2d.fromValues(0, 0, 0, 0, 0, 0)]) {
+      const f = interpolateMat2d(m, m);
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) approx(f(t), [...m]);
+    }
+  });
+
   it('t=0 与 t=1 分别是两个端点矩阵', () => {
     const a = mat2d.fromValues(1, 0, 0, 1, 0, 0);
     const b = mat2d.fromValues(2, 0, 0, 2, 10, 20);

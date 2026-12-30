@@ -7,12 +7,14 @@ import type { Point } from '@weiliang0121/rendx-core';
  * 原始值 → 标度空间像素。
  *
  * 两类标度的取键方式不同：类别标度按 key 查表（`toKey` 归一化，与建 domain 时一致），
- * 连续标度喂数字。缺值（`null` / `undefined` / 空串）与不可映射的值（域外、脏域）都返回
+ * 连续标度喂数字。空串在类别域内是有效键，在连续轴上视为缺值。缺值与不可映射的值都返回
  * `undefined`——mark 据此把节点隐掉，而不是把它画在零上冒充真实数据。
  */
 export function project(scale: Scale | undefined, value: unknown): number | undefined {
-  if (!scale || value === null || value === undefined || value === '') return undefined;
-  const px = typeof scale.bandwidth === 'function' ? scale.map(toKey(value)) : scale.map(toNumber(value));
+  if (!scale || value === null || value === undefined) return undefined;
+  const input = typeof scale.bandwidth === 'function' ? toKey(value) : toNumber(value);
+  if (input === undefined) return undefined;
+  const px = scale.map(input);
   return Number.isFinite(px) ? px : undefined;
 }
 

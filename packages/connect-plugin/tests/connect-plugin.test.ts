@@ -81,12 +81,13 @@ function createSimEvent(type: string, target: Graphics, opts?: { worldX?: number
 }
 
 /** 创建带 graph-plugin 的 App（connect-plugin 依赖 graph-plugin） */
-function createGraphApp() {
+function createGraphApp(connectFirst?: ReturnType<typeof connectPlugin>) {
   const container = document.createElement('div');
   const app = new App({ width: 600, height: 400 });
   app.mount(container);
 
   const graph = graphPlugin();
+  if (connectFirst) app.use(connectFirst);
   app.use(graph);
 
   // connectable: true — element group 本身作为连接端点
@@ -628,6 +629,40 @@ describe('ConnectPlugin — public API', () => {
 // ════════════════════════════════════════════════════════════
 
 describe('ConnectPlugin — drag interop', () => {
+  it.each(['acquired', 'snapped'])('连线被抢占后隐藏预览，松手不再建边 (%s)', (stage) => {
+    const { app, graph } = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    const source = addConnectableNode(graph, 'a', 0, 0).children[0];
+    addConnectableNode(graph, 'b', 100, 100);
+    app.render();
+    const cancel = vi.fn();
+    const complete = vi.fn();
+    app.bus.on('connect:cancel', cancel);
+    app.bus.on('connect:complete', complete);
+    const { interaction } = app;
+    interaction.register('chart', { priority: 25 });
+    const preempt = () => interaction.acquire('pointer-exclusive', 'chart');
+    if (stage === 'acquired') interaction.events.once('interaction:acquired', preempt);
+    const move = () => app.scene.emit('pointermove', createSimEvent('pointermove', source, { worldX: 125, worldY: 125 }));
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', source, { worldX: 25, worldY: 25 }));
+    if (stage === 'snapped') {
+      move();
+      expect(plugin.isConnecting()).toBe(true);
+      preempt();
+      expect(cancel).toHaveBeenCalledOnce();
+    }
+    expect(plugin.isConnecting()).toBe(false);
+    expect(app.getState('connect:connecting')).toBe(false);
+    expect(app.getLayer('selection')!.find('connect-preview-line')!.display).toBe(false);
+    move();
+    window.dispatchEvent(new Event('pointerup'));
+    expect(plugin.getConnections()).toHaveLength(0);
+    expect(complete).not.toHaveBeenCalled();
+    expect(interaction.getOwner('pointer-exclusive')).toBe('chart');
+    app.dispose();
+  });
+
   it('should not start connecting when drag is active', () => {
     const { app, graph } = createGraphApp();
 
@@ -997,8 +1032,8 @@ describe('ConnectPlugin — 纯引擎模式的连接记录', () => {
     // 线是挂在场景里的真实节点，不是只存在于记录里
     expect(record.line.parent).not.toBeNull();
 
-    // 序列化只记身份（uid），不记 Graphics 对象本身
-    expect(plugin.serialize().connections).toEqual([{ id: record.id, sourceUid: record.source.uid, targetUid: record.target.uid }]);
+    // uid 兼容旧调用方，元素标识在重建后仍可用。
+    expect(plugin.serialize().connections).toEqual([{ id: record.id, sourceUid: record.source.uid, targetUid: record.target.uid, source: { elementId: 'n1' }, target: { elementId: 'n2' } }]);
 
     plugin.dispose();
     expect(record.line.parent).toBeNull();
@@ -1014,6 +1049,140 @@ describe('ConnectPlugin — 纯引擎模式的连接记录', () => {
     plugin.syncConnections();
 
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConnectPlugin — 连接恢复', () => {
+  it('非单位图层变换只应用一次，不可逆时保留原几何并取消新连线', () => {
+    const { app, graph } = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    const a = addConnectableNode(graph, 'a', 0, 0);
+    addConnectableNode(graph, 'b', 100, 100);
+    const layer = app.getLayer('default')!;
+    layer.translate(10, 30);
+    layer.scale(2, 1);
+    app.render();
+    dragConnect(app, a.children[0], 60, 55, 260, 155);
+    const shape = plugin.getConnections()[0].line.shape as LineShape;
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([25, 25, 125, 125]);
+
+    layer.scale(0, 1);
+    app.render();
+    plugin.syncConnections();
+    expect([shape.x1, shape.y1, shape.x2, shape.y2]).toEqual([25, 25, 125, 125]);
+    const cancel = vi.fn();
+    app.bus.on('connect:cancel', cancel);
+    dragConnect(app, a.children[0], 10, 55, 10, 155);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(plugin.getConnections()).toHaveLength(1);
+    expect(app.interaction.isLockedByOther('pointer-exclusive', 'drag')).toBe(false);
+    app.dispose();
+  });
+
+  it.each([true, false])('JSON 往返后重绑端口，Graph 先安装 = %s', (graphFirst) => {
+    const plugin = connectPlugin();
+    const { app, graph } = createGraphApp(graphFirst ? undefined : plugin);
+    if (graphFirst) app.use(plugin);
+    const a = graph.add('port-node', { id: 'a', x: 0, y: 0, width: 50, height: 50 });
+    graph.add('port-node', { id: 'b', x: 200, y: 100, width: 50, height: 50 });
+    app.render();
+    dragConnect(app, a.group.children[2], 50, 25, 200, 125);
+    const [old] = plugin.getConnections();
+    const json = JSON.parse(JSON.stringify(app.toJSON()));
+    app.clear();
+    app.restoreFromJSON(json);
+    app.render();
+    const [record] = plugin.getConnections();
+    expect(record.id).toBe(old.id);
+    expect(record.line).not.toBe(old.line);
+    expect(record.line.parent).toBe(app.getLayer('default'));
+    expect(record.source).toBe(graph.get('a')!.group.children[2]);
+    expect(record.target).toBe(graph.get('b')!.group.children[1]);
+    graph.get('a')!.update({ width: 70 });
+    app.render();
+    plugin.syncConnections();
+    expect(record.source).toBe(graph.get('a')!.group.children[2]);
+    expect((record.line.shape as LineShape).x1).toBe(70);
+    expect(plugin.removeConnection(old.id)).toBe(true);
+    expect(record.line.parent).toBeNull();
+    app.dispose();
+  });
+
+  it('具名端口与其他元素重名、端口顺序发生变化，仍指向正确元素的原端口', () => {
+    const { app, graph } = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    let reverse = false;
+    graph.register(
+      'named',
+      createNode({
+        render: ({ group }) => {
+          for (const name of reverse ? ['b', 'other'] : ['other', 'b']) {
+            const port = Node.create('circle');
+            port.setName(name);
+            port.shape.from(name === 'b' ? 50 : 0, 25, 5);
+            group.add(port);
+          }
+        },
+        traits: { connectable: (group) => group.children },
+      }),
+    );
+    const a = graph.add('named', { id: 'a', x: 0, y: 0 });
+    addConnectableNode(graph, 'b', 200, 100);
+    app.render();
+    dragConnect(app, a.group.children[1], 50, 25, 225, 125);
+    const snapshot = app.toJSON();
+    reverse = true;
+    app.restoreFromJSON(snapshot);
+    expect(plugin.getConnections()[0].source).toBe(graph.get('a')!.group.find('b'));
+    app.dispose();
+  });
+
+  it('旧快照没有稳定标识，保留静态线，不能误绑或删除普通线', () => {
+    const { app, graph } = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    const a = addConnectableNode(graph, 'a', 0, 0);
+    addConnectableNode(graph, 'b', 100, 100);
+    app.render();
+    dragConnect(app, a.children[0], 25, 25, 125, 125);
+    const [old] = plugin.getConnections();
+    old.line.setName('');
+    const snapshot = app.toJSON();
+    snapshot.plugins!.connect = { connections: [{ id: old.id, sourceUid: old.source.uid, targetUid: old.target.uid }] };
+    app.restoreFromJSON(snapshot);
+    expect(plugin.getConnections()).toHaveLength(0);
+    expect(plugin.removeConnection(old.id)).toBe(false);
+    expect(
+      app
+        .getLayer('default')!
+        .getQueue()
+        .filter((n) => n.shapeType === 'line'),
+    ).toHaveLength(1);
+    app.dispose();
+  });
+
+  it.each(['pointercancel', 'blur', 'restore'])('%s 时放弃预览，松开指针不会向新场景连线', (action) => {
+    const { app, graph } = createGraphApp();
+    const plugin = connectPlugin();
+    app.use(plugin);
+    const a = addConnectableNode(graph, 'a', 0, 0);
+    addConnectableNode(graph, 'b', 100, 100);
+    app.render();
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', a.children[0], { worldX: 25, worldY: 25 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', a.children[0], { worldX: 125, worldY: 125 }));
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 42 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 42 }));
+    expect(plugin.isConnecting()).toBe(true);
+    if (action === 'restore') app.restoreFromJSON(app.toJSON());
+    else window.dispatchEvent(action === 'blur' ? new FocusEvent(action) : new PointerEvent(action));
+    expect(plugin.isConnecting()).toBe(false);
+    expect(app.interaction.isLockedByOther('pointer-exclusive', 'drag')).toBe(false);
+    expect(app.getLayer('selection')!.find('connect-preview-line')!.display).toBe(false);
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getConnections()).toHaveLength(0);
+    app.dispose();
   });
 });
 

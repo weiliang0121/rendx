@@ -26,7 +26,8 @@ Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm
 
 - 形状更新走 `shape.from()` / `shape.options()`，以同步几何、路径缓存和包围盒。样式更新走 `attrs`。渲染由层调度，修改时核对 `dirty`、`needUpdate` 与世界矩阵传播。
 - `Scene.add(child)` 追加到默认层，指定插入位置用 `Layer.add(child, index)` 或 `Group.add(child, index)`。`App.render()` 同步绘制脏层，`App.advance(time)` 推进帧；测试动画直接提供时间戳。
-- 交互插件优先通过 `InteractionManager` 协调。在事件入口检查 `pointer-exclusive`，在操作结束或释放插件时释放锁。优先级为 chart 刷选 25、connect 15、drag 10、selection 5。跨插件能力用 `queryTraits()` 查询，保留选择插件对声明状态的兼容读取。
+- 交互插件通过 `InteractionManager` 协调。进入手势时检查 `pointer-exclusive`，优先级为 chart 刷选 25、connect 15、drag 10、selection 5、zoom 平移 0。用 `matchesPointer()` 过滤移动事件，用 `bindPointerEnd()` 处理松手、取消、失焦和抢占。结束手势或释放插件时释放锁。
+- 跨插件能力用 `queryTraits()` 查询，保留选择插件对声明状态的兼容读取。恢复快照时，在 `beforeRestore()` 结束旧手势，在 `afterRestore()` 按稳定标识重新绑定跨插件引用。
 - 状态键由 `Plugin.state` 声明。读未声明键返回 `undefined`，写未声明键抛错。可选插件通过 `app.getPlugin()` 探测并处理缺失。插件声明层由 `app.use()` 获取，`app.clear()` 后由插件管理自己的节点引用。
 - 图表以通道、标度、坐标系、mark 和 guide 生成引擎节点。五个 `chart:*` 层由图表插件声明，实际层级取决于已占用的索引。
 

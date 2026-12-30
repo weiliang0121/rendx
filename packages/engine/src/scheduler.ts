@@ -35,6 +35,11 @@ export class Scheduler {
     return this.#pendingState.size > 0;
   }
 
+  /** 撤回安装失败的插件在本轮微任务中排队的通知。 */
+  forgetState(key: string) {
+    this.#pendingState.delete(key);
+  }
+
   /** 清空待通知队列（用于 dispose） */
   clear() {
     this.#pendingState.clear();
