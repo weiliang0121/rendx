@@ -176,6 +176,37 @@ test('preserves the number of supported arguments, including inherited rest para
   assert.deepEqual(failures.map((f) => f.member).sort(), ['View.options', 'draw']);
 });
 
+test('checks argument counts for implicit constructors and callable type exports', (t) => {
+  const { base, current, build, check } = workspace(t);
+  const parent = 'declare class Base { constructor(name: string); }';
+  build(
+    base,
+    'api',
+    parent +
+      `
+    export declare class Layer { constructor(name: string); }
+    export declare class Inherited extends Base { constructor(name: string); }
+    export type Factory = (name: string, index?: number) => void;
+    export type MapValue<T> = (value: T, index?: number) => T;
+    export type Pair = (x: string, y?: number) => void;
+  `,
+  );
+  build(
+    current,
+    'api',
+    parent +
+      `
+    export declare class Layer {}
+    export declare class Inherited extends Base {}
+    export type Factory = (name: string) => void;
+    export type MapValue<T> = (value: T) => T;
+    export type Pair = (...args: [string, number?]) => void;
+  `,
+  );
+  const { failures } = check();
+  assert.deepEqual(failures.map((f) => f.member).sort(), ['Factory', 'Layer.constructor', 'MapValue']);
+});
+
 test('fails closed on unresolved declarations and missing ESM output', (t) => {
   const { base, current, build, check, cli } = workspace(t);
   build(base, 'api', 'export type Label = string;');

@@ -189,16 +189,19 @@ function writeType(checker, symbol) {
 }
 
 // 较少参数的函数可以赋给原函数类型，但直接沿用原调用可能触发 TS2554。
-function compatibleCalls(checker, previous, candidate) {
-  if (!checker.isTypeAssignableTo(candidate, previous)) return false;
+function preservesArity(checker, previous, candidate) {
   function capacity(signature) {
     const parameters = signature.getParameters();
     if (!signature.declaration || !ts.hasRestParameter(signature.declaration)) return parameters.length;
     const rest = checker.getTypeOfSymbol(parameters.at(-1));
     return checker.isTupleType(rest) && !rest.target.hasRestElement ? parameters.length - 1 + rest.target.fixedLength : Infinity;
   }
-  const maxArgs = (type) => Math.max(0, ...type.getCallSignatures().map(capacity));
+  const maxArgs = (signatures) => Math.max(0, ...signatures.map(capacity));
   return maxArgs(candidate) >= maxArgs(previous);
+}
+
+function compatibleCalls(checker, previous, candidate) {
+  return checker.isTypeAssignableTo(candidate, previous) && preservesArity(checker, previous.getCallSignatures(), candidate.getCallSignatures());
 }
 
 // TS 允许省略对象中的可选属性，也允许 readonly 对象赋给可写对象。
@@ -275,8 +278,13 @@ function compareEntry(raw, view, from, to, key, issue) {
     };
     const prior = type(a, old.symbol, oldType);
     const current = type(b, next.symbol, newType);
-    const input = !instance && !oldType.getCallSignatures().length;
-    const incompatible = instance && old.value ? valueChanged : input ? !checker.isTypeAssignableTo(prior, current) : !checker.isTypeAssignableTo(current, prior);
+    const calls = oldType.getCallSignatures();
+    const input = !instance && !calls.length;
+    let incompatible;
+    if (instance && old.value) incompatible = valueChanged;
+    else if (input) incompatible = !checker.isTypeAssignableTo(prior, current);
+    // 泛型比较用的包装函数没有参数，调用方可传的参数个数要从原始类型读取。
+    else incompatible = !checker.isTypeAssignableTo(current, prior) || !preservesArity(checker, calls, newType.getCallSignatures());
     if (oldType.flags & ts.TypeFlags.Object && oldType.objectFlags & (ts.ObjectFlags.Class | ts.ObjectFlags.Interface | ts.ObjectFlags.Anonymous)) {
       compareMembers(view, oldType, newType, raw.checker.getDeclaredTypeOfSymbol(rawOld), raw.checker.getDeclaredTypeOfSymbol(rawNext), { prefix: '', input, incompatible }, fail);
       if (instance) compareMembers(view, checker.getTypeOfSymbol(old.symbol), checker.getTypeOfSymbol(next.symbol), raw.checker.getTypeOfSymbol(rawOld), raw.checker.getTypeOfSymbol(rawNext), { prefix: 'static.', input: false, incompatible }, fail);
@@ -285,7 +293,16 @@ function compareEntry(raw, view, from, to, key, issue) {
       const ctor = (symbol) => symbol.declarations?.find(ts.isClassDeclaration)?.members.find(ts.isConstructorDeclaration);
       const prev = ctor(old.symbol),
         candidate = ctor(next.symbol);
-      if (prev && candidate && !compatibleCalls(checker, probeType(view, prev), probeType(view, candidate))) fail('constructor', '构造参数不兼容', print(ctor(rawOld)), print(ctor(rawNext)));
+      if (prev && candidate) {
+        if (!compatibleCalls(checker, probeType(view, prev), probeType(view, candidate))) fail('constructor', '构造参数不兼容', print(ctor(rawOld)), print(ctor(rawNext)));
+      } else if (old.value && next.value) {
+        // 未声明构造器时，实际可调用的签名可能来自父类，也可能是默认的零参数构造器。
+        const constructors = (symbol) => checker.getTypeOfSymbol(symbol).getConstructSignatures();
+        const before = constructors(old.symbol);
+        const after = constructors(next.symbol);
+        const format = (signatures) => signatures.map((signature) => checker.signatureToString(signature)).join(' ');
+        if (!preservesArity(checker, before, after)) fail('constructor', '构造参数不兼容', format(before), format(after));
+      }
     }
     if (!instance && incompatible && !detailed) root('类型不兼容');
   }
