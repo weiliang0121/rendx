@@ -29,7 +29,9 @@ const luma = (hex: string) => {
 describe('色卡表', () => {
   it('id 唯一，且都是小写十六进制', () => {
     expect(new Set(paletteIds).size).toBe(palettes.length);
+    expect(paletteIds).toEqual(palettes.map((def) => def.id));
     for (const def of palettes) {
+      expect(getPalette(def.id)).toBe(def);
       expect(def.steps.length, def.id).toBeGreaterThan(1);
       for (const step of def.steps) expect(step, def.id).toMatch(HEX);
       expect(def.source, def.id).not.toBe('');
@@ -122,12 +124,11 @@ describe('sampleRamp：按索引等距取档', () => {
 describe('defaultSeries：默认系列色', () => {
   const card = getPalette(SERIES_PALETTE);
 
-  it('两套都是七档，且每一档都是这张卡上的原值', () => {
-    for (const theme of ['dark', 'light'] as const) {
-      const series = defaultSeries(theme);
-      expect(series, theme).toHaveLength(7);
-      for (const hex of series) expect(card.steps, `${theme} ${hex}`).toContain(hex);
-    }
+  it('两套默认色与原卡中的档位和顺序一致，每次调用独立取色', () => {
+    const byLabel = (label: string) => card.steps[card.labels!.indexOf(label)];
+    expect(defaultSeries('dark')).toEqual(['12', '11', '10', '9', '8', '7', '6'].map(byLabel));
+    expect(defaultSeries('light')).toEqual(['1', '4', '6', '7', '8', '10', '11'].map(byLabel));
+    expect(defaultSeries()).not.toBe(defaultSeries());
   });
 
   it('浅色纸从最暗那档起、深色纸从最亮那档起；不给参数就是深色', () => {

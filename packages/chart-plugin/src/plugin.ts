@@ -13,9 +13,11 @@ import { ChartAccessibility } from './interaction/accessibility';
 import { InteractionController } from './interaction/controller';
 import { axisTooltipLines } from './interaction/tooltip';
 import { builtinMarks, project } from './mark';
+import { groupOffset } from './mark/bar';
 import { lerpScales } from './scale/lerp';
 import { scaleResolution } from './scale/resolution';
 import { TransitionEngine } from './transition/engine';
+import { SNAP_SCALE } from './transition/layout';
 
 import type { ClipPath } from '@weiliang0121/rendx-core';
 import type { App, Layer, Plugin, RectShape } from '@weiliang0121/rendx-engine';
@@ -41,7 +43,10 @@ function chartLayers<P extends string>(name: P) {
 }
 
 /** 默认图表的五层。具名图表的实际层名通过实例的 layerNames 读取。 */
-export const CHART_LAYERS = chartLayers('chart');
+export const CHART_LAYERS = /* @__PURE__ */ chartLayers('chart');
+
+// 只供声明式会话提交已校验的配置，避免将完整请求编译器带入低层插件。
+export const APPLY_CHART = Symbol('applyChart');
 
 const NO_JOIN: JoinResult<Key> = { keys: [], enter: [], reenter: [], update: [], park: [], remove: [], duplicate: [] };
 const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
@@ -59,7 +64,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   readonly layerNames: Readonly<Record<keyof typeof CHART_LAYERS, string>>;
   readonly layers: { name: string; zIndex: number }[];
 
-  readonly #background?: string;
+  #background?: string;
   #backgroundNode: Node<RectShape> | null = null;
   #restoreLayers: (() => void)[] = [];
   readonly #rows: ChartRows<T>;
@@ -124,11 +129,12 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       coordFor: (plot) => this.#layout.coordFor(plot),
       detach: (nodes) => this.#marks.detach(nodes),
       forgetRank: (node) => this.#marks.forgetRank(node),
-      onLayoutFrame: (plotsMoved) => {
+      onLayoutFrame: (plotsMoved, finished) => {
         // 格 rect 也在动：裁剪框跟着换（同一个 ClipPath 对象，改 path 即全层生效）
         if (plotsMoved) this.#updateClip();
         // 轴、网格、图例按混合标度重算：那几帧里刻度与柱高必须对得上
         this.#guideRenderer.render();
+        if (finished) this.#interaction.refresh();
       },
     });
 
@@ -160,7 +166,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       hitTest: (px, py, hitOptions) => this.hitTest(px, py, hitOptions),
       panelAt: (px, py) => this.#panelAt(px, py),
       plotAt: (panel) => this.#plotAt(panel),
-      queryOf: (panel, hitOptions) => this.#queryOf(panel, hitOptions),
+      queryOf: (panel, hitOptions, target) => this.#queryOf(panel, hitOptions, target),
       panels: () => this.#layout.panels,
       kick: () => this.#kick(),
     });
@@ -225,6 +231,48 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#offFrame = app.onFrame(this.#step);
     this.render();
     this.#accessibility?.bind(app);
+  }
+
+  /** 会话只更新绘图声明。实例名、行键、监听器和键盘控件在挂载期间不变。 */
+  [APPLY_CHART](next: ChartPluginOptions<T>, reusable: ReadonlySet<string>, resetBrush: boolean, keepPlots: boolean) {
+    const selection = this.brushSelection;
+    const plot = selection && this.#layout.panels.find((p) => p.id === selection.panel)?.plot;
+    if (this.#background !== next.background) {
+      this.#clearBackground();
+      this.#background = next.background;
+    }
+    this.#tooltip = next.tooltip ?? null;
+    this.#brushOptions = next.brush ?? null;
+    // 每次编译都会生成新坐标系。相同分面仍从上次绘制的位置开始重排。
+    const lastPlots = keepPlots ? this.#lastPlots : null;
+    this.setData(next.data!)
+      .setCoord(next.coord!)
+      .setFacet(next.facet ?? null)
+      .setChannels(next.channels!)
+      .setSeriesChannel(next.series ?? 'series')
+      .setWindow(next.window ?? null)
+      .setGuides(next.guides ?? []);
+    this.#lastPlots = lastPlots;
+
+    // 按新声明顺序重新对齐。相同图形仍用原来的节点，但 update 读本次编译的字段与分类色映射。
+    this.#specs = [];
+    for (const spec of next.children!) this.#mount(spec);
+    const byId = new Map(this.#specs.map((decl) => [decl.id, decl]));
+    for (const cell of this.#cells) {
+      const decl = byId.get(cell.childId);
+      if (!decl) continue;
+      const def = decl.spec.definition;
+      if (def && reusable.has(decl.id)) {
+        if (def.series && cell.seriesDef === cell.decl.spec.definition) cell.seriesDef = def;
+        if (!def.series && cell.nodeDef === cell.decl.spec.definition) cell.nodeDef = def;
+      }
+      cell.decl = decl;
+    }
+    this.setClip(next.clip ?? true);
+    if (!this.#app) return;
+    if (resetBrush) this.clearBrush();
+    this.render();
+    this.#interaction.reconcileBrush(plot);
   }
 
   /** 注册一种 mark 类型 */
@@ -541,7 +589,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /** 按 key 反查一行数据 */
   rowOf(key: Key) {
     this.#rows.sync();
-    return this.#rows.byKey.get(key);
+    const index = this.#rows.indexOf(key);
+    return index === undefined ? undefined : this.#rows.snapshot[index];
   }
 
   /**
@@ -566,13 +615,13 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     this.#syncPanels();
     // 通道配了字段却没有标度：这些值永远到不了 mark，画面上是白纸
     this.#warnMissingScales();
-    // 裁剪每帧只算一次：节点只拿这一个引用，不是一人一份路径
-    this.#updateClip();
     // 所有子层共用图级窗口，子层只覆盖自己声明的通道。
     const { scales } = this.#channels.resolve();
     const visible = this.#rows.visibleKeys(scales.x, this.#channels.merged.x);
     const plots = this.#layout.plotMap();
     this.#engine.setGraphLayout(this.#engine.layoutFor(this.#engine.lastGraphScales, scales, this.#lastPlots, plots));
+    // 先确定本轮重排的起点，首帧裁剪框与图形使用相同的面板位置。
+    this.#updateClip();
     this.#marks.render(this.#cells, this.#specs, visible, this.#layout.visibleByPanel(visible));
     this.#engine.commitGraphScales(scales);
     this.#lastPlots = plots;
@@ -641,9 +690,10 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
 
   #makeHit(context: { panel: FacetPanel; query: HitQuery }, hit: LogicalHit, px: number, py: number): ChartHit<T> | null {
     const primary = hit.rows[0];
-    const datum = this.#rows.byKey.get(primary.key);
-    const index = this.#rows.indexOf.get(primary.key);
-    if (datum === undefined || index === undefined) return null;
+    const index = this.#rows.indexOf(primary.key);
+    if (index === undefined) return null;
+    const datum = this.#rows.snapshot[index];
+    if (datum === undefined) return null;
 
     // 每个子层里这一行的通道值：柱 + 线的组合图因此一次能拿到两列数
     const values: Record<string, Readonly<Record<string, unknown>>> = {};
@@ -726,12 +776,25 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return query ? { panel, query } : null;
   }
 
+  #isGroupedBar(cell: MarkCell<T> | undefined) {
+    if (cell?.decl.type !== 'bar') return false;
+    const definition = cell.decl.spec.definition ?? this.#marks.registry.get(cell.decl.type);
+    return definition && SNAP_SCALE in definition && definition[SNAP_SCALE] === 'color';
+  }
+
   #tooltipLines(hit: ChartHit<T>) {
     const driver = this.#hitCell(hit.panel, this.#tooltip?.hit ?? {});
-    return axisTooltipLines(hit, this.#guides, driver?.childId, (child, axis) => {
-      const cell = this.#cell(child, hit.panel);
-      return cell && this.#channels.resolveOf(cell).scales[axis];
-    });
+    const mode = driver?.decl.type === 'heatmap' ? 'heatmap' : this.#isGroupedBar(driver) ? 'grouped' : undefined;
+    return axisTooltipLines(
+      hit,
+      this.#guides,
+      driver?.childId,
+      (child, axis) => {
+        const cell = this.#cell(child, hit.panel);
+        return cell && this.#channels.resolveOf(cell).scales[axis];
+      },
+      mode,
+    );
   }
 
   *#navigationPanels() {
@@ -780,7 +843,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       }
       rows = picked;
     }
-    return { coord: this.#layout.coordFor(plot), scales, rows, axis, radius: options.radius };
+    return { coord: this.#layout.coordFor(plot), scales, rows, axis, radius: options.radius, cell: cell.decl.type === 'heatmap' };
   }
 
   /**
@@ -793,16 +856,20 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     if (cached && cached.dataVersion === this.#rows.version && cached.configVersion === this.#channels.version) return cached;
 
     const merged = this.#channels.mergedFor(cell.decl);
+    // 分组柱从第一帧起使用目标色域。缓存时排除没有槽位的行，指针、刷选和键盘共用。
+    const grouped = this.#isGroupedBar(cell);
+    const color = grouped ? this.#channels.resolveOf(cell).scales.color : undefined;
     const all: HitRow[] = [];
     const byKey = new Map<Key, HitRow>();
     const rows = this.#rows;
     const layout = this.#layout;
     for (const key of rows.order) {
       if (cell.panel !== null && layout.panelOf(key) !== cell.panel) continue;
-      const datum = rows.byKey.get(key);
-      const index = rows.indexOf.get(key);
-      if (datum === undefined || index === undefined) continue;
+      const index = rows.indexOf(key)!;
+      const datum = rows.snapshot[index];
+      if (datum === undefined) continue;
       const row: HitRow = { key, index, values: channelValues(datum, index, merged) };
+      if (grouped && groupOffset(color, row.values.color) === undefined) continue;
       all.push(row);
       byKey.set(key, row);
     }

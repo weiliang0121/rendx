@@ -75,7 +75,7 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 | `getLayer(name)`          | 获取指定层，缺失时返回 `undefined`   |
 | `scene.removeLayer(name)` | 移除普通图层并释放渲染器，保留事件层 |
 
-`acquireLayer(name, zIndex?)` 复用同名图层，缺失时创建。新层从指定的 `zIndex` 开始向上查找空位，省略时使用当前最高非事件层的索引加一。图层最终的索引可从 `layer.layerIndex` 读取。
+`acquireLayer(name, zIndex?)` 复用同名图层，缺失时创建。新层从指定的 `zIndex` 开始向上查找空位，省略时使用当前最高非事件层的索引加一。创建图层时索引必须是有限数值。图层最终的索引可从 `layer.layerIndex` 读取，直接改写这个字段不会同步更新已挂载元素的 CSS 层级。
 
 App 初始化时创建两个基础层。
 

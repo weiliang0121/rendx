@@ -209,7 +209,7 @@ export class MarkRenderer<T> {
     // 淡出还没画完就同 key 回来：先把节点抢回来，身份不变
     this.#engine.resurrect(child, visible);
     const rows = this.#rows;
-    const join = child.rows.join.compare(visible, (key) => rows.byKey.has(key));
+    const join = child.rows.join.compare(visible, (key) => rows.indexOf(key) !== undefined);
 
     this.#engine.exit(child, 'rows', join.remove, 'remove', def);
     this.#engine.exit(child, 'rows', join.park, 'park', def);
@@ -223,8 +223,8 @@ export class MarkRenderer<T> {
     let entered = 0;
 
     for (const key of join.keys) {
-      const datum = rows.byKey.get(key) as T;
-      const index = rows.indexOf.get(key) ?? 0;
+      const index = rows.indexOf(key)!;
+      const datum = rows.snapshot[index];
       let node = child.rows.nodes.get(key);
       let created = false;
       if (!node) {

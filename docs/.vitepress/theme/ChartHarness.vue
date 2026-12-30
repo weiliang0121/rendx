@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watchPostEffect } from 'vue';
 import { useData } from 'vitepress';
 import { App } from '@weiliang0121/rendx-engine';
-import { chartFromSpec, prepareChartDataset, renderChartPNG, renderChartSVG, resolveChartTheme, safeParseChartRequest } from '@weiliang0121/rendx-chart-plugin';
+import { chartFromSpec, prepareChartDataset, prepareChartRequest, renderChartPNG, renderChartSVG, resolveChartTheme } from '@weiliang0121/rendx-chart-plugin';
 
-import type { ChartRequest, ChartThemeSpec } from '@weiliang0121/rendx-chart-plugin';
+import type { ChartLayoutDiagnostic, ChartRequest, ChartThemeSpec } from '@weiliang0121/rendx-chart-plugin';
 
 const weekly = prepareChartDataset(
   ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((day, i) => ({
@@ -14,7 +14,26 @@ const weekly = prepareChartDataset(
     rate: [0.041, 0.056, 0.049, 0.068, 0.062, 0.083, 0.077][i],
   })),
 );
-const datasets = new Map([['weekly', weekly]]);
+const retail = prepareChartDataset(
+  [
+    ['无线降噪耳机', 86, 51],
+    ['便携蓝牙音箱', 54, 63],
+    ['智能运动手表', 79, 42],
+    ['机械键盘套装', 46, 31],
+    ['无线充电底座', 67, 38],
+    ['高清网络摄像头', 35, 32],
+    ['轻量游戏鼠标', 71, 47],
+    ['多口快充电源', 53, 35],
+  ].flatMap(([product, online, stores]) => [
+    { product, channel: '线上', sales: Number(online) * 1200 },
+    { product, channel: '门店', sales: Number(stores) * 1000 },
+    { product, channel: '线上', sales: Number(online) * 800 },
+  ]),
+);
+const datasets = new Map([
+  ['weekly', weekly],
+  ['retail', retail],
+]);
 const examples = {
   orders: {
     accessibility: { label: '每周订单', description: '柱形为实际订单，折线为目标。周六订单最多。', keyboard: true },
@@ -48,6 +67,22 @@ const examples = {
       { type: 'axis', axis: 'y', tick: { format: { type: 'number', percent: true, precision: 1, trim: true } }, label: { fontSize: 12 }, tickLength: 0, line: { hidden: true } },
     ],
   },
+  retail: {
+    accessibility: { label: '分渠道销售额（元）', description: '比较八种数码产品在线上和门店的销售额。无线降噪耳机的总销售额最高。' },
+    data: { dataset: 'retail' },
+    transform: [
+      { type: 'aggregate', groupBy: ['product', 'channel'], sum: 'sales' },
+      { type: 'stack', field: 'sales', groupBy: ['product'], as: ['start', 'end'] },
+    ],
+    channels: { x: 'product', y: 'end', color: 'channel' },
+    mark: { type: 'bar', options: { width: 0.76 } },
+    guides: [
+      { type: 'grid', axis: 'y' },
+      { type: 'axis', axis: 'x', tickLength: 0, label: { fontSize: 12 } },
+      { type: 'axis', axis: 'y', tickLength: 0, line: { hidden: true }, tick: { format: { type: 'number', compact: 'zh' } } },
+      { type: 'legend', x: 46, y: 12, columns: 2, fontSize: 12, items: [{ label: '线上' }, { label: '门店' }] },
+    ],
+  },
   sources: {
     accessibility: { label: '访问来源', description: '搜索占 46%，推荐占 32%，直接访问占 22%。' },
     data: [
@@ -78,19 +113,29 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect());
 
 const { isDark } = useData();
-const sample = ref<keyof typeof examples>('orders');
+const props = defineProps<{ initial?: keyof typeof examples }>();
+const sample = ref<keyof typeof examples>(props.initial ?? 'orders');
+const narrow = ref(false);
+const explanations: Record<ChartLayoutDiagnostic['code'], string> = {
+  'axis-labels-thinned': '已减少刻度标签',
+  'axis-labels-rotated': '长标签已斜排',
+  'axis-labels-overlap': '刻度可能重叠，请调整角度或数量',
+  'legend-moved': '已调整图例位置',
+  'legend-columns-changed': '已调整图例列数',
+};
 const mode = ref<'auto' | 'light' | 'dark'>('auto');
 const source = ref('');
 const exportError = ref('');
 function reset() {
+  narrow.value = false;
   source.value = JSON.stringify(examples[sample.value], null, 2);
   exportError.value = '';
 }
 reset();
 
-const preview = computed(() => {
+const prepared = computed(() => {
   const base = mode.value === 'auto' ? (isDark.value ? 'dark' : 'light') : mode.value;
-  const theme: ChartThemeSpec = { base, palette: base === 'dark' ? ['#7997ba', '#79efd2', '#ebbc72'] : ['#86a8cd', '#057565', '#bc7726'] };
+  const theme: ChartThemeSpec = { base, ...(sample.value === 'retail' && { colorDomain: ['线上', '门店'] }), palette: base === 'dark' ? ['#7997ba', '#79efd2', '#ebbc72'] : ['#86a8cd', '#057565', '#bc7726'] };
   let input;
   try {
     input = JSON.parse(source.value);
@@ -99,13 +144,22 @@ const preview = computed(() => {
   }
   const custom = input?.theme !== undefined;
   if (!custom && input && typeof input === 'object' && !Array.isArray(input)) input.theme = theme;
-  const size = { width: width.value, height: Math.min(320, Math.max(248, Math.round(width.value / 2))) };
-  const result = safeParseChartRequest(input, { datasets, size });
-  if (!result.success) return { error: result.error.message };
-  const { spec } = result.data;
   try {
+    return { chart: prepareChartRequest(input, { datasets }), custom };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+const preview = computed(() => {
+  const { chart, custom, error } = prepared.value;
+  if (!chart) return { error };
+  const w = narrow.value ? Math.min(width.value, 320) : width.value;
+  try {
+    const { spec, size, diagnostics = [] } = chart.layout({ width: w, height: Math.min(340, Math.max(264, Math.round(w / 2))) });
     const svg = renderChartSVG(spec, size);
-    return { spec, size, custom, svg, url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
+    const changes = [...new Set(diagnostics.map((d) => explanations[d.code]))];
+    return { spec, size, custom, changes, svg, url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
   } catch (error) {
     return { error: String(error) };
   }
@@ -153,6 +207,7 @@ async function download(format: 'svg' | 'png') {
         <option value="orders">每周订单</option>
         <option value="conversion">订单转化率</option>
         <option value="sources">访问来源</option>
+        <option value="retail">分渠道销售额</option>
       </select>
       <select v-model="mode" aria-label="预览主题" :disabled="preview.custom">
         <option value="auto">跟随页面</option>
@@ -162,19 +217,24 @@ async function download(format: 'svg' | 'png') {
       <button type="button" :disabled="!preview.svg" @click="download('svg')" aria-label="下载 SVG"><span>下载 </span>SVG</button>
       <button type="button" :disabled="!preview.svg" @click="download('png')" aria-label="下载 PNG"><span>下载 </span>PNG</button>
     </div>
+    <div v-if="sample === 'retail'" class="measure">
+      <strong>销售额（元）</strong>
+      <label v-if="width > 320"><input v-model="narrow" type="checkbox" /> 模拟 320 px 宽度</label>
+    </div>
     <template v-if="preview.spec?.accessibility?.keyboard">
       <div ref="canvas" />
       <div v-if="mountError" role="alert" class="error">{{ mountError }}</div>
       <p v-else class="keys">按 Tab 进入图表，用方向键逐行浏览，按 Esc 收起读数。</p>
     </template>
-    <img v-else-if="preview.url" :src="preview.url" :alt="[preview.spec?.accessibility?.label, preview.spec?.accessibility?.description].filter(Boolean).join('，') || '当前 JSON 声明生成的图表'" />
+    <img v-else-if="preview.url" :style="{ maxWidth: preview.size?.width + 'px' }" :src="preview.url" :alt="[preview.spec?.accessibility?.label, preview.spec?.accessibility?.description].filter(Boolean).join('，') || '当前 JSON 声明生成的图表'" />
     <div v-else class="error" role="alert">{{ preview.error }}</div>
+    <p v-if="preview.changes?.length" class="keys" aria-live="polite">{{ preview.changes.join(' · ') }}</p>
     <div v-if="exportError" class="error" role="alert">{{ exportError }}</div>
     <details>
       <summary>
         编辑 JSON<span v-if="preview.size">{{ preview.size.width }} × {{ preview.size.height }} px</span>
       </summary>
-      <p>宿主提供的数据集 <code>weekly</code> 包含 day、orders、target、rate 四个字段。</p>
+      <p>可用数据集有 <code>weekly</code>（day、orders、target、rate）和 <code>retail</code>（product、channel、sales）。</p>
       <textarea v-model="source" aria-label="图表 JSON" rows="12" spellcheck="false" @input="exportError = ''" />
       <button type="button" @click="reset">还原示例</button>
     </details>
@@ -222,7 +282,25 @@ select:disabled {
   opacity: 0.5;
   cursor: default;
 }
+.measure {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 14px 0;
+  font-size: 13px;
+}
+.measure label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+}
+.measure input {
+  appearance: auto;
+  accent-color: var(--vp-c-brand-1);
+}
 img {
+  margin: 0 auto;
   display: block;
   width: 100%;
   max-height: 460px;

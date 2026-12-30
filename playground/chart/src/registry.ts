@@ -1,29 +1,39 @@
 import areaCode from './charts/area.js?raw';
 import areaStackedCode from './charts/area-stacked.js?raw';
 import barCode from './charts/bar.js?raw';
-import barStackedCode from './charts/bar-stacked.js?raw';
 import horizontalBarCode from './charts/bar-horizontal.js?raw';
+import barStackedCode from './charts/bar-stacked.js?raw';
 import boxCode from './charts/box.js?raw';
 import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
+import channelSalesCode from './charts/channel-sales.js?raw';
+import chartSessionCode from './charts/chart-session.js?raw';
+import chartStreamCode from './charts/chart-stream.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
 import customCode from './charts/custom.js?raw';
 import errorbarCode from './charts/errorbar.js?raw';
 import facetCode from './charts/facet.js?raw';
+import groupedBarCode from './charts/grouped-bar.js?raw';
 import guidesCode from './charts/guides.js?raw';
+import heatmapCode from './charts/heatmap.js?raw';
+import histogramCode from './charts/histogram.js?raw';
 import lineCode from './charts/line.js?raw';
 import lineFlowCode from './charts/line-flow.js?raw';
 import lineMultiCode from './charts/line-multi.js?raw';
 import logCode from './charts/log.js?raw';
-import pointCode from './charts/point.js?raw';
+import movingAverageCode from './charts/moving-average.js?raw';
+import periodComparisonCode from './charts/period-comparison.js?raw';
 import pieCode from './charts/pie.js?raw';
+import pointCode from './charts/point.js?raw';
 import radarCode from './charts/radar.js?raw';
 import reflowCode from './charts/reflow.js?raw';
 import roseCode from './charts/rose.js?raw';
+import storeRankingCode from './charts/store-ranking.js?raw';
 import tooltipCode from './charts/tooltip.js?raw';
 import transitionCode from './charts/transition.js?raw';
 import violinCode from './charts/violin.js?raw';
+import waterfallCode from './charts/waterfall.js?raw';
 import windowCode from './charts/window.js?raw';
 
 import type { Example } from '../../shared/src/example/types';
@@ -115,6 +125,96 @@ export const chartExamples: readonly Example[] = [
     summary: '将产品、服务和授权收入按季度堆叠，在每根柱子下方标出该季度的总收入。',
     notes: ['按季度分别计算三个收入项目的累计值，第一段以零为起点。', '每个子层的 y0 和 y 分别读取该段的起点和终点。三段共用横轴带宽和纵轴标度。', '最后一段的终点就是该季度的合计，示例将它标在季度名称下方。'],
     code: barStackedCode,
+  },
+  {
+    id: 'channel-sales',
+    title: '分渠道销售额',
+    subtitle: 'Sales mix',
+    group: '数据变换',
+    summary: '把线上和门店两列转成堆叠柱，切换金额与占比，缩窄画布观察长标签。',
+    notes: ['fold 把每个产品展开为两行。stack 按产品累计，保存起点与终点，同时保留原始销售额。', '切换到占比后，每根柱子都达到 100%。打开数据表，比较两个渠道的销售额和各段的起止位置。', '拖动分栏或勾选 320 px，观察横轴如何斜排或减少标签。宽度变化会复用已准备的 16 行数据。'],
+    code: channelSalesCode,
+  },
+  {
+    id: 'store-ranking',
+    title: '门店排行',
+    subtitle: 'Top stores',
+    group: '数据变换',
+    summary: '按销售额、订单量或客单价选出前五家门店，对照同一批订单的三种排名。',
+    notes: ['每家门店分别记录工作日和周末的销售额与订单量。先对两列分别求和，再相除得到整周的客单价。', '先按选中的指标降序排列，再由 limit 截取前五行。把 count 改成 8 可查看所有门店。', '横条用 x 表达数值。把指针移到某一行，可查看对应指标的读数。'],
+    code: storeRankingCode,
+  },
+  {
+    id: 'moving-average',
+    title: '移动平均',
+    subtitle: 'Moving average',
+    group: '数据变换',
+    summary: '切换 3、7、14 日窗口，对照每日访问量与移动平均线，观察短期波动。',
+    notes: ['每个日期对应一行模拟数据，已按日期升序排列。移动窗口包含当天，月初不足一个窗口时取已有天数。', '两条折线共用纵轴。窗口较长时，单日波动对均线的影响更小，拐点通常出现得更晚。', '切换到 7 日窗口后，打开数据表，取前七行的 visits 求平均，与第七行的 avg 比较。'],
+    code: movingAverageCode,
+  },
+  {
+    id: 'histogram',
+    title: '频数直方图',
+    subtitle: 'Histogram',
+    group: '数据变换',
+    summary: '选择 1、2 或 5 mm 的组距，观察 342 只企鹅的喙长分布，保留空区间。',
+    notes: ['先排除喙长缺失的两条记录，再用 bin 分箱。每个区间包含左端点，排除右端点。', '按起止边界分组计数，按起点排序，并为没有记录的区间补零，以免相邻柱之间的距离失真。', '切换组距后，柱数和峰值会变化，数据表中各组频数之和仍为 342。'],
+    code: histogramCode,
+  },
+  {
+    id: 'period-comparison',
+    title: '月度订单同比',
+    subtitle: 'Year over year',
+    group: '数据变换',
+    summary: '把两年的月度订单按月份对齐，比较同比增量与增长率，识别基数的影响。',
+    notes: ['pivot 将上年和本年的订单量放到同一行。每个月份与年份的组合只能有一条记录，明细数据需要先聚合。', '增量等于本年减上年，增长率再除以上年订单量。基数为零时，除法结果为 null。', '比较 8 月和 11 月。11 月增加的订单更多，8 月的增长率却更高。'],
+    code: periodComparisonCode,
+  },
+  {
+    id: 'grouped-bar',
+    title: '分组柱状图',
+    subtitle: 'Grouped bar',
+    group: '报表图形',
+    summary: '并排比较五家门店的堂食、外卖和自提订单量，切换横竖方向查看缺报渠道的空位。',
+    notes: ['每行记录一家门店在一个渠道的订单量。开启 grouped 后，color 通道决定每家门店内各根柱子的位置。', '南山店只报了堂食 680 单和自提 490 单。对照图例，观察两个方向上外卖的位置都留空。', '切换到横向时，订单量映射到 x 轴，悬停提示按 y 轴查找同一家门店的记录。'],
+    code: groupedBarCode,
+  },
+  {
+    id: 'heatmap',
+    title: '热力图',
+    subtitle: 'Heatmap',
+    group: '报表图形',
+    summary: '按星期和时段比较网店的访问量与成交数，找出两项指标各自的高峰。',
+    notes: ['每格代表四小时。访问量每 100 次分一档，成交数每 10 单分一档。切换指标时，图例也随之更新。', '周五 20–24 时访问量最高，达到 672 次。成交高峰出现在周六 12–16 时，共 66 单。', '周三 00–04 时两项指标均为 0，使用最低一档颜色。周四 16–20 时缺测，格子留白。'],
+    code: heatmapCode,
+  },
+  {
+    id: 'waterfall',
+    title: '瀑布图',
+    subtitle: 'Waterfall',
+    group: '报表图形',
+    summary: '从销售额逐项扣除成本、人工和店租，对照预算与实际利润，找出利润下降的原因。',
+    notes: ['金额单位为万元。waterfall 按数据顺序累计变动，用 start 和 end 记录每一步的起点与终点。', '毛利和利润是合计行，从零画到当前余额。人工从毛利开始扣减，合计行不会重复计入。', '销售额比预算高 12 万元，成本和人工却分别多出 14 万元和 3 万元。最终利润从预算的 14 万元降至 9 万元。'],
+    code: waterfallCode,
+  },
+  {
+    id: 'chart-session',
+    title: '更新已有图表',
+    subtitle: 'Chart session',
+    group: '请求更新',
+    summary: '更正周三订单、补录或移除周六，再把柱图切成折线。试一次错误更新，核对图表和合计是否保留。',
+    notes: ['以星期为行键。点击「周三 +40 单」会对已有记录写入新值，点击「补录周六」则用同一个 upsert 操作追加一行。', '切换图形只提交 mark。拖动分栏只传入新的画布尺寸。两种操作都保留之前更正的订单数。', '「无效更新」把纵轴指向不存在的金额列。safeUpdate() 返回错误路径，图表和导出的 SVG 仍使用上一次成功的结果。'],
+    code: chartSessionCode,
+  },
+  {
+    id: 'chart-stream',
+    title: 'Agent 流式绘图',
+    subtitle: 'Chart stream',
+    group: '请求更新',
+    summary: '模拟 Agent 分批返回一周的订单。暂停后点击「下一条」，对照每条 NDJSON 消息和图中的变化。',
+    notes: ['create 先画出周一和周二。后续 patch 按星期追加订单，或更正已有柱子的高度。', '示例在汉字的 UTF-8 字节之间拆包。createChartStream() 收到完整的一行后才更新图表，最后一行由 end() 提交。', '第 4 行缺少星期，图表保留前三条消息的结果。下一条补齐周五，再把周三从 54 单更正为 94 单。点击「重播」可从头观察。'],
+    code: chartStreamCode,
   },
   {
     id: 'compose',

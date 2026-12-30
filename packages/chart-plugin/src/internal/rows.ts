@@ -8,6 +8,7 @@ import type { MarkCell, MarkSpecEntry } from './state';
 
 /** 没有系列通道时，整张图算一个系列 */
 const ALL_SERIES = '__all__';
+const INDEX_KEY = (_datum: unknown, index: number) => index;
 
 type Field<T> = ChannelSpec<T>['field'];
 
@@ -42,8 +43,9 @@ export class ChartRows<T> {
   #rowVersion = -1;
 
   readonly order: Key[] = [];
-  readonly indexOf = new Map<Key, number>();
-  readonly byKey = new Map<Key, T>();
+  /** 按原下标保存同步时的行引用。默认键就是下标，仅自定义键需要反查表。 */
+  readonly snapshot: T[] = [];
+  private _indices: Map<Key, number> | null = null;
 
   window: ChartWindowOptions | null;
   windowRange: WindowRange | null = null;
@@ -55,7 +57,7 @@ export class ChartRows<T> {
 
   constructor(options: Pick<ChartPluginOptions<T>, 'data' | 'key' | 'window'>) {
     this.#data = options.data ?? [];
-    this.#key = options.key ?? ((_datum, index) => index);
+    this.#key = options.key ?? INDEX_KEY;
     this.window = options.window ?? null;
   }
 
@@ -82,19 +84,27 @@ export class ChartRows<T> {
     return this.#key(this.#data[index], index);
   }
 
+  indexOf(key: Key): number | undefined {
+    if (this._indices) return this._indices.get(key);
+    return typeof key === 'number' && Number.isInteger(key) && key >= 0 && key < this.order.length ? key : undefined;
+  }
+
   /** 数据 → 有序 key、下标、行。重复 key 保留首次出现（与 join 的策略一致）。 */
   sync() {
     if (this.#rowVersion === this.#version) return;
     this.#seriesIndices = null;
     this.order.length = 0;
-    this.indexOf.clear();
-    this.byKey.clear();
+    this.snapshot.length = 0;
+    this._indices = this.#key === INDEX_KEY ? null : new Map();
     const data = this.#data;
     for (let i = 0; i < data.length; i += 1) {
-      const key = this.#key(data[i], i);
-      if (this.indexOf.has(key)) continue;
-      this.indexOf.set(key, i);
-      this.byKey.set(key, data[i]);
+      let key: Key = i;
+      if (this._indices) {
+        key = this.#key(data[i], i);
+        if (this._indices.has(key)) continue;
+        this._indices.set(key, i);
+      }
+      this.snapshot[i] = data[i];
       this.order.push(key);
     }
     this.#rowVersion = this.#version;
@@ -181,7 +191,7 @@ export class ChartRows<T> {
         groups = new Map();
         positions.set(panel, groups);
       }
-      const index = this.indexOf.get(key)!;
+      const index = this.indexOf(key)!;
       const series = spec ? groupKey(channelValue(spec, this.#data[index], index), index, field) : ALL_SERIES;
       const group = groups.get(series);
       if (group) group.push(i);
@@ -211,9 +221,10 @@ export class ChartRows<T> {
     if (cache && cache.dataVersion === this.#version && cache.field === field) return cache.rows;
     const rows = new Map<Key, Key[]>();
     for (const key of this.order) {
-      const datum = this.byKey.get(key);
+      const index = this.indexOf(key)!;
+      const datum = this.snapshot[index];
       if (datum === undefined) continue;
-      const value = channelValue(spec, datum, this.indexOf.get(key) ?? 0);
+      const value = channelValue(spec, datum, index);
       if (value === null || value === undefined) continue;
       const category = toKey(value);
       const bucket = rows.get(category);
@@ -230,12 +241,11 @@ export class ChartRows<T> {
     if (cache && cache.dataVersion === this.#version && cache.field === field) return cache.index;
 
     const spec = { field };
-    const rows = this.byKey;
-    const indexOf = this.indexOf;
     const index = indexByValue(this.order, (key) => {
-      const datum = rows.get(key);
+      const i = this.indexOf(key)!;
+      const datum = this.snapshot[i];
       if (datum === undefined) return undefined;
-      return toNumber(channelValue(spec, datum, indexOf.get(key) ?? 0));
+      return toNumber(channelValue(spec, datum, i));
     });
     this.#sorted = { dataVersion: this.#version, field, index };
     return index;
@@ -251,9 +261,9 @@ export class ChartRows<T> {
     const ordered = sharedNumericOrder && !this.windowRange ? this.#inXOrder(visible, graphField ?? 'x') : visible;
 
     for (const key of ordered) {
-      const datum = this.byKey.get(key);
+      const index = this.indexOf(key)!;
+      const datum = this.snapshot[index];
       if (datum === undefined) continue;
-      const index = this.indexOf.get(key) ?? 0;
       const values = channelValues(datum, index, merged);
       const seriesKey = spec ? groupKey(values[series], index, spec.field) : ALL_SERIES;
       let bucket = groups.get(seriesKey);
@@ -310,8 +320,8 @@ export class ChartRows<T> {
   clear() {
     this.#rowVersion = -1;
     this.windowRange = null;
-    this.byKey.clear();
-    this.indexOf.clear();
+    this.snapshot.length = 0;
+    this._indices = null;
     this.order.length = 0;
     this.#categories = null;
     this.#sorted = null;

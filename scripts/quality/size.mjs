@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
+
+import { buildSync } from 'esbuild';
 
 import { publicPackages } from '../release/packages.mjs';
 
@@ -81,6 +83,35 @@ export function compare(base, current, budgets) {
   return { report: rows.join('\n'), failures };
 }
 
+/** 每组导出从实际 ESM 入口打包一次，组合使用的共享代码只计一次。 */
+export function measureImports(entry, names, packages = 'external') {
+  const options = { bundle: true, format: 'esm', target: 'es2020', packages, minify: true, treeShaking: true, write: false, logLevel: 'silent' };
+  const { metafile } = buildSync({ ...options, entryPoints: [entry], metafile: true });
+  const available = new Set(Object.values(metafile.outputs).flatMap((file) => file.exports));
+  const sizes = new Map();
+  for (const name of names) {
+    if (!name.split(',').every((key) => available.has(key.trim()))) continue;
+    const stdin = { contents: `export { ${name} } from ${JSON.stringify('./' + basename(entry))}`, resolveDir: dirname(entry) };
+    const { outputFiles } = buildSync({ ...options, stdin });
+    sizes.set(name, gzipSync(outputFiles[0].contents, { level: 9 }).length);
+  }
+  return sizes;
+}
+
+export function compareImports(base, current, budgets, packages = 'external') {
+  const title = packages === 'external' ? '图表按需导入（不含外部依赖）' : '图表组合使用（含依赖）';
+  const rows = [`### ${title} · ESM minify + gzip 字节`, '', '| 导出 | 对照 | 当前 | 上限 |', '| --- | ---: | ---: | ---: |'];
+  const failures = [];
+  for (const [name, limit] of Object.entries(budgets)) {
+    const size = current.get(name);
+    if (!size) failures.push(`缺少图表导出 ${name}`);
+    else if (!Number.isSafeInteger(limit) || limit <= 0) failures.push(`图表导出 ${name} 预算无效`);
+    else if (size > limit) failures.push(`图表导出 ${name} gzip 超限 ${size - limit} B`);
+    rows.push(`| ${name} | ${base.get(name) ?? '—'} | ${size ?? '—'} | ${limit} |`);
+  }
+  return { report: rows.join('\n'), failures };
+}
+
 if (import.meta.main) {
   try {
     const { values } = parseArgs({ options: { base: { type: 'string' }, current: { type: 'string', default: process.cwd() }, suggest: { type: 'boolean' } } });
@@ -91,6 +122,14 @@ if (import.meta.main) {
       const budgets = JSON.parse(readFileSync(new URL('./size-budgets.json', import.meta.url), 'utf8'));
       const { report, failures } = compare(measure(values.base), measure(values.current), budgets);
       console.log(report);
+      const imports = JSON.parse(readFileSync(new URL('./chart-import-budgets.json', import.meta.url), 'utf8'));
+      for (const packages of ['external', 'bundle']) {
+        const limits = imports[packages];
+        const sample = (root) => measureImports(join(root, 'packages/chart-plugin/dist/main.js'), Object.keys(limits), packages);
+        const chart = compareImports(sample(values.base), sample(values.current), limits, packages);
+        console.log('\n' + chart.report);
+        failures.push(...chart.failures);
+      }
       if (failures.length) {
         console.error(failures.join('\n'));
         process.exitCode = 1;

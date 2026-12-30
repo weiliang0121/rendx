@@ -21,6 +21,8 @@
 - 坐标转换使用 `localToWorld()` 和 `worldToLocal()`。矩阵不可逆时，`worldToLocal()` 与 `Scene.position()` 返回 `null`，命中与事件派发应跳过此次输入。
 - `visible`、`pointerEvents` 允许子级覆盖。`display=false` 跳过整棵子树的动画、几何更新、绘制与拾取，恢复显示时处理积累的更新。渲染和命中修改同时验证相同几何与坐标。
 - `lazyLayers` 仅推迟非事件层的渲染器分配。检查空层用 `hasRenderer`，读取 `renderer` 会分配。验证尺寸、DOM 顺序、快照与卸载时运行 `lazy-layers.test.ts`、`pixel/lazy-layers.pixel.test.ts` 和 `pnpm bench:real chart-layers`。
+- `Scene.layers` 按层级升序维护，同级层按注册顺序排列。`App.acquireLayer()` 在有序层表中查找空位，修改时核对重复层级和卸载后的空位。
+- `DirtyRegion` 最多为四个变化节点分别保留旧范围。所有区域合并、扩张和检查完成后再清除像素。改动分区时核对跨帧复用、重叠、透明度和不同像素比。
 - `Layer.spatialIndex` 和 `Layer.dirtyRect` 默认关闭。世界包围盒更新前先通知层，结构变化时释放索引和待重绘节点。改动范围计算、绘制顺序或后端时，对照 `pick-index.test.ts`、`dirty-rect.test.ts` 和 `pixel/dirty-rect.pixel.test.ts`，运行 `pnpm bench:real pick-index dirty-rect`。
 - 恢复快照保留匹配的层和插件声明层，重建普通节点。基准矩阵与平移、旋转、缩放分开保存。旧快照缺少 `LayerJSON.transform` 时，保留已有层的变换。
 - 安装失败时撤销本次安装创建的资源，保留共享层和其他订阅。插件的 `dispose()` 需要能处理未完成初始化的情况。

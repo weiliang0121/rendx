@@ -33,9 +33,9 @@ function setup() {
     return rect;
   };
   const a = add(10);
-  add(18);
-  add(240);
-  return { app, layer, a, ctx };
+  const b = add(18);
+  const c = add(240);
+  return { app, layer, a, b, c, ctx, add };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -104,6 +104,88 @@ describe('Layer.dirtyRect', () => {
     layer.clear();
     full();
     expect(ctx.fill).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('按节点合并多次更新，保留远处分区，连续多帧复用时不遗漏区域', () => {
+    const { app, layer, a, b, c, ctx, add } = setup();
+    const d = add(72);
+    const e = add(112);
+    const f = add(160);
+    layer.dirtyRect = true;
+    app.render();
+    const frame = () => {
+      vi.clearAllMocks();
+      app.render();
+      return ctx.clearRect.mock.calls.map(([x, y, w, h]) => [x, y, w, h]);
+    };
+
+    a.translate(4, 0).update();
+    a.translate(6, 0);
+    c.translate(-4, 0);
+    expect(frame()).toEqual([
+      [9, 9, 18, 12],
+      [235, 9, 16, 12],
+    ]);
+
+    // 相交的 a 和 b 要合并；后来的 d 和 e 仍各用一个独立区域。
+    for (const node of [a, b, d, e]) node.attrs.set('fill', 'blue');
+    expect(frame().sort((x, y) => x[0] - y[0])).toEqual([
+      [15, 9, 14, 12],
+      [71, 9, 12, 12],
+      [111, 9, 12, 12],
+    ]);
+    for (const node of [a, d, e, f]) node.attrs.set('fill', 'gray');
+    expect(frame()).toHaveLength(4);
+
+    // 五处变化统一使用一个合并区域。下次小范围更新仍可重新分区。
+    for (const node of [a, c, d, e, f]) node.attrs.set('fill', 'orange');
+    expect(frame()).toEqual([[15, 9, 232, 12]]);
+    a.translate(-100, 0);
+    c.translate(110, 0);
+    expect(frame()).toEqual([
+      [0, 9, 27, 12],
+      [235, 9, 65, 12],
+    ]);
+    a.translate(-80, 0);
+    c.translate(0, 0);
+    expect(frame()).toEqual([[239, 9, 61, 12]]);
+    app.dispose();
+  });
+
+  it('扩张触及邻区后再次合并，后续区域不安全时整帧仅清屏一次', () => {
+    const { app, layer, a, c, ctx, add } = setup();
+    const d = add(55);
+    const bridge = Node.create('circle', { fill: 'blue' });
+    bridge.shape.from(37, 15, 21);
+    layer.add(bridge);
+    layer.dirtyRect = true;
+    app.render();
+    vi.clearAllMocks();
+    a.translate(1, 0);
+    d.translate(2, 0);
+    c.translate(-1, 0);
+    app.render();
+    expect(ctx.clearRect).toHaveBeenCalledTimes(2);
+    expect(ctx.clearRect).toHaveBeenCalledWith(9, 0, 59, 37);
+
+    vi.clearAllMocks();
+    a.translate(3, 0);
+    c.attrs.set('globalCompositeOperation', 'copy');
+    app.render();
+    expect(ctx.clearRect.mock.calls).toEqual([[0, 0, 300, 160]]);
+    app.dispose();
+  });
+
+  it('合并面积达到一半时整层绘制，不提前写入第一个区域', () => {
+    const { app, layer, a, c, ctx } = setup();
+    layer.dirtyRect = true;
+    app.render();
+    vi.clearAllMocks();
+    a.shape.from(0, 0, 110, 125);
+    c.shape.from(190, 0, 110, 125);
+    app.render();
+    expect(ctx.clearRect.mock.calls).toEqual([[0, 0, 300, 160]]);
     app.dispose();
   });
 

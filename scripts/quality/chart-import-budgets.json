@@ -1,0 +1,19 @@
+{
+  "external": {
+    "formatNumber": 1024,
+    "defaultSeries": 1024,
+    "createBarMark": 1536,
+    "applyChartTransforms": 5120,
+    "chartPlugin": 34816,
+    "chartFromSpec": 43008,
+    "parseChartRequest": 38912,
+    "createChartSession": 58880,
+    "createChartStream": 58880,
+    "renderChartSVG": 45056
+  },
+  "bundle": {
+    "parseChartRequest, renderChartSVG": 94208,
+    "createChartSession, renderChartSVG": 95232,
+    "createChartStream, renderChartSVG": 95232
+  }
+}

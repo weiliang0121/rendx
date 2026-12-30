@@ -107,8 +107,8 @@ export function defaultTooltipLines<T>(hit: ChartHit<T>): string[] {
 }
 
 /** 子层专用轴优先。未指定子层的轴只为共用同一标度的通道提供格式。 */
-export function axisTooltipLines<T>(hit: ChartHit<T>, guides: readonly GuideSpec[], driver: string | undefined, scaleOf: (child: string | undefined, axis: HitAxis) => Scale | undefined): string[] {
-  return tooltipLines(hit, (value, axis, child = driver) => {
+export function axisTooltipLines<T>(hit: ChartHit<T>, guides: readonly GuideSpec[], driver: string | undefined, scaleOf: (child: string | undefined, axis: HitAxis) => Scale | undefined, mode?: 'heatmap' | 'grouped'): string[] {
+  const label = (value: unknown, axis: HitAxis, child = driver) => {
     let shared: TickFormat | undefined;
     for (const guide of guides) {
       if (guide.type !== 'axis' || (guide.axis ?? 'x') !== axis) continue;
@@ -122,15 +122,27 @@ export function axisTooltipLines<T>(hit: ChartHit<T>, guides: readonly GuideSpec
       if (scale && scale === scaleOf(undefined, axis)) return formatTick(value, shared);
     }
     return text(value);
-  });
+  };
+  return tooltipLines(hit, label, driver, mode);
 }
 
-function tooltipLines<T>(hit: ChartHit<T>, label: (value: unknown, axis: HitAxis, child?: string) => string): string[] {
+function tooltipLines<T>(hit: ChartHit<T>, label: (value: unknown, axis: HitAxis, child?: string) => string, driver?: string, mode?: 'heatmap' | 'grouped'): string[] {
   const valueChannel = hit.axis === 'x' ? 'y' : 'x';
   const primary = hit.rows[0];
   const title = primary ? primary.values[hit.axis] : hit[hit.axis];
-  const lines = [label(title, hit.axis)];
+  const lines = [mode === 'heatmap' && primary ? `${label(primary.values.x, 'x')} · ${label(primary.values.y, 'y')}` : label(title, hit.axis)];
   for (const [id, values] of Object.entries(hit.values)) {
+    if (id === driver && mode === 'heatmap') {
+      lines.push(`${id} ${text(values.value)}`);
+      continue;
+    }
+    if (id === driver && mode === 'grouped') {
+      for (const row of hit.rows) {
+        const value = row.values[valueChannel];
+        if (value != null && value !== '') lines.push(`${text(row.values.color)} ${label(value, valueChannel, id)}`);
+      }
+      continue;
+    }
     const value = values[valueChannel];
     if (value === undefined || value === null || value === '') continue;
     lines.push(`${id} ${label(value, valueChannel, id)}`);

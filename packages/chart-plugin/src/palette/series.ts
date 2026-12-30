@@ -1,4 +1,4 @@
-import { getPalette } from './palettes';
+import { RADIX_GRAY_DARK, SERIES_PALETTE } from './palettes';
 
 /**
  * 默认系列色：色卡 `mono.radix-gray-dark` 的七档。
@@ -20,7 +20,7 @@ import { getPalette } from './palettes';
  *
  * 这两个数字（相邻 ≥ 1.2、离纸色 ≥ 1.25）由 `tests/palette.test.ts` 钉着。
  */
-export const SERIES_PALETTE = 'mono.radix-gray-dark';
+export { SERIES_PALETTE };
 
 /** 卡上的档位号，见 `palettes.ts` 里这张卡的 `labels` */
 const PICKS: Record<'dark' | 'light', readonly string[]> = {
@@ -29,7 +29,7 @@ const PICKS: Record<'dark' | 'light', readonly string[]> = {
 };
 
 function pick(label: string): string {
-  const def = getPalette(SERIES_PALETTE);
+  const def = RADIX_GRAY_DARK;
   const at = def.labels?.indexOf(label) ?? -1;
   if (at < 0) throw new Error(`色卡 ${SERIES_PALETTE} 里没有第 ${label} 档`);
   return def.steps[at];
@@ -42,7 +42,7 @@ function pick(label: string): string {
  * 自己被放在白纸还是深色纸上。这一档对白底 4.2:1、对 `#171717` 也是 4.2:1，
  * 是十二阶里唯一一个两种纸面都不亏的档位。
  */
-export const DEFAULT_MARK_COLOR = pick('10');
+export const DEFAULT_MARK_COLOR = /* @__PURE__ */ pick('10');
 
 /**
  * 带描边的 mark（箱线、小提琴、误差棒）的默认描边：第 7 档（`#484848`）。
@@ -50,7 +50,7 @@ export const DEFAULT_MARK_COLOR = pick('10');
  * 保持「描边比填充深」这条原有关系——白纸上 #484848 对白底 9.1:1，
  * 压在 #7b7b7b 的填充上仍看得出轮廓。
  */
-export const DEFAULT_OUTLINE_COLOR = pick('7');
+export const DEFAULT_OUTLINE_COLOR = /* @__PURE__ */ pick('7');
 
 /**
  * 按纸的明暗取默认系列色。
@@ -59,10 +59,5 @@ export const DEFAULT_OUTLINE_COLOR = pick('7');
  * 而深色恰好也是浅色主题之外更常见的起点。
  */
 export function defaultSeries(theme: 'dark' | 'light' = 'dark'): readonly string[] {
-  const def = getPalette(SERIES_PALETTE);
-  return PICKS[theme].map((label) => {
-    const at = def.labels?.indexOf(label) ?? -1;
-    if (at < 0) throw new Error(`色卡 ${SERIES_PALETTE} 里没有第 ${label} 档`);
-    return def.steps[at];
-  });
+  return PICKS[theme].map(pick);
 }

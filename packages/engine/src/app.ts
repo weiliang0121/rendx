@@ -2,6 +2,7 @@ import { EventEmitter } from 'eventemitter3';
 
 import { Scene } from './scene';
 import { Layer } from './scene/layer';
+import { orderedLayers } from './scene/layer-order';
 import { EventObserver } from './events';
 import { Scheduler } from './scheduler';
 import { InteractionManager } from './interaction';
@@ -250,8 +251,11 @@ export class App {
    * 保证返回值不会与任何已有层的 layerIndex 冲突。
    */
   #resolveIndex(desired: number): number {
-    const used = new Set(this.scene.layers.map((l) => l.layerIndex));
-    while (used.has(desired)) desired++;
+    // 沿有序层表跳过连续占用的索引。多个层可共用同一索引，只偏移一次。
+    for (const layer of orderedLayers(this.scene.layers)) {
+      if (layer.layerIndex > desired) break;
+      if (layer.layerIndex === desired) desired++;
+    }
     return desired;
   }
 

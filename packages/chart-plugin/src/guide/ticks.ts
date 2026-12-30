@@ -1,5 +1,5 @@
 import { scaleResolution } from '../scale/resolution';
-import { checkTickFormat, formatTick } from './format';
+import { checkTickFormat, compactTickLabel, distinctPrecision, formatTick } from './format';
 import { timeTickLabel } from './time';
 
 import type { Scale } from '../types';
@@ -36,28 +36,31 @@ export function defaultMaxLabels(scale: Scale, extent: number, options: { dpr?: 
 }
 
 /** 数字去噪：0.1 累加三次得到 0.30000000000000004，刻度标签不该把这个印出来 */
-function tidy(value: number): number {
+function tidy(value: number, interval: number): number {
   // 现代时间戳已有 13 位有效数字，截成 12 位会把相邻毫秒合并。
   if (Number.isSafeInteger(value)) return value;
-  return Number(value.toPrecision(12));
+  const rounded = Number(value.toPrecision(12));
+  return Math.abs(rounded - value) < interval * 1e-6 ? rounded : value;
 }
 
-function defaultTickLabel(value: unknown): string {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return String(value);
-    if (Number.isInteger(value)) return String(value);
-    // 6 位有效数字覆盖 0.1 / 0.25 / 1e-3 这类步长，同时抹掉浮点尾巴
-    return String(Number(value.toPrecision(6)));
-  }
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value);
+function numberLabel(value: number, digits: number) {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(digits)));
 }
 
 function tickLabel(scale: Scale, values: readonly unknown[], format: TickOptions['format']) {
   if (typeof format === 'function') return format;
-  if (format === undefined) return scale.kind === 'time' ? timeTickLabel(scale, values) : defaultTickLabel;
+  if (format === undefined) {
+    if (scale.kind === 'time') return timeTickLabel(scale, values);
+    // 平常用 6 位有效数字去噪。窄域下逐步提高到能区分任意两个双精度数的 17 位。
+    const digits = distinctPrecision(values, 6, 17, numberLabel);
+    return (value: unknown) => {
+      if (typeof value === 'number') return numberLabel(value, digits);
+      return value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+    };
+  }
   const ordinal = scale.kind === 'band' || scale.kind === 'point' || typeof scale.step === 'function';
   checkTickFormat(format, scale.kind === 'time' ? 'time' : ordinal ? 'ordinal' : 'continuous', 'tick.format');
+  if (typeof format === 'object' && format.compact) return compactTickLabel(values, format);
   return (value: unknown) => formatTick(value, format);
 }
 
@@ -72,7 +75,7 @@ function valuesByInterval(domain: readonly unknown[], interval: number): number[
   const out: number[] = [];
   // 上限只是防呆：给出 1e-9 这种步长时不该把内存打满
   for (let i = 0; i < 10000; i += 1) {
-    const value = tidy(Math.ceil(lo / interval) * interval + interval * i);
+    const value = tidy(Math.ceil(lo / interval) * interval + interval * i, interval);
     if (value > hi + interval * 1e-9) break;
     out.push(value);
   }
@@ -120,15 +123,15 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
   const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, { dpr, minGap: options.minGap }));
   const values = clampTicks(tickValues(scale, extent, options), limit);
-  const format = tickLabel(scale, values, options.format);
-
-  const out: GuideTick[] = [];
+  const out: Omit<GuideTick, 'label'>[] = [];
   for (let i = 0; i < values.length; i += 1) {
     const value = values[i];
     const position = scale.map(value);
     if (!Number.isFinite(position)) continue;
     if (position < -EDGE_EPSILON || position > extent + EDGE_EPSILON) continue;
-    out.push({ index: i, value, position, label: format(value, i) });
+    out.push({ index: i, value, position });
   }
-  return out;
+  const visible = out.length === values.length || scale.kind === 'time' ? values : out.map((tick) => tick.value);
+  const format = tickLabel(scale, visible, options.format);
+  return out.map(({ index, value, position }) => ({ index, value, position, label: format(value, index) }));
 }

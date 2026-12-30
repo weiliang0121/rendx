@@ -150,7 +150,7 @@ export function mountExamplePage(options: ExamplePageOptions): void {
     consoleOutput.scrollTop = consoleOutput.scrollHeight;
   }
 
-  function setStatus(text: string, state: '' | 'ok' | 'error' = ''): void {
+  function setStatus(text: string, state: '' | 'running' | 'ok' | 'error' = ''): void {
     statusEl.textContent = text;
     statusEl.dataset.state = state;
   }
@@ -178,15 +178,20 @@ export function mountExamplePage(options: ExamplePageOptions): void {
   }
 
   async function run(): Promise<void> {
-    setStatus('运行中…');
+    if (statusEl.dataset.state === 'running') return;
+    setStatus('运行中…', 'running');
     current?.dispose();
     current = null;
     consoleOutput.innerHTML = '';
 
     const restore = captureConsole();
     try {
-      current = await runExample(editor.getValue(), canvasContainer);
-      setStatus(`${current.width} × ${current.height}`, 'ok');
+      const reportSize = (width: number, height: number) => {
+        if (canvasContainer.querySelector('[role="alert"]:not([hidden])')) setStatus('出错', 'error');
+        else setStatus(`${width} × ${height}`, 'ok');
+      };
+      current = await runExample(editor.getValue(), canvasContainer, reportSize);
+      reportSize(current.width, current.height);
     } catch (error) {
       const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       log(text, 'console-error');

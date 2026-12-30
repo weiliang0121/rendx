@@ -102,4 +102,4 @@ export function createErrorMark<T = Record<string, unknown>>(options: ErrorMarkO
 }
 
 /** 默认误差棒 mark */
-export const errorMark: MarkDefinition = createErrorMark();
+export const errorMark: MarkDefinition = /* @__PURE__ */ createErrorMark();

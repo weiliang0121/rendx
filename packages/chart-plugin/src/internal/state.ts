@@ -78,7 +78,7 @@ export interface MarkCell<T> {
   readonly panel: string | null;
   /** 运行态 id：节点名前缀与报错用；没开 facet 时就等于 childId */
   readonly id: string;
-  readonly decl: MarkSpecEntry<T>;
+  decl: MarkSpecEntry<T>;
   kind: 'rows' | 'series' | null;
   readonly rows: { join: Join<Key>; nodes: Map<Key, Node> };
   readonly series: { join: Join<Key>; nodes: Map<Key, Node> };

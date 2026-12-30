@@ -24,6 +24,8 @@ export interface HitRow {
 
 /** 一次命中查询的输入。`coord` / `scales` / `rows` 都取自同一个面板、同一个子层。 */
 export interface HitQuery {
+  /** 同时匹配两个类别轴，供热力图按单元格命中。 */
+  readonly cell?: boolean;
   readonly coord: Coord;
   readonly scales: Readonly<Record<string, Scale>>;
   readonly rows: readonly HitRow[];
@@ -73,6 +75,7 @@ export function containsPoint(plot: PlotRect, px: number, py: number): boolean {
  * 命中与绘制用同一套取键口径，是「看到的和点到的」为同一行前提。
  */
 export function rowPixel(query: HitQuery, row: HitRow): [number | undefined, number | undefined] {
+  if (query.cell && project(query.scales.value, row.values.value) === undefined) return [undefined, undefined];
   return [project(query.scales.x, row.values.x), project(query.scales.y, row.values.y)];
 }
 
@@ -102,6 +105,12 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
 
   const x = xScale ? xScale.invert(lx) : undefined;
   const y = yScale ? yScale.invert(ly) : undefined;
+
+  if (query.cell) {
+    if (x === undefined || y === undefined || !xScale?.bandwidth?.() || !yScale?.bandwidth?.()) return null;
+    const rows = query.rows.filter(({ values }) => values.x != null && values.y != null && toKey(values.x) === x && toKey(values.y) === y && project(query.scales.value, values.value) !== undefined);
+    return rows.length ? { rows, x, y } : null;
+  }
 
   // 类别轴（band / point）：`invert` 已按「离哪个类别中心最近」归属，整列都算命中。
   // 这里不比较像素距离：step 小于一个设备像素时几何已经不可分，但 invert 仍然精确，

@@ -7,17 +7,35 @@ import type { ChartChannelSpec, ChartCoordSpec, ChartLayerSpec } from './types';
 
 type Polar = Extract<ChartCoordSpec, object>;
 
+// 分组柱的槽位和热力图的色阶共用单位区间，与画布的像素尺寸无关。
+function unitScale(scale: ChartScaleSpec | undefined, grouped: boolean, path: string): ChartScaleSpec {
+  const selected = scale ?? (grouped ? 'band' : 'linear');
+  const options: Exclude<ChartScaleSpec, string> = typeof selected === 'string' ? { type: selected } : selected;
+  const range = 'range' in options ? options.range : undefined;
+  if (range !== undefined && (range.length !== 2 || range[0] !== 0 || range[1] !== 1)) throw new RangeError(`${path}.scale.range must be [0, 1]`);
+  if (grouped) {
+    if (options.type !== 'band') throw new TypeError(`${path}.scale must be band for grouped bars`);
+    return { paddingInner: 0.1, ...options, range: [0, 1] };
+  }
+  if (options.type === 'linear' || options.type === 'sqrt' || options.type === 'pow' || options.type === 'log') return { ...options, range: [0, 1] };
+  throw new TypeError(`${path}.scale must be numeric for heatmap`);
+}
+
 function compileChannel<T>(name: string, value: ChartChannelSpec, path: string, marks: readonly ChartLayerSpec[], polar?: Polar): ChannelSpec<T> {
   const { field, scale, baseline } = typeof value === 'string' ? { field: value } : (value ?? {});
   if (typeof field !== 'string' || !field.length) throw new TypeError(`${path}.field must be a non-empty string`);
   if (baseline !== undefined && !Number.isFinite(baseline)) throw new RangeError(`${path}.baseline must be finite`);
-  if (name !== 'x' && name !== 'y' && scale === undefined) return { field, baseline, scale: undefined, domain: undefined, type: undefined };
+  const heatmap = marks.some((mark) => mark.type === 'heatmap');
+  const grouped = name === 'color' && marks.some((mark) => mark.type === 'bar' && mark.options?.grouped);
+  const intensity = heatmap && name === 'value';
+  const position = name === 'x' || name === 'y';
+  if (!position && !grouped && !intensity && scale === undefined) return { field, baseline, scale: undefined, domain: undefined, type: undefined };
 
-  const band = marks.some((mark) => bandAxis(mark) === name);
+  const band = position && (heatmap || marks.some((mark) => bandAxis(mark) === name));
   const fromBase = marks.some((mark) => needsBaseline(mark, name));
-  let selected: ChartScaleSpec | undefined = scale;
+  let selected = grouped || intensity ? unitScale(scale, grouped, path) : scale;
   if (selected === undefined) {
-    if (band) selected = { type: 'band', paddingInner: 0.2 };
+    if (band) selected = { type: 'band', paddingInner: heatmap ? 0 : 0.2 };
     else if (name === 'x' && !fromBase && baseline === undefined) return { field, scale: autoX(polar), type: undefined, baseline: undefined, domain: undefined };
     else selected = 'linear';
   }

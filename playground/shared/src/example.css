@@ -227,6 +227,15 @@ main {
  * 层级靠间距而不是靠线框，和 docs 的正文分段一致。
  */
 
+.group {
+  scroll-margin-top: calc(var(--topbar-h) + 20px);
+}
+
+.summary a {
+  color: var(--fg);
+  text-underline-offset: 3px;
+}
+
 .group + .group {
   margin-top: 36px;
 }
@@ -307,5 +316,220 @@ body[data-ready] #hint {
 
   .pager {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 数据变换示例使用分栏的实际尺寸。运行输出为空时把整栏留给图表。 */
+#preview-pane:has(.chart-demo) #console-output:empty {
+  display: none;
+}
+
+.chart-demo {
+  display: grid;
+  grid-template-rows: auto minmax(208px, 1fr) auto;
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.chart-demo-head,
+.chart-demo-foot,
+.chart-modes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-demo-head,
+.chart-demo-foot {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.chart-demo-head strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chart-modes {
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-soft);
+  border-radius: var(--r-md);
+}
+
+.chart-modes button {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--chart-muted);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+}
+
+.chart-modes button:hover {
+  color: var(--fg);
+}
+
+.chart-modes [aria-pressed='true'] {
+  color: var(--fg);
+  background: var(--card);
+  box-shadow:
+    0 1px 3px var(--soft),
+    0 0 0 1px var(--border);
+}
+
+.chart-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.chart-plot,
+.chart-rows,
+.chart-stage p {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.chart-plot > div {
+  margin: auto;
+}
+
+body[data-section='chart'] #canvas-container .chart-plot canvas {
+  box-shadow: none;
+}
+
+.chart-stage p {
+  font: 12px/1.6 var(--font-mono);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.chart-rows table {
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  border-spacing: 0;
+}
+
+.chart-rows :is(th, td) {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-rows th {
+  position: sticky;
+  top: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  background: var(--bg-soft);
+}
+
+.chart-rows tr > :first-child {
+  text-align: left;
+}
+
+.chart-demo-foot {
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--chart-muted);
+  border-top: 1px solid var(--border);
+}
+
+.chart-demo-foot label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+
+.chart-demo-foot span {
+  margin-right: auto;
+  font-size: 11px;
+}
+
+.chart-session,
+.chart-stream {
+  grid-template-rows: auto minmax(120px, 1fr) auto;
+  gap: 12px;
+}
+
+.stream-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.chart-stream .chart-demo-foot {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-stream [data-skipped] {
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+.chart-stream [data-skipped]:empty::before {
+  color: var(--chart-muted);
+  content: 'NDJSON · UTF-8';
+}
+
+.chart-stream code {
+  width: 100%;
+  height: 3em;
+  overflow: auto;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chart-patch {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  column-gap: 8px;
+  width: 100%;
+  font: 12px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.chart-patch[data-error='true'] {
+  color: var(--danger);
+}
+
+@container (max-width: 450px) {
+  .chart-stream [data-skipped] {
+    width: 100%;
+  }
+
+  .chart-stream code {
+    height: 4.5em;
+  }
+
+  .chart-demo-foot span:not(:empty) {
+    order: 1;
+    width: 100%;
+  }
+  .chart-demo-foot .btn,
+  .chart-modes button {
+    padding-inline: 7px;
+  }
+  .chart-patch {
+    min-height: 3.2em;
+  }
+}
+
+@container (max-width: 330px) {
+  .chart-session .chart-demo-foot .btn {
+    flex: 1 0 40%;
+    justify-content: center;
   }
 }

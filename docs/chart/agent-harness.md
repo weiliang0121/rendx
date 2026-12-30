@@ -4,9 +4,9 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
 
 # 在 Agent Harness 中绘图
 
-让 Agent 指定数据集、字段和图形。宿主提供数据和可用尺寸，解析出一份 `ChartSpec`，用于交互预览或图片导出。
+让 Agent 指定数据集、字段和图形。宿主提供数据和可用尺寸，解析出一份 `ChartSpec`，用于交互预览或图片导出。需要在 Agent 仍在生成数据时显示图表，可以[按行接收流式消息](./streaming)。
 
-下面的「每周订单」和「订单转化率」引用同一份 `weekly` 数据。「访问来源」把三行数据直接写进请求。前两个示例支持指针悬停和[键盘浏览](#键盘浏览和图表摘要)。可以编辑 JSON 或调整窗口宽度，观察刻度与图例如何变化。下载的图片使用当前预览的尺寸和主题。
+下面的「每周订单」和「订单转化率」引用同一份 `weekly` 数据。「访问来源」把三行数据直接写进请求。「分渠道销售额」先[汇总并堆叠销售记录](./transforms)，再按产品绘制柱形。前两个示例支持指针悬停和[键盘浏览](#键盘浏览和图表摘要)。可以编辑 JSON 或调整窗口宽度，观察刻度与图例如何变化。下载的图片使用当前预览的尺寸和主题。
 
 <ClientOnly>
   <ChartHarness />
@@ -68,12 +68,13 @@ export const salesChartTool = {
 
 ### 把错误返回给 Agent
 
-`safeParseChartRequest()` 接收 JSON 文本或对象，失败时返回 `error.path` 和 `error.message`。宿主已有异常处理时，也可以用 `parseChartRequest()` 直接取得 `{ spec, size }`。
+`safeParseChartRequest()` 接收 JSON 文本或对象，失败时返回 `error.path` 和 `error.message`。宿主已有异常处理时，也可以用 `parseChartRequest()` 直接取得 `{ spec, size, diagnostics }`。只有自动排版调整了标签或图例，或检测到标签可能重叠时，结果中才会有 `diagnostics`。
 
 | 问题                       | 错误路径                           | 处理方式                       |
 | -------------------------- | ---------------------------------- | ------------------------------ |
 | 数据集不存在               | `data.dataset`                     | 检查本次调用可用的名称         |
-| 销量字段写错               | `channels.y` 或 `channels.y.field` | 改用数据集中的字段名           |
+| 第一步汇总的字段不存在     | `transform[0].sum`                 | 检查数据集中的列名             |
+| 销量字段写错               | `channels.y` 或 `channels.y.field` | 改用变换后还存在的列名         |
 | 第二行的月份键重复         | `data[1].month`                    | 检查行键或源数据               |
 | 未配置分面或找不到指定面板 | `tooltip.hit.panel`                | 核对面板标识或省略限制         |
 | 数值格式精度无效           | `guides[2].tick.format.precision`  | 改为 0 到 20 的整数            |
@@ -81,7 +82,70 @@ export const salesChartTool = {
 
 `tooltip.hit.panel` 限定悬停提示和键盘浏览的面板，要求声明 `facet`。解析器从完整数据集检查面板标识，允许引用当前窗口外的面板。数据为空时可先指定面板，稍后再加载数据。运行时调用 `setData()` 不会重新执行 JSON 校验。
 
-JSON 入口拒绝函数、访问器、非有限数字和保留键。Schema 只能约束结构，运行时解析器还会检查字段、子层和分面。宿主应按产品需求限制输入大小、数据行数、面板数和导出尺寸。
+JSON 入口拒绝函数、访问器、非有限数字和保留键。Schema 只能约束结构，运行时解析器还会检查字段、子层和分面。宿主应按产品需求限制输入大小、数据行数、变换步骤数、面板数和导出尺寸。
+
+## 更新已有图表
+
+用户看完图后说「周三多了 40 单，再把柱图改成折线图」。宿主可以为这张图保留一个 `ChartSession`，给 Agent 提供第二个工具 `update_chart`。每次调用只发送要改的字段。先在 [Playground 试着更正订单、补录和切换图形](/playground#请求更新)。
+
+以下示例在浏览器中运行，页面需要一个 `<div id="chart"></div>`。宿主按顺序处理同一张图的请求，整个过程只安装一次图表插件。
+
+```ts
+import { App } from '@weiliang0121/rendx-engine';
+import { chartPatchSchema, createChartSession, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
+
+const size = { width: 480, height: 240 };
+const session = createChartSession(
+  {
+    data: [
+      { day: '周一', orders: 90 },
+      { day: '周二', orders: 120 },
+      { day: '周三', orders: 80 },
+    ],
+    key: 'day',
+    channels: { x: 'day', y: 'orders' },
+    mark: 'bar',
+    guides: [
+      { type: 'axis', axis: 'x' },
+      { type: 'axis', axis: 'y' },
+    ],
+  },
+  { size },
+);
+const app = new App(size).mount(document.getElementById('chart')!);
+app.use(session.chart).render();
+
+export const updateChartTool = {
+  name: 'update_chart',
+  inputSchema: chartPatchSchema,
+  run(input: unknown) {
+    const result = session.safeUpdate(input);
+    if (!result.success) return result;
+    app.render();
+    const { spec, size } = result.data;
+    return { success: true, svg: renderChartSVG(spec, size) };
+  },
+};
+
+updateChartTool.run({ upsert: [{ day: '周三', orders: 120 }] });
+updateChartTool.run({ mark: 'line' });
+```
+
+`upsert` 传修改后的值。上例把周三从 80 改为 120，重复提交仍是 120。`safeUpdate()` 和 `update()` 都接受对象或 JSON 文本。若输入无效，前者返回 `error.path` 和 `error.message`，后者抛出异常。两者都保留上一次成功的声明和图表。
+
+| 修改目标           | 写法与约束                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 更正、追加或删除行 | `upsert` 按 `key` 浅合并已有行，按输入顺序追加新行。`remove: ['周二']` 删除已有行。仅适用于内联数据，变换前的行键也要唯一。同一批中每个键只能出现一次。                    |
+| 替换所有数据       | `data` 接受行数组或 `{ dataset: 'monthly' }`，不能和行编辑一起提交。刷新命名数据集用 `session.update({}, { datasets })`。                                                  |
+| 修改图形和通道     | `mark` 和 `children` 选择其一，切换时自动移除另一项。`channels` 需要传完整通道表。                                                                                         |
+| 修改布局与外观     | `plot`、`transform`、`guides`、`theme`、`coord`、`facet`、`series`、`window`、`clip` 都整体替换。可选字段传 `null` 可移除原设置，例如 `{ theme: null, transform: null }`。 |
+| 调整尺寸           | 调用 `session.update({}, { size })`，再调用 `app.resize(size.width, size.height)` 和 `app.render()`。使用自动布局时，轴和图例会重新排版。                                  |
+
+`session.request` 保留变换前的原始声明，`session.current` 提供本次预览和导出使用的结果。仅改图形、主题或尺寸时复用变换结果。行或变换有变化时重新执行整条变换，以便更新累计值、排名和聚合结果。交互中的悬停和刷选框不写入导出图。
+
+数据变化后，键盘焦点尽量跟随原行键，指针按当前位置重新命中。已完成的刷选按面板内相对位置重算选中行。分面消失、分面字段、坐标系、主图形或刷选轴通道改变时会清除原选框。
+
+图表 `id`、行键 `key`、交互、无障碍和过渡等选项在创建时确定。需要改变这些设置时，先用 `app.unuse(session.chart)` 卸载原插件，再创建并安装新会话。页面销毁时调用 `app.dispose()`。
 
 ## 让预览和导出共用布局
 
@@ -100,10 +164,18 @@ export function showChart(container: HTMLElement, { spec, size }: ResolvedChartR
 }
 ```
 
-- **自动布局**　省略 `plot` 或写 `"auto"`。`size` 是整张画布的逻辑像素尺寸，默认与 App 一致，为 800 × 600。布局只为声明过的轴、标题和图例留位，并按格式化后的标签估算间距。分面间距作为最小值，图例放不下时会减少列数并调整位置。
-- **响应尺寸变化**　保留原始请求。容器变宽或变窄时，用新的 `size` 重新解析。已有可信的内联数据和类型化配置时，可直接调用 `fitChartSpec(declaration, size)`。传入不含 `plot` 的原始声明，返回带绘图区和调整后 guide 的 `ChartSpec`。单独调用 `app.resize()` 或 `chart.setData()` 不会重新估算留白。
+- **自动布局**　省略 `plot` 或写 `"auto"`。`size` 是整张画布的逻辑像素尺寸，默认与 App 一致，为 800 × 600。布局只为声明过的轴、标题和图例留位，并按格式化后的标签估算间距。分面间距作为最小值。长类别名挤在一起时，横轴会尝试斜排，有需要时再减少标签。图例会按可用宽高调整列数与位置。
+- **响应尺寸变化**　同一请求需要反复排版时，使用下方的 `prepareChartRequest()`。已有可信的内联数据和类型化配置时，可直接调用 `fitChartSpec(declaration, size)`。传入不含 `plot` 的原始声明，返回带绘图区和调整后 guide 的 `ChartSpec`。单独调用 `app.resize()` 或 `chart.setData()` 不会重新估算留白。
 - **固定布局**　显式提供 `plot.width` 和 `plot.height` 可以固定绘图区。省略 `x` 或 `y` 时按静态导出的轴带规则补齐位置。未提供 `size` 时按绘图区和留白推算画布尺寸。指定了 `size` 时由宿主保证绘图区在画布内。
 - **标签和提示**　轴与默认悬停提示共用声明的[数值格式](./configuration#数值轴标签)或 UTC 时间格式。自动布局在浏览器和 Node.js 中都按字符与字号估算宽度。特殊字体可能需要更多空间。显式设置刻度值、数量、间隔或标签密度时优先沿用这些设置，标签过密时可调整 `tick.maxLabels` 或 `label.rotate`。
+
+### 在容器尺寸变化时重新排版
+
+宿主可以用 `ResizeObserver` 观察容器。收到新尺寸时，从已准备的请求调用 `layout(size)`，再用结果更新预览或导出。一次请求只复制和变换一次数据，宽屏可以恢复窄屏省略的刻度。可运行的完整示例见[按月比较各地区的销售额](./transforms#按月比较各地区的销售额)。
+
+- `prepareChartRequest(input, { datasets })` 读取请求并保存只读快照。请求格式错误、找不到数据集或无法执行变换时，这一步会抛错。更换数据集内容、主题或变换时重新准备请求。
+- `prepared.layout(size)` 依据结果行校验字段、行键和面板，并按当前画布排版。字段引用无效或画布太小时，这一步也会抛错。需要向调用者返回错误时，应覆盖这两个步骤。
+- `diagnostics` 中每项包含 `code`、`path` 和 `message`。例如 `axis-labels-rotated` 表示已经斜排，`axis-labels-overlap` 表示仍有重叠风险。宿主可按 `code` 显示本地化提示，按 `path` 指向请求中对应的配置。导出时直接使用 `spec` 与 `size`。
 
 ## 键盘浏览和图表摘要
 
@@ -151,7 +223,9 @@ const theme = resolveChartTheme({
 });
 ```
 
-显式指定的图形、轴线或标签样式优先于主题。默认系列色来自[灰阶色卡](./palette)。组合图按子层顺序取色，扇区按原始行序取色。折线和面积图在同一子层按系列首次绘制顺序分色，换序或平移窗口时保留系列的颜色。超出色表长度后会复用颜色。
+显式指定的图形、轴线或标签样式优先于主题。默认系列色来自[灰阶色卡](./palette)。组合图按子层顺序取色，扇区按原始行序取色。折线和面积图在同一子层按系列首次绘制顺序分色，超出色表长度后会复用颜色。
+
+在同一插件上调用 `chart.setData()` 或 `chart.setWindow()` 时，已有系列保留原来的颜色。会话更新和流式补丁会重新编译声明，类别首次出现的顺序改变时，自动分配的颜色也可能改变。要在多次更新或多张图中保持同一地区的颜色，请用 `theme.colorDomain` 和 `theme.palette` [固定类别颜色](./configuration#固定类别颜色)。
 
 交互图只填充自己的 `plot`。在深色页面上，绘图区以外的轴标签和图例需要宿主提供相配的底色。静态图默认将主题背景铺满整个导出画布。
 

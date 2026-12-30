@@ -158,4 +158,4 @@ export function createViolinMark<T = Record<string, unknown>>(options: ViolinMar
 }
 
 /** 默认小提琴 mark */
-export const violinMark: MarkDefinition = createViolinMark();
+export const violinMark: MarkDefinition = /* @__PURE__ */ createViolinMark();

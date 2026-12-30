@@ -47,7 +47,7 @@ export function mountCatalog(options: CatalogOptions): void {
         })
         .join('');
       return `
-        <section class="group">
+        <section class="group" id="${name}">
           <h2 class="group-head"><span class="group-name">${name}</span><span class="group-count">${items.length}</span></h2>
           <div class="cards">${cards}</div>
         </section>`;

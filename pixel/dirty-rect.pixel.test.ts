@@ -159,3 +159,63 @@ it.each([1, 1.25, 1.5, 2])('DPR %s 下连续移动带小数描边的密集矩形
     ).toBe(-1);
   }
 });
+
+it.each([1, 1.25, 1.5, 2])('DPR %s 下多处更新与整层绘制逐像素一致', (ratio) => {
+  vi.stubGlobal('devicePixelRatio', ratio);
+  function setup(enabled: boolean) {
+    const app = mountApp({ renderer: 'canvas', width: 240, height: 160 });
+    const layer = app.getLayer('default')!;
+    layer.dirtyRect = enabled;
+    const background = Node.create('rect', { fill: 'blue', opacity: 0.5 });
+    background.shape.from(0, 0, 240, 160);
+    layer.add(background);
+    const nodes = [
+      [22, 20],
+      [205, 119],
+      [206, 20],
+      [22, 118],
+    ].map(([x, y]) => {
+      const node = Node.create('rect', { fill: 'red', stroke: 'black', strokeWidth: 1.25, opacity: 0.7 });
+      node.shape.from(x, y, 14, 18);
+      layer.add(node);
+      // 每个变化区域都穿过一条静止的半透明曲线。
+      const front = Node.create('circle', { fill: 'green', opacity: 0.45 });
+      front.shape.from(x + 13.5, y + 12, 9.25);
+      layer.add(front);
+      return node;
+    });
+    const ctx = (layer.renderer.el as HTMLCanvasElement).getContext('2d')!;
+    app.render();
+    return {
+      nodes,
+      ctx,
+      render: () => {
+        app.render();
+        return new Uint32Array(ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data.buffer);
+      },
+    };
+  }
+
+  const full = setup(false);
+  const local = setup(true);
+  const clear = vi.spyOn(local.ctx, 'clearRect');
+  for (let i = 0; i < 16; i++) {
+    const count = (i % 3) + 2;
+    for (const { nodes } of [full, local]) {
+      for (let j = 0; j < count; j++) {
+        const node = nodes[j];
+        node.translate(i % 2 ? 3.125 : -4.5, j + 0.75).update();
+        node.translate(Math.sin(i + j) * 6, Math.cos(i - j) * 4);
+        node.attrs.set('opacity', i % 2 ? 0.65 : 0.4);
+      }
+    }
+    clear.mockClear();
+    const expected = full.render();
+    const actual = local.render();
+    expect(clear).toHaveBeenCalledTimes(count);
+    expect(
+      expected.findIndex((value, k) => value !== actual[k]),
+      'frame ' + i,
+    ).toBe(-1);
+  }
+});

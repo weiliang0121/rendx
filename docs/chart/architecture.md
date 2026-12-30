@@ -4,9 +4,13 @@
 
 ## 从配置到图表实例
 
-[绘图请求](./agent-harness)经过 `parseChartRequest()` 解析后得到 `spec` 和 `size`。解析器从宿主提供的映射中取出数据，校验字段和行键。自动布局时，它复用编译后的标度和分面配置，按格式化后的刻度计算绘图区。交互插件和静态导出都使用这份显式布局。
+[绘图请求](./agent-harness)经过 `parseChartRequest()` 解析后得到 `spec` 和 `size`。解析器读取内联行或宿主提供的数据集，按顺序执行[数据变换](./transforms)，再按结果表校验字段和行键。`prepareChartRequest()` 把数据准备与 `layout(size)` 分开，让多次排版共用变换结果。自动布局时，它复用编译后的标度和分面配置，按格式化后的刻度计算绘图区。交互插件和静态导出都使用这份显式布局。
 
 `chartFromSpec(spec)` 依次调用 `compileChartSpec(spec)` 和 `chartPlugin(options)`。编译阶段选择图形、创建标度工厂，并把字段名转换为取值规则。此时无需挂载画布。传给 `app.use()` 后，实例负责数据更新、交互和帧调度。
+
+[更新已有图表](./agent-harness#更新已有图表)时，`createChartSession()` 同时保留原始请求和上次排版结果。补丁先合并到原始请求，通过变换、引用校验和布局后再更新插件。图形配置和层顺序不变时，可以沿用同一行键或系列的节点。即使节点被复用，取值和分类色映射也以本次编译结果为准。
+
+[流式绘图](./streaming)把分块传输的 NDJSON 拆成完整事件。`create` 建立具名会话，`patch` 复用会话的校验和更新流程，`done` 结束本次输入。传输状态与图表生命周期分开，宿主可以在下一轮继续更新这张图。
 
 ## 数据管线
 
@@ -37,9 +41,13 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 `MarkRow.values` 保存映射前的通道值。`baselineOf()` 查找逐行基线通道（如 `y0`）、通道声明基线，最后使用 0。对于自动聚合的连续域，显式声明的基线参与域计算。非位置通道还可以使用 `ordinalScale` 或 `sequentialScale` 将值映射为颜色等输出。
 
+[分组柱图](./configuration#分组柱图)和[热力图](./configuration#热力图)都使用直角坐标。声明式编译器为辅助通道设置 `[0, 1]` 的输出范围。直接使用 `createBarMark({ grouped: true })` 时，为 `color` 提供这个范围的带状标度，柱子按组内位置和带宽缩放。使用 `createHeatmapMark()` 时，为 `x`、`y` 提供带状标度，为 `value` 提供映射到同一单位区间的数值标度。
+
+[瀑布图](./transforms#用瀑布图拆解门店利润)在请求解析时计算各行的起点和终点，绘制时复用 `bar`。因此缩小窗口只改变可见行，第一根可见柱仍保留此前的累计余额。需要从零重新累计时，在 `waterfall` 前先筛选数据。
+
 ## 行身份与节点生命周期
 
-`key` 默认为行索引。数据会排序、插入或删除时，提供稳定的业务 key。插件按首次出现的行匹配节点。两种 JSON 解析入口都要求显式行键唯一。逐行 mark（如 `bar`、`point`）每行维护一个节点；系列 mark（如 `line`、`area`）按指定的系列通道分组，组内按 x 排序，每组维护一个节点。
+`key` 默认为行索引，按原始下标读取同步时的行引用。数据会排序、插入或删除时，提供稳定的业务键。插件维护一张从业务键到原下标的映射，重复键只保留第一次出现的行。JSON 声明要求显式行键唯一。逐行 mark（如 `bar`、`point`）每行维护一个节点；系列 mark（如 `line`、`area`）按指定的系列通道分组，组内按 x 排序，每组维护一个节点。
 
 | 状态      | 含义                             | 处理                 |
 | --------- | -------------------------------- | -------------------- |
@@ -67,7 +75,7 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 ## 过渡与帧
 
-`enter` 和 `exit` 过渡改变节点不透明度；`update` 对同一 key 上变化的有限数值通道插值，mark 用每帧的值重算几何。系列 mark 按行 key 逐点插值，新点使用目标值，离开系列的点立即退出路径。淡出期间同一 key 返回时，可复用原节点并从当前不透明度继续。
+`enter` 和 `exit` 过渡改变节点不透明度。`update` 对同一 key 上变化的有限数值通道插值，mark 用每帧的值重算几何。带状标度和点标度上的数字代表类别，直接切换到目标值，避免过渡时经过无关类别。系列 mark 按行 key 逐点插值，新点使用目标值，离开系列的点立即退出路径。淡出期间同一 key 返回时，可复用原节点并从当前不透明度继续。
 
 `reflow: 'follow'`（默认）在 `update.duration` 内插值标度和分面布局，guide 与 mark 共享进度。`'freeze'` 立即切换布局，通道值仍可插值。`exitOnReflow` 控制布局变化时离场节点淡出或立即摘除。
 
@@ -76,6 +84,8 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 ## 逻辑命中
 
 Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层的 `offsetX/Y`，经过坐标系和标度反解后，在可见候选行中选取结果。类别轴取最近类别，连续轴可通过 `radius` 限制像素距离。组合图的 tooltip 可从一次命中取得多个子层的通道值。
+
+分组柱图按主类别命中时，`hit.rows` 包含该类别下各组的记录。热力图同时反解两个类别轴，按行列交点查找记录，缺测格不参与命中。
 
 [键盘浏览](./agent-harness#键盘浏览和图表摘要)从同一组面板、有效子层和窗口取行。按行键定位可区分同一类别的多条记录。挂载后，插件在画布容器中创建一个 DOM 焦点入口，只为当前行创建选项元素。焦点标记和读数独立于图表的五个逻辑层，卸载时移除元素、监听器和待执行的挂载回调。
 
@@ -91,16 +101,20 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 
 ## 实现与验证
 
-| 契约                 | 源码                                                 | 测试入口                                                                                                       |
-| -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 工具输入与主题       | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`   | `spec-input.test.ts`、`theme.test.ts`                                                                          |
-| 数据集与自动布局     | `spec/request.ts`、`spec/fit.ts`、`guide/format.ts`  | `request.test.ts`、`fit.test.ts`、`tick-format.test.ts`、`pixel/chart-request.pixel.test.ts`                   |
-| 静态导出与多图       | `static/`、`plugin.ts`                               | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts` |
-| 通道、域与窗口       | `internal/rows.ts`、`internal/channels.ts`、`scale/` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                           |
-| 节点复用、组合与分面 | `internal/marks.ts`、`internal/facets.ts`、`mark/`   | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                       |
-| 系列采样             | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`       | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                     |
-| 布局与过渡           | `transition/`、`guide/`                              | `transition.test.ts`、`reflow-guides.test.ts`                                                                  |
-| 键盘与辅助技术       | `interaction/accessibility.ts`                       | `accessibility.test.ts`、`pixel/chart-accessibility.pixel.test.ts`                                             |
-| 交互与后端           | `interaction/`、`guide/`                             | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                         |
+| 契约                     | 源码                                                            | 测试入口                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 工具输入与主题           | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`              | `spec-input.test.ts`、`theme.test.ts`                                                                                     |
+| 数据变换与分类色         | `transform/`、`spec/request.ts`、`spec/theme.ts`                | `transform*.test.ts`、`prepared-request.test.ts`、`color-channel.test.ts`、`pixel/chart-static.pixel.test.ts`             |
+| 分组柱图、热力图与瀑布图 | `mark/bar.ts`、`mark/heatmap.ts`、`transform/stack.ts`          | `grouped-bar.test.ts`、`heatmap.test.ts`、`transform-waterfall.test.ts`                                                   |
+| 流式绘图                 | `spec/stream.ts`                                                | `chart-stream.test.ts`、`pixel/chart-stream.pixel.test.ts`、`pixel/chart-playground.pixel.test.ts`                        |
+| 局部更新与交互状态       | `spec/patch.ts`、`spec/session.ts`、`interaction/controller.ts` | `chart-patch.test.ts`、`chart-session.test.ts`、`pixel/chart-session.pixel.test.ts`                                       |
+| 数据集与自动布局         | `spec/request.ts`、`spec/fit.ts`、`guide/format.ts`             | `request.test.ts`、`fit*.test.ts`、`tick-*.test.ts`、`pixel/chart-request.pixel.test.ts`、`pixel/chart-fit.pixel.test.ts` |
+| 静态导出与多图           | `static/`、`plugin.ts`                                          | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts`            |
+| 通道、域与窗口           | `internal/rows.ts`、`internal/channels.ts`、`scale/`            | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                                      |
+| 节点复用、组合与分面     | `internal/marks.ts`、`internal/facets.ts`、`mark/`              | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                                  |
+| 系列采样                 | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`                  | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                                |
+| 布局与过渡               | `transition/`、`guide/`                                         | `transition.test.ts`、`reflow-guides.test.ts`                                                                             |
+| 键盘与辅助技术           | `interaction/accessibility.ts`                                  | `accessibility.test.ts`、`pixel/chart-accessibility.pixel.test.ts`                                                        |
+| 交互与后端               | `interaction/`、`guide/`                                        | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                                    |
 
 包级路径分别以 `packages/chart-plugin/src/` 与 `packages/chart-plugin/tests/` 为根。

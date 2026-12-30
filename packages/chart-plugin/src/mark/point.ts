@@ -61,4 +61,4 @@ function radiusOf(values: Readonly<Record<string, unknown>>, ctx: MarkContext, c
 }
 
 /** 默认散点 mark */
-export const pointMark: MarkDefinition = createPointMark();
+export const pointMark: MarkDefinition = /* @__PURE__ */ createPointMark();

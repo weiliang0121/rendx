@@ -4,18 +4,48 @@ import { FacetLayout } from '../internal/facets';
 import { ChartRows } from '../internal/rows';
 import { estimateTextWidth } from '../text';
 
-import { axisSide, fitAxis } from './fit-axis';
+import { axisSide, fitAxis, labelsThinned } from './fit-axis';
 import { compileChartSpec } from './index';
 
 import type { Size } from '@weiliang0121/rendx-core';
 import type { AxisSide, LegendGuideOptions } from '../guide';
 import type { ChartPluginOptions } from '../options';
-import type { ChannelSpec, PlotRect } from '../types';
+import type { ChannelSpec, PlotRect, Scale } from '../types';
 import type { ChartGuideSpec, ChartSpec } from './types';
 
 type Margins = Record<AxisSide, number>;
 const SIDES = ['top', 'bottom', 'left', 'right'] as const;
 const PAD = 6;
+
+/** 自动布局最终采用的调整及仍可能碰撞的显式标签。路径相对于输入声明。 */
+export interface ChartLayoutDiagnostic {
+  readonly code: 'axis-labels-rotated' | 'axis-labels-thinned' | 'axis-labels-overlap' | 'legend-columns-changed' | 'legend-moved';
+  readonly path: string;
+  readonly message: string;
+}
+
+interface AxisLayout {
+  result: ReturnType<typeof fitAxis>;
+  scales: Scale[];
+  extent: number;
+}
+
+function reportLayout(original: readonly ChartGuideSpec[], fitted: readonly ChartGuideSpec[], axes: AxisLayout[], diagnostics: ChartLayoutDiagnostic[]) {
+  fitted.forEach((guide, i) => {
+    const source = original[i];
+    const path = `guides[${i}]`;
+    if (guide.type === 'legend' && source.type === 'legend') {
+      if ((source.columns ?? 1) !== (guide.columns ?? 1)) diagnostics.push({ code: 'legend-columns-changed', path: `${path}.columns`, message: `Legend resized to ${guide.columns} columns.` });
+      if (source.x !== guide.x || source.y !== guide.y) diagnostics.push({ code: 'legend-moved', path, message: `Legend moved to (${guide.x}, ${guide.y}).` });
+    }
+    if (guide.type === 'axis' && source.type === 'axis' && axes[i]) {
+      const { result, scales, extent } = axes[i];
+      if (guide.label?.rotate !== source.label?.rotate) diagnostics.push({ code: 'axis-labels-rotated', path: `${path}.label.rotate`, message: `Labels rotated by ${guide.label?.rotate}°.` });
+      if (result.automatic && labelsThinned(result, scales, extent)) diagnostics.push({ code: 'axis-labels-thinned', path: `${path}.tick.maxLabels`, message: `Up to ${guide.tick?.maxLabels} labels per panel.` });
+      if (Number.isFinite(result.box.crowded)) diagnostics.push({ code: 'axis-labels-overlap', path: `${path}.label`, message: 'Labels may overlap. Check tick.maxLabels and label.rotate.' });
+    }
+  });
+}
 
 function margins(): Margins {
   return { left: 0, right: 0, top: 0, bottom: 0 };
@@ -26,20 +56,45 @@ function checkSize({ width, height }: Size) {
   if (!(height > 0 && Number.isFinite(height))) throw new RangeError('size.height must leave positive space for each plot');
 }
 
-/** 图例沿用屏幕坐标，空间不足时先减列再平移。只在占用画布比例最小的一边扣出图例带。 */
+/** 先扣除显式轴带和偏移。斜排的两端留白最多用剩余宽度的三分之一，自动横轴共用一半高度。 */
+function rotationBudget(guides: readonly ChartGuideSpec[], { width, height }: Size): Size {
+  let horizontal = 0;
+  for (const guide of guides) {
+    if (guide.type !== 'axis') continue;
+    const fixed = (guide.size ?? 0) + Math.max(0, guide.offset ?? 0);
+    if (guide.axis === 'y') width -= fixed;
+    else {
+      height -= fixed;
+      if (guide.size === undefined) horizontal++;
+    }
+  }
+  return { width: width / 3, height: height / (2 * Math.max(1, horizontal)) };
+}
+
+/** 图例沿用屏幕坐标。先压缩缺省单元格的空白，再换列和平移。 */
 function fitLegend(legend: LegendGuideOptions, size: Size, reserved: Margins, themed: boolean) {
   const { items, title, fontSize = 11, swatchWidth = 10, swatchGap = 6, swatchHeight = 10 } = legend;
   if (!items.length && !title) return legend;
   let labelWidth = 0;
   for (const item of items) labelWidth = Math.max(labelWidth, estimateTextWidth(item.label, fontSize) + (item.color || themed ? swatchWidth + swatchGap : 0));
-  const itemWidth = legend.itemWidth ?? Math.max(96, Math.ceil(labelWidth) + PAD);
-  const itemHeight = legend.itemHeight ?? Math.max(20, Math.ceil(fontSize * 1.2), swatchHeight);
-  const capacity = Math.floor((size.width - 2 * PAD - labelWidth) / itemWidth) + 1;
-  const columns = Math.max(1, Math.min(legend.columns ?? 1, capacity));
-  const rows = Math.ceil(items.length / columns);
   const titleSize = title?.fontSize ?? 12;
+  const titleHeight = title ? titleSize + 8 : 0;
+  const availableHeight = size.height - 2 * PAD - titleHeight;
+  const minHeight = Math.max(Math.ceil(fontSize * 1.2), swatchHeight);
+  let itemHeight = legend.itemHeight ?? Math.max(20, minHeight);
+  const maxRows = Math.max(1, Math.floor(availableHeight / itemHeight));
+  // 只在未指定列数时主动增列。按先向下再换列的顺序，最后一列可能不满。
+  const target = Math.max(1, legend.columns ?? Math.ceil(items.length / maxRows));
+  const occupied = items.length ? Math.ceil(items.length / Math.ceil(items.length / target)) : 1;
+  const spare = size.width - 2 * PAD - labelWidth;
+  const compact = (occupied - 1) * 96 > spare || target > (legend.columns ?? 1);
+  const itemWidth = legend.itemWidth ?? Math.max(Math.ceil(labelWidth) + PAD, compact ? 0 : 96);
+  const capacity = Math.max(1, Math.floor(spare / itemWidth) + 1);
+  const columns = occupied <= capacity ? target : capacity;
+  const rows = Math.ceil(items.length / columns);
+  if (legend.itemHeight === undefined && rows > 0 && rows * itemHeight > availableHeight) itemHeight = Math.max(minHeight, Math.floor(availableHeight / rows));
   const width = Math.max(title ? estimateTextWidth(title.text, titleSize) : 0, items.length ? (Math.ceil(items.length / rows) - 1) * itemWidth + labelWidth : 0);
-  const height = (title ? titleSize + 8 : 0) + rows * itemHeight;
+  const height = titleHeight + rows * itemHeight;
   if (width + 2 * PAD > size.width) throw new RangeError('size.width must accommodate the legend labels');
   if (height + 2 * PAD > size.height) throw new RangeError('size.height must accommodate the legend rows');
   const x = Math.max(0, Math.min(legend.x, size.width - width - PAD));
@@ -85,7 +140,8 @@ function createAxisScales<T>(rows: ChartRows<T>, layout: FacetLayout<T>, options
 
 /**
  * 按逻辑像素推导一份可复用的显式声明。域与刻度沿用插件的实现，文字宽度只依赖字符和字号。
- * 尺寸或数据改变后，从原声明重新求值；已给定的 tick 策略、轴带厚度和偏移优先。
+ * 空间不足时为长类别选择斜排或抽稀标签，按图例占用调整列数。显式刻度策略、轴带和偏移优先。
+ * 尺寸或数据改变后，从原声明重新求值。
  */
 export function fitChartSpec<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size): ChartSpec<T> {
   checkSize(size);
@@ -94,10 +150,11 @@ export function fitChartSpec<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size): C
 }
 
 /** 解析工具请求时，复用字段校验阶段编译好的通道、标度和分面配置。 */
-export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size, options: ChartPluginOptions<T>): ChartSpec<T> {
+export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size, options: ChartPluginOptions<T>, diagnostics?: ChartLayoutDiagnostic[]): ChartSpec<T> {
   const reserved = margins();
   const guides = spec.guides?.map((guide) => (guide.type === 'legend' ? fitLegend(guide, size, reserved, spec.theme !== undefined) : guide));
   const hasAxes = guides?.some((guide) => guide.type === 'axis');
+  const axes: AxisLayout[] = [];
   if (hasAxes || SIDES.some((side) => reserved[side] > 0)) for (const side of SIDES) reserved[side] = Math.max(PAD, reserved[side]);
 
   const rows = new ChartRows(options);
@@ -108,6 +165,7 @@ export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size
   const titleHeight = spec.facet?.titleHeight ?? 0;
   const edge = spec.facet?.guides === 'edge';
   const columns = spec.facet?.columns ?? 1;
+  let budget: Size | undefined;
   // 每轮只增加留白，防止刻度数跨档时在两套尺寸间振荡。
   for (let pass = 0; ; pass++) {
     const x = reserved.left + outer.left;
@@ -122,7 +180,10 @@ export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size
     const cell = panels[0]?.plot ?? plot;
     checkSize(cell);
     if (options.coord?.kind === 'polar') checkRadius(spec.coord, cell);
-    if (!hasAxes && !titleHeight) return { ...spec, plot, ...(guides && { guides }) };
+    if (!hasAxes && !titleHeight) {
+      if (diagnostics && guides && spec.guides) reportLayout(spec.guides, guides, axes, diagnostics);
+      return { ...spec, plot, ...(guides && { guides }) };
+    }
 
     const bands = margins();
     const ends = margins();
@@ -131,13 +192,18 @@ export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size
       bands.top = 18;
       for (const panel of panels) ends.left = ends.right = Math.max(ends.left, (estimateTextWidth(panel.title ?? '', 11) - cell.width) / 2);
     }
-    const fitted = guides?.map((guide): ChartGuideSpec => {
+    // 固定使用首轮的单格尺寸，后续迭代已扣过轴带。
+    budget ??= rotationBudget(guides ?? [], cell);
+    const available = budget;
+    const fitted = guides?.map((guide, i): ChartGuideSpec => {
       if (guide.type !== 'axis') return guide;
       const scales = scalesFor(guide);
       if (!scales.length) return guide;
       const side = axisSide(guide);
       const horizontal = guide.axis !== 'y';
-      const result = fitAxis(guide, scales, horizontal ? cell.width : cell.height, bands[side] ? bands[side] + PAD : 0);
+      const extent = horizontal ? cell.width : cell.height;
+      const result = fitAxis(guide, scales, extent, bands[side] ? bands[side] + PAD : 0, available);
+      if (diagnostics) axes[i] = { result, scales, extent };
       bands[side] = Math.max(bands[side], result.thickness);
       const start = horizontal ? 'left' : 'top';
       const end = horizontal ? 'right' : 'bottom';
@@ -153,7 +219,10 @@ export function fitCompiledChart<T>(spec: Omit<ChartSpec<T>, 'plot'>, size: Size
     const nextY = panels.length > columns ? Math.max(gap.y, next.top + (edge ? Math.ceil(ends.bottom) : next.bottom) + PAD) : gap.y;
     const growX = next.left > outer.left || next.right > outer.right || nextX > gap.x;
     const growY = next.top > outer.top || next.bottom > outer.bottom || nextY > gap.y;
-    if (!growX && !growY) return { ...spec, plot, ...(fitted && { guides: fitted }), ...(facet && { facet }) };
+    if (!growX && !growY) {
+      if (diagnostics && fitted && spec.guides) reportLayout(spec.guides, fitted, axes, diagnostics);
+      return { ...spec, plot, ...(fitted && { guides: fitted }), ...(facet && { facet }) };
+    }
     if (pass >= 8) throw new RangeError(`size.${growX ? 'width' : 'height'} must accommodate the axis labels`);
     for (const side of SIDES) outer[side] = Math.max(outer[side], next[side]);
     gap.x = nextX;

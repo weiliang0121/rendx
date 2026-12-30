@@ -514,6 +514,36 @@ describe('Plugin System - 插件系统', () => {
       app.dispose();
     });
 
+    it('跳过重复和连续占用的索引，按注册顺序保留同级层，优先填补空位', () => {
+      const app = new App({ width: 100, height: 100, lazyLayers: true });
+      app.addLayer('top', 2);
+      app.addLayer('a', -1);
+      app.addLayer('b', -1);
+      app.addLayer('bottom', -2);
+      expect(app.acquireLayer('first', -2).layerIndex).toBe(1);
+      expect(app.acquireLayer('second', -1).layerIndex).toBe(3);
+      app.scene.removeLayer('first');
+      expect(app.acquireLayer('replacement', 0).layerIndex).toBe(1);
+      expect(app.scene.layers.map((layer) => layer.layerName)).toEqual(['bottom', 'a', 'b', 'default', 'replacement', 'top', 'second', '__event__']);
+      app.dispose();
+    });
+
+    it('已有层的索引被直接改写后仍跳过占用位置，拒绝非有限索引', () => {
+      const app = new App({ width: 100, height: 100, lazyLayers: true });
+      const first = app.addLayer('first', 1);
+      app.addLayer('second', 2);
+      first.layerIndex = 3;
+      expect(app.acquireLayer('third', 2).layerIndex).toBe(4);
+      expect(app.scene.layers.map((layer) => layer.layerName)).toEqual(['default', 'second', 'first', 'third', '__event__']);
+      first.layerIndex = -1;
+      app.addLayer('fourth', 0);
+      expect(app.scene.layers.map((layer) => layer.layerName)).toEqual(['first', 'default', 'fourth', 'second', 'third', '__event__']);
+      expect(() => app.addLayer('bad', NaN)).toThrow(RangeError);
+      expect(() => app.acquireLayer('bad', Infinity)).toThrow(RangeError);
+      expect(app.getLayer('bad')).toBeUndefined();
+      app.dispose();
+    });
+
     it('负数 zIndex 放在 default 层之下', () => {
       const app = new App({ width: 100, height: 100 });
       app.mount(container);

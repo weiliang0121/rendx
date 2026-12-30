@@ -7,6 +7,7 @@ import connectBasicDemo from './demos/connect-basic.js?raw';
 import connectGraphDemo from './demos/connect-graph.js?raw';
 import customData from './demos/custom-data.js?raw';
 import dashPatterns from './demos/dash-patterns.js?raw';
+import dirtyRegions from './demos/dirty-regions.js?raw';
 import dragBasicDemo from './demos/drag-basic.js?raw';
 import dragDrop from './demos/drag-drop.js?raw';
 import dragGraphDemo from './demos/drag-graph.js?raw';
@@ -331,6 +332,15 @@ export const basicExamples: readonly Example[] = [
   },
 
   // ── 引擎特性 ──
+  {
+    id: 'dirty-regions',
+    title: 'Canvas 局部重绘',
+    subtitle: 'Dirty Regions',
+    group: '引擎特性',
+    summary: '分别开启和关闭局部重绘，点击「改两端」，比较 Canvas 清除的区域数和设备像素数。',
+    notes: ['点击「改一处」让左上方色块在红色和黄色之间切换。「改两端」同时更新右下方的色块，两次修改只调用一次 app.render()。', '切换 layer.dirtyRect 会重绘整层。再点「改两端」，比较同一次操作在两种模式下的清除范围。', '「改全部」会更新每个矩形，即使已开启局部重绘也会重绘整层。图下方统计本次 clearRect() 的调用次数和清除的设备像素总数。'],
+    code: dirtyRegions,
+  },
   {
     id: 'serialization',
     title: '场景序列化',

@@ -102,6 +102,7 @@ export class Layer extends Group {
 
   constructor(name: string, index: number, cfg: Partial<LayerConfig>, isEventLayer = false) {
     super();
+    if (!Number.isFinite(index)) throw new RangeError('Layer index must be finite.');
     this.layerName = name;
     this.layerIndex = index;
     this.isEventLayer = isEventLayer;

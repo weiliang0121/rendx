@@ -30,7 +30,7 @@ export interface InteractionHost<T> {
   hitTest(px: number, py: number, options: HitOptions): ChartHit<T> | null;
   panelAt(px: number, py: number): FacetPanel | undefined;
   plotAt(panel: string | null): PlotRect | null;
-  queryOf(panel: FacetPanel, options: HitOptions): HitQuery | null;
+  queryOf(panel: FacetPanel, options: HitOptions, target?: boolean): HitQuery | null;
   panels(): readonly FacetPanel[];
   kick(): void;
 }
@@ -245,6 +245,25 @@ export class InteractionController<T = Record<string, unknown>> {
     options.onSelect?.(selection);
     this.#host.kick();
     return selection;
+  }
+
+  /** 声明更新后按选框在面板内的相对位置重算，避免保留旧行键或再次触发 onSelect。 */
+  reconcileBrush(before?: PlotRect | null) {
+    const panels = this.#host.panels();
+    if (this.#brush && !panels.some((item) => item.id === this.#brush?.panel)) this.interrupt();
+    const selection = this.#brushSelection;
+    if (!selection || !before) return;
+    const panel = panels.find((item) => item.id === selection.panel);
+    if (!panel) return this.clearBrush();
+    const axes = this.#host.brush()?.axes ?? 'x';
+    const query = this.#host.queryOf(panel, { axis: axes === 'y' ? 'y' : 'x' }, true);
+    if (!query || !query.scales.x || !query.scales.y) return this.clearBrush();
+    const { plot } = panel;
+    const { x, y, width, height } = selection.box;
+    const point = (px: number, py: number): [number, number] => [plot.x + ((px - before.x) * plot.width) / before.width, plot.y + ((py - before.y) * plot.height) / before.height];
+    const box = brushBox(plot, point(x, y), point(x + width, y + height), axes);
+    this.#brushSelection = brushSelection(query, box, axes, panel.id);
+    if (!this.#brush?.moved) this.#drawBrush(box);
   }
 
   /** 收起刷选框与选择结果（框只是隐藏，节点留在池里复用） */

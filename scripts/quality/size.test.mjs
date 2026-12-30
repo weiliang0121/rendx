@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { compare, measure, suggest } from './size.mjs';
+import { compare, compareImports, measure, measureImports, suggest } from './size.mjs';
 
 const name = '@rendx/test';
 
@@ -61,4 +61,38 @@ test('空入口、丢失的入口与缺少公开包不能降为零字节', (t) =
   assert.throws(() => measure(root), /缺少入口/);
   writeFileSync(join(dist, '../package.json'), JSON.stringify({ name, private: true }));
   assert.throws(() => measure(root), /没有可测量/);
+});
+
+test('按需导入从实际 ESM 入口追踪相对分块，排除未用代码和外部依赖', (t) => {
+  const { dist } = fixture(t);
+  const entry = join(dist, 'main.js');
+  writeFileSync(entry, "export { small, big } from './chunk.js'");
+  writeFileSync(join(dist, 'chunk.js'), "import { use } from '@rendx/external'; export const small = () => use(1); export const big = () => use(" + JSON.stringify(Array.from({ length: 800 }, (_, i) => i)) + ')');
+  const sizes = measureImports(entry, ['small', 'big', 'missing']);
+  assert.ok(sizes.get('small') > 0 && sizes.get('small') < 160);
+  assert.ok(sizes.get('big') > 1000);
+  assert.ok(!sizes.has('missing'));
+});
+
+test('组合导入计入实际依赖并剔除对照版本中不存在的组合', (t) => {
+  const { dist } = fixture(t);
+  const entry = join(dist, 'main.js');
+  const dependency = join(dist, '../node_modules/shared');
+  mkdirSync(dependency, { recursive: true });
+  writeFileSync(join(dependency, 'index.js'), 'export const data = ' + JSON.stringify(Array.from({ length: 800 }, (_, i) => i)));
+  writeFileSync(entry, "import {data} from 'shared'; export const a = i => data[i]; export const b = i => data[i+1]");
+  const sizes = measureImports(entry, ['a', 'a, b', 'a, missing'], 'bundle');
+  assert.ok(sizes.get('a') > 1000);
+  assert.ok(sizes.get('a, b') > sizes.get('a') && sizes.get('a, b') < 2 * sizes.get('a'));
+  assert.ok(!sizes.has('a, missing'));
+});
+
+test('新增导出可缺少对照，当前缺失或超限会失败，恰好等于上限可通过', () => {
+  const current = new Map([
+    ['small', 40],
+    ['large', 101],
+  ]);
+  const { failures, report } = compareImports(new Map(), current, { small: 40, large: 100, removed: 60 });
+  assert.match(report, /small \| — \| 40 \| 40/);
+  assert.deepEqual(failures, ['图表导出 large gzip 超限 1 B', '缺少图表导出 removed']);
 });

@@ -1,6 +1,6 @@
 import type { AxisGuideOptions, GridGuideOptions, LegendGuideOptions, TickFormat, TickOptions } from '../guide';
 import type { BrushOptions, TooltipOptions } from '../interaction';
-import type { ArcMarkOptions, AreaMarkOptions, BarMarkOptions, BoxMarkOptions, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinMarkOptions } from '../mark';
+import type { ArcMarkOptions, AreaMarkOptions, BarMarkOptions, BoxMarkOptions, ErrorMarkOptions, HeatmapMarkOptions, LineMarkOptions, PointMarkOptions, ViolinMarkOptions } from '../mark';
 import type { ChartPluginOptions, FacetOptions } from '../options';
 import type { PlotRect } from '../types';
 import type { ChartScaleSpec } from './scale';
@@ -27,7 +27,7 @@ export type ChartCoordSpec =
     };
 
 /** 每种图形只接受对应工厂的选项。 */
-export type ChartMarkSpec = { readonly type: 'bar'; readonly options?: BarMarkOptions } | { readonly type: 'line'; readonly options?: LineMarkOptions } | { readonly type: 'area'; readonly options?: AreaMarkOptions } | { readonly type: 'point'; readonly options?: PointMarkOptions } | { readonly type: 'arc'; readonly options?: ArcMarkOptions } | { readonly type: 'box'; readonly options?: BoxMarkOptions } | { readonly type: 'errorbar'; readonly options?: ErrorMarkOptions } | { readonly type: 'violin'; readonly options?: ViolinMarkOptions };
+export type ChartMarkSpec = { readonly type: 'bar'; readonly options?: BarMarkOptions } | { readonly type: 'heatmap'; readonly options?: HeatmapMarkOptions } | { readonly type: 'line'; readonly options?: LineMarkOptions } | { readonly type: 'area'; readonly options?: AreaMarkOptions } | { readonly type: 'point'; readonly options?: PointMarkOptions } | { readonly type: 'arc'; readonly options?: ArcMarkOptions } | { readonly type: 'box'; readonly options?: BoxMarkOptions } | { readonly type: 'errorbar'; readonly options?: ErrorMarkOptions } | { readonly type: 'violin'; readonly options?: ViolinMarkOptions };
 
 export type ChartLayerSpec = ChartMarkSpec & {
   readonly id?: string;

@@ -5,7 +5,9 @@ import { App } from '@weiliang0121/rendx-engine';
 import { sampleHeap } from './heap';
 
 const DATA = Array.from({ length: 48 }, (_, step) => ({ step, load: 50 + 32 * Math.sin(step / 9) }));
+const UPDATED = DATA.map(({ step }) => ({ step, load: 50 + 32 * Math.cos(step / 9) }));
 const RUNS = 12;
+const BATCH = 15;
 
 type Renderer = 'canvas' | 'svg';
 
@@ -35,11 +37,48 @@ function resources(host: HTMLElement, renderer: Renderer, expected: number) {
   return renderer === 'canvas' ? `${canvases.length} (${mib(bytes)} MiB RGBA)` : String(svgs);
 }
 
-function stats(samples: number[]) {
+function stats(samples: number[], batch = 1) {
   samples.sort((a, b) => a - b);
   const mean = samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
-  const ms = (value: number) => (value < 0.1 ? '<0.1' : value.toFixed(2));
+  const ms = (value: number) => (batch > 1 ? (value / batch).toFixed(3) : value < 0.1 ? '<0.1' : value.toFixed(2));
   return `${ms(mean)}/${ms(samples[Math.floor(samples.length * 0.75)])}`;
+}
+
+// 另建 App，连续更新第一张图。按批计时以降低计时器精度的影响，报告每次更新的耗时。
+function updateOne(host: HTMLElement, renderer: Renderer, count: number, lazyLayers: boolean, surfaces: number) {
+  const { app, charts } = mount(host, renderer, count, lazyLayers);
+  try {
+    const paths = () => charts.map((chart) => [...chart.seriesNodes.values()][0].shape.path());
+    const initial = paths();
+    const samples: number[] = [];
+    let step = 0;
+    for (let i = -3; i < RUNS; i++) {
+      const start = performance.now();
+      for (let j = 0; j < BATCH; j++) {
+        charts[0].setData(step++ % 2 ? DATA : UPDATED).render();
+        app.render();
+      }
+      if (i >= 0) samples.push(performance.now() - start);
+      const current = paths();
+      expect(current[0] === initial[0]).toBe(step % 2 === 0);
+      expect(current.slice(1)).toEqual(initial.slice(1));
+    }
+    resources(host, renderer, surfaces);
+    return stats(samples, BATCH);
+  } finally {
+    app.dispose();
+  }
+}
+
+// 让上一轮的场景离开作用域，再测空容器的基线。
+async function heapAtMount(host: HTMLElement, renderer: Renderer, count: number, lazyLayers: boolean) {
+  const empty = await sampleHeap();
+  const { app } = mount(host, renderer, count, lazyLayers);
+  try {
+    return (await sampleHeap()) - empty;
+  } finally {
+    app.dispose();
+  }
 }
 
 // pnpm bench:real chart-layers。每轮重新建 App，分别测逐图卸载和带图直接销毁。同步计时不含浏览器后续合成。
@@ -93,17 +132,10 @@ async function measure(renderer: Renderer, count: number, lazyLayers: boolean) {
 
     // 堆采样单独运行，避免主动 GC 干扰计时。基线为空容器，增量包含 App 与全部图表。
     const growth: number[] = [];
-    for (let i = 0; i < 3; i++) {
-      const empty = await sampleHeap();
-      const { app } = mount(host, renderer, count, lazyLayers);
-      try {
-        growth.push((await sampleHeap()) - empty);
-      } finally {
-        app.dispose();
-      }
-    }
+    for (let i = 0; i < 3; i++) growth.push(await heapAtMount(host, renderer, count, lazyLayers));
     growth.sort((a, b) => a - b);
-    console.log(`[bench:real] ${renderer} DPR ${devicePixelRatio} · ${count} 图 · lazyLayers=${lazyLayers} · ${layers} 层 · DOM 首帧 ${initial} → 首次提示 ${hovered} · 首帧 JS 堆增量中位数 ${mib(growth[1])} MiB` + ` · mean/p75 ms · 挂载 ${stats(mounted)} · 提示 ${stats(tooltip)} (${mounted.length} runs) · 卸载 ${stats(unused)} · 直接销毁 ${stats(disposed)} (${RUNS} runs)`);
+    const update = updateOne(host, renderer, count, lazyLayers, surfaces);
+    console.log(`[bench:real] ${renderer} DPR ${devicePixelRatio} · ${count} 图 · lazyLayers=${lazyLayers} · ${layers} 层 · DOM 首帧 ${initial} → 首次提示 ${hovered} · 首帧 JS 堆增量中位数 ${mib(growth[1])} MiB` + ` · mean/p75 ms · 挂载 ${stats(mounted)} · 提示 ${stats(tooltip)} (${mounted.length} runs) · 卸载 ${stats(unused)} · 直接销毁 ${stats(disposed)} (${RUNS} runs) · 单图更新 ${update} (${RUNS} × ${BATCH})`);
   } finally {
     host.remove();
   }

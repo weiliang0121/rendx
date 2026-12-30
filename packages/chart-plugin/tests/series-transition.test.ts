@@ -86,6 +86,32 @@ const ysOf = (node: Node): number[] => pointsOf(node).map(([, y]) => y);
 const xsOf = (node: Node): number[] => pointsOf(node).map(([x]) => x);
 
 describe('chart-plugin / 系列 mark 的数据过渡', () => {
+  it.each(['point', 'band'] as const)('%s 标度上的数字类别直接切换，折线和面积只插值连续轴', (type) => {
+    const data = (x: number, y: number) => [
+      { x, y },
+      { x: 5, y: 40 },
+    ];
+    const chart = chartFromSpec({
+      data: data(1, 20),
+      plot: PLOT,
+      channels: { x: { field: 'x', scale: { type, domain: [1, 3, 5] } }, y: { field: 'y', scale: 'identity' } },
+      children: [{ type: 'line' }, { type: 'area' }],
+      transition: { update: { duration: 100, easing: 'linear' } },
+    });
+    const app = new App(PLOT);
+    app.use(chart);
+    const line = chart.seriesNodesOf('line').get('__all__')!;
+    const area = chart.seriesNodesOf('area').get('__all__')!;
+    chart.setData(data(3, 80)).render();
+    for (const t of [0, 50, 100]) {
+      app.advance(t);
+      const point = [50, 20 + 0.6 * t];
+      expect(pointsOf(line)[0]).toEqual(point);
+      expect((area.shape as AreaShape).upperSegments[0][0]).toEqual(point);
+    }
+    app.dispose();
+  });
+
   it('按帧采样时，起点和终点都省略的行仍可成为中间帧的极值', () => {
     const rows = (values: number[]) => values.map((y, i) => ({ x: i / 10, y }));
     const chart = chartFromSpec({

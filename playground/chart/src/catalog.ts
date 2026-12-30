@@ -9,8 +9,8 @@ mountCatalog({
   section: 'chart',
   sectionName: '图表示例',
   eyebrow: 'chart',
-  title: '一种图形，一页',
-  summary: '每张图单独一页：左边是源码、右边是画布，改完按 Run 重画。底下的说明写的是「为什么这么画」，不是「画了什么」——换掉配色和位置，那些话依然成立。',
+  title: '图表示例',
+  summary: '在<a href="#数据变换">数据变换</a>和<a href="#报表图形">报表图形</a>中切换参数、核对结果表，或在<a href="#请求更新">请求更新</a>中补录数据、逐条回放 Agent 的绘图请求。打开示例即可修改源码并运行。',
   entries: chartExamples,
   pageHref: './example.html',
 });

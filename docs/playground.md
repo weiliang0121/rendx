@@ -5,7 +5,7 @@ Playground 提供可编辑、可运行的引擎与图表示例。打开示例后
 | 入口                                                                   | 内容                                 |
 | ---------------------------------------------------------------------- | ------------------------------------ |
 | [基础示例目录](https://weiliang0121.github.io/rendx/playground/basic/) | 形状、事件、动画以及独立插件         |
-| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/) | 标度、mark、guide、分面与数据交互    |
+| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/) | 数据变换、报表图形、标度、分面与交互 |
 | [色卡](https://weiliang0121.github.io/rendx/playground/palette/)       | [图表配色](/chart/palette)的在线目录 |
 | [图编辑器](/graph-editor)                                              | 插件组合及完整应用                   |
 
@@ -79,11 +79,12 @@ Playground 提供可编辑、可运行的引擎与图表示例。打开示例后
 
 ### 引擎特性
 
-| 示例                                                                                              | 说明                                                                 |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [场景序列化](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=serialization) | 用 `app.toJSON()` 导出场景，在控制台查看图层和命名节点的序列化结果。 |
-| [插件系统](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=plugin)          | 注册一个帧率计数插件，按名称查找插件，并在卸载时取消动画帧回调。     |
-| [随机圆](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=random-circles)    | 随机生成 80 个圆的位置、半径和颜色，全部加入场景后统一绘制一次。     |
+| 示例                                                                                                   | 说明                                                                           |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| [Canvas 局部重绘](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=dirty-regions) | 分别开启和关闭局部重绘，点击「改两端」，比较 Canvas 清除的区域数和设备像素数。 |
+| [场景序列化](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=serialization)      | 用 `app.toJSON()` 导出场景，在控制台查看图层和命名节点的序列化结果。           |
+| [插件系统](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=plugin)               | 注册一个帧率计数插件，按名称查找插件，并在卸载时取消动画帧回调。               |
+| [随机圆](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=random-circles)         | 随机生成 80 个圆的位置、半径和颜色，全部加入场景后统一绘制一次。               |
 
 ### 插件 · 图
 
@@ -142,6 +143,36 @@ Playground 提供可编辑、可运行的引擎与图表示例。打开示例后
 | [横向条形图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-horizontal) | 将 x 轴设为数值轴，按部门排列六根横条，在每根横条末端标注人数。                                  |
 | [堆叠柱](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=bar-stacked)        | 将产品、服务和授权收入按季度堆叠，在每根柱子下方标出该季度的总收入。                             |
 
+### 数据变换
+
+选择图表上方的参数，点击「查看数据」核对[变换后的结果行](/chart/transforms)。拖动分栏可调整画布宽度，宽屏下也可以勾选 320 px 查看窄屏布局。结果表中的小数最多显示六位有效数字，悬停可查看完整值。「导出 SVG」保存当前参数、主题和尺寸下的图表。
+
+| 示例                                                                                                    | 说明                                                               |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [分渠道销售额](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=channel-sales)     | 把线上和门店两列转成堆叠柱，切换金额与占比，缩窄画布观察长标签。   |
+| [门店排行](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=store-ranking)         | 按销售额、订单量或客单价选出前五家门店，对照同一批订单的三种排名。 |
+| [移动平均](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=moving-average)        | 切换 3、7、14 日窗口，对照每日访问量与移动平均线，观察短期波动。   |
+| [频数直方图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=histogram)           | 选择 1、2 或 5 mm 的组距，观察 342 只企鹅的喙长分布，保留空区间。  |
+| [月度订单同比](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=period-comparison) | 把两年的月度订单按月份对齐，比较同比增量与增长率，识别基数的影响。 |
+
+### 报表图形
+
+在[报表图形目录](https://weiliang0121.github.io/rendx/playground/chart/#报表图形)打开示例，切换图表上方的选项，再点击「查看数据」核对读数。
+
+| 示例                                                                                            | 说明                                                                                   |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [分组柱状图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=grouped-bar) | 切换竖向和横向，比较五家门店的堂食、外卖和自提订单量。南山店缺报外卖，组内仍保留空位。 |
+| [热力图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=heatmap)         | 对照网店一周的访问量与成交数。周三凌晨记录为零，周四 16–20 时缺测，观察两格的区别。    |
+| [瀑布图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=waterfall)       | 切换预算和实际金额，逐项核对成本、人工和店租，查看利润为何比预算低 5 万元。            |
+
+### 请求更新
+
+在[更新已有图表](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=chart-session)中，点击「周三 +40 单」更正已有记录，再补录周六。图下方会显示每次提交的 JSON。切换到折线图，拖动分栏，核对更正后的订单总数。
+
+点击「无效更新」让纵轴读取不存在的金额列。`safeUpdate()` 会报告 `channels.y`，画布仍显示上一次成功的结果。此时点击「导出 SVG」可以保存这张图，或点击「移除周六」继续更新。
+
+[Agent 流式绘图](https://weiliang0121.github.io/rendx/playground/chart/example.html?id=chart-stream)在本地模拟分批到达的 NDJSON 字节流。第一条消息先画出周一和周二。点击「暂停」，再点「下一条」逐行查看图下方的 JSON。第 4 行缺少星期，订单合计保持在 350 单。下一行补齐周五，合计增加到 480 单。点击「继续」看完一周，或用「重播」从头开始。
+
 ### 极坐标
 
 | 示例                                                                                     | 说明                                                                     |
@@ -188,6 +219,8 @@ Playground 提供可编辑、可运行的引擎与图表示例。打开示例后
 ## 维护示例
 
 - 基础示例源文件在 `playground/basic/src/demos/`，图表示例在 `playground/chart/src/charts/`。在对应的 `src/registry.ts` 登记新增示例的稳定 id、分类与说明。
-- `playground/shared/src/example/` 提供目录、示例页和运行时。示例使用完整的 `@weiliang0121/rendx-*` 包名，运行时只注入登记的模块。示例的 `container`、`chartTheme()` 与 `./data/<name>.js` 由 Playground 提供。
+- `playground/shared/src/example/` 提供目录、示例页和运行时。示例使用完整的 `@weiliang0121/rendx-*` 包名，运行时只注入登记的模块。示例的 `container`、`chartTheme()`、`chartDemo()` 与 `./data/<name>.js` 由 Playground 提供。
+- 数据变换和报表图形示例用 `chartDemo()` 提供参数切换、容器测量、表格和导出。复制到独立应用时，用[准备请求与重新排版](/chart/agent-harness#在容器尺寸变化时重新排版)接入自己的容器。
+- 「Canvas 局部重绘」「更新已有图表」和「Agent 流式绘图」用 `ResizeObserver` 观察预览区，调用 `reportSize()` 更新 Playground 工具栏的尺寸。复制到独立应用时可删除这行调用，并在卸载时断开观察器、调用 `app.dispose()`。
 - 数据位于 `playground/shared/src/data/`，各文件头注明来源及整理方式。示例代码决定筛选与聚合。
 - 在本地通过 `pnpm --filter rendx-playground dev` 运行并检查示例。发布前用 `pnpm --filter rendx-playground build` 验证产物。
