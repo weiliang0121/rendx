@@ -1,5 +1,32 @@
 # @weiliang0121/rendx-chart-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- [#17](https://github.com/weiliang0121/rendx/pull/17) [`f2a70f3`](https://github.com/weiliang0121/rendx/commit/f2a70f390f2e43af07ead104477a140e7abc35f6) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 绘图请求支持按顺序筛选、排序、截取、聚合、堆叠、分箱、计算派生列、宽长表转换和窗口计算。`prepareChartRequest()` 可以在多次排版时复用结果行，`applyChartTransforms()` 可单独处理可信数据。
+
+  自动布局会为长类别名选择角度和密度，按可用空间安排图例，并通过 `diagnostics` 返回排版变化或冲突。固定绘图区和显式刻度策略仍优先。数值刻度新增 `compact: 'zh' | 'si'`，可统一整轴的缩写单位。
+
+  `channels.color` 现在会为柱和点分类填色，折线和面积在没有指定系列时用它分组。用 `theme.colorDomain` 固定跨图颜色。原先把 `color` 当作普通数据通道的配置，请为该通道换名以保留原有绘制方式。
+
+  柱图新增 `grouped` 选项，可按 `color` 分类并排绘制。分组色域外的行不参与命中、键盘浏览和刷选。新增 `heatmap` 标记和 `waterfall` 变换，分别用于二维数值分布和逐笔累计。两种坐标方向的分组柱图和热力图均支持交互提示与静态导出。
+
+  更新数据时，带状标度和点标度上的数字类别直接切换到目标类别，避免折线和面积在过渡中断开。
+
+  新增 `createChartSession()` 和 `chartPatchSchema`。宿主可在同一张图上按键更正、追加和删除内联行，替换图形、主题或布局。`safeUpdate()` 在输入无效时返回字段路径，保留原图。
+
+  新增 `createChartStream()` 和 `chartStreamEventSchema`，支持分块读取 UTF-8 或文本形式的 NDJSON 事件、跳过错行和跨轮次续写。修复过渡结束后空图残留的刻度和分面重排时的跳位。
+
+  密集系列更新时，默认行键直接按下标查询，业务键共用一张映射表。减少重建行索引的开销，保留原始下标和重复键的首次匹配规则。
+
+  ESM 构建拆分渲染、请求、图形和变换代码，按需导入可移除未用部分。通过包名导入，部署时保留完整的 `dist` 目录。CJS 仍为单文件。
+
+### Patch Changes
+
+- Updated dependencies [[`f2a70f3`](https://github.com/weiliang0121/rendx/commit/f2a70f390f2e43af07ead104477a140e7abc35f6)]:
+  - @weiliang0121/rendx-engine@0.7.1
+
 ## 0.2.0
 
 ### Minor Changes
