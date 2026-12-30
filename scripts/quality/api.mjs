@@ -129,16 +129,40 @@ function probeType(view, member) {
   if (key) return view.checker.getTypeOfSymbol(entry.named.get(key).symbol);
 }
 
+// 同一份声明从两个目录加载时，TypeScript 也会为每个 unique symbol 分配不同身份。
+// 只配对同包、同名、显式声明的顶层键。保留以它为键的成员，继续检查其签名。
+function uniqueKeys(source) {
+  const keys = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const decl of statement.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.type && ts.isTypeOperatorNode(decl.type) && decl.type.operator === ts.SyntaxKind.UniqueKeyword) keys.set(decl.name.text, decl.type);
+    }
+  }
+  return keys;
+}
+
 // 检查具名类型各自的定义。同名公开类型被其它接口引用时使用同一份声明，
 // 否则给 App 增加一个方法也会让每个接收 App 的插件看起来收窄了参数。
 function project(base, current, { checker, exports }) {
   const links = new Map();
+  const aliases = new Map();
   for (const [name, path] of base) {
     const next = exports.get(current.get(name));
     if (!next) continue;
     for (const [key, { symbol, type }] of exports.get(path).named) {
       if (type && symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface) && next.named.get(key)?.type) links.set(symbol, { name, key });
     }
+    const keys = uniqueKeys(next.source);
+    const extra = [];
+    for (const [id, type] of uniqueKeys(exports.get(path).source)) {
+      if (!keys.has(id)) continue;
+      let key = '__unique_' + id;
+      while (next.named.has(key)) key += '_';
+      extra.push(`export { ${id} as ${key} };`);
+      links.set(type, { name, key });
+    }
+    aliases.set(next.source, extra);
   }
   const result = new Map();
   for (const [path, { source }] of exports) {
@@ -146,16 +170,17 @@ function project(base, current, { checker, exports }) {
     const transformed = ts.transform(source, [
       (context) => {
         const f = context.factory;
+        function reference({ name, key }) {
+          if (!imports.has(name)) imports.set(name, '__api' + imports.size);
+          return f.createQualifiedName(f.createIdentifier(imports.get(name)), key);
+        }
         function visit(node) {
           if (ts.isClassElement(node) && !ts.isConstructorDeclaration(node) && ((node.name && ts.isPrivateIdentifier(node.name)) || ts.getCombinedModifierFlags(node) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected))) return;
+          if (ts.isTypeOperatorNode(node) && links.has(node)) return f.createTypeQueryNode(reference(links.get(node)));
           if (ts.isTypeReferenceNode(node)) {
             const symbol = checker.getSymbolAtLocation(node.typeName);
             const link = links.get(target(checker, symbol));
-            if (link) {
-              if (!imports.has(link.name)) imports.set(link.name, '__api' + imports.size);
-              const reference = f.createQualifiedName(f.createIdentifier(imports.get(link.name)), link.key);
-              return f.updateTypeReferenceNode(node, reference, ts.visitNodes(node.typeArguments, visit));
-            }
+            if (link) return f.updateTypeReferenceNode(node, reference(link), ts.visitNodes(node.typeArguments, visit));
           }
           return ts.visitEachChild(node, visit, context);
         }
@@ -165,6 +190,7 @@ function project(base, current, { checker, exports }) {
     const file = transformed.transformed[0];
     const signatures = probes(file);
     let text = PRINTER.printFile(file) + signatures.source;
+    for (const statement of aliases.get(source) ?? []) text += '\n' + statement;
     // 让两侧泛型参数在同一个调用签名中比较，消除不同文件里两个 T 的身份差异。
     for (const d of file.statements) {
       if (!(ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d)) || !d.typeParameters?.length) continue;
@@ -204,6 +230,19 @@ function compatibleCalls(checker, previous, candidate) {
   return checker.isTypeAssignableTo(candidate, previous) && preservesArity(checker, previous.getCallSignatures(), candidate.getCallSignatures());
 }
 
+// 计算键的内部名字含有当前 TypeChecker 分配的编号，不能跨程序用来查找原始声明。
+function computedName(member) {
+  const key = member.declarations?.[0]?.name;
+  return key && ts.isComputedPropertyName(key) ? key.getText() : undefined;
+}
+
+function counterpart(type, member) {
+  const direct = type.getProperty(member.name);
+  if (direct) return direct;
+  const key = computedName(member);
+  if (key) return type.getProperties().find((candidate) => computedName(candidate) === key);
+}
+
 // TS 允许省略对象中的可选属性，也允许 readonly 对象赋给可写对象。
 // 消费方仍可能显式访问这些成员或向其写入，因此逐项核对。
 function compareMembers(view, old, next, rawOld, rawNext, options, fail) {
@@ -211,11 +250,11 @@ function compareMembers(view, old, next, rawOld, rawNext, options, fail) {
   const { prefix, input, incompatible } = options;
   for (const prev of old.getProperties()) {
     if (prev.name === 'prototype') continue;
-    const now = next.getProperty(prev.name);
-    const a = rawOld.getProperty(prev.name);
-    const b = rawNext.getProperty(prev.name);
+    const now = counterpart(next, prev);
+    const a = counterpart(rawOld, prev);
+    const b = counterpart(rawNext, prev);
     if (!a) continue;
-    const issue = (reason) => fail(prefix + prev.name, reason, describe(a), describe(b));
+    const issue = (reason) => fail(prefix + (computedName(prev) ?? prev.name), reason, describe(a), describe(b));
     if (!now) {
       issue('删除公开成员');
       continue;
@@ -243,8 +282,8 @@ function compareMembers(view, old, next, rawOld, rawNext, options, fail) {
   }
   if (!input) return;
   for (const now of next.getProperties()) {
-    const added = rawNext.getProperty(now.name);
-    if (added && !(now.flags & ts.SymbolFlags.Optional) && !old.getProperty(now.name)) fail(prefix + now.name, '新增必填成员', null, describe(added));
+    const added = counterpart(rawNext, now);
+    if (added && !(now.flags & ts.SymbolFlags.Optional) && !counterpart(old, now)) fail(prefix + (computedName(now) ?? now.name), '新增必填成员', null, describe(added));
   }
 }
 
