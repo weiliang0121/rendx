@@ -1,5 +1,49 @@
 # @weiliang0121/rendx-chart-plugin
 
+## 0.2.0
+
+### Minor Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增可选的 accessibility 配置。交互图提供名称、摘要与逐行键盘浏览，SVG 导出复用名称和摘要。触控刷选忽略次触点，取消时保留已确认的选区。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增 `chartFromSpec()` 和 `compileChartSpec()`，支持用字段名、内置图形、标度与坐标配置图表。组合图可为同类图形分别设置样式，显式域在空数据时也能生成标度。
+
+  修复共享分面中子层的域不一致、更新布局后查询到旧标度、恒等标度开启窗口时丢行、子层无法单独启用裁剪，以及小提琴图按组归一化时仍依赖共享峰值的问题。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增图表工具的 JSON Schema、结构化输入校验和带字段路径的错误结果，支持浅色、深色和自定义主题。Node.js 和浏览器均可导出 SVG，浏览器还可合成 Canvas 或导出 PNG。
+
+  同一 App 可通过不同的 `id` 安装多张图表，分别更新、交互和卸载。修复数字键与同名字符串键导致图元命名冲突的问题。
+
+  `ChartPlugin.name` 和 `ChartPlugin.layers` 改为只读属性。创建图表时用 `id` 指定实例，避免安装后再改名。具名图表的层名随实例变化，类型从固定字符串联合扩展为 `string`。需要定位图层时，读取实例的 `layerNames`。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增 ChartRequest 绘图请求和配套 JSON Schema，支持引用宿主提供的数据集、复用只读快照，并根据画布尺寸自动计算绘图区、轴标签和图例位置。数值轴可用 JSON 声明千分位、百分比、精度和前后缀，默认悬停提示跟随对应轴的数值或 UTC 时间格式。原有 ChartSpec 和显式布局继续可用。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 气泡半径按连续标度转换数字字符串。系列与分面拒绝对象和数组分组值，并指出具体行和字段。连续窗口按面板与系列补齐折线和面积的邻点，避免窗外线段进入相邻面板。
+
+  时间轴按 UTC 区分日内时刻，显式毫秒步长也会生成时间标签。声明式配置和 JSON 新增 `tick.format`，支持 `HH:mm` 等五种时间格式。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 直角坐标的线性折线和面积图可通过 `sampling: 'minmax'` 按像素列保留首尾与极值，缩短密集数据的绘制路径。默认关闭，开启后保留缺值分段、原始数据域和逻辑命中。
+
+  未配置过渡时，系列更新跳过逐行插值表。连续横轴的全量数据已按 x 升序且 x 无缺值时，直接沿用行顺序。
+
+### Patch Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复静止场景中的延迟动画、裁剪收尾、弧线和扇形动画的零值终点。文本属性变化后刷新测量与拾取范围。复用初始样式的节点独立保存顶层属性。
+
+  Canvas 在低像素比下完整清屏。SVG 与图表静态 SVG 省略填充时留空，原先依靠默认黑色填充的图形请显式设置 `fill`。新增 `svgPaintAttributes()`，将填充与描边的重叠透明度对齐 Canvas。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复同名坐标轴、网格或自定义 guide 相互覆盖的问题。解析 `ChartRequest` 和 `ChartSpec` 时，若 `tooltip.hit.panel` 指向未配置的分面或非空数据中不存在的面板，错误路径会指明该字段。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复更新行或系列顺序后，复用图元仍按旧顺序绘制的问题。重排保留节点身份及正在退场的图元位置。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 按横轴类别筛选窗口并按类别顺序绘制系列，修复分面、基线和域类型更新后的刻度、空字符串面板与刷选取消行为。时序图自动编号为双向箭头留出空间。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增 `AppConfig.lazyLayers` 和 `Layer.hasRenderer`。按需模式推迟创建空层的渲染器，保留图层顺序、拾取和快照行为。默认分配方式不变。图表静态导出在内部启用按需模式，跳过空层。
+- Updated dependencies [[`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b)]:
+  - @weiliang0121/rendx-engine@0.7.0
+  - @weiliang0121/rendx-core@0.3.0
+  - @weiliang0121/rendx-ease@0.1.4
+
 ## 0.1.3
 
 ### Patch Changes

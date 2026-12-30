@@ -1,5 +1,11 @@
 # @vis/path
 
+## 0.2.3
+
+### Patch Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复平滑曲线、旋转椭圆和大弧的包围盒。仿射变换分解及插值保留镜像与剪切分量。
+
 ## 0.2.2
 
 ### Patch Changes

@@ -1,5 +1,26 @@
 # @vis/svg
 
+## 0.2.2
+
+### Patch Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复静止场景中的延迟动画、裁剪收尾、弧线和扇形动画的零值终点。文本属性变化后刷新测量与拾取范围。复用初始样式的节点独立保存顶层属性。
+
+  Canvas 在低像素比下完整清屏。SVG 与图表静态 SVG 省略填充时留空，原先依靠默认黑色填充的图形请显式设置 `fill`。新增 `svgPaintAttributes()`，将填充与描边的重叠透明度对齐 Canvas。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 清场时释放渲染队列中的旧节点，清场和恢复快照后停止向旧节点派发悬停事件。无图层的 Scene 可直接拾取最新节点。合并大图层队列时避免超出函数参数个数上限。
+
+  直接使用 SvgRenderer 时，`clear()` 会重置绘制属性，避免继续引用上一帧的渐变和裁剪。每帧请在 `clear()` 后重新调用 `setAttributes()`。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 统一场景与图层的坐标换算，修复调整尺寸后缩放丢失、裁剪区拦截点击和渐变区域未随图形更新的问题。同页的 SVG 实例分别管理渐变与裁剪定义。
+
+  Graphics 新增 `localToWorld()` 和 `worldToLocal()`。场景变换不可逆时，`Scene.position()` 返回 `null`，直接解构返回值的调用方需先判空。快照保留普通层、组和节点的基准矩阵与独立变换设置。新增 `bindPointerEnd()` 和 `matchesPointer()` 以统一指针手势的结束与取消。插件可通过 `beforeRestore()` 和 `afterRestore()` 结束旧手势并重绑引用，安装失败后可以重试。
+
+- Updated dependencies [[`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b)]:
+  - @weiliang0121/rendx-core@0.3.0
+  - @weiliang0121/rendx-gradient@0.1.4
+  - @weiliang0121/rendx-dom@0.1.4
+
 ## 0.2.1
 
 ### Patch Changes

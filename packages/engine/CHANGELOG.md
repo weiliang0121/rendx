@@ -1,5 +1,49 @@
 # @vis/engine
 
+## 0.7.0
+
+### Minor Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 动画支持暂停、恢复、取消、直接完成和一次性完成回调。文字形状可按换行符或指定宽度分行，Canvas 与 SVG 共用逐行布局、测量与拾取范围，场景快照保留排版选项。
+
+  `TextShape.options` 原先继承了接受任意参数的空实现。现在只接受一个可选的排版对象。请移除原先传入的占位参数，使用 `options({ maxWidth: 120, lineHeight: 20 })` 设置排版，使用 `options()` 恢复单行。
+
+  App 新增 touchAction 和 app:mount 挂载通知。指针工具可识别次触点，并在捕获丢失、页面隐藏或窗口失焦时清理手势。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 图层新增可选的拾取网格索引 `spatialIndex` 与 Canvas 局部重绘 `dirtyRect`，默认关闭。快照保留两项设置。修复分组改变层级后提前拾取导致下一帧绘制顺序过期的问题。
+
+  CanvasRenderer 新增 `pixelRatio` 和 `drawRegion()`。局部绘制按设备像素对齐边界，保留相交节点的绘制顺序。无法可靠限定区域时引擎回退到整层绘制。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增 `AppConfig.lazyLayers` 和 `Layer.hasRenderer`。按需模式推迟创建空层的渲染器，保留图层顺序、拾取和快照行为。默认分配方式不变。图表静态导出在内部启用按需模式，跳过空层。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 统一场景与图层的坐标换算，修复调整尺寸后缩放丢失、裁剪区拦截点击和渐变区域未随图形更新的问题。同页的 SVG 实例分别管理渐变与裁剪定义。
+
+  Graphics 新增 `localToWorld()` 和 `worldToLocal()`。场景变换不可逆时，`Scene.position()` 返回 `null`，直接解构返回值的调用方需先判空。快照保留普通层、组和节点的基准矩阵与独立变换设置。新增 `bindPointerEnd()` 和 `matchesPointer()` 以统一指针手势的结束与取消。插件可通过 `beforeRestore()` 和 `afterRestore()` 结束旧手势并重绑引用，安装失败后可以重试。
+
+### Patch Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复静止场景中的延迟动画、裁剪收尾、弧线和扇形动画的零值终点。文本属性变化后刷新测量与拾取范围。复用初始样式的节点独立保存顶层属性。
+
+  Canvas 在低像素比下完整清屏。SVG 与图表静态 SVG 省略填充时留空，原先依靠默认黑色填充的图形请显式设置 `fill`。新增 `svgPaintAttributes()`，将填充与描边的重叠透明度对齐 Canvas。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 清场时释放渲染队列中的旧节点，清场和恢复快照后停止向旧节点派发悬停事件。无图层的 Scene 可直接拾取最新节点。合并大图层队列时避免超出函数参数个数上限。
+
+  直接使用 SvgRenderer 时，`clear()` 会重置绘制属性，避免继续引用上一帧的渐变和裁剪。每帧请在 `clear()` 后重新调用 `setAttributes()`。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复指针移入和移出事件丢失坐标、时间戳和派生标记的问题。`display: false` 的叶节点延后处理几何和样式更新，恢复显示后再测量与绘制。
+
+  帧回调中清场或销毁应用后，旧帧不再继续调度。销毁会重置 `mounted`，插件清理抛错时仍释放其余资源，再抛出首个异常。
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 新增 `App.unuse(plugin)`，可按实例卸载插件并回收安装期间登记的资源。卸载时保留用户预建层与仍被其他插件声明的图层。插件可通过 `validateInstall(app)` 在资源分配前检查安装条件。
+- Updated dependencies [[`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b)]:
+  - @weiliang0121/rendx-canvas@0.3.0
+  - @weiliang0121/rendx-core@0.3.0
+  - @weiliang0121/rendx-svg@0.2.2
+  - @weiliang0121/rendx-path@0.2.3
+  - @weiliang0121/rendx-interpolate@0.1.4
+  - @weiliang0121/rendx-ease@0.1.4
+  - @weiliang0121/rendx-shape@0.1.5
+
 ## 0.6.1
 
 ### Patch Changes

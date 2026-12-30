@@ -1,5 +1,13 @@
 # @vis/shape
 
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [[`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b)]:
+  - @weiliang0121/rendx-core@0.3.0
+  - @weiliang0121/rendx-path@0.2.3
+
 ## 0.1.4
 
 ### Patch Changes
