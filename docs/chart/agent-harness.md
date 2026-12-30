@@ -34,7 +34,7 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
 }
 ```
 
-也可以把 `data` 写成 JSON 对象数组。行中的日期使用 Unix 毫秒时间戳，缺值用 `null`，指定 `key` 时每行的键必须唯一。图形和标度沿用[图表配置](./configuration)。已经有内联数据和明确绘图区的系统可以继续使用 `chartSpecSchema`、`parseChartSpec()` 和 `safeParseChartSpec()`。
+也可以把 `data` 写成 JSON 对象数组。行中的日期使用 Unix 毫秒时间戳，缺值用 `null`，指定 `key` 时每行的键必须唯一。图形和标度沿用[图表配置](./configuration)。已知数据行和绘图区时，可以使用 `chartSpecSchema`、`parseChartSpec()` 和 `safeParseChartSpec()`。
 
 ## 在宿主中解析和绘制
 
@@ -64,19 +64,22 @@ export const salesChartTool = {
 };
 ```
 
-`datasets` 可以直接放普通数组，解析器每次都会校验并复制数据。多张图使用同一批行时，`prepareChartDataset(rows)` 可提前校验、复制并深度冻结一份快照。各图复用快照，仍分别校验字段、行键和标度。原数组改变后，需要用新快照替换映射中的值。三种输入方式的成本见[绘图请求与数据集复用](/benchmarks#绘图请求与数据集复用)。
+`datasets` 可以直接放普通数组，解析器每次都会校验并复制数据。多张图使用同一批行时，`prepareChartDataset(rows)` 可提前校验、复制并深度冻结一份快照。通过 `{ dataset: "monthly" }` 引用时，各图复用快照，仍分别校验字段、行键和标度。将快照直接作为内联 `data` 传入时，解析器仍会复制。原数组改变后，需要用新快照替换映射中的值。三种输入方式的成本见[绘图请求与数据集复用](/benchmarks#绘图请求与数据集复用)。
 
 ### 把错误返回给 Agent
 
 `safeParseChartRequest()` 接收 JSON 文本或对象，失败时返回 `error.path` 和 `error.message`。宿主已有异常处理时，也可以用 `parseChartRequest()` 直接取得 `{ spec, size }`。
 
-| 问题               | 错误路径                           | 处理方式                       |
-| ------------------ | ---------------------------------- | ------------------------------ |
-| 数据集不存在       | `data.dataset`                     | 检查本次调用可用的名称         |
-| 销量字段写错       | `channels.y` 或 `channels.y.field` | 改用数据集中的字段名           |
-| 第二行的月份键重复 | `data[1].month`                    | 检查行键或源数据               |
-| 数值格式精度无效   | `guides[2].tick.format.precision`  | 改为 0 到 20 的整数            |
-| 画布容不下轴标签   | `size.width` 或 `size.height`      | 由宿主增加可用尺寸，或精简标签 |
+| 问题                       | 错误路径                           | 处理方式                       |
+| -------------------------- | ---------------------------------- | ------------------------------ |
+| 数据集不存在               | `data.dataset`                     | 检查本次调用可用的名称         |
+| 销量字段写错               | `channels.y` 或 `channels.y.field` | 改用数据集中的字段名           |
+| 第二行的月份键重复         | `data[1].month`                    | 检查行键或源数据               |
+| 未配置分面或找不到指定面板 | `tooltip.hit.panel`                | 核对面板标识或省略限制         |
+| 数值格式精度无效           | `guides[2].tick.format.precision`  | 改为 0 到 20 的整数            |
+| 画布容不下轴标签           | `size.width` 或 `size.height`      | 由宿主增加可用尺寸，或精简标签 |
+
+`tooltip.hit.panel` 限定悬停提示和键盘浏览的面板，要求声明 `facet`。解析器从完整数据集检查面板标识，允许引用当前窗口外的面板。数据为空时可先指定面板，稍后再加载数据。运行时调用 `setData()` 不会重新执行 JSON 校验。
 
 JSON 入口拒绝函数、访问器、非有限数字和保留键。Schema 只能约束结构，运行时解析器还会检查字段、子层和分面。宿主应按产品需求限制输入大小、数据行数、面板数和导出尺寸。
 
@@ -98,13 +101,13 @@ export function showChart(container: HTMLElement, { spec, size }: ResolvedChartR
 ```
 
 - **自动布局**　省略 `plot` 或写 `"auto"`。`size` 是整张画布的逻辑像素尺寸，默认与 App 一致，为 800 × 600。布局只为声明过的轴、标题和图例留位，并按格式化后的标签估算间距。分面间距作为最小值，图例放不下时会减少列数并调整位置。
-- **响应尺寸变化**　保留原始请求。容器变宽或变窄时，用新的 `size` 重新解析。已经有可信的内联数据和类型化配置时，可直接调用 `fitChartSpec(declaration, size)` 得到带明确 `plot` 的 `ChartSpec`。
+- **响应尺寸变化**　保留原始请求。容器变宽或变窄时，用新的 `size` 重新解析。已有可信的内联数据和类型化配置时，可直接调用 `fitChartSpec(declaration, size)`。传入不含 `plot` 的原始声明，返回带绘图区和调整后 guide 的 `ChartSpec`。单独调用 `app.resize()` 或 `chart.setData()` 不会重新估算留白。
 - **固定布局**　显式提供 `plot.width` 和 `plot.height` 可以固定绘图区。省略 `x` 或 `y` 时按静态导出的轴带规则补齐位置。未提供 `size` 时按绘图区和留白推算画布尺寸。指定了 `size` 时由宿主保证绘图区在画布内。
 - **标签和提示**　轴与默认悬停提示共用声明的[数值格式](./configuration#数值轴标签)或 UTC 时间格式。自动布局在浏览器和 Node.js 中都按字符与字号估算宽度。特殊字体可能需要更多空间。显式设置刻度值、数量、间隔或标签密度时优先沿用这些设置，标签过密时可调整 `tick.maxLabels` 或 `label.rotate`。
 
 ## 键盘浏览和图表摘要
 
-在 `ChartRequest`、`ChartSpec` 或 `chartPlugin()` 的选项中加入 `accessibility`。用 `label` 说明图表主题，`description` 可以概括趋势、单位或用户需要关注的变化。数据变化时，宿主应同步更新摘要。
+在 `ChartRequest`、`ChartSpec` 或 `chartPlugin()` 的选项中加入 `accessibility`。用 `label` 说明图表主题，`description` 可以概括趋势、单位或用户需要关注的变化。`setData()` 不会改写摘要。摘要包含具体数值时，请随新数据更新声明并重新创建图表实例。
 
 ```json
 {
@@ -116,7 +119,7 @@ export function showChart(container: HTMLElement, { spec, size }: ResolvedChartR
 }
 ```
 
-只提供名称和摘要时，图表作为图像呈现给辅助技术。开启 `keyboard` 后，有可浏览数据的图表会提供一个可聚焦的列表。每张图只占一个 Tab 停靠点，按需显示当前行，焦点标记和读数不进入图片导出。
+只提供名称和摘要，或当前没有可浏览行时，图表向辅助技术提供图像语义。开启 `keyboard` 且有可浏览行时，图表提供一个可聚焦的列表。每张图只占一个 Tab 停靠点，按需显示当前行，焦点标记和读数不进入图片导出。
 
 | 按键             | 操作                                         |
 | ---------------- | -------------------------------------------- |
@@ -125,7 +128,7 @@ export function showChart(container: HTMLElement, { spec, size }: ResolvedChartR
 | Home、End        | 第一行 / 最后一行                            |
 | Esc              | 收起读数，焦点保留在图表中。按方向键再次显示 |
 
-浏览顺序跟随面板及当前窗口的行序。同一类别的多行可以分别查看。数值和日期采用对应轴声明的格式。`chart.setData(rows).render()` 后仍存在的行会按稳定的 `key` 保留位置。键盘浏览使用目标布局，过渡期间读数对应新数据。启用后，图表在重新布局时为可浏览行建立索引，只有当前行有对应的选项元素。
+浏览顺序跟随面板及当前窗口的行序，跳过无法定位到绘图区内的行。同一类别的多行可以分别查看。读数使用轴上显式声明的数值或 UTC 时间格式，独立于宿主的 `tooltip.format` 回调。`chart.setData(rows).render()` 后仍存在的行会按稳定的 `key` 保留位置。键盘浏览使用目标布局，过渡期间读数对应新数据。启用后，图表在重新布局时为可浏览行建立索引，只有当前行有对应的选项元素。
 
 键盘入口用于读取数据。刷选、修改数据等业务操作需要宿主提供相应控件。若需要逐列比较大量数据，可同时提供可排序的表格。省略 `accessibility` 时，图表插件不增加 DOM 元素。
 
@@ -170,7 +173,7 @@ const theme = resolveChartTheme({
 
 ## 在同一 App 中安装多张图
 
-为每张图指定唯一的 `id` 和独立的 `plot`。下面的两个图表使用相同数据，左侧是销量柱形，右侧是变化趋势。调用 `removeSales()` 后，趋势图仍可独立操作。
+在页面添加 `<div id="charts"></div>`，为每张图指定唯一的 `id` 和独立的 `plot`。下面的两个图表使用相同数据，左侧是销量柱形，右侧是变化趋势。调用 `removeSales()` 后，趋势图仍可独立操作。
 
 ```ts
 import { App } from '@weiliang0121/rendx-engine';

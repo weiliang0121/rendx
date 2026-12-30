@@ -1,5 +1,4 @@
-// 自定义 mark 与自定义 guide：两个扩展点，各写一个最小的真东西
-// 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
+// 自定义 mark 绘制响应时长标签，自定义 guide 绘制目标线。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { bandScale, cartesian, chartPlugin, createBarMark, domainKeys, linearScale, project, toScreen } from '@weiliang0121/rendx-chart-plugin';
 
@@ -49,7 +48,7 @@ const valueLabel = {
   },
 };
 
-// ── 自定义 guide：目标线 + 右端标注 ──
+// 用自定义 guide 在目标线的左上方标注目标时长。
 // guide 是纯函数：同一份 ctx 永远给出同样的坐标，所以它能在单测里逐值断言，也不测量任何文本。
 // 样式（颜色、线宽、字号）不在 ctx 里——与网格的 stroke、轴的 line.color 同一个惯例：从闭包拿。
 // 主题一切换，示例整页重建一次，闭包里读到的就是新颜色。
@@ -63,8 +62,7 @@ const targetGuide = {
     const right = ctx.plot.x + ctx.plot.width;
     return [
       { id: 'line', layer: 'guides', attrs: { stroke: C.axis, strokeWidth: 1, strokeDasharray: '5,4' }, geometry: { kind: 'line', x1: ctx.plot.x, y1: py, x2: right, y2: py } },
-      // 标注放 labels 层：它与轴标签同类，都画在 plot 之外，不能被 marks 的裁剪框裁掉。
-      // 靠左端写字：右端那里站着最高的那根柱子，压在柱子上就读不出来
+      // 将标注放在 labels 层，文字位置由绘图区左边界和目标线高度确定。
       {
         id: 'label',
         layer: 'labels',

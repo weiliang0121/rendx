@@ -13,6 +13,8 @@ createShape(path, 'circle', { cx: 40, cy: 40, r: 24 });
 const d = path.toString();
 ```
 
+`createShape()` 接受 `circle`、`rect`、`arc`、`sector`、`line`、`segmentLine`、`area`、`segmentArea`、`boxX` 和 `boxY`。其他图形可直接调用下列生成器。
+
 ## 基础几何
 
 | 函数                               | 说明     |
@@ -23,7 +25,9 @@ const d = path.toString();
 
 ## 极坐标图形
 
-`createArc`, `createSector`, `createSectorRounded`, `createRing`
+`createArc()` 画弧，`createSector()` 画扇形，`createRing()` 画整环。扇形起止角和 `padAngle` 使用弧度，内外半径是基准半径 `r` 的比例。需要圆角时给 `createSector()` 传入 `rc`。
+
+`padAngle` 在扇形两边各扣除一半角度，外沿的间距比内沿宽。绘制数据图表且需要等宽平行缝时，请使用[图表插件](/chart/configuration)中 `arc` 的 `gap` 选项，单位为像素。
 
 ## 折线、面积与统计图形
 

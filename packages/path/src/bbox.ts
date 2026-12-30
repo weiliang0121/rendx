@@ -20,7 +20,7 @@ function markArc(mark: Mark, x0: number, y0: number, x: number, y: number, rx: n
   ry *= scale;
   const ex = Math.hypot(rx * cos, ry * sin);
   const ey = Math.hypot(rx * sin, ry * cos);
-  // 保留原来端点两侧的余量。小弧在任一轴上超过两端的距离至多为该轴的投影半径。
+  // 小弧的保守边界为两个端点的范围向两侧各扩展一个投影半径。
   mark(Math.min(x0, x) - ex, Math.min(y0, y) - ey);
   mark(Math.max(x0, x) + ex, Math.max(y0, y) + ey);
   if (!large || length >= 1 || length === 0) return;

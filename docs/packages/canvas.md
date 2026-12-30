@@ -8,12 +8,14 @@
 import { CanvasRenderer } from '@weiliang0121/rendx-canvas';
 
 const renderer = new CanvasRenderer({ width: 800, height: 600 });
+renderer.setAttributes({ fill: '#2563eb' });
+renderer.circle(80, 60, 32);
 document.body.appendChild(renderer.el);
 ```
 
 ### 生命周期
 
-绘制时使用逻辑像素，`clear()` 按实际位图尺寸清屏。像素比小于 1 或调整尺寸后也能清除画布边缘。填充和描边的不透明度分别计算，详见[节点属性](/api/shapes#attributes)。
+`getSize()` 返回逻辑尺寸，`pixelRatio` 返回位图像素比。绘制时使用逻辑像素，`clear()` 按实际位图尺寸清屏。像素比小于 1 或调整尺寸后也能清除画布边缘。填充和描边的不透明度分别计算，详见[节点属性](/api/shapes#attributes)。
 
 | 方法           | 说明                         |
 | -------------- | ---------------------------- |

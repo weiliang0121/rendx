@@ -1,6 +1,6 @@
 # 性能基准
 
-按要测量的成本选择基准。空后端基准测场景图、绘制编排和图表求值。浏览器基准覆盖真实后端的整帧与命中。
+要定位场景更新或图表求值的成本，先运行空后端基准。要判断浏览器里是否值得开启索引、局部重绘或采样，先比对两条路径的绘制和命中结果，再用相同输入运行真实后端基准。把首次构建、重复查询和数据变化后的重建分开看，才能估计一次优化能节省多少时间。
 
 合并前自动对比队列重建、拾取和类别标度的耗时。对照提交、采样和阈值见[性能回退](/guide/quality#性能回退)。
 
@@ -11,7 +11,7 @@ pnpm bench
 pnpm bench:real
 ```
 
-两套基准解析到源码。首次运行 Chromium 基准，先安装 `pnpm exec playwright install chromium --only-shell`。
+两套基准都直接加载工作区源码。首次运行 Chromium 基准前，执行 `pnpm exec playwright install chromium --only-shell`。只测某个场景时可传文件名，例如 `pnpm bench:real bench/real/pick-index.real.ts`。
 
 | 入口                                               | 测量                                              |
 | -------------------------------------------------- | ------------------------------------------------- |
@@ -216,20 +216,26 @@ pnpm bench:real
 
 ## 新增基准
 
-在 `bench/` 下新建 `*.bench.ts`，用 vitest 的 bench fixture：
+在 `bench/` 下新建 `*.bench.ts`。下面的例子测量命中 100 个矩形之外的空白处要花多久。先创建场景并收集渲染队列，再在计时区间内反复拾取同一个点。
 
 ```ts
 import { test } from 'vitest';
 import { Node, Scene } from '@weiliang0121/rendx-engine';
 
-test('我的场景', async ({ bench }) => {
+test('拾取 100 个矩形', async ({ bench }) => {
   const scene = new Scene();
-  // 准备数据放在 bench() 之外，别把 setup 算进耗时
+  for (let i = 0; i < 100; i++) {
+    const rect = Node.create('rect', { fill: '#2563eb' });
+    rect.shape.from(i * 12, 0, 10, 10);
+    scene.add(rect);
+  }
+  scene.update();
+  scene.getQueue();
 
-  await bench('单个操作', () => {
-    // 被测代码
+  await bench('未命中', () => {
+    scene.pick([-1, -1]);
   }).run();
 });
 ```
 
-注意两点：数据准备写在 `bench()` 外面；注册完要 `.run()`，否则只会打印「registered benchmarks that never ran」。
+`bench()` 注册测量项，调用 `.run()` 才会执行。需要真实 Canvas 或 SVG 时，参考 `bench/real/render.real.ts`，将浏览器用例放进 `bench/real/*.real.ts`。堆采样与绘制计时分文件执行，避免主动回收内存影响结果。

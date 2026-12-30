@@ -30,4 +30,4 @@ interface GridPluginOptions {
 | `update(options)` | 更新配置并重绘         |
 | `dispose()`       | 移除 Canvas 元素       |
 
-背景画布独立于场景矩阵，支持 DPR，并通过 `pointer-events: none` 让交互穿过背景。挂载容器后安装插件。
+背景画布独立于场景矩阵，安装和调整尺寸时读取 `window.devicePixelRatio`，并通过 `pointer-events: none` 让交互穿过背景。挂载容器后安装插件。

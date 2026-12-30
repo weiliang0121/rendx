@@ -59,6 +59,8 @@ graph.add('card', { id: 'b', x: 320, y: 112, width: 144, height: 64, title: '结
 app.render();
 ```
 
+默认保留浏览器的触屏滚动。若编辑区需要接管任意方向的单指拖动，可给上述 `App` 配置添加 `touchAction: 'none'`。这会限制从编辑区开始的页面滚动和缩放，详见[触屏输入](/api/events#触屏输入)。
+
 每张卡片是一个有稳定 `id` 的图元素，元素分组的位置来自数据里的 `x` 和 `y`。分组内部的卡片背景、文字和端口使用局部坐标。端口解析器通过 `data.role` 找到参与连线的子节点。
 
 ## 选择并拖拽卡片
@@ -68,6 +70,7 @@ import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
 import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
 
 function toElement(target: Graphics): Graphics | null {
+  if (target.data.role === 'port') return null;
   for (let current: Graphics | null = target; current; current = current.parent) {
     if (current.name && graph.get(current.name)?.group === current) return current;
   }
@@ -78,7 +81,7 @@ app.use(selectionPlugin({ enableHover: true, enableMarquee: true, hitDelegate: t
 app.use(dragPlugin({ hitDelegate: toElement }));
 ```
 
-命中检测先找到叶子节点，`hitDelegate` 将它映射到图元素分组。拖拽插件能通过图插件把位移写回元素数据。此时点击卡片可选中，拖动卡片可改变位置。
+端口留给连线手势。命中检测先找到叶子节点，`hitDelegate` 将它映射到图元素分组。拖拽插件能通过图插件把位移写回元素数据。此时点击卡片可选中，拖动卡片可改变位置。
 
 ## 连线并更新边
 
@@ -128,7 +131,7 @@ app.bus.on('connect:cancel', () => connectStep?.cancel());
 
 手势开始时暂存操作前的快照，完成后才入栈。可以先拖动卡片并撤销，再开始连线并按 Escape 取消，这时仍能重做刚才的移动。删除等确定执行的修改可在操作前直接调用 `history.push()`，详见 [History 指南](./plugins/history)。
 
-将 `history.undo()` 和 `history.redo()` 绑定到宿主的按钮，再用 `canUndo` 和 `canRedo` 控制按钮状态。恢复前需要注册元素类型，因为图插件会按类型定义重建节点和边。
+将 `history.undo()` 和 `history.redo()` 绑定到宿主的按钮，再用 `canUndo` 和 `canRedo` 控制按钮状态。恢复前需要注册元素类型，因为图插件会按类型定义重建节点和边。若只需要记录卡片的坐标变化，也可以把三个拖拽监听器换成[位移记录](./plugins/history#只记录移动的节点)。
 
 ## 继续阅读
 

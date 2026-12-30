@@ -19,12 +19,14 @@ count([1, 2, null, 3]); // 3
 isNil(undefined); // true
 ```
 
+`extent()` 返回最小值和最大值，`count()` 默认统计除 `null` 和 `undefined` 外的元素。坐标和渲染契约可通过 `import type` 引入。
+
 ## 参考
 
-常用入口为 `extent`、`count`、`ticks`、`nice`、`isNil`。
+`extent`、`count`、`ticks`、`nice`、`isNil`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/core.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/core)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/core/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/core/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/core/CHANGELOG.md)
 
 ## 许可证

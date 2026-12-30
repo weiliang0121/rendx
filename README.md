@@ -1,14 +1,27 @@
 # Rendx
 
-Rendx 是面向浏览器的 2D 场景图引擎。图形、动画与指针事件共享同一套节点和图层，绘制可选 Canvas 2D 或 SVG。可以组合选择、拖拽、连线和撤销等插件构建图编辑器，也可以用图表插件把数据映射为可交互的图形。
+Rendx 是一个 2D 场景图引擎。你可以在浏览器里用 Canvas 2D 或 SVG 绘制同一组节点，让图形响应指针、播放动画，或组合插件构建图编辑器。需要从数据出图时，可以直接描述字段和图形，在浏览器里交互，或在 Node.js 中生成 SVG。
 
-## 快速开始
+[文档站](https://weiliang0121.github.io/rendx/) · [在线示例](https://weiliang0121.github.io/rendx/playground/) · [图编辑器](https://weiliang0121.github.io/rendx/playground/basic/editor.html) · [贡献说明](./CONTRIBUTING.md)
+
+## 先选绘制入口
+
+| 要完成的任务                                | 直接使用的包                                  | 从这里开始                                         |
+| ------------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
+| 绘制自定义图形，处理动画、命中和事件        | `@weiliang0121/rendx-engine`                  | [画一个可点击的圆](#画一个可点击的圆)              |
+| 为节点建立连接，支持拖拽、选择与撤销        | `@weiliang0121/rendx-graph-plugin` 和交互插件 | [图编辑器教程](./docs/guide/interactive-editor.md) |
+| 绘制带坐标轴、图例、提示和刷选的图表        | `@weiliang0121/rendx-chart-plugin`            | [图表快速开始](./docs/chart/getting-started.md)    |
+| 让 Agent 用 JSON 请求绘图，导出 SVG 或 PNG  | `@weiliang0121/rendx-chart-plugin`            | [绘图请求与导出](./docs/chart/agent-harness.md)    |
+| 在表格里嵌入趋势、进度或分布                | `@weiliang0121/rendx-mini-chart`              | [复用行内 SVG](./docs/packages/mini-chart.md)      |
+| 将 Mermaid 源码绘制为架构图、流程图或时序图 | `@weiliang0121/rendx-diagram`                 | [文档配图](./docs/guide/mermaid.md)                |
+
+## 画一个可点击的圆
 
 ```bash
 npm install @weiliang0121/rendx-engine
 ```
 
-在页面中添加 `<div id="stage"></div>`，然后在浏览器入口中运行：
+在页面中放入 `<div id="stage"></div>`，将以下代码放进浏览器入口模块。
 
 ```ts
 import { App, Node } from '@weiliang0121/rendx-engine';
@@ -20,37 +33,70 @@ const circle = Node.create('circle', { fill: '#2563eb' });
 circle.shape.from(240, 140, 48);
 app.scene.add(circle);
 app.render();
+
+circle.on('click', () => {
+  circle.shape.from(240, 140, 64);
+  circle.attrs.set('fill', '#db2777');
+  app.render();
+});
 ```
 
-构造 `App` 时设置 `renderer: 'svg'` 可选择 SVG 后端。更新几何使用 `shape.from()`，更新样式使用 `attrs.set()`，再调用 `app.render()` 绘制脏层。
+点击后圆会放大并变色。`shape.from()` 更新几何，`attrs.set()` 更新样式，`app.render()` 同步绘制脏层。默认使用 Canvas 2D，在构造选项中加上 `renderer: 'svg'` 即可切换到 SVG。组件卸载时调用 `app.dispose()`。
+
+## 在 Node.js 中从数据生成 SVG
+
+```bash
+npm install @weiliang0121/rendx-chart-plugin
+```
+
+这个例子把数据和图形写进请求，由宿主指定画布大小。`plot: 'auto'` 为坐标轴和标签预留空间。
+
+```ts
+import { parseChartRequest, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
+
+const request = {
+  data: [
+    { month: '一月', sales: 120 },
+    { month: '二月', sales: 180 },
+    { month: '三月', sales: 150 },
+  ],
+  key: 'month',
+  plot: 'auto',
+  mark: 'bar',
+  channels: { x: 'month', y: 'sales' },
+  guides: [
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
+  ],
+};
+
+const { spec, size } = parseChartRequest(request, { size: { width: 480, height: 260 } });
+const svg = renderChartSVG(spec, { ...size, title: '月度销量' });
+```
+
+`svg` 是可直接保存的字符串。接收外部输入时，使用 `safeParseChartRequest()` 获取具体出错的字段路径。导出 PNG 需要浏览器环境。
 
 ## 阅读路线
 
-| 目标                 | 入口                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| 绘制与更新第一个场景 | [快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md)     |
-| 构建可交互的编辑器   | [插件指南](./docs/guide/plugins/index.md) → [图编辑器教程](./docs/guide/interactive-editor.md) |
-| 绘制图表             | [图表快速开始](./docs/chart/getting-started.md) → [图表架构](./docs/chart/architecture.md)     |
-| 绘制表格小图         | [Mini Chart](./docs/packages/mini-chart.md)                                                    |
-| 绘制 Mermaid 配图    | [Mermaid 配图指南](./docs/guide/mermaid.md) · [包参考](./docs/packages/diagram.md)             |
-| 查方法与默认值       | [参考索引](https://weiliang0121.github.io/rendx/reference.html)                                |
-| 运行示例             | [Playground](https://weiliang0121.github.io/rendx/playground/)                                 |
-| 修改仓库             | [本地开发](./docs/guide/development.md) · [维护约定](./AGENTS.md)                              |
+- **引擎**　[快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md) → [形状](./docs/api/shapes.md)、[动画](./docs/api/transforms.md)与[事件](./docs/api/events.md)。
+- **编辑器**　[插件协作](./docs/guide/plugins/index.md) → [从两张卡片开始](./docs/guide/interactive-editor.md) → [完整编辑器](./docs/graph-editor.md)。
+- **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md)或[自定义图形](./docs/chart/custom.md)。
+- **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。[性能基准](./docs/benchmarks.md)说明如何评估按需渲染、空间索引与局部重绘。
 
-发布包使用 `@weiliang0121/rendx-<name>` 命名。引擎入口为 `@weiliang0121/rendx-engine`，图表入口为 `@weiliang0121/rendx-chart-plugin`。各包提供 ESM、CJS 和类型声明。
+文档对应当前分支。使用 npm 上的已发布版本时，请核对相应包的 README、类型声明与 CHANGELOG。各包提供 ESM 和 CommonJS 入口。
 
 ## 本地开发
 
-需要 Node.js ≥ 22.18。使用仓库 `packageManager` 固定的 pnpm 版本。
+使用 Node.js ≥ 22.18 和根 `package.json` 指定的 pnpm 版本。
 
 ```bash
-pnpm install
-pnpm typecheck
-pnpm test
+pnpm install --frozen-lockfile
+pnpm build
+pnpm docs:check
 pnpm --filter rendx-docs dev
 ```
 
-源码与测试目录、像素测试、构建和发布命令见[本地开发](./docs/guide/development.md)。
+[本地开发](./docs/guide/development.md)列出按修改范围选择的测试。[合并前检查](./docs/guide/quality.md)说明三浏览器验证、API 兼容性、包体积预算和性能对比。仓库约定见 [AGENTS.md](./AGENTS.md)。
 
 ## 许可证
 

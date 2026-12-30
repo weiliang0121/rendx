@@ -2,7 +2,7 @@ import { lerp } from './number';
 import { interpolateColor } from './color';
 
 /**
- * 通用插值函数构造器，根据类型自动分派
+ * 两端均为数字时线性插值，均为字符串时按颜色插值，类型不同时保持起始值。
  * @param a 起始值（number 或 color string）
  * @param b 结束值
  * @returns 插值函数

@@ -79,7 +79,7 @@ app.bus.on('drag:cancel', (e) => {
 // ── 提示文字 ──
 
 const hint = Node.create('text', { fill: '#666', fontSize: 13, fontFamily: 'sans-serif' });
-hint.shape.from('拖拽图形移动 | 按 Escape 取消拖拽并回滚 | 不可超出画布边界', 60, 30);
+hint.shape.from('拖动图形时，中心点保持在画布内。按 Esc 取消拖动并恢复原位。', 60, 30);
 app.scene.add(hint);
 
 const hint2 = Node.create('text', { fill: '#999', fontSize: 12, fontFamily: 'sans-serif' });

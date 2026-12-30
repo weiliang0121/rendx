@@ -13,21 +13,22 @@
 
 ## 修改约束
 
-- App.render() 同步绘制脏层，App.advance(time) 依次 tick、执行帧钩子并绘制。等待中的动画通过 `frame.pending` 保持调度，帧钩子返回 true 也能请求下一帧。修改后运行 `frame-contract.test.ts` 和 `pixel/render-contract.pixel.test.ts`。
+- `App.render()` 同步绘制脏层。`App.advance(time)` 依次推进动画、通知自然完成、执行帧钩子并绘制。等待中的动画通过 `frame.pending` 保持调度，帧钩子返回 `true` 也能请求下一帧。修改后运行 `frame-contract.test.ts` 和 `pixel/render-contract.pixel.test.ts`。
 - 自然完成回调在 `scene.tick()` 遍历后执行，允许回调摘除节点。`finish()` 同步提交终值，`cancel()` 保持当前值，暂停期间不请求帧。
 - 文本布局按需开启。`TextShape.layout` 的逐行基线和范围由绘制、包围盒与拾取共用。快照只存原文和排版选项。
-- 事件层保留多指指针事件，单指插件用 `isSecondaryTouch()` 过滤入口、`bindPointerEnd()` 处理结束与取消。`app:mount` 在挂载结束时通知提前安装的插件。
+- 事件层保留多指指针事件，单指插件用 `isSecondaryTouch()` 过滤入口、`matchesPointer()` 过滤移动、`bindPointerEnd()` 处理结束与取消。派生悬停事件沿用本次移动的坐标和时间戳，传播状态各自独立。
 - 视口矩阵写入 Scene 一次，调整尺寸时保留已有平移、旋转与缩放。独立变换层按自己的坐标工作。图元变更通过 shape.from() / options() 刷新包围盒与路径缓存。
 - 坐标转换使用 `localToWorld()` 和 `worldToLocal()`。矩阵不可逆时，`worldToLocal()` 与 `Scene.position()` 返回 `null`，命中与事件派发应跳过此次输入。
-- visible、pointerEvents 允许子级覆盖，display=false 剪掉整个子树。渲染和命中修改同时验证相同几何与坐标。
+- `visible`、`pointerEvents` 允许子级覆盖。`display=false` 跳过整棵子树的动画、几何更新、绘制与拾取，恢复显示时处理积累的更新。渲染和命中修改同时验证相同几何与坐标。
 - `lazyLayers` 仅推迟非事件层的渲染器分配。检查空层用 `hasRenderer`，读取 `renderer` 会分配。验证尺寸、DOM 顺序、快照与卸载时运行 `lazy-layers.test.ts`、`pixel/lazy-layers.pixel.test.ts` 和 `pnpm bench:real chart-layers`。
 - `Layer.spatialIndex` 和 `Layer.dirtyRect` 默认关闭。世界包围盒更新前先通知层，结构变化时释放索引和待重绘节点。改动范围计算、绘制顺序或后端时，对照 `pick-index.test.ts`、`dirty-rect.test.ts` 和 `pixel/dirty-rect.pixel.test.ts`，运行 `pnpm bench:real pick-index dirty-rect`。
 - 恢复快照保留匹配的层和插件声明层，重建普通节点。基准矩阵与平移、旋转、缩放分开保存。旧快照缺少 `LayerJSON.transform` 时，保留已有层的变换。
 - 安装失败时撤销本次安装创建的资源，保留共享层和其他订阅。插件的 `dispose()` 需要能处理未完成初始化的情况。
+- `app:mount` 在挂载完成后通知提前安装的插件。销毁时跳过插件的 `clear()`，即使某个插件清理抛错也要继续释放资源。帧内清场或销毁后，旧帧不能重新调度。
 
 ## 验证
 
-从仓库根目录运行 `pnpm test packages/engine/tests`。 涉及真实渲染行为时运行 `pnpm test:pixel`。
+从仓库根目录运行 `pnpm test packages/engine/tests`。涉及真实渲染行为时运行 `pnpm test:pixel`。
 
 | 测试                                                                                                                                                                                                 | 覆盖内容                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |

@@ -1,6 +1,4 @@
-// 折线的数据过渡：同一个 key 的点从旧值走到新值，中间帧画的是「真实中间值连成的线」，
-// 不是两条路径的加权平均——插的是值，几何仍由标度现算。
-// 每一幕只换数据：点位会滑动、月份轴会重排（reflow 缺省 follow），都不用自己写动画
+// 按月份匹配各次更新的数据，用每帧的插值绘制折线和圆点。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { bandScale, cartesian, chartPlugin, createLineMark, createPointMark, domainKeys, domainRange, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
@@ -18,13 +16,12 @@ const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', 
 
 const rowsOf = (values) => values.map((v, i) => ({ m: MONTHS[i], v }));
 
-// 四幕：换一组值 → 再多一个月 → 少两个月 → 值换回来。
-// 值变化走 update 补间；加的点没有「上一次的值」，直接落在目标值上；走了的点当场离场
+// 初始显示八个月。先加入九月，再移除七至九月，最后更新前六个月的数值。
 const SCENES = [
-  { note: '换一组值：每个点从旧高度走到新高度，中间帧是真实中间值连成的线', values: [42, 68, 35, 88, 54, 72, 61, 95] },
-  { note: '再多一个月：新点直接落在目标值上（它没有过去），其余点同时滑动', values: [42, 68, 35, 88, 54, 72, 61, 95, 78] },
-  { note: '少两个月：走掉的点当场离开路径——行集合不插中间态', values: [60, 45, 80, 52, 90, 66] },
-  { note: '值换回来：长度没变，六个点全部走补间', values: [30, 85, 50, 70, 40, 92] },
+  { note: '初始显示 1 至 8 月的单量。', values: [42, 68, 35, 88, 54, 72, 61, 95] },
+  { note: '加入 9 月的数据，原有月份的位置随横轴调整。', values: [42, 68, 35, 88, 54, 72, 61, 95, 78] },
+  { note: '移除 7 至 9 月，更新前六个月的单量。', values: [60, 45, 80, 52, 90, 66] },
+  { note: '月份保持不变，折线和圆点一起过渡到新的数值。', values: [30, 85, 50, 70, 40, 92] },
 ];
 
 const app = new App({ width: WIDTH, height: HEIGHT });
@@ -50,8 +47,8 @@ const chart = chartPlugin({
     { type: 'axis', ...C.guide.axis, axis: 'y', size: 40, tick: { count: 4 }, title: { text: '单量' } },
     { type: 'axis', ...C.guide.axis, axis: 'x', size: 26 },
   ],
-  // 线是系列 mark（整条一个节点），点是逐行 mark（一个点一个节点）：
-  // 两种 mark 吃的是同一条 update 过渡，点跟着线一起动就是这么来的
+  // 折线共用一个路径节点，圆点各自使用一个节点。
+  // 二者共享同一份数据和更新过渡。
   marks: [
     { ...createLineMark({ stroke: ACCENT, strokeWidth: 2.5 }), type: 'trend' },
     { ...createPointMark({ r: 3, fill: ACCENT }), type: 'dot' },
@@ -60,7 +57,7 @@ const chart = chartPlugin({
     { type: 'trend', id: 'line' },
     { type: 'dot', id: 'dot' },
   ],
-  // 三个时长各管一类变化：节点进出、值补间、标度重排
+  // enter 设置入场时长，update 控制数值和布局过渡，stagger 错开入场时间。
   transition: {
     enter: { duration: 300, easing: 'outCubic', from: 0 },
     update: { duration: 620, easing: 'inOutCubic' },

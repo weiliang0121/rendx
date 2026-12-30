@@ -84,7 +84,7 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
    * 部分更新数据。
    * - id 不可变
    * - Node: 仅 x/y 变化 → translate only（不重建子树）
-   * - Edge: source/target 变化时忽略（deps 已静态绑定）
+   * - Edge 的 deps 在添加时登记。更换端点应先移除旧边再添加。
    */
   update(patch: Partial<T>): void {
     // id 不可变

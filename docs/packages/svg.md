@@ -4,6 +4,17 @@
 
 ## SvgRenderer
 
+```ts
+import { SvgRenderer } from '@weiliang0121/rendx-svg';
+
+const renderer = new SvgRenderer({ width: 160, height: 120 });
+renderer.clear();
+renderer.setAttributes({ fill: '#2563eb' });
+renderer.circle(80, 60, 32);
+renderer.flush();
+document.body.append(renderer.el);
+```
+
 图形默认无填充。需要实心图形时，请给 `setAttributes()` 传入 `fill`。填充、描边和透明度的计算规则见[节点属性](/api/shapes#attributes)。
 
 直接使用渲染器时，先调用 `gradient()` 或 `clipPath()` 登记本帧的资源，再用 `url(#id)` 引用它。渲染器会为每个实例分配独立的 DOM 标识，并区分渐变与裁剪。同页多张 SVG 可以复用相同的业务 ID。不要依赖输出 SVG 中的具体 ID 字符串。
@@ -22,5 +33,5 @@
 | `clipPath({id, path})`                       | 裁剪                                           |
 | `gradient(options)`                          | 渐变                                           |
 | `clear()`                                    | 开始新的一帧（不清 DOM，上一帧的元素留着复用） |
-| `flush()`                                    | 一帧画完：摘掉没用到的元素与定义               |
+| `flush()`                                    | 结束当前帧，移除未使用的元素与定义             |
 | `dispose()`                                  | 释放                                           |

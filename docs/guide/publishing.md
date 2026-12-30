@@ -4,7 +4,7 @@
 
 ## 版本 PR
 
-功能或修复 PR 合入 `main` 后，`Version packages` 根据现有 changeset 创建或更新 `changeset-release/main`。维护者核对包名、版本、依赖和 CHANGELOG，再和普通 PR 一样等 `check`、解决讨论并 squash 合并。版本 PR 由 Actions 创建时，若 CI 等待批准，请在 PR 的 Checks 页面批准运行。检查结果须对应要合并的最新提交。
+功能或修复 PR 合入 `main` 后，`Version packages` 根据现有 changeset 创建或更新 `changeset-release/main`。工作流首次以草稿创建版本 PR。维护者核对包名、版本、依赖和 CHANGELOG，标为可审阅后，和普通 PR 一样等 `check`、解决讨论并 squash 合并。版本 PR 由 Actions 创建时，若 CI 等待批准，请在 PR 的 Checks 页面批准运行。检查结果须对应要合并的最新提交。
 
 ## 准备、批准与核验
 

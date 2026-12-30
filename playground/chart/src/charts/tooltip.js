@@ -15,7 +15,7 @@ const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', 
 const VALUES = [42, 68, 35, 88, 54, 72, 61, 95, 48, 77, 66, 83];
 const rows = MONTHS.map((m, i) => ({ m, v: VALUES[i], rate: 12 + (i % 4) * 9 + i * 1.5 }));
 
-// 右边留 56px 给右轴：库不分配 gutter，plot 矩形是调用方给的
+// 本例采用固定布局，在绘图区右侧为占比轴预留 56 像素。
 const plot = { x: 48, y: 16, width: WIDTH - 104, height: HEIGHT - 82 };
 
 const leftY = linearScale({ domain: [0, 100], range: [plot.height, 0] });

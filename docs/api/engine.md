@@ -17,7 +17,7 @@ const app = new App({
 
 ### AppConfig
 
-`AppConfig` 继承 `LayerConfig`，包含后端和图层配置。
+`AppConfig` 继承 `LayerConfig`。构造函数接收 `Partial<AppConfig>`，省略的尺寸和后端使用下表中的默认值。
 
 | 属性          | 类型                                               | 说明                                                         |
 | ------------- | -------------------------------------------------- | ------------------------------------------------------------ |
@@ -47,9 +47,9 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 
 | 方法                | 说明                                             |
 | ------------------- | ------------------------------------------------ |
-| `mount(container)`  | 将各层渲染元素挂到容器并绑定事件                 |
-| `render()`          | 同步渲染一帧（仅重绘脏层）                       |
-| `requestRender()`   | 挂载后请求一次 rAF，仍需更新时继续               |
+| `mount(container)`  | 挂载已分配的渲染元素，设置视口映射并绑定事件     |
+| `render()`          | 同步绘制脏层，不推进动画或执行帧回调             |
+| `requestRender()`   | 请求一次浏览器帧，同帧多次调用会合并             |
 | `resize(w, h)`      | 调整画布尺寸，更新所有层尺寸与视口映射           |
 | `setCursor(cursor)` | 设置容器鼠标光标样式（CSS cursor 值）            |
 | `resetCursor()`     | 重置鼠标光标为默认值                             |
@@ -58,12 +58,14 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 
 `clear()` 清空各层并释放场景队列、图层队列和裁剪队列中的节点引用。随后调用插件的 `clear()`，插件可重建容器或释放失效引用。清场和恢复快照都会忘记上一次指针命中的目标，下一次移动不会向旧节点派发离开事件。
 
-`dispose()` 结束整个 App 生命周期。行为见[插件总览](/guide/plugins/)。
+`dispose()` 结束 App 生命周期，移除内部容器并将 `mounted` 重置为 `false`。插件清理失败时会先释放其余资源，详见[插件生命周期](./plugin#生命周期与错误)。
 
-帧循环另有两个入口：
+### 帧循环
 
-- `onFrame(hook: (time: number) => boolean | void): () => void` — 注册逐帧回调，返回取消函数。hook 返回 `true` 表示「还有事没做完」，rAF 链会继续。
-- `advance(time: number): boolean` — 依次推进动画、执行帧回调、绘制脏层。动画仍在等待或运行、本帧绘制了脏层、帧回调要求继续，或帧内再次调用 `requestRender()` 时返回 `true`。测试可传入时间戳逐帧验证。
+挂载前也可以调用 `render()`、`advance()` 或 `requestRender()`。其中 `requestRender()` 依赖浏览器的 `requestAnimationFrame`。需要自定义视口映射时，先调用 `mount()` 或 `resize()`。
+
+- `onFrame(hook: (time: number) => boolean | void): () => void` 注册帧回调，返回取消函数。重复注册同一个函数时，每帧只执行一次，各次订阅可分别取消。注册后调用 `requestRender()` 启动帧循环，回调返回 `true` 可请求下一帧。
+- `advance(time: number): boolean` 按毫秒时间戳推进动画、通知自然完成、执行帧回调，最后绘制脏层。动画仍在等待或运行、本帧绘制了脏层、帧回调要求继续，或帧内再次调用 `requestRender()` 时返回 `true`。浏览器帧循环据此继续调度。手动推进示例见[动画 API](./transforms#basetransform)。
 
 ## 层管理
 
@@ -73,7 +75,7 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 | `getLayer(name)`          | 获取指定层，缺失时返回 `undefined`   |
 | `scene.removeLayer(name)` | 移除普通图层并释放渲染器，保留事件层 |
 
-`acquireLayer(name, zIndex?)` 是给插件用的 get-or-create（`use()` 内部就走它）：有则复用、无则创建；`zIndex` 是全局层级意图（负数在 `default` 之下，正数在之上），与已有层冲突时自动向上偏移，省略则取当前最高非事件层 + 1。
+`acquireLayer(name, zIndex?)` 复用同名图层，缺失时创建。新层从指定的 `zIndex` 开始向上查找空位，省略时使用当前最高非事件层的索引加一。图层最终的索引可从 `layer.layerIndex` 读取。
 
 App 初始化时创建两个基础层。
 
@@ -100,7 +102,7 @@ console.log(notes.hasRenderer); // true
 
 - 只检查状态时读取 `hasRenderer`。挂载、拾取、调整尺寸、保存快照和导出空画面都不会为未使用的层创建画布。恢复时沿用目标 App 的分配策略。
 - 渲染器一旦创建就会复用。`clear()` 清除画面，保留画布。移除图层或销毁 App 才会释放它。
-- 首次使用某一层要支付创建成本。对第一次悬停的延迟敏感时，可以提前读取该交互层的 `renderer`，或使用默认配置。多图对比见[性能基准](/benchmarks#多图的图层分配)。
+- 首次绘制会增加创建渲染器的耗时。对第一次悬停的延迟敏感时，可以提前读取该交互层的 `renderer`，或使用默认配置。多图对比见[性能基准](/benchmarks#多图的图层分配)。
 
 ## 插件
 
@@ -114,11 +116,11 @@ console.log(notes.hasRenderer); // true
 
 ## 状态管理
 
-| 方法                   | 说明                                                         |
-| ---------------------- | ------------------------------------------------------------ |
-| `setState(key, value)` | 写入插件状态：立即可读，变更事件异步发出；key 未声明**抛错** |
-| `getState<T>(key)`     | 读取插件状态；key 未声明返回 `undefined`，**不抛错**         |
-| `dumpState()`          | 导出完整 state 快照（`{value, owner, description}`），调试用 |
+| 方法                   | 说明                                                                 |
+| ---------------------- | -------------------------------------------------------------------- |
+| `setState(key, value)` | 写入后立即可读，微任务中按键通知。写入未声明的键会抛错               |
+| `getState<T>(key)`     | 读取状态，未声明的键返回 `undefined`                                 |
+| `dumpState()`          | 按键列出 `{value, owner, description}`，供调试使用。对象值保留原引用 |
 
 状态声明与通知协议见[插件 API](./plugin)。
 

@@ -26,6 +26,8 @@
 ## 使用示例
 
 ```typescript
+import { Node } from '@weiliang0121/rendx-engine';
+
 // 圆形
 const circle = Node.create('circle', { fill: '#ff0000' });
 circle.shape.from(200, 200, 50);
@@ -53,20 +55,20 @@ img.shape.from('/path/to/image.png', 0, 0, 200, 150);
 
 ## Shape 基类
 
-所有形状的公共基类，核心 API：
+所有形状都继承 `Shape`。绘制时由节点调用 `build()` 更新几何。
 
-| 方法             | 说明                     |
-| ---------------- | ------------------------ |
-| `from(...args)`  | 设置形状参数             |
-| `build()`        | 构建路径并计算包围盒     |
-| `path()`         | 返回 SVG 路径字符串      |
-| `path2d()`       | 返回 Path2D 对象（缓存） |
-| `hit(point)`     | 命中检测                 |
-| `useTransform()` | 形状动画入口             |
-| `boundingBox`    | 形状包围盒               |
-| `dispose()`      | 释放资源                 |
+| 方法             | 说明                                         |
+| ---------------- | -------------------------------------------- |
+| `from(...args)`  | 设置形状参数                                 |
+| `build()`        | 在需要更新时构建形状所需的几何数据           |
+| `path()`         | 返回路径字符串，部分形状直接绘制，不生成路径 |
+| `path2d()`       | 将路径数据转换为 Path2D 并缓存               |
+| `hit(point)`     | 命中检测                                     |
+| `useTransform()` | 形状动画入口                                 |
+| `boundingBox`    | 形状包围盒                                   |
+| `dispose()`      | 释放资源                                     |
 
-`hit(point)` 接收本地坐标 `[x, y]`，14 个形状都不收 `attrs`。
+`shape.hit(point)` 接收本地坐标 `[x, y]`。需要考虑世界变换、裁剪或路径的填充和描边时，使用 [`node.hit(point)`](./scene#命中检测) 并传入画布像素坐标。
 
 `useTransform()` 在形状基类是空实现（返回 `this`）；只有 `sector` 与 `arc` 覆写了它，用来创建 `SectorTransform` / `ArcTransform`，动画实例落在 `shape.transform`。
 
@@ -86,8 +88,8 @@ app.scene.add(label);
 app.render();
 
 const lines = label.shape.layout?.lines;
-const first = lines?.[0].box;
-if (first) console.log(app.scene.pick([first.cx, first.cy]) === label);
+const first = lines?.[0]?.box;
+if (first) console.log(app.scene.pick(label.localToWorld([first.cx, first.cy])) === label);
 ```
 
 | `TextLayoutOptions` | 含义                                                                                                                                        |
@@ -103,7 +105,7 @@ if (first) console.log(app.scene.pick([first.cx, first.cy]) === label);
 
 ## Attributes
 
-视觉属性容器，常用属性：
+`node.attrs` 保存节点的视觉属性。
 
 | 属性            | 类型     | 说明                         |
 | --------------- | -------- | ---------------------------- |
@@ -120,7 +122,7 @@ if (first) console.log(app.scene.pick([first.cx, first.cy]) === label);
 // 设置方式
 const node = Node.create('rect', { fill: '#ff0000' }); // 创建时
 node.attrs.set('fill', '#00ff00'); // 单独设置
-node.attrs.from({ fill: '#ff0000', opacity: 0.5 }); // 批量设置
+node.attrs.from({ fill: '#ff0000', opacity: 0.5 }); // 替换全部属性
 node.attrs.merge({ stroke: '#000' }); // 合并
 ```
 

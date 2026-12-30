@@ -27,7 +27,7 @@ rect4.shape.from(320, 220, 200, 120);
 rect4.attrs.useClipBoxTransform();
 app.scene.add(rect4);
 
-// We need to render first to compute bounding boxes
+// Render the four rectangles before starting the reveal
 app.render();
 
 // Now trigger clip animations with bounding boxes

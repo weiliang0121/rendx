@@ -27,12 +27,14 @@ app.render();
 app.use(selectionPlugin({ enableHover: true }));
 ```
 
+点击节点查看选框。接入图编辑器时，使用图元素的选择能力和目标解析器，把内部文字与背景映射到同一个选择目标。
+
 ## 参考
 
-常用入口为 `selectionPlugin`、`getWorldBBox`。
+`selectionPlugin`、`getWorldBBox`
 
 - [使用文档](https://weiliang0121.github.io/rendx/guide/plugins/selection.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/selection-plugin)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/selection-plugin/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/selection-plugin/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/selection-plugin/CHANGELOG.md)
 
 ## 许可证

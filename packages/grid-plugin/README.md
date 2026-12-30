@@ -22,12 +22,14 @@ app.mount(document.getElementById('container')!);
 app.use(gridPlugin());
 ```
 
+点阵由独立的背景层绘制。它提供视觉参照，需要让节点吸附到格点时，在拖拽插件中配置约束。
+
 ## 参考
 
-常用入口为 `gridPlugin`。
+`gridPlugin`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/grid-plugin.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/grid-plugin)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/grid-plugin/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/grid-plugin/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/grid-plugin/CHANGELOG.md)
 
 ## 许可证

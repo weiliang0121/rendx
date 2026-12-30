@@ -131,7 +131,7 @@ export class BoundingBox {
     return BoundingBox.fromRect(x0, y0, x1 - x0, y1 - y0);
   }
 
-  /** 扩展到包含点 (px, py) */
+  /** 返回包含原区域和点 (px, py) 的新包围盒，原实例保持不变。 */
   expandPoint(px: number, py: number) {
     const x0 = Math.min(this.x, px);
     const y0 = Math.min(this.y, py);

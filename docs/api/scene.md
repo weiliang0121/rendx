@@ -6,11 +6,11 @@
 
 ### 层管理
 
-| 方法                   | 说明         |
-| ---------------------- | ------------ |
-| `registerLayer(layer)` | 注册层       |
-| `getLayer(name)`       | 按名称获取层 |
-| `removeLayer(name)`    | 移除层       |
+| 方法                   | 说明                                 |
+| ---------------------- | ------------------------------------ |
+| `registerLayer(layer)` | 注册层                               |
+| `getLayer(name)`       | 按名称获取层                         |
+| `removeLayer(name)`    | 移除普通层并释放渲染器，事件层受保护 |
 
 ### 节点操作
 
@@ -18,12 +18,12 @@
 
 ### 交互
 
-| 方法              | 说明                                        |
-| ----------------- | ------------------------------------------- |
-| `pick(point)`     | 跨层命中检测（从高 layerIndex 向下搜索）    |
-| `position(point)` | 画布像素转场景坐标，矩阵不可逆时返回 `null` |
-| `getQueue()`      | 收集所有层的渲染队列                        |
-| `viewMatrix`      | 视口矩阵（场景单位 → 画布像素），只读副本   |
+| 方法              | 说明                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `pick(point)`     | 使用画布像素坐标，从上层向下查找首个命中的节点，未命中时返回 `undefined` |
+| `position(point)` | 画布像素转场景坐标，矩阵不可逆时返回 `null`                              |
+| `getQueue()`      | 合并非事件层的节点，按有效 z 排序，包含隐藏和视口外节点                  |
+| `viewMatrix`      | 视口矩阵（场景单位 → 画布像素），只读副本                                |
 
 单独使用 `new Scene()` 时，添加节点后先调用 `scene.update()` 更新几何和世界矩阵，再调用 `scene.pick(point)`。拾取按需收集队列，无需提前调用 `getQueue()`。如果应用自己保存了旧队列，清场后也应释放该引用。
 
@@ -64,14 +64,17 @@ node.shape.from(100, 200, 50); // cx, cy, r
 
 `hit(point)` 接受画布像素坐标。节点先检查世界包围盒，再把点换算到本地坐标，依次检查裁剪路径和形状。节点矩阵不可逆、节点不可见或禁用指针事件时跳过该节点。
 
-`circle`、`rect`、`image` 使用几何判断，`text` 使用包围盒。`path` 和 `line` 按填充和描边调用 `isPointInPath` 和 `isPointInStroke`。裁剪检查所需的浏览器能力见[场景图、坐标与帧](/guide/concepts)。
+`circle`、`rect`、`image` 使用几何判断，`rectBuffer` 逐个检查矩形。`text` 检查已测量的包围盒，多行模式下[逐行检查](./shapes#文本换行与拾取)。线段和普通路径类形状按填充和描边调用 `isPointInPath` 和 `isPointInStroke`。裁剪检查所需的浏览器能力见[场景图、坐标与帧](/guide/concepts)。
 
 ## Group
 
-`Group` 让子节点共享父级变换与可继承状态。
+`Group` 让子节点共享父级变换与可继承状态。下面的矩形在组内从原点开始绘制。组向右、向下各移动 100 像素，矩形随之移动。
 
 ```typescript
-import { Group, Node } from '@weiliang0121/rendx-engine';
+import { App, Group, Node } from '@weiliang0121/rendx-engine';
+
+const app = new App({ width: 240, height: 180 });
+app.mount(document.body);
 
 const group = new Group();
 group.translate(100, 100);
@@ -81,6 +84,7 @@ child.shape.from(0, 0, 50, 30);
 group.add(child);
 
 app.scene.add(group);
+app.render();
 ```
 
 ## Layer
@@ -124,7 +128,7 @@ foreground.dirtyRect = true;
 
 - 首帧、调整尺寸、增删节点、换序、改变显隐或显式调用 `layer.setDirty(true)`。
 - 图层含文字、图片、渐变、裁剪路径、特殊合成操作，或无法可靠限定重绘范围。
-- 全部节点一起变化、区域连续扩张，或合并后的区域达到画布面积的一半。
+- 多节点图层的全部节点一起变化、区域连续扩张，或合并后的区域达到画布面积的一半。
 - 使用 SVG 或自定义后端。
 
 两项开关会写入[场景快照](./serialization)，索引和上一帧的范围由运行时重建。耗时对照与复测命令见[性能基准](/benchmarks#大场景与密集图表)。
@@ -135,7 +139,7 @@ foreground.dirtyRect = true;
 
 ### 树操作
 
-`add(child, index?)`, `remove`, `removeChildren`, `unshift`, `find(name)`, `query(className, deep?)`, `traverse(fn)`, `path()`, `root`, `has(name, deep?)`, `source(target)`
+`add(child, index?)`, `remove(child)`, `removeChildren()`, `unshift(child)`, `find(name, deep?)`, `query(className, deep?)`, `traverse(fn)`, `path()`, `root()`, `has(name, deep?)`, `source(target)`
 
 ### 标识
 
@@ -145,7 +149,7 @@ foreground.dirtyRect = true;
 
 `setVisible(v | null)`, `setDisplay(d)`, `setPointerEvents(pe | null)`
 
-读到的 `visible` / `display` / `pointerEvents` 是沿父链**求**出来的有效值：
+读取 `visible`、`display` 和 `pointerEvents` 时，返回沿父链计算的有效值。
 
 | 状态            | 规则                                                                           |
 | --------------- | ------------------------------------------------------------------------------ |
@@ -190,4 +194,4 @@ node.baseMatrix; // 显式设置的基准矩阵副本，未设置时为 null
 
 ### Z 排序
 
-`setZ(z)`, `getZIndex()`
+跨层绘制按 `layerIndex` 从小到大进行，同索引按注册顺序绘制。同层使用 `setZ(z)` 设置节点的局部层级。更新后，`getZIndex()` 返回节点与祖先的 z 值之和。有效 z 相同的节点按树的遍历顺序绘制，拾取顺序与绘制顺序相反。

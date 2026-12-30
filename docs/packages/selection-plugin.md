@@ -33,13 +33,13 @@ interface SelectionPluginOptions {
 
 ## API
 
-| 方法               | 说明                     |
-| ------------------ | ------------------------ |
-| `getSelected()`    | 返回内部数组本体（勿改） |
-| `getHovering()`    | 获取当前悬停节点         |
-| `select(targets)`  | 编程式设置选中列表       |
-| `clearSelection()` | 清空所有选中             |
-| `refreshOverlay()` | 按当前目标重新计算覆盖层 |
+| 方法               | 说明                                |
+| ------------------ | ----------------------------------- |
+| `getSelected()`    | 返回内部数组本体（勿改）            |
+| `getHovering()`    | 获取当前悬停节点                    |
+| `select(targets)`  | 编程式设置逻辑目标，只应用 `filter` |
+| `clearSelection()` | 清空所有选中                        |
+| `refreshOverlay()` | 按当前目标重新计算覆盖层            |
 
 调用 `app.unuse(sel)` 会结束框选，移除选框组、悬停组和框选矩形。共享图层中的 Connect 预览线和用户节点会保留，可再次调用 `app.use(sel)`。
 
@@ -73,7 +73,7 @@ app.bus.on('selection:hover-change', (e) => {
 
 ## 委托与自定义覆盖层
 
-`hitDelegate(target)` 可返回逻辑目标或 `null`。例子见[图编辑器教程](/guide/interactive-editor#选择并拖拽卡片)。自定义覆盖层可接收该目标和 `'selection'` 或 `'hover'`，并返回一个节点。`null` 表示使用默认矩形。覆盖层节点的复用与释放见[覆盖层指南](/guide/overlay-nodes)。
+`hitDelegate(target)` 可返回逻辑目标或 `null`。例子见[图编辑器教程](/guide/interactive-editor#选择并拖拽卡片)。点击、框选和悬停会依次使用 `hitDelegate`、`filter` 和 `selectable` 特征。自定义覆盖层可接收该目标和 `'selection'` 或 `'hover'`，并返回一个节点。`null` 表示使用默认矩形。覆盖层节点的复用与释放见[覆盖层指南](/guide/overlay-nodes)。
 
 ## 样式配置
 

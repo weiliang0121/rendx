@@ -37,12 +37,14 @@ app.use(connectPlugin({ snapRadius: 24 }));
 app.render();
 ```
 
+从一个圆拖到另一个圆进行连线。要把连接保存为图元素，先注册边类型，再将类型名传入 `edgeType`。
+
 ## 参考
 
-常用入口为 `connectPlugin`。
+`connectPlugin`
 
 - [使用文档](https://weiliang0121.github.io/rendx/guide/plugins/connect.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/connect-plugin)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/connect-plugin/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/connect-plugin/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/connect-plugin/CHANGELOG.md)
 
 ## 许可证

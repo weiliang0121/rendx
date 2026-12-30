@@ -18,7 +18,7 @@
 | `isLockedByOther(channel, name)`                    | 通道是否由其他插件持有                             |
 | `getOwner(channel)`                                 | 持有者名称，通道空闲时返回 `null`                  |
 
-`channels` 记录插件声明。调用 `acquire()` 时可使用任意字符串通道。内置插件默认优先级为 Chart 刷选 25、Connect 15、Drag 10、Selection 5。
+`channels` 记录插件声明。调用 `acquire()` 时可使用任意字符串通道。内置插件在 `pointer-exclusive` 上的默认优先级为 Chart 刷选 25、Connect 15、Drag 10、Selection 5、Zoom 平移 0。
 
 ### 锁事件
 
@@ -40,7 +40,7 @@
 - `matchesPointer(pointerId, event)` 检查事件是否来自发起手势的指针。两端都有 ID 且不同才会忽略事件，合成事件可以省略 ID。
 - `bindPointerEnd(app.interaction, pluginName, handlers)` 在窗口捕获阶段监听指针结束事件。指针匹配时，`pointerup` 调用 `handlers.end()`，`pointercancel` 调用 `handlers.cancel()`。活动指针丢失捕获、窗口失焦、页面隐藏或插件被抢占时也会调用 `cancel()`。
 
-`handlers.pointerId()` 应返回当前手势的指针 ID。结束和取消回调负责清理临时状态、清空指针 ID 并释放锁，以免松手后的 `lostpointercapture` 再次触发取消。空闲时让回调直接返回。插件卸载时调用 `bindPointerEnd()` 返回的函数解除监听。
+`handlers.pointerId()` 应返回当前手势的指针 ID。没有 ID 时，结束监听会忽略次触点。结束和取消回调负责清理临时状态、清空指针 ID 并释放锁，以免松手后的 `lostpointercapture` 再次触发取消。空闲时让回调直接返回。插件卸载时调用 `bindPointerEnd()` 返回的函数解除监听。
 
 ## 元素特征
 

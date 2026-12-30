@@ -20,12 +20,14 @@ const d = path.toString();
 pathBBox(d); // 计算路径的包围盒
 ```
 
+`Path` 依次追加绘图命令。开始一条独立路径前调用 `clear()`。`pathBBox()` 返回包含控制点的保守范围，结果为 `[minX, minY, maxX, maxY]` 或 `null`。
+
 ## 参考
 
-常用入口为 `Path`、`pathBBox`。
+`Path`、`pathBBox`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/path.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/path)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/path/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/path/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/path/CHANGELOG.md)
 
 ## 许可证

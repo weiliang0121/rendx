@@ -14,6 +14,7 @@
 
 - 字宽估算与 Canvas 字宽测量服务于不同场景，调用点应按运行环境选择。
 - 变更 SVG 属性映射时核对驼峰、连字符及命名空间约定。
+- `setSVGAttrs()` 保留 `viewBox` 等大小写敏感的 SVG 属性。没有 OffscreenCanvas 时测量返回 `null`，截断与分行保留原文。
 
 ## 验证
 

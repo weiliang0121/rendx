@@ -13,6 +13,7 @@
 
 - 保持基础包零运行时依赖。领域类型留在所属包，共享类型由实际跨包调用决定。
 - 渲染契约变化须同时检查 Canvas、SVG、引擎的命令派发和测试渲染器。
+- `defaultsDeep()` 在对象默认值处递归，分组字段可能与内置属性重名。无 DOM 的环境也能调用 `isHTMLElement()`。逐笔透明度换算见 [paint.ts](./src/helpers/paint.ts) 和[测试](./tests/paint.test.ts)。
 
 ## 验证
 

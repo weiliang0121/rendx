@@ -1,6 +1,5 @@
-// 矩形网格（facet）：同一张图按「地区」切成几格，每格一份柱、一份轴、一份网格。
-// 三幕：6 格 → 3 格 → 6 格。格数变化时**格 rect 与标度走同一段时长**，
-// 所以不但柱子会跟着变宽变窄，格子本身也是逐帧变形过去的。
+// 按地区分面，每个面板独立绘制柱子和网格，坐标轴只显示在外侧。
+// 地区数从六个减至三个再恢复，面板的高度和标度同步过渡。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
@@ -36,7 +35,7 @@ app.scene.add(backdrop);
 
 const chart = chartPlugin({
   data: rowsOf(REGIONS),
-  // key 带上地区：同一个季度在每格各有一根柱，光用月份会让两格抢同一个 key
+  // 用地区和季度共同标识每一行。
   key: (row) => `${row.q}/${row.m}`,
   channels: {
     // 位置标度的工厂第二个参数是**这一格的 plot**：格宽不同，range 也就不同
@@ -46,13 +45,13 @@ const chart = chartPlugin({
   coord: cartesian(PLOT),
   facet: {
     field: 'q',
-    // 列数与间隙都是给定的下标：不去问「画布够放几格」，那要量文字
+    // 每行显示三个面板，水平和竖直方向分别指定间距。
     columns: 3,
     gap: { x: 14, y: 18 },
     titleHeight: 16,
-    // 共享标度（默认）：六个地区的刻度是同一把尺子，格与格可以比高矮
+    // 各面板共享数据域，便于比较各地区的柱高。
     scales: 'shared',
-    // 只画外圈：y 轴在第一列、x 轴在最后一行；网格仍然每格都有
+    // 第一列显示纵轴，最后一行显示横轴，每个面板都保留网格。
     guides: 'edge',
   },
   guides: [
@@ -81,14 +80,14 @@ const say = (text) => {
 };
 app.scene.add(caption);
 
-// 每一幕只换数据：面板数、格 rect、标度、轴全是算出来的
+// 切换数据时重新计算面板数量、尺寸、标度和坐标轴。
 const SCENES = [
-  { note: '6 个地区：3 列 × 2 行，每格一份柱与网格', regions: REGIONS },
-  { note: '只剩 3 个地区：行数 2 → 1，格 rect 逐帧长高（不是瞬切）', regions: REGIONS.slice(0, 3) },
-  { note: '再回到 6 个地区：格子一边变矮一边把新面板让出来', regions: REGIONS },
+  { note: '六个地区分两行显示，每个面板绘制四个季度的柱子。', regions: REGIONS },
+  { note: '三个地区排成一行，面板逐渐增高。', regions: REGIONS.slice(0, 3) },
+  { note: '恢复六个地区，面板高度随行数调整。', regions: REGIONS },
 ];
 
-say('6 个地区：3 列 × 2 行');
+say('六个地区排成两行三列。');
 app.render();
 
 const INTERVAL = 1600;

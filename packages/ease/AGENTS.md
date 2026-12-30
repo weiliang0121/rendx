@@ -10,8 +10,9 @@
 
 ## 修改约束
 
-- 具名函数使用 quadIn 等后缀形式；easeMap 与 easing(name) 使用 inQuad 等前缀形式。
-- ease(name) 对未知键返回 linear；部分过冲或弹性曲线允许超出 0–1。
+- 具名函数使用 `quadIn` 等后缀形式，`easeMap` 与 `ease(name)` 使用 `inQuad` 等前缀形式。
+- 部分过冲或弹性曲线允许超出 0–1。
+- 未知名称（含对象内置属性名）回退到 `linear`。幂函数工厂直接调用，无需添加到 `easeMap`。
 
 ## 验证
 

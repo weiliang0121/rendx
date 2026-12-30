@@ -12,7 +12,7 @@ interface ZoomPluginOptions {
   maxZoom?: number;
   /** 每次滚轮缩放的步进（默认 0.1） */
   zoomStep?: number;
-  /** 是否启用滚轮缩放（默认 true） */
+  /** 是否监听滚轮（含平移，默认 true） */
   enableWheelZoom?: boolean;
   /** Ctrl/Meta + 滚轮缩放模式（默认 true）
    *  true: Ctrl/Meta 滚轮/pinch = 缩放，普通滚轮 = 平移
@@ -78,7 +78,9 @@ interface ZoomChangeEvent {
 | `isPanning()`       | 是否正在平移操作中                              |
 | `dispose()`         | 拆掉全部监听，并把平移状态与光标归位            |
 
-所有入口（含 `fitView`）都受 `minZoom` / `maxZoom` 约束；`fitView` 在内容比视口小时最多回到 1 倍，不放大。`setZoom` 收到 `NaN` / `Infinity` 会直接返回，不会把 `NaN` 写进场景矩阵。
+安装时沿用场景已有的正数等比缩放。卸载和清场都保留视口。`reset()` 直接设置缩放为 1、平移为 `[0, 0]`。
+
+`fitView()` 先调用 `reset()`，再根据默认层中可见节点的世界包围盒计算缩放。它先把适配比例限制在 1 倍以内，再应用 `minZoom` 和 `maxZoom`。内容为空或可用区域宽高不足时保持重置后的视图。有有效内容时，重置和适配会分别发送一次变化通知。
 
 ## 事件
 

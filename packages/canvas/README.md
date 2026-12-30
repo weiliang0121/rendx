@@ -19,12 +19,14 @@ renderer.rect(10, 20, 100, 50);
 document.body.appendChild(renderer.el);
 ```
 
+绘制尺寸使用 CSS 像素。需要管理节点、动画和命中时，用引擎创建 `App`，默认选择 Canvas 2D。
+
 ## 参考
 
-常用入口为 `CanvasRenderer`。
+`CanvasRenderer`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/canvas.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/canvas)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/canvas/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/canvas/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/canvas/CHANGELOG.md)
 
 ## 许可证

@@ -13,7 +13,7 @@ export default {
   },
   Layout() {
     return h(DefaultTheme.Layout, null, {
-      // 示意图占据英雄区容器里的右格：VitePress 用 home-hero-image 槽位渲染它。
+      // 首页保留场景动画，文档中的 Mermaid 围栏由 RendxDiagram 绘制。
       'home-hero-image': () => h(HomeScene),
     });
   },

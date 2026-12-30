@@ -25,13 +25,13 @@ const chart = chartPlugin({
   data: rows,
   key: (row) => row.dept,
   channels: {
-    // 值轴在 x 上：柱长来自线性标度的差，baseline: 0 让左端落在 0 而不是 plot 左边框
+    // 横条从零延伸到对应的人数。
     x: { field: 'n', baseline: 0, scale: (domain) => linearScale({ domain: [0, domainRange(domain)[1]], range: [0, plot.width] }) },
     // 类别轴在 y 上：band 标度管的是行高
     y: { field: 'dept', scale: (domain) => bandScale({ domain: domainKeys(domain), range: [0, plot.height], paddingInner: 0.3 }) },
   },
   coord: cartesian(plot),
-  // 只改这一处：横向柱子的宽高来源在 mark 里换，通道和坐标都不用动
+  // valueAxis 设为 x 后，条长由人数决定，条高取自部门的类别带宽。
   marks: [createBarMark({ valueAxis: 'x', fill: C.series[0] })],
 });
 app.use(chart);

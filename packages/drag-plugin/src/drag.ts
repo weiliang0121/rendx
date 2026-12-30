@@ -67,7 +67,7 @@ export class DragPlugin implements Plugin {
   /** 各目标的起始位置快照 */
   #snapshots: DragSnapshot[] = [];
 
-  /** 框选结束后跳过下一次 click 事件 */
+  /** 拖拽结束后标记下一次 click 事件 */
   #skipNextClick = false;
 
   /** 清理回调 */
@@ -135,7 +135,7 @@ export class DragPlugin implements Plugin {
     return this.#state === DragState.Dragging;
   }
 
-  /** 获取当前拖拽目标列表（只读副本） */
+  /** 获取当前拖拽目标列表（只读视图） */
   getTargets(): readonly Graphics[] {
     return this.#targets;
   }
@@ -164,7 +164,7 @@ export class DragPlugin implements Plugin {
     window.addEventListener('keydown', this.#onKeyDown);
     this.#cleanups.push(() => window.removeEventListener('keydown', this.#onKeyDown));
 
-    // 吞掉拖拽结束后的 click 事件
+    // 收到 click 后复位拖拽结束标记
     scene.on('click', this.#onClick);
     this.#cleanups.push(() => scene.off('click', this.#onClick));
   }
@@ -413,7 +413,7 @@ export class DragPlugin implements Plugin {
           }
         }
       } catch {
-        // selection:selected state 未声明（未安装 selection-plugin），忽略
+        // 第三方选择插件或过滤函数抛错时退回单目标拖拽
       }
     }
 

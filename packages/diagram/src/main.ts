@@ -26,7 +26,7 @@ function checkDiagnostics(diagnostics: readonly Diagnostic[], context: DiagramCo
   context.warnings.push(...diagnostics.filter((item) => item.severity === 'warning').map((item) => item.message));
 }
 
-/** Parse Mermaid source and create a Rendx scene with its natural dimensions. */
+/** 从 Mermaid 流程图或时序图构建节点组，返回布局尺寸和解析告警。可在 Node.js 中调用。 */
 export function createDiagram(source: string, options: DiagramOptions = {}): Diagram {
   const context: DiagramContext = { theme: resolveDiagramTheme(options.theme), warnings: [] };
   const fenced = /^\s*```mermaid[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(source);
@@ -64,7 +64,7 @@ export function createDiagram(source: string, options: DiagramOptions = {}): Dia
   };
 }
 
-/** Render a standalone SVG element with Rendx. Requires a browser DOM. */
+/** 在浏览器中渲染并返回独立 SVG。临时 App 在返回前释放。 */
 export function renderDiagram(source: string, options?: DiagramOptions): SVGSVGElement {
   const { scene, width, height, title, description } = createDiagram(source, options);
   const app = new App({ renderer: 'svg', width, height });

@@ -3,17 +3,9 @@ import { chartTheme } from './chart-theme';
 import type { App } from '@weiliang0121/rendx-engine';
 
 /**
- * 示例代码的执行器：一段字符串源码 → 真的画到浏览器里。
- *
- * basic 与 chart 两节共用这一份。示例里写的是标准 `import {...} from 'rendx-*'`，
- * 运行时把 import 逐条换成对注入模块的引用，再用 `new Function` 跑——
- * 所以编辑器里显示的代码就是拿去写项目时要写的那段，可以整段复制走。
- *
- * 除了包，示例还能拿到两样**只有 playground 有**的东西：
- *   - `container`：挂载点元素（`app.mount(container)`）；
- *   - `chartTheme()`：当前明暗主题下的一组颜色（见 ./chart-theme.ts）；
- *   - `./data/<name>.js`：仓库里的真实数据集（见 shared/src/data/）。
- * 后两样在示例里都带着注释说明，别让读者以为 rendx 自带它们。
+ * 将白名单中的包导入映射到运行时模块，再执行示例源码。
+ * 宿主提供 container、chartTheme() 及 ./data/ 下的数据集。
+ * 复制到独立项目时，需要自行准备这些依赖并管理 App 生命周期。
  */
 
 /** 示例代码里能 import 的包。不在表里的包名会在执行前报错，不会静默变成 undefined。 */

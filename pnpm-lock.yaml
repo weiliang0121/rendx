@@ -89,6 +89,9 @@ importers:
       '@weiliang0121/rendx-engine':
         specifier: workspace:^
         version: link:../packages/engine
+      '@weiliang0121/rendx-mini-chart':
+        specifier: workspace:^
+        version: link:../packages/mini-chart
     devDependencies:
       vitepress:
         specifier: ^1.6.4

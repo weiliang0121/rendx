@@ -14,7 +14,7 @@ interface DragPluginOptions {
   enableGroupDrag?: boolean;
   /** 拖拽约束 */
   constraint?: DragConstraint;
-  /** 触发阈值，像素（默认 3） */
+  /** 触发阈值，按场景坐标计算（默认 3） */
   threshold?: number;
   /** 拖拽中光标样式（默认 'grabbing'） */
   cursor?: string;
@@ -53,9 +53,11 @@ interface DragConstraint {
 | `drag:end`    | `{targets, totalDelta, startPositions, endPositions}` |
 | `drag:cancel` | `{targets}`                                           |
 
-位置快照为 `{target, x, y}`。通过 `drag:dragging` 与 `drag:targets` 查询 App 状态。拖拽占用 `pointer-exclusive`，默认优先级是 10。
+`origin`、`delta` 和 `totalDelta` 是约束前的场景坐标或位移。位置快照 `{target, x, y}` 记录 Graph 节点数据或普通目标的平移量。判断约束后的实际位移时，比较起止快照。
 
-按 Escape、收到当前指针的 `pointercancel` 或窗口失焦时，插件会取消拖拽并回滚仍在场景中的原目标。清场或恢复快照时则丢弃本次手势，防止旧位置覆盖同 ID 的新节点。
+通过 `drag:dragging` 与 `drag:targets` 查询 App 状态。拖拽占用 `pointer-exclusive`，默认优先级是 10。
+
+按 Escape、收到当前指针的 `pointercancel` 或 `lostpointercapture`、窗口失焦或通道被抢占时，插件会取消拖拽并回滚仍在场景中的原目标。发出 `drag:end` 或 `drag:cancel` 前已释放锁并重置状态。清场或恢复快照时则直接丢弃本次手势，防止旧位置覆盖同 ID 的新节点。
 
 ## 工具函数
 

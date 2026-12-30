@@ -1,4 +1,4 @@
-// 窗口：只给窗口内的行建节点——缩放换的是 x 标度的 domain，场景矩阵始终不动
+// 移动横轴的显示范围，为同一条折线选取窗口内的记录和相邻采样点。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { cartesian, chartPlugin, createLineMark, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
@@ -12,12 +12,12 @@ const HEIGHT = 300;
 const PLOT = { x: 46, y: 22, width: WIDTH - 78, height: HEIGHT - 88 };
 
 const TOTAL = 4000;
-const SPAN = 240; // 一屏 240 行
-// 两侧各多带 2 + 2 行：折线跨过窗口边界时两端都要有邻点，否则边缘会断在最外面那个点上。
-// 多带的这些会画到 plot 之外——靠默认的 plot 裁剪切掉，所以「多取」不会露出画布外
+const SPAN = 240; // 横轴跨度为 240，计入两端共有 241 个采样点。
+// 数据充足时每侧额外保留四行，让折线延伸到窗口边界。
+// 绘图区外的线段由默认裁剪隐藏。
 const EXTRA = { overscan: 2, pad: 2 };
 
-// 4000 行里只有窗口内那 240 多行会建节点：数据量涨十倍，节点数不变
+// 4000 行数据按 t 递增排列，整个系列共用一个折线路径节点。
 const rows = Array.from({ length: TOTAL }, (_, t) => ({ t, v: Math.round(50 + 28 * Math.sin(t / 55) + 12 * Math.sin(t / 6)) }));
 const windowScale = (start) => linearScale({ domain: [start, start + SPAN], range: [0, PLOT.width] });
 
@@ -32,7 +32,7 @@ const chart = chartPlugin({
   data: rows,
   key: (row) => row.t,
   channels: {
-    // 传实例：x 的域就是「这一屏显示哪一段」，缩放改的就是它
+    // 横轴标度的定义域指定当前窗口。
     x: { field: 't', scale: windowScale(0) },
     y: { field: 'v', scale: () => linearScale({ domain: [0, 100], range: [PLOT.height, 0] }) },
   },
@@ -60,13 +60,13 @@ const caption = text('', PLOT.x, HEIGHT - 12, 10, C.faint);
 const say = (start) => {
   const range = chart.windowRange;
   const built = range ? range.end - range.start : 0;
-  caption.shape.from(`窗口 [${start}, ${start + SPAN}) · 建了 ${built} 行节点 / 共 ${TOTAL} 行`, PLOT.x, HEIGHT - 12);
+  caption.shape.from(`窗口 [${start}, ${start + SPAN}] · 候选 ${built} 行 / 共 ${TOTAL} 行`, PLOT.x, HEIGHT - 12);
 };
 say(0);
 
 app.render();
 
-// 平移：每帧把 domain 往后挪 40 行。换标度就是换 domain，几何是标度现算的
+// 每隔至少 60 毫秒将横轴范围向后移动 40 个单位。
 const INTERVAL = 60;
 let start = 0;
 let last = -1;
@@ -80,7 +80,7 @@ app.onFrame((time) => {
 
   elapsed = 0;
   start += 40;
-  // 走到头就停：演示不空转，最后一帧停在数据末端
+  // 下一步超出数据范围时停止平移。
   if (start + SPAN >= TOTAL) return false;
   chart.setScales({ x: windowScale(start) }).render();
   say(start);

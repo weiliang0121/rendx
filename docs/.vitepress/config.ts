@@ -3,9 +3,10 @@ import { defineConfig } from 'vitepress';
 const readingGroup = {
   text: '引擎入门',
   items: [
+    { text: '选择绘制入口', link: '/guide/why-rendx' },
     { text: '快速开始', link: '/guide/getting-started' },
     { text: '场景图、坐标与帧', link: '/guide/concepts' },
-    { text: '适用场景', link: '/guide/why-rendx' },
+    { text: '表格行内图', link: '/packages/mini-chart' },
     { text: 'Mermaid 配图', link: '/guide/mermaid' },
   ],
 };
@@ -48,12 +49,12 @@ const apiGroup = {
     { text: '参考索引', link: '/reference' },
     { text: 'App', link: '/api/engine' },
     { text: 'Scene、Layer 与 Node', link: '/api/scene' },
-    { text: 'Shapes', link: '/api/shapes' },
-    { text: 'Transforms 与动画', link: '/api/transforms' },
-    { text: 'Events', link: '/api/events' },
+    { text: '形状与样式', link: '/api/shapes' },
+    { text: '变换与动画', link: '/api/transforms' },
+    { text: '事件与命中', link: '/api/events' },
     { text: 'InteractionManager', link: '/api/interaction' },
-    { text: 'Serialization', link: '/api/serialization' },
-    { text: 'Plugin', link: '/api/plugin' },
+    { text: '序列化与恢复', link: '/api/serialization' },
+    { text: '插件接口', link: '/api/plugin' },
   ],
 };
 const packagesGroup = {
@@ -93,6 +94,7 @@ const chartGroup = {
     { text: '快速开始', link: '/chart/getting-started' },
     { text: '图表配置', link: '/chart/configuration' },
     { text: 'Agent 接入与导出', link: '/chart/agent-harness' },
+    { text: '表格行内图', link: '/packages/mini-chart' },
     { text: '自定义 mark 与 guide', link: '/chart/custom' },
     { text: '图表架构', link: '/chart/architecture' },
     { text: '插件协作与持久化', link: '/chart/boundaries' },
@@ -114,13 +116,16 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      { text: '指南', link: '/guide/getting-started' },
+      { text: '指南', link: '/guide/why-rendx' },
       { text: '图编辑器', link: '/guide/interactive-editor' },
       { text: '图表', link: '/chart/getting-started' },
       { text: '参考', link: '/reference' },
       {
         text: '示例',
         items: [
+          { text: 'Agent 绘图', link: '/chart/agent-harness' },
+          { text: '表格小图', link: '/packages/mini-chart' },
+          { text: 'Mermaid 配图', link: '/guide/mermaid' },
           { text: 'Playground', link: '/playground' },
           { text: '图编辑器', link: '/graph-editor' },
         ],

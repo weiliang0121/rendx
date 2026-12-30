@@ -39,12 +39,16 @@ app.use(chart);
 app.render();
 ```
 
+在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。解析后的配置可以交给 `chartFromSpec()`，也可以由 `renderChartSVG()` 导出。
+
 ## 参考
 
-常用入口为 `chartFromSpec`、`compileChartSpec`、`chartPlugin`、`parseChartRequest`、`safeParseChartRequest`、`chartRequestSchema`、`prepareChartDataset`、`fitChartSpec`、`parseChartSpec`、`safeParseChartSpec`、`chartSpecSchema`、`resolveChartTheme`、`renderChartSVG`、`renderChartCanvas`、`renderChartPNG`。
+`chartFromSpec`、`chartPlugin`、`safeParseChartRequest`、`prepareChartDataset`、`renderChartSVG`、`renderChartPNG`
 
 - [使用文档](https://weiliang0121.github.io/rendx/chart/getting-started.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin)
+- [配置与组合](https://weiliang0121.github.io/rendx/chart/configuration.html)
+- [Agent 接入与导出](https://weiliang0121.github.io/rendx/chart/agent-harness.html)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/chart-plugin/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/chart-plugin/CHANGELOG.md)
 
 ## 许可证

@@ -49,24 +49,24 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # 根 tsc：源码 + 每个包的 tests + bench + pixel + playground 的 vite 配置，一处不漏。
-      # 跨包引用解析到源码（tsconfig.typecheck.json 的 paths），不依赖 build 的产物
+      # 根类型检查解析到源码，Playground 与文档示例另行验证构建后的声明。
       - name: Typecheck (sources, tests, bench)
         run: pnpm typecheck
 
-      # 这一条看的是各包 dist 里的 .d.ts（playground 按包名消费），所以要在 build 之后
       - name: Typecheck playground
         run: pnpm --filter rendx-playground typecheck
 
-      # 格式不入 CI 的后果：本地写的时候一律不查，谁都会忘，最后一批批出现格式差异
+      - name: Verify package READMEs and documentation examples
+        if: matrix.node-version == 22
+        run: pnpm docs:check
+
       - name: Format check
         run: pnpm format:check
 
       - name: Test
         run: pnpm test
 
-      # 覆盖率只在 Node 22 上跑一次：三档矩阵算同一个数没意义，而且 v8 计数与 Node 版本无关到能影响结果的程度
-      # 发布前检查也在 CI 里跑：打包配置坏了应该在合并前就知道，而不是等到发版那一刻
+      # 按 Node 22 统一统计覆盖率，并在仓库外验证 tarball。
       - name: Release check (pack, install, import)
         if: matrix.node-version == 22
         run: node scripts/release-check.mjs

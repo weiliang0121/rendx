@@ -51,9 +51,8 @@ pathBBox(''); // null
 
 ### 签名
 
-```typescript
-function pathBBox(d: string): [number, number, number, number] | null;
-```
+`pathBBox(d: string): [number, number, number, number] | null`
 
-支持所有 SVG 路径命令：M/m, L/l, H/h, V/v, C/c, Q/q, S/s, T/t, A/a, Z/z。
+`pathBBox()` 能读取 `M/m`、`L/l`、`H/h`、`V/v`、`C/c`、`Q/q`、`S/s`、`T/t`、`A/a` 和 `Z/z`。上面的 `Path` 构建器只提供其中一部分方法，已有的 SVG 字符串可以直接传给解析器。
+
 返回值适合裁剪和命中预筛，范围可能大于实际路径。贝塞尔曲线计入控制点，含平滑曲线的反射控制点。椭圆弧先按端点距离修正半径，再根据旋转后的投影半径扩展范围，大弧还会覆盖椭圆远端。

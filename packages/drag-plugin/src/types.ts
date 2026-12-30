@@ -20,14 +20,14 @@ export interface DragConstraint {
 // ── 位置快照 ──────────────────────────────────────────────
 
 /**
- * 拖拽开始时记录的目标位置快照，用于 cancel 回滚和 drag:end 负载。
+ * 拖拽起止位置。Graph 目标读取元素数据，普通目标读取平移量。
  */
 export interface DragSnapshot {
   /** 目标节点 */
   target: Graphics;
-  /** 起始 translation x */
+  /** 横坐标 */
   x: number;
-  /** 起始 translation y */
+  /** 纵坐标 */
   y: number;
 }
 
@@ -39,7 +39,7 @@ export interface DragSnapshot {
 export interface DragStartEvent {
   /** 拖拽目标列表 */
   targets: Graphics[];
-  /** 起始世界坐标 */
+  /** 指针按下时的场景坐标 */
   origin: Point;
 }
 
@@ -112,7 +112,7 @@ export interface DragPluginOptions {
   /** 拖拽约束 */
   constraint?: DragConstraint;
 
-  /** 最小拖拽距离（px），防止点击误触（默认 3） */
+  /** 任一轴达到该场景距离时开始拖拽（默认 3） */
   threshold?: number;
 
   /** 拖拽中光标样式（默认 'grabbing'） */

@@ -28,7 +28,7 @@ segments.forEach(({ start, end, color }) => {
   app.scene.add(arc);
 });
 
-// ── 指针弧 (粗、亮丽、fill=stroke) ──
+// ── 蓝色进度弧 ──
 const needleColor = '#3498db';
 const needle = Node.create('arc', {
   fill: 'none',

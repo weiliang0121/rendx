@@ -33,12 +33,14 @@ app.render();
 history.undo();
 ```
 
+快照在操作前保存。频繁移动节点时可以只记录节点 ID 和起止位置。恢复快照后请重新查找节点。
+
 ## 参考
 
-常用入口为 `historyPlugin`。
+`historyPlugin`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/history-plugin.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/history-plugin)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/history-plugin/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/history-plugin/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/history-plugin/CHANGELOG.md)
 
 ## 许可证

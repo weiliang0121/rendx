@@ -19,7 +19,7 @@ app.use(
 
 ## 选择拖拽目标
 
-普通场景默认使用命中的节点。对于由多个叶子组成的元素，用 `hitDelegate` 返回整个分组，再使用 `filter` 或 `draggable` trait 限定目标。搭配 Selection 时，拖动选中集合中的节点会移动整组选中目标。
+阈值按场景坐标计算，任一轴达到 `threshold` 即启动拖拽。缩放后，相同场景距离对应的屏幕像素数会变化。普通场景默认使用命中的节点。对于由多个叶子组成的元素，用 `hitDelegate` 返回整个分组，再使用 `filter` 或 `draggable` trait 限定目标。搭配 Selection 时，拖动选中集合中的节点会一起移动通过 `filter` 且未声明 `draggable: false` 的选中目标。
 
 ## 写入位置
 

@@ -15,7 +15,7 @@ export interface SectorOptions {
   startAngle: number;
   /** 结束角度（弧度） */
   endAngle: number;
-  /** 扇形间 pad 角度 */
+  /** 扇区间的角度间隙（弧度），起止两端各扣一半。 */
   padAngle?: number;
   /** 内半径比例 (0~1) */
   innerRadius: number;
@@ -115,8 +115,7 @@ export const createSector = (path: Path, options: SectorOptions) => {
   const da = Math.abs(endAngle - startAngle) - padAngle;
   if (da <= 1e-4) return;
   const hp = padAngle / 2;
-  // padAngle 是「两边各让一半」，这里算成局部变量而不是写回 options：
-  // 写回会让调用方手里的 spec 每画一次就缩一点（第二次进来角度已经变了）
+  // 在副本上扣除间隙，复用同一份配置绘制多帧时角度保持不变。
   const spec = { ...options, startAngle: startAngle + hp, endAngle: endAngle - hp };
   if (!isUndef(rc) && rc !== 0) createSectorRounded(path, spec);
   else createSectorNormal(path, spec);

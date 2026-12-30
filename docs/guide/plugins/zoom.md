@@ -1,19 +1,19 @@
 # Zoom：缩放与平移
 
-**包名**：`rendx-zoom-plugin` · [包参考](/packages/zoom-plugin)
+`@weiliang0121/rendx-zoom-plugin` · [包参考](/packages/zoom-plugin)
 
 提供滚轮缩放、触控板 pinch、空格+拖拽平移、鼠标中键平移和编程式缩放控制。
 
 ## 视图坐标
 
-通过操作 Scene 的 `scale()` 和 `translate()` 控制视口变换。缩放围绕鼠标位置（焦点缩放），数学公式：
+通过操作 Scene 的 `scale()` 和 `translate()` 控制视口变换。使用默认视口时，按下式保持光标下的场景点不动。
 
 ```
 world        = (screen − translate) / oldZoom
 newTranslate = screen − world × newZoom
 ```
 
-合成后屏幕坐标 = `translate + world × zoom`，焦点缩放的实质是「让光标下的世界点在新矩阵里仍落在同一个屏幕位置」。
+自定义 `viewport` 时，插件先用视口矩阵把焦点和位移换算到场景单位。
 
 ## 交互模式
 
@@ -27,7 +27,7 @@ newTranslate = screen − world × newZoom
 
 按住空格或使用鼠标中键时，Zoom 在容器捕获阶段开始平移。它以优先级 0 获取 `pointer-exclusive`，已有其他手势时会让出操作。平移期间从节点上拖动只移动视口。松开指针、取消、失焦或清场都会结束平移，保留已移动的距离。
 
-触控板 pinch 由浏览器自动带上 `ctrlKey`，因此与 Ctrl + 滚轮走同一条分支。
+当浏览器把触控板捏合转换为带 `ctrlKey` 的滚轮事件时，插件按 Ctrl + 滚轮处理。触屏双指缩放由浏览器和宿主的 `touchAction` 控制。
 
 ## 使用
 
@@ -51,7 +51,7 @@ zoom.zoomIn(); // 放大一步
 zoom.zoomOut(); // 缩小一步
 zoom.panBy(100, 0); // 向右平移 100px
 zoom.reset(); // 重置为初始状态
-zoom.fitView(20); // 适应所有节点 + 20px 边距
+zoom.fitView(20); // 适应默认层可见内容，留 20px 边距
 
 // 查询
 zoom.getZoom(); // 当前缩放比例
@@ -67,9 +67,7 @@ zoom.isPanning(); // 是否正在平移
 
 ## 输入边界
 
-- **上下限对所有入口生效**：`setZoom` / `zoomBy` / `zoomIn` / `zoomOut` / 滚轮 / pinch / `fitView` 都会被 `minZoom`、`maxZoom` 夹住。`fitView` 另有一条自己的上限：内容比视口小时最多回到 1 倍，不放大。
-- **变化小于 0.001 视为没变**：不重绘、不发事件。到达边界后继续滚动不会改变缩放。
-- **空格与中键平移独占指针**：`pointerdown` 会 `stopPropagation()` 并 `preventDefault()`，同一次按下不再传给拖拽 / 框选插件；`pointermove` / `pointerup` 挂在 `window` 上，鼠标拖出容器也能继续，松手或松开空格都会收尾。
-- **空格只在画布场景里生效**：焦点在 `INPUT` / `TEXTAREA` / `SELECT` 时让给输入框；长按产生的 `repeat` 事件忽略。
-- **`dispose()` 会收尾**：拆掉全部监听，并把平移状态与光标归位——否则 `isPanning()` 会永远停在 `true`。
-- **非有限值被忽略**：`setZoom(NaN)` / `setZoom(Infinity)` 直接返回，不会把 `NaN` 写进场景矩阵。
+- `setZoom()` 忽略非有限值，把目标值限制在 `minZoom` 和 `maxZoom` 之间。与当前值相差小于 0.001 时跳过绘制和通知。滚轮和步进缩放共用这一逻辑。
+- `reset()` 直接恢复到 1 倍和零平移。`fitView()` 先重置，再计算默认层可见节点的范围。具体限制见[包参考](/packages/zoom-plugin#视口操作)。
+- 空格与中键平移在容器上拦截按下事件，在窗口上跟踪移动和松手。按住空格开始的平移也会在松开空格时结束。
+- 空格监听绑定在窗口上，忽略重复按键和焦点位于 `INPUT`、`TEXTAREA`、`SELECT` 的情况。通过 `app.unuse(zoom)` 卸载插件会移除监听并结束平移。

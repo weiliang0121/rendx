@@ -12,7 +12,7 @@ function checkSize({ width, height }: MiniChartSize) {
   }
 }
 
-/** Create one SVG for an inline chart. Mount it in the browser and update it as the cell changes. */
+/** 在浏览器中创建行内 SVG。update 和 resize 复用根元素，dispose 将它移出文档。 */
 export function createMiniChart(initialSize: MiniChartSize, initialSpec: MiniChartSpec): MiniChart {
   checkSize(initialSize);
   let paint = prepare(initialSpec);

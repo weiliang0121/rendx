@@ -26,12 +26,14 @@ const options: GradientOptions = {
 const gradient = createSVGGradient(options);
 ```
 
+跨后端复用归一化坐标时，传入 `region: [x, y, width, height]`。省略区域时，Canvas 使用当前坐标系，SVG 使用对象包围盒。
+
 ## 参考
 
-常用入口为 `createCanvasGradient`、`createSVGGradient`。
+`createCanvasGradient`、`createSVGGradient`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/gradient.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/gradient)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/gradient/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/gradient/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/gradient/CHANGELOG.md)
 
 ## 许可证

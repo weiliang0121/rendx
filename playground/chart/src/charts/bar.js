@@ -1,8 +1,7 @@
-// 柱状图：类别轴 + 基线 0
-// 这段代码就是真跑的那份：改了直接按 Run 重画，Reset 回到这里。
+// 比较不同年代的全球平均气温距平。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale } from '@weiliang0121/rendx-chart-plugin';
-// 真实数据：GISTEMP 逐月气温距平，这里聚合成「十年均值」，来源见 shared/src/data/gistemp.js
+// GISTEMP 月度记录的来源见 shared/src/data/gistemp.js。
 import monthly from './data/gistemp.js';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
@@ -11,8 +10,8 @@ const C = chartTheme();
 const WIDTH = 640;
 const HEIGHT = 300;
 
-// ── 数据：月记录 → 十年均值（1880s … 2010s）──
-// 聚合口径是调用方定的：换成「五年」这张图就变成 28 根柱子，框架不管这件事
+// 将 1880 至 2016 年的月度记录按年代分组。
+// 共 14 组，最后一组包含 2010 至 2016 年的数据。
 const decades = new Map();
 for (const row of monthly) {
   const year = Number(row.date.slice(0, 4));

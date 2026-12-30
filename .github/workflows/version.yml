@@ -63,7 +63,7 @@ jobs:
           const original = "When you're ready to do a release, you can merge this and the packages will be published to npm automatically.";
           const replacement = 'Merging prepares the reviewed batch at the exact main commit. A maintainer approves the npm environment before publishing the verified packages and their GitHub Release.';
           if (body.includes(original)) {
-            const path = join(process.env.RUNNER_TEMP, 'capix-version-pr-body.md');
+            const path = join(process.env.RUNNER_TEMP, 'rendx-version-pr-body.md');
             writeFileSync(path, body.replace(original, replacement));
             execFileSync('gh', ['pr', 'edit', ...args, '--body-file', path], { stdio: 'inherit' });
           }

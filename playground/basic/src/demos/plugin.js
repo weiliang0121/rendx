@@ -12,7 +12,7 @@ const FPSPlugin = {
     this._fpsText = fpsText;
     this._app = app;
 
-    // Use an independent rAF loop to measure actual FPS
+    // Count browser animation frame callbacks in an independent loop
     let frames = 0;
     let lastTime = performance.now();
     const tick = () => {

@@ -1,7 +1,7 @@
-// 气泡图：x / y 之外再挂一个 size 通道，半径由 sqrt 标度给，面积才正比于数值
+// 气泡图用位置表示生育率和预期寿命，用半径表示人口。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { cartesian, chartPlugin, createPointMark, domainRange, linearScale, sqrtScale } from '@weiliang0121/rendx-chart-plugin';
-// 真实数据：Gapminder 2005 年 62 个国家的截面，来源见 shared/src/data/gapminder.js
+// Gapminder 2005 年的 62 个国家和地区，来源见 shared/src/data/gapminder.js。
 import gapminder from './data/gapminder.js';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
@@ -10,7 +10,7 @@ const C = chartTheme();
 const WIDTH = 640;
 const HEIGHT = 300;
 
-// 每行一个国家：x 生育率、y 预期寿命、尺寸 人口
+// 每行记录一个国家或地区的三项指标。
 const rows = gapminder.map((row) => ({ country: row.country, fertility: row.fertility, life: row.life, pop: row.pop }));
 
 const plot = { x: 62, y: 20, width: WIDTH - 96, height: HEIGHT - 74 };
@@ -28,8 +28,8 @@ const chart = chartPlugin({
   channels: {
     x: { field: 'fertility', scale: (domain) => linearScale({ domain: domainRange(domain), range: [0, plot.width] }) },
     y: { field: 'life', scale: (domain) => linearScale({ domain: domainRange(domain), range: [plot.height, 0] }) },
-    // 尺寸通道：域从数据聚合，range 是半径像素（3–18）——范围由调用方给定，
-    // 不去看别的点有多大再算。sqrt 标度让**面积**正比于人口，而不是半径
+    // 平方根标度将人口映射为 3 至 18 像素的半径。
+    // 为小气泡保留最小半径后，面积与人口的比值会随人口变化。
     size: { field: 'pop', scale: (domain) => sqrtScale({ domain: [0, domainRange(domain)[1]], range: [3, 18] }) },
   },
   coord: cartesian(plot),

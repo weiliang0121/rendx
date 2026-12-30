@@ -1,7 +1,7 @@
 ---
 next:
-  text: 图表架构
-  link: /chart/architecture
+  text: 图表配置
+  link: /chart/configuration
 ---
 
 # 图表快速开始
@@ -49,7 +49,7 @@ app.render();
 
 ## 理解配置
 
-1. `plot` 划出柱子所在的矩形，左侧和下方的空白留给坐标轴。这里的尺寸以画布像素计。
+1. `plot` 划出柱子所在的矩形，左侧和下方的空白留给坐标轴。这里的尺寸使用逻辑像素，和 App 的宽高单位一致。
 2. `channels` 把月份放在横轴，把销量放在纵轴。`bar` 按月份分配柱宽，销量轴自动包含零点。`guides` 画出网格和两条轴。
 3. `key` 用月份标识数据行。即使行顺序变化，同一个月也能复用原来的柱子。
 
@@ -57,7 +57,7 @@ app.render();
 
 ## 更新数据
 
-沿用同一个图表实例。
+沿用同一个图表实例，传入新数组以更新数据和标度缓存。
 
 ```ts
 chart.setData([...data, { month: '四月', sales: 21 }]).render();
@@ -69,6 +69,6 @@ app.render();
 ## 下一步
 
 - [图表配置](./configuration)介绍组合图、分面、窗口和交互。
-- [在 Agent Harness 中绘图](./agent-harness)介绍数据集引用、自动布局、JSON 校验、主题和图片导出。
+- [在 Agent Harness 中绘图](./agent-harness)介绍数据集引用、自动布局、JSON 校验、键盘浏览、主题和图片导出。
 - [图表架构](./architecture)说明行身份、节点复用、图层和渲染契约。
 - [图表示例](/playground#图表示例)展示更多配置及其渲染结果。

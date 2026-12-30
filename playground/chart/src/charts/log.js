@@ -1,7 +1,7 @@
 // 对数轴：值跨四个数量级时，线性轴会把小值压成贴底的一条线
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { cartesian, chartPlugin, createPointMark, domainRange, formatSI, linearScale, logScale } from '@weiliang0121/rendx-chart-plugin';
-// 真实数据：Gapminder 2005 年 62 个国家，人口从 3 万到 13 亿，来源见 shared/src/data/gapminder.js
+// Gapminder 2005 年的 62 个国家和地区，来源见 shared/src/data/gapminder.js。
 import gapminder from './data/gapminder.js';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
@@ -15,7 +15,7 @@ const PLOT = { x: 66, y: 22, width: WIDTH - 98, height: HEIGHT - 84 };
 
 const rows = gapminder.map((row) => ({ country: row.country, fertility: row.fertility, pop: row.pop }));
 
-// 对数轴上的刻度不按线性等分，直接给值最省事：五个十进位
+// 指定从 10 万到 10 亿的五个刻度。
 const TICKS = [100000, 1000000, 10000000, 100000000, 1000000000];
 const label = (value) => formatSI(value);
 
@@ -30,7 +30,7 @@ const chart = chartPlugin({
   data: rows,
   key: (row) => row.country,
   channels: {
-    // 生育率是线性的：它不跨数量级，压到对数轴上反而把 2 和 3 的差别夸大
+    // 横轴采用线性标度，等距表示生育率的增量相同。
     x: { field: 'fertility', scale: (domain) => linearScale({ domain: domainRange(domain), range: [0, PLOT.width] }) },
     // 人口是给定的 [1e4, 2e9]：不跟数据跑，才会出现「所有点都在域里、但底下留了一截」
     y: { field: 'pop', scale: logScale({ domain: [10000, 2000000000], range: [PLOT.height, 0] }) },
@@ -54,7 +54,7 @@ function text(content, x, y, size = 11, fill = C.muted, anchor = 'start') {
   app.scene.add(node);
 }
 
-text('同一个数轴上，1 万和 100 万在线性轴上不到 1 像素，在对数轴上和一亿一样宽', PLOT.x, HEIGHT - 12, 10, C.faint);
+text('沿纵轴每上升一个刻度，人口扩大到原来的十倍。', PLOT.x, HEIGHT - 12, 10, C.faint);
 
 app.render();
 

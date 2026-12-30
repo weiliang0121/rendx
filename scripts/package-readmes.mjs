@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import prettier from 'prettier';
 
+import { publicPackages } from './release/packages.mjs';
+
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
 const DOCS_BASE = 'https://weiliang0121.github.io/rendx';
@@ -14,6 +16,7 @@ const LICENSE = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
 // 修改此处后运行 pnpm build && pnpm readmes。常用入口由构建产物校验。
 const PACKAGES = {
   '@weiliang0121/rendx-core': {
+    usage: '`extent()` 返回最小值和最大值，`count()` 默认统计除 `null` 和 `undefined` 外的元素。坐标和渲染契约可通过 `import type` 引入。',
     summary: '供 Rendx 各包使用的基础类型，以及数组、分类、刻度和对象工具。',
     api: 'extent count ticks nice isNil',
     example: `import {ascending, extent, count, isNil} from '@weiliang0121/rendx-core';
@@ -25,17 +28,19 @@ isNil(undefined); // true`,
     docs: 'packages/core',
   },
   '@weiliang0121/rendx-bounding': {
+    usage: '`set()` 改写当前实例。`expandPoint()`、`union()` 和 `intersection()` 返回新实例。判断交集是否有面积时读取 `empty`。',
     summary: '构建、扩展和变换轴对齐包围盒，并查询点或区域。',
     api: 'BoundingBox',
     example: `import {BoundingBox} from '@weiliang0121/rendx-bounding';
 
 const box = new BoundingBox();
 box.set(10, 20, 100, 50);
-box.expandPoint(200, 100); // 扩展包围盒以包含该点
-box.toArray(); // [x, y, width, height]`,
+const expanded = box.expandPoint(200, 100);
+expanded.toArray(); // [10, 20, 190, 80]`,
     docs: 'packages/bounding',
   },
   '@weiliang0121/rendx-path': {
+    usage: '`Path` 依次追加绘图命令。开始一条独立路径前调用 `clear()`。`pathBBox()` 返回包含控制点的保守范围，结果为 `[minX, minY, maxX, maxY]` 或 `null`。',
     summary: '构建 SVG 路径，并从路径字符串计算包围盒。',
     api: 'Path pathBBox',
     example: `import {Path, pathBBox} from '@weiliang0121/rendx-path';
@@ -48,6 +53,7 @@ pathBBox(d); // 计算路径的包围盒`,
     docs: 'packages/path',
   },
   '@weiliang0121/rendx-ease': {
+    usage: '按名称查找使用 `ease("inQuad")`，直接导入使用 `quadIn`。未注册的名称会回退到 `linear`。',
     summary: '使用具名函数或缓动名称，将归一化时间映射到动画进度。',
     api: 'ease easeMap bounceOut',
     example: `import {bounceOut, easeMap} from '@weiliang0121/rendx-ease';
@@ -57,6 +63,7 @@ bounceOut(0.5);`,
     docs: 'packages/ease',
   },
   '@weiliang0121/rendx-curve': {
+    usage: '默认从第一个点开始新路径。如果路径已到达首点，传入第三个参数 `false` 可以接续上一段。',
     summary: '使用直线、阶梯、样条或单调插值将点集写入路径。',
     api: 'curveMap linear cardinal catmullRom',
     dependencies: ['path'],
@@ -69,6 +76,7 @@ path.toString();`,
     docs: 'packages/curve',
   },
   '@weiliang0121/rendx-interpolate': {
+    usage: '`lerp()` 允许外推。向量与矩阵插值器会复用结果，保存中间帧时请复制对应的值。',
     summary: '对数值、颜色、向量与仿射矩阵插值。',
     api: 'lerp interpolateColor interpolateMat2d',
     example: `import {interpolateColor, lerp} from '@weiliang0121/rendx-interpolate';
@@ -78,6 +86,7 @@ interpolateColor('#000000', '#ffffff')(0.5); // 中间灰`,
     docs: 'packages/interpolate',
   },
   '@weiliang0121/rendx-dom': {
+    usage: '创建元素需要浏览器 DOM。`getTextBoundingBox()` 依赖 OffscreenCanvas，无法测量时返回 `null`。',
     summary: '创建和设置 DOM/SVG 元素，并估算、截断或测量文本。',
     api: 'createSvgEl setAttrs setStyles',
     example: `import {createSvgEl, setAttrs, setStyles} from '@weiliang0121/rendx-dom';
@@ -88,6 +97,7 @@ setStyles(circle, {'pointer-events': 'none'});`,
     docs: 'packages/dom',
   },
   '@weiliang0121/rendx-gradient': {
+    usage: '跨后端复用归一化坐标时，传入 `region: [x, y, width, height]`。省略区域时，Canvas 使用当前坐标系，SVG 使用对象包围盒。',
     summary: '将渐变配置转换为 CanvasGradient 或 SVG 渐变元素。',
     api: 'createCanvasGradient createSVGGradient',
     dependencies: ['core'],
@@ -104,6 +114,7 @@ const gradient = createSVGGradient(options);`,
     docs: 'packages/gradient',
   },
   '@weiliang0121/rendx-canvas': {
+    usage: '绘制尺寸使用 CSS 像素。需要管理节点、动画和命中时，用引擎创建 `App`，默认选择 Canvas 2D。',
     summary: '实现 Rendx 的 Canvas 2D 渲染后端。',
     api: 'CanvasRenderer',
     example: `import {CanvasRenderer} from '@weiliang0121/rendx-canvas';
@@ -115,11 +126,13 @@ document.body.appendChild(renderer.el);`,
     docs: 'packages/canvas',
   },
   '@weiliang0121/rendx-svg': {
+    usage: '连续绘制时，每帧先调用 `clear()`，再设置属性、绘制并调用 `flush()`。空帧也要收尾，才能移除前一帧的元素。',
     summary: '实现 Rendx 的 SVG 渲染后端，跨帧复用 SVG 元素。',
     api: 'SvgRenderer',
     example: `import {SvgRenderer} from '@weiliang0121/rendx-svg';
 
 const renderer = new SvgRenderer({width: 800, height: 600});
+renderer.clear();
 renderer.setAttributes({fill: '#171717'});
 renderer.circle(50, 60, 25);
 renderer.flush();
@@ -127,6 +140,7 @@ document.body.appendChild(renderer.el);`,
     docs: 'packages/svg',
   },
   '@weiliang0121/rendx-shape': {
+    usage: '几何函数向传入的 `Path` 追加命令。需要独立的路径字符串时可重新创建路径，或在下一次绘制前调用 `clear()`。',
     summary: '将基础形状、曲线、极坐标几何和符号写入 SVG 路径。',
     api: 'createShape createCircle createRect createSector',
     dependencies: ['path'],
@@ -139,8 +153,9 @@ createRect(path, {x: 0, y: 0, width: 50, height: 30});`,
     docs: 'packages/shape',
   },
   '@weiliang0121/rendx-engine': {
+    usage: '构造时传入 `renderer: "svg"` 可切换到 SVG。修改几何或样式后调用 `app.render()`，页面卸载时调用 `app.dispose()`。多图场景可按需启用 `lazyLayers`。',
     summary: '组织 2D 场景图、Canvas 2D 与 SVG 渲染、指针事件、动画及插件。',
-    api: 'App Node Group Layer Scene',
+    api: 'App Node Group Layer Scene TextShape',
     example: `import {App, Node} from '@weiliang0121/rendx-engine';
 
 const app = new App({width: 800, height: 600});
@@ -152,8 +167,13 @@ app.scene.add(rect);
 
 app.render();`,
     docs: 'guide/getting-started',
+    related: [
+      ['场景图、坐标与帧', 'guide/concepts'],
+      ['App 参考', 'api/engine'],
+    ],
   },
   '@weiliang0121/rendx-zoom-plugin': {
+    usage: '滚轮缩放以指针位置为中心。平移与拖拽、框选共用指针锁，平移优先级最低。',
     summary: '通过滚轮和拖拽缩放、平移 Rendx 场景。',
     api: 'zoomPlugin',
     dependencies: ['engine'],
@@ -171,6 +191,7 @@ app.use(zoomPlugin({minZoom: 0.25, maxZoom: 4}));`,
     docs: 'guide/plugins/zoom',
   },
   '@weiliang0121/rendx-drag-plugin': {
+    usage: '示例只允许水平移动。需要直接拖动触屏上的画布内容时，在创建 App 时配置 `touchAction`，并处理手势取消。',
     summary: '为 Rendx 节点添加拖拽，并支持位置约束与多选联动。',
     api: 'dragPlugin applyConstraint snapToGrid',
     dependencies: ['engine'],
@@ -189,6 +210,7 @@ app.use(dragPlugin({constraint: {axis: 'x'}, threshold: 3}));`,
     docs: 'guide/plugins/drag',
   },
   '@weiliang0121/rendx-selection-plugin': {
+    usage: '点击节点查看选框。接入图编辑器时，使用图元素的选择能力和目标解析器，把内部文字与背景映射到同一个选择目标。',
     summary: '为 Rendx 场景添加点选、多选、框选和悬停。',
     api: 'selectionPlugin getWorldBBox',
     dependencies: ['engine'],
@@ -207,6 +229,7 @@ app.use(selectionPlugin({enableHover: true}));`,
     docs: 'guide/plugins/selection',
   },
   '@weiliang0121/rendx-connect-plugin': {
+    usage: '从一个圆拖到另一个圆进行连线。要把连接保存为图元素，先注册边类型，再将类型名传入 `edgeType`。',
     summary: '为 Rendx 图元素添加连线，支持端口吸附、预览和图元素建边。',
     api: 'connectPlugin',
     dependencies: ['engine', 'graph-plugin'],
@@ -232,6 +255,7 @@ app.render();`,
     docs: 'guide/plugins/connect',
   },
   '@weiliang0121/rendx-graph-plugin': {
+    usage: '为图元素分配稳定的 `id`。恢复快照前先注册用到的节点和边类型，恢复后按 ID 重新查询图元素。',
     summary: '注册节点与边的类型，管理图元素、依赖更新与序列化。',
     api: 'graphPlugin createNode createEdge',
     dependencies: ['engine'],
@@ -260,6 +284,7 @@ app.render();`,
     docs: 'packages/graph-plugin',
   },
   '@weiliang0121/rendx-grid-plugin': {
+    usage: '点阵由独立的背景层绘制。它提供视觉参照，需要让节点吸附到格点时，在拖拽插件中配置约束。',
     summary: '在 Rendx 场景下绘制独立的点阵背景。',
     api: 'gridPlugin',
     dependencies: ['engine'],
@@ -273,6 +298,7 @@ app.use(gridPlugin());`,
     docs: 'packages/grid-plugin',
   },
   '@weiliang0121/rendx-history-plugin': {
+    usage: '快照在操作前保存。频繁移动节点时可以只记录节点 ID 和起止位置。恢复快照后请重新查找节点。',
     summary: '用场景快照和可逆操作实现撤销与重做，支持按节点记录位移。',
     api: 'historyPlugin',
     dependencies: ['engine'],
@@ -297,6 +323,7 @@ history.undo();`,
     docs: 'packages/history-plugin',
   },
   '@weiliang0121/rendx-minimap-plugin': {
+    usage: '先挂载主画布，再安装缩略图插件。缩略图展示场景概览，主画布负责绘制实际节点。',
     summary: '绘制场景缩略图与当前视口。',
     api: 'minimapPlugin',
     dependencies: ['engine'],
@@ -315,6 +342,7 @@ app.use(minimapPlugin({width: 160, height: 110}));`,
     docs: 'packages/minimap-plugin',
   },
   '@weiliang0121/rendx-mini-chart': {
+    usage: '`update()` 接收完整配置并复用 SVG，`resize()` 调整尺寸。回收单元格时调用 `dispose()`。绘制二维码需要宿主提供编码后的模块矩阵。',
     summary: '为表格和指标卡片绘制无轴折线、柱状图、面积图、进度条、分段条、箱线图和二维码。更新时复用同一张 SVG。',
     api: 'createMiniChart',
     example: `import {createMiniChart} from '@weiliang0121/rendx-mini-chart';
@@ -328,6 +356,7 @@ chart.update({type: 'line', values: [7, null, 6, 11, 13, 15], domain: [0, 16], l
     docs: 'packages/mini-chart',
   },
   '@weiliang0121/rendx-diagram': {
+    usage: '流程图和架构图使用 `flowchart` 或 `graph`，时序图使用 `sequenceDiagram`。浏览器用 `renderDiagram()` 获取 SVG，在 Node.js 中可用 `createDiagram()` 构建场景。',
     summary: '将 Mermaid 架构图、流程图和时序图排版为可配置主题的 Rendx 配图。',
     api: 'createDiagram renderDiagram resolveDiagramTheme',
     example: `import {renderDiagram} from '@weiliang0121/rendx-diagram';
@@ -339,8 +368,9 @@ document.body.append(svg);`,
     docs: 'packages/diagram',
   },
   '@weiliang0121/rendx-chart-plugin': {
+    usage: '在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。解析后的配置可以交给 `chartFromSpec()`，也可以由 `renderChartSVG()` 导出。',
     summary: '用数据和字段声明图表，支持数据集引用、自动布局、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。',
-    api: 'chartFromSpec compileChartSpec chartPlugin parseChartRequest safeParseChartRequest chartRequestSchema prepareChartDataset fitChartSpec parseChartSpec safeParseChartSpec chartSpecSchema resolveChartTheme renderChartSVG renderChartCanvas renderChartPNG',
+    api: 'chartFromSpec chartPlugin safeParseChartRequest prepareChartDataset renderChartSVG renderChartPNG',
     dependencies: ['engine'],
     example: `import {App} from '@weiliang0121/rendx-engine';
 import {chartFromSpec} from '@weiliang0121/rendx-chart-plugin';
@@ -360,10 +390,18 @@ const chart = chartFromSpec({
 app.use(chart);
 app.render();`,
     docs: 'chart/getting-started',
+    related: [
+      ['配置与组合', 'chart/configuration'],
+      ['Agent 接入与导出', 'chart/agent-harness'],
+    ],
   },
 };
 
 const dirOf = (name) => name.slice('@weiliang0121/rendx-'.length);
+
+const check = process.argv.includes('--check');
+const published = publicPackages(ROOT).map(({ manifest }) => manifest.name);
+if (published.length !== Object.keys(PACKAGES).length || published.some((name) => !Object.hasOwn(PACKAGES, name))) throw new Error('公开包清单与 README 模板不一致。');
 
 const formatOptions = await prettier.resolveConfig(path.join(ROOT, 'README.md'));
 const readmes = await Promise.all(
@@ -373,6 +411,9 @@ const readmes = await Promise.all(
     const entry = path.join(dir, 'dist', 'main.cjs');
     if (!fs.existsSync(entry)) throw new Error(`${name} 缺少构建产物。请先运行 pnpm build。`);
 
+    for (const url of [meta.docs, ...(meta.related ?? []).map(([, url]) => url)]) {
+      if (!fs.existsSync(path.join(ROOT, 'docs', url + '.md'))) throw new Error(`${name} 缺少文档 ${url}`);
+    }
     const exports = require(entry);
     const api = meta.api.split(' ');
     const missing = api.filter((key) => !Object.hasOwn(exports, key));
@@ -383,17 +424,23 @@ const readmes = await Promise.all(
     const sections = [`# ${name}`, '', meta.summary, '', '## 安装', '', '```bash', install, '```', ''];
     sections.push('## 用法', '');
     if (meta.example.includes('app.mount(')) sections.push('在浏览器页面中添加 `<div id="container"></div>`。', '');
-    sections.push('```ts', meta.example, '```', '');
+    sections.push('```ts', meta.example, '```', '', meta.usage, '');
 
-    sections.push('## 参考', '', `常用入口为 ${api.map((key) => '`' + key + '`').join('、')}。`, '', `- [使用文档](${DOCS_BASE}/${meta.docs}.html)`, `- [源码与维护指南](${REPO}/tree/main/${relativeDir})`, `- [版本记录](${REPO}/blob/main/${relativeDir}/CHANGELOG.md)`, '', '## 许可证', '', '[MIT](./LICENSE)', '');
+    sections.push('## 参考', '', `${api.map((key) => '`' + key + '`').join('、')}`, '', `- [使用文档](${DOCS_BASE}/${meta.docs}.html)`, ...(meta.related ?? []).map(([title, url]) => `- [${title}](${DOCS_BASE}/${url}.html)`), `- [源码](${REPO}/tree/main/${relativeDir}/src) · [维护指南](${REPO}/blob/main/${relativeDir}/AGENTS.md)`, `- [版本记录](${REPO}/blob/main/${relativeDir}/CHANGELOG.md)`, '', '## 许可证', '', '[MIT](./LICENSE)', '');
     const markdown = await prettier.format(sections.join('\n'), { ...formatOptions, parser: 'markdown' });
     return { dir, markdown };
   }),
 );
 
 for (const { dir, markdown } of readmes) {
-  fs.writeFileSync(path.join(dir, 'README.md'), markdown, 'utf8');
-  fs.writeFileSync(path.join(dir, 'LICENSE'), LICENSE, 'utf8');
+  for (const [file, content] of [
+    ['README.md', markdown],
+    ['LICENSE', LICENSE],
+  ]) {
+    const target = path.join(dir, file);
+    if (!check) fs.writeFileSync(target, content, 'utf8');
+    else if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== content) throw new Error(`${target} 和模板不一致，请运行 pnpm readmes。`);
+  }
 }
 
-console.log(`已生成 ${readmes.length} 个包的 README.md 和 LICENSE。`);
+console.log(`已${check ? '核对' : '生成'} ${readmes.length} 个包的 README.md 和 LICENSE。`);

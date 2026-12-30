@@ -1,4 +1,4 @@
-// 误差棒：区间由统计口径决定，几何只画「中心 + 上下界」
+// 用误差棒表示光速读数均值的近似 95% 置信区间。
 import { App, Node } from '@weiliang0121/rendx-engine';
 import { bandScale, cartesian, chartPlugin, domainKeys, groupError, linearScale } from '@weiliang0121/rendx-chart-plugin';
 // 真实数据：Morley 1882 年的光速测量（5 次实验 × 20 次），来源见 shared/src/data/morley.js
@@ -13,11 +13,10 @@ const HEIGHT = 348;
 const PLOT = { x: 48, y: 26, width: WIDTH - 80, height: HEIGHT - 84 };
 
 // ── 数据：Morley 1882 年的光速测量 ──
-// 5 次实验、每次 20 个读数。组内极差有几百，而组间均值只差几十——
-// 「均值看起来不一样」到底算不算不一样，正是误差棒要回答的问题
+// 每组包含 20 个读数。speed 为光速读数减去 299000 后的值，单位为千米每秒。
 const rows = morley.map((row) => ({ experiment: `第 ${row.experiment} 次`, speed: row.speed }));
 
-// ── 统计：每组 → 均值 + 95% 置信区间（1.96 · se）──
+// 区间上下界取均值加减 1.96 倍标准误。
 const bars = groupError(rows, { x: 'experiment', y: 'speed', type: 'ci' });
 
 // 值域盖住所有区间端点，向外取整到 50 的倍数：压在边界上的端帽会被裁掉
@@ -44,7 +43,7 @@ const chart = chartPlugin({
     hi: { field: 'hi' },
   },
   coord: cartesian(PLOT),
-  // 两根子层：区间是描边，均值是点——一条 path 只有一个 fill，混在一起会把线段填成多边形
+  // 分别绘制均值的置信区间和均值点。
   children: [
     { type: 'errorbar', id: 'bar' },
     { type: 'point', id: 'mean' },
@@ -68,14 +67,14 @@ for (let value = yDomain[0]; value <= yDomain[1]; value += 50) {
   text(String(value), PLOT.x - 16, y, 10, C.faint);
 }
 
-// x 轴标签带上样本量：区间宽度是 σ/√n 算出来的，不写 n 就只能看到“有的宽有的窄”
+// 标出各组样本量。这里每组都有 20 个读数，区间宽度随组内标准差变化。
 const xScale = chart.scalesOf('bar').x;
 for (const bar of bars) {
   text(String(bar.x), PLOT.x + xScale.map(bar.x), PLOT.y + PLOT.height + 16);
   text(`n=${bar.count}`, PLOT.x + xScale.map(bar.x), PLOT.y + PLOT.height + 30, 9, C.faint);
 }
 
-text('每次 20 个读数，区间是 95% 置信区间：两次实验的区间一旦重叠，就分不出高下', PLOT.x, PLOT.y + PLOT.height + 50, 10, C.faint, 'start');
+text('每组 20 个读数。圆点表示均值，误差棒表示均值的近似 95% 置信区间。', PLOT.x, PLOT.y + PLOT.height + 50, 10, C.faint, 'start');
 
 app.render();
 

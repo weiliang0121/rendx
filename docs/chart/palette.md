@@ -29,13 +29,17 @@
 ## 用法
 
 ```js
-import { chartPlugin, createArcMark, getPalette, sampleRamp } from '@weiliang0121/rendx-chart-plugin';
+import { getPalette, renderChartSVG, sampleRamp } from '@weiliang0121/rendx-chart-plugin';
 
-// 定性色：palette 是 mark 定义的选项，按行下标取模
-const chart = chartPlugin({
-  // …数据、通道、坐标系
-  marks: [createArcMark({ palette: getPalette('d3.tableau10').steps })],
-  children: [{ type: 'arc' }],
+// 扇区按原始行下标依次取色
+const svg = renderChartSVG({
+  data: [
+    { start: 0, end: 40 },
+    { start: 40, end: 100 },
+  ],
+  plot: { width: 240, height: 240 },
+  channels: { x0: 'start', x: 'end' },
+  mark: { type: 'arc', options: { palette: getPalette('d3.tableau10').steps } },
 });
 
 // 单色阶：按索引等距取 5 档（挑原表里存在的值，不插值）
@@ -43,7 +47,7 @@ const ramp = sampleRamp('mono.tw-neutral', 5);
 // ['#fafafa', '#d4d4d4', '#737373', '#262626', '#0a0a0a']
 ```
 
-在示例已有的图表配置中用 `marks` 注册配置过的 mark 定义，在 `children` 中通过 `type` 使用它。
+以上代码可在 Node.js 或浏览器中生成 SVG 字符串。要让图例也采用相同的颜色，可将色表传给 [`theme.palette`](./agent-harness#指定主题)，并按数据行顺序声明图例项。
 
 `getPalette()` 收到未知 id 时抛错并列出可用值。
 

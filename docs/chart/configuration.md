@@ -41,7 +41,9 @@ const chart = chartFromSpec({
 
 ## 字段与默认标度
 
-`data`、`plot` 和 `channels` 是必填项。`plot.x`、`plot.y` 默认是 0，宽高必须大于 0。省略 `key` 时以数组下标识别行。指定字段时，字段值应为唯一的字符串或有限数字。重复键只保留第一行参与节点匹配。
+`ChartSpec` 必须包含 `data`、`plot` 和 `channels`。`plot` 的宽高必须大于 0。直接调用 `chartFromSpec()` 时，`plot.x` 和 `plot.y` 默认为 0。[绘图请求与静态导出](./agent-harness#让预览和导出共用布局)会为缺省坐标预留轴带。
+
+省略 `key` 时以数组下标识别行。指定字段时，字段值应为唯一的字符串或有限数字。`parseChartSpec()` 和 `parseChartRequest()` 会拒绝重复键。直接传给插件时，只有首次出现的行参与节点匹配。
 
 | 配置                                                                 | 求值方式                                                                               |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -93,7 +95,7 @@ const chart = chartPlugin(options);
 | 已有布局坐标   | `identityScale`                                                 |
 | 颜色等非位置值 | `ordinalScale` 或 `sequentialScale`，由调用方或自定义 mark 消费 |
 
-连续域可以通过 `domainRange()` 读取，类别域可以通过 `domainKeys()` 读取。气泡大小映射到半径像素；使用 `sqrtScale` 可让圆面积与非负数值成比例。用 `chart.resolution()` 检查像素分辨率，报告区分相邻位置能否独占设备像素，以及柱宽是否达到一个设备像素。报告仅供判断，窗口、聚合与样式由调用方决定。
+连续域可以通过 `domainRange()` 读取，类别域可以通过 `domainKeys()` 读取。气泡大小映射到半径像素；要让圆面积与非负数值成正比，请使用 `sqrtScale`，并让域和半径范围都从 0 开始。用 `chart.resolution()` 检查像素分辨率，报告区分相邻位置能否独占设备像素，以及柱宽是否达到一个设备像素。报告仅供判断，窗口、聚合与样式由调用方决定。
 
 ## 选择与组合 mark
 
@@ -119,7 +121,9 @@ const chart = chartPlugin(options);
 - 圆环可用 `createArcMark({gap: 4, cornerRadius: 6})` 设置 4 像素平行缝。窄扇区会自动收小缝宽。内半径大于 0 时正值 `gap` 优先采用，`padAngle` 仍以弧度设置间隙。
 - `guides` 声明 `axis`、`grid`、`legend` 或 `custom`。可用显式刻度值、最大标签数和格式化函数控制轴。自定义 guide 的输出可落在 grid、labels 或 guides 层。
 - 启用 `transition.enter` 时，轴、网格和图例会随标记淡入。自定义 guide 可在 `attrs.opacity` 指定淡入终点，省略时淡入至完全不透明。
-- `facet` 按字段分组并按 `columns` 排成网格。配置 `gap`、`titleHeight` 和 `title` 控制面板布局。`scales: 'shared'` 共用域，`'free'` 按面板计算域。标度工厂应使用传入的面板尺寸作为 range。`guides: 'edge'` 让轴沿外围排列，网格仍逐面板绘制。
+- `facet` 按字段分组并按 `columns` 排成网格。用 `gap` 指定间距，`titleHeight` 大于 0 时显示标题。`chartPlugin()` 还支持用 `title` 回调自定义标题。`scales: 'shared'` 共用域，`'free'` 按面板计算域。标度工厂应使用传入的面板尺寸作为 range。设置 `guides: 'edge'` 后，横轴只画在最后一行，左轴和右轴分别画在首列和末列。网格仍逐面板绘制，图例整图共用。
+
+同一张图可以声明多条轴或多组网格。例如同时使用 `{ type: 'grid', axis: 'x' }` 和 `{ type: 'grid', axis: 'y' }` 时，默认标识依次为 `grid`、`grid#2`。若要在调整顺序后继续复用对应节点，请给每条 guide 指定唯一的 `id`。同侧多轴可用自动布局分配间距，固定布局需分别设置 `offset`。
 
 ### 数值轴标签
 
@@ -187,6 +191,8 @@ const chart = chartPlugin(options);
 | 悬停提示           | 配置 `tooltip`，可用 `format(hit)` 返回逐行文本；`hoverAt(x, y)` 可主动更新                      |
 | 区间刷选           | 配置 `brush`，用 `axes` 选择 x、y 或双轴，通过 `brushSelection` 读取选择，用 `clearBrush()` 清空 |
 
+刷选以发起手势的指针为准，忽略次触点。拖动距离超过 `threshold`（默认 3 像素）才显示选框。松手确认后，`brushSelection.keys` 包含映射位置落在指定轴区间内的行键。取消手势时撤销预览，保留上次确认的选区。页面滚动与触控策略见[触屏输入](/api/events#触屏输入)。
+
 ### 密集折线与面积图
 
 当窗口内的点数远大于绘图区宽度时，可在 `line` 或 `area` 上设置 `sampling: 'minmax'`，缩短交给 Canvas 或 SVG 的路径。默认保留全部点。下面的图在 800 像素宽的绘图区内显示 5 万个读数。
@@ -210,15 +216,15 @@ const chart = chartFromSpec({
 
 ## 运行时更新与查询
 
-| 接口                                                            | 行为                                                           |
-| --------------------------------------------------------------- | -------------------------------------------------------------- |
-| `setData(data)`、`setKey(key)`                                  | 替换数据或行身份函数。更新数据时提供新的数组，保留对应行的 key |
-| `setChannels(channels)`、`setScales(scales)`、`setCoord(coord)` | 替换通道、标度配置与坐标系                                     |
-| `setFacet(facet)`、`setWindow(window)`                          | 更新分面与窗口，传 `null` 关闭对应功能                         |
-| `register(def)`、`addMark(spec)`、`removeMark(id)`              | 注册 mark 定义并管理子层，`addMark()` 返回 id                  |
-| `setGuides(guides)`、`setClip(enabled)`                         | 替换 guide 列表和图级裁剪设置                                  |
-| `rowOf(key)`、`keysOf(id?, panel?)`、`nodesOf(id?, panel?)`     | 查询数据行、可见 key 和逐行节点                                |
-| `scalesOf(id?, panel?)`、`domainsOf(id?, panel?)`               | 查询子层或面板生效的标度与域                                   |
+| 接口                                                            | 行为                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `setData(data)`、`setKey(key)`                                  | 替换数据或行身份函数。更新数据时传入新数组，原地修改不会刷新缓存         |
+| `setChannels(channels)`、`setScales(scales)`、`setCoord(coord)` | 替换通道、标度配置与坐标系                                               |
+| `setFacet(facet)`、`setWindow(window)`                          | 更新分面与窗口，传 `null` 关闭对应功能                                   |
+| `register(def)`、`addMark(spec)`、`removeMark(id)`              | 注册 mark 定义并管理子层，`addMark()` 返回 id                            |
+| `setGuides(guides)`、`setClip(enabled)`                         | 替换 guide 列表和图级裁剪设置                                            |
+| `rowOf(key)`、`keysOf(id?, panel?)`、`nodesOf(id?, panel?)`     | 查询数据行、候选 key 和逐行节点。系列节点用 `seriesNodesOf(id?, panel?)` |
+| `scalesOf(id?, panel?)`、`domainsOf(id?, panel?)`               | 查询子层或面板生效的标度与域                                             |
 
 `chart.render()` 根据最新配置重算节点。图表留白时先核对是否已安装、`coord` 是否存在、各子层的 x/y 通道是否有标度。配置警告默认启用，可用 `warnings: false` 关闭。
 

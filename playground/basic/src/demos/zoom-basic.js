@@ -43,7 +43,7 @@ const rect2 = Node.create('rect', { fill: '#69db7c', stroke: '#2f9e44', strokeWi
 rect2.shape.from(440, 200, 80, 80);
 app.scene.add(rect2);
 
-// 缩放信息文字（固定在左上角）
+// 缩放信息文字随场景一起变换。
 const zoomText = Node.create('text', { fill: '#666', fontSize: 13, fontFamily: 'monospace' });
 zoomText.shape.from('Zoom: 100%  Pan: (0, 0)', 10, 20);
 app.scene.add(zoomText);

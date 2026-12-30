@@ -64,4 +64,4 @@ interface HistoryOperation {
 - **快照记录**通过 `app.restoreFromJSON()` 恢复场景，将调用前的场景保存到另一条栈。如果手势已用 `begin()` 暂存，写入另一条栈的是手势开始前的快照。
 - **操作记录**直接执行相应回调。若有暂存手势，先恢复手势开始前的快照，再执行回调。即使回调失败，已恢复的场景也会同步绘制。
 
-`app.clear()` 和直接调用 `app.restoreFromJSON()` 都会保留已提交的记录。切换到另一份文档时可调用 `reset()` 清空历史。
+`app.clear()` 和直接调用 `app.restoreFromJSON()` 都会保留已提交的记录。切换到另一份文档时可调用 `reset()` 清空历史，避免旧操作按相同 ID 修改新文档中的节点。

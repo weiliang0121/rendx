@@ -1,6 +1,6 @@
 import type { Path } from '@weiliang0121/rendx-path';
 
-/** 曲线函数签名 */
+/** 向路径追加一段曲线。start 默认为 true，已有路径到达首点时可传 false 接续。 */
 export type Curve = (path: Path, points: [number, number][], start?: boolean) => void;
 
 // ── Linear ───────────────────────────────────────────

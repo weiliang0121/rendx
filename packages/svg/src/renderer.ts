@@ -113,7 +113,7 @@ export class SvgRenderer implements IGraphicsRenderer {
 
   /**
    * 开始新的一帧。重置绘制属性和复用游标，上一帧的 DOM 元素留着等这一帧认领。
-   * 想立刻看到「空的」，接着调 `flush()`。
+   * 同步清空画面时应紧接着调用 `flush()`。
    */
   clear(): void {
     // 上一帧没人收尾（单独使用、又连着 clear 了两次）：先把它收掉，游标才是干净的

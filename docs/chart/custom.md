@@ -47,7 +47,7 @@ chart.render();
 app.render();
 ```
 
-创建图表时也可在 `marks` 注册定义，在 `children` 选择已经注册的类型。若只需调整柱的填充色等内置样式，使用 `createBarMark()` 等工厂。
+直接使用 `chartPlugin()` 时，可在 `marks` 注册定义，在 `children` 选择已经注册的类型。若只需调整柱的填充色等内置样式，使用 `createBarMark()` 等工厂。
 
 ### 系列 mark
 
@@ -55,7 +55,7 @@ app.render();
 
 ## 添加目标线
 
-目标线是基于标度和绘图区求值的参考物。为同一条 guide 中的输出分配稳定且唯一的 id，使用 `layer` 指定叠放层。下面的实现用于直角坐标。
+沿用上文导入的 `project()`，根据标度和绘图区计算目标线的位置。为同一条 guide 中的输出分配稳定且唯一的 id，使用 `layer` 指定叠放层。下面的实现用于直角坐标。
 
 ```ts
 import type { CustomGuideOptions } from '@weiliang0121/rendx-chart-plugin';
@@ -90,7 +90,7 @@ chart.setGuides([{ type: 'axis', axis: 'x' }, { type: 'axis', axis: 'y' }, targe
 app.render();
 ```
 
-`setGuides()` 替换当前 guide 列表。分面图收到面板自己的 `ctx.plot` 和 `ctx.coord`。`ctx.scalesFor(child)` 可查询指定 mark 子层的标度。隐藏 guide 时让 `build()` 返回空列表。
+`setGuides()` 替换当前 guide 列表。分面图收到面板自己的 `ctx.plot` 和 `ctx.coord`。`ctx.scalesFor?.(child)` 可查询指定 mark 子层的标度。隐藏 guide 时让 `build()` 返回空列表。
 
 ## 验证扩展
 

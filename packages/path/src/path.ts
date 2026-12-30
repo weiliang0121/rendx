@@ -1,11 +1,11 @@
 /**
  * SVG 路径命令构建器，链式 API 生成 SVG path 的 `d` 属性。
  *
- * 内部用字符串拼接（`+=`）而不是 `string[] + join`：V8 对 `+=` 走 cons string
- * （rope）优化，amortized O(1)，省掉数组分配、`push` 与 `join` 的开销。
+ * 每次调用在已有命令后追加。复用对象构建独立路径时，先调用 clear()。
  *
  * @example
  * ```ts
+ * import { Path } from '@weiliang0121/rendx-path';
  * const p = new Path();
  * p.M(0, 0).L(100, 0).L(100, 100).Z();
  * p.toString(); // "M0 0 L100 0 L100 100 Z "

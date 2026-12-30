@@ -1,3 +1,7 @@
+<script setup>
+import MiniChartGallery from '../.vitepress/theme/MiniChartGallery.vue';
+</script>
+
 # rendx-mini-chart
 
 在表格单元格和指标卡片中展示趋势、分布和进度。每张小图使用一张 SVG，宿主负责挂载、更新和回收。
@@ -10,7 +14,7 @@ npm install @weiliang0121/rendx-mini-chart
 
 ## 创建行内图
 
-在页面中准备 `<td id="status-cell"></td>`，并在浏览器入口中创建实例。传给 `createMiniChart()` 的宽高以像素计。
+给表格里已有的单元格设置 `id="status-cell"`，并在浏览器入口中创建实例。传给 `createMiniChart()` 的宽高以像素计。
 
 ```ts
 import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
@@ -42,7 +46,13 @@ chart.resize({ width: 96, height: 8 });
 
 ## 绘制和比较无轴小图
 
-折线适合看趋势，柱状图适合比较逐期数值，面积图突出数值与基线之间的距离。下面三张图使用同一组样本和纵向值域，分别挂载到 `#trend-cell`、`#bar-cell` 和 `#area-cell`。
+切换第三期的缺失状态，观察折线和面积如何断开、柱状图如何保留空位。三张图使用同一值域 `[-6, 6]`，切换时仅调用各实例的 `update()`。
+
+<ClientOnly>
+  <MiniChartGallery />
+</ClientOnly>
+
+折线适合看趋势，柱状图适合比较逐期数值，面积图突出数值与基线之间的距离。下面的代码把同一组样本分别挂载到 `#trend-cell`、`#bar-cell` 和 `#area-cell`。
 
 ```ts
 import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
