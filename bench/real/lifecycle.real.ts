@@ -1,6 +1,7 @@
 import { it } from 'vitest';
-import { cdp } from 'vitest/browser';
 import { App, Node } from '@weiliang0121/rendx-engine';
+
+import { sampleHeap } from './heap';
 
 const COUNT = 2000;
 
@@ -25,13 +26,6 @@ function populate(app: App) {
   return refs;
 }
 
-async function sample() {
-  const session = cdp();
-  await session.send('HeapProfiler.collectGarbage');
-  const { usedSize } = await session.send('Runtime.getHeapUsage');
-  return usedSize;
-}
-
 const mib = (bytes: number) => (bytes / (1024 * 1024)).toFixed(2);
 
 it.each(['canvas', 'svg'] as const)('%s 渲染和清场后的节点与 JS 堆', async (renderer) => {
@@ -40,11 +34,11 @@ it.each(['canvas', 'svg'] as const)('%s 渲染和清场后的节点与 JS 堆', 
   const app = new App({ renderer, width: 500, height: 400 });
   app.mount(host);
   try {
-    const empty = await sample();
+    const empty = await sampleHeap();
     const refs = populate(app);
-    const rendered = await sample();
+    const rendered = await sampleHeap();
     app.clear();
-    const cleared = await sample();
+    const cleared = await sampleHeap();
     const retained = refs.filter((ref) => ref.deref() !== undefined).length;
     if (renderer === 'svg' && host.querySelector('svg rect')) throw new Error('清场后仍有矩形');
     console.log(`[bench:real] ${renderer} · ${COUNT} rect · JS 堆相对空场景，绘制后 ${mib(rendered - empty)} MiB，清场后 ${mib(cleared - empty)} MiB，仍可达节点 ${retained}/${COUNT}`);

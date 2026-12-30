@@ -16,6 +16,9 @@ it('编辑器清空再撤销后，取消连线或拖拽仍可重做，完成编�
   expect(count()).toEqual(['节点: 7', '边: 8']);
   const undo = doc.querySelector<HTMLButtonElement>('#btn-undo')!;
   const redo = doc.querySelector<HTMLButtonElement>('#btn-redo')!;
+  const scene = [...doc.querySelectorAll<HTMLCanvasElement>('#canvas-container > div > canvas')].find((el) => el.style.zIndex === '0')!;
+  // 起始节点左侧的一小块在右移后应完全透明。
+  const hasStart = () => scene.getContext('2d')!.getImageData(75 * devicePixelRatio, 250 * devicePixelRatio, 1, 1).data[3] > 0;
   const { left, top } = doc.querySelector('#canvas-container')!.getBoundingClientRect();
   const pointer = (type: string, x: number, y: number) => {
     const clientX = left + x;
@@ -61,6 +64,28 @@ it('编辑器清空再撤销后，取消连线或拖拽仍可重做，完成编�
   expect(redo.disabled).toBe(true);
   expect(undo.disabled).toBe(false);
   undo.click();
+  expect(hasStart()).toBe(true);
+  redo.click();
+  expect(hasStart()).toBe(false);
+
+  // 清空走快照。恢复后增量记录须重新找到已重建的节点。
+  doc.querySelector<HTMLButtonElement>('#btn-clear')!.click();
+  expect(count()).toEqual(['节点: 0', '边: 0']);
+  undo.click();
+  expect(count()).toEqual(['节点: 7', '边: 8']);
+  expect(hasStart()).toBe(false);
+  undo.click();
+  expect(hasStart()).toBe(true);
+  redo.click();
+  expect(hasStart()).toBe(false);
+
+  // 快捷键打断下一次拖动，不能留下临时位置或添加记录。
+  pointer('pointerdown', 145, 250);
+  pointer('pointermove', 255, 250);
+  frame.contentWindow!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+  pointer('pointerup', 255, 250);
+  expect(hasStart()).toBe(true);
+  expect(undo.disabled).toBe(true);
 
   // 撤销后端口回到原处，连接到尚未相连的节点。
   pointer('pointerdown', 200, 250);

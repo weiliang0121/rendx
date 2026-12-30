@@ -49,6 +49,7 @@
     "@weiliang0121/rendx-core": "workspace:^",
     "@weiliang0121/rendx-engine": "workspace:^",
     "@weiliang0121/rendx-graph-plugin": "workspace:^",
+    "@weiliang0121/rendx-history-plugin": "workspace:^",
     "tsup": "^9.0.0",
     "turbo": "^2.11.13",
     "typescript": "^6.0.3",

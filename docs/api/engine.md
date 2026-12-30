@@ -17,16 +17,17 @@ const app = new App({
 
 ### AppConfig
 
-继承 `RendererConfig`，额外配置：
+`AppConfig` 继承 `LayerConfig`，包含后端和图层配置。
 
-| 属性         | 类型                                               | 说明                                                                |
-| ------------ | -------------------------------------------------- | ------------------------------------------------------------------- |
-| `width`      | `number`                                           | 画布宽度（默认 800）                                                |
-| `height`     | `number`                                           | 画布高度（默认 600）                                                |
-| `renderer`   | `'canvas' \| 'svg' \| (size) => IGraphicsRenderer` | 渲染后端（默认 `'canvas'`）；自定义后端传**工厂函数**，每个层调一次 |
-| `viewport`   | `[number, number, number, number]`                 | 映射到画布的逻辑区域，默认 `[0, 0, width, height]`                  |
-| `layers`     | `string[]`                                         | 额外渲染层名称                                                      |
-| `autoResize` | `boolean`                                          | 使用 ResizeObserver 跟随容器尺寸，默认 `false`                      |
+| 属性         | 类型                                               | 说明                                                    |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------- |
+| `width`      | `number`                                           | 画布宽度（默认 800）                                    |
+| `height`     | `number`                                           | 画布高度（默认 600）                                    |
+| `renderer`   | `'canvas' \| 'svg' \| (size) => IGraphicsRenderer` | 默认使用 Canvas。自定义工厂在每个层分配渲染器时调用一次 |
+| `lazyLayers` | `boolean`                                          | 按需分配非事件层的渲染器，默认 `false`                  |
+| `viewport`   | `[number, number, number, number]`                 | 映射到画布的逻辑区域，默认 `[0, 0, width, height]`      |
+| `layers`     | `string[]`                                         | 额外渲染层名称                                          |
+| `autoResize` | `boolean`                                          | 使用 ResizeObserver 跟随容器尺寸，默认 `false`          |
 
 ### 切换渲染后端
 
@@ -65,18 +66,40 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 
 ## 层管理
 
-| 方法                    | 说明                                                |
-| ----------------------- | --------------------------------------------------- |
-| `addLayer(name, index)` | 动态添加渲染层（`index` 必填）                      |
-| `getLayer(name)`        | 获取指定层，缺失时返回 `undefined`                  |
-| `removeLayer(name)`     | 移除渲染层（通过 App 保留事件层，普通层从场景移除） |
+| 方法                      | 说明                                 |
+| ------------------------- | ------------------------------------ |
+| `addLayer(name, index)`   | 动态添加渲染层（`index` 必填）       |
+| `getLayer(name)`          | 获取指定层，缺失时返回 `undefined`   |
+| `scene.removeLayer(name)` | 移除普通图层并释放渲染器，保留事件层 |
 
 `acquireLayer(name, zIndex?)` 是给插件用的 get-or-create（`use()` 内部就走它）：有则复用、无则创建；`zIndex` 是全局层级意图（负数在 `default` 之下，正数在之上），与已有层冲突时自动向上偏移，省略则取当前最高非事件层 + 1。
 
-App 初始化时自动创建：
+App 初始化时创建两个基础层。
 
 - `__event__` — 透明事件层（z=99999），不渲染，仅接收事件
 - `default` — 默认渲染层（z=0）
+
+### 按需创建渲染器
+
+图层很多、经常留空时，可以启用 `lazyLayers`。所有图层照常注册，事件层立即创建后端，用于绑定指针和计算坐标。其他层在首次绘制可见内容时才创建 Canvas 或 SVG。读取 `layer.renderer` 也会触发创建。
+
+```ts
+import { App, Node } from '@weiliang0121/rendx-engine';
+
+const app = new App({ width: 640, height: 320, layers: ['notes'], lazyLayers: true });
+app.mount(document.getElementById('container')!);
+const notes = app.getLayer('notes')!;
+console.log(notes.hasRenderer); // false
+const pin = Node.create('circle', { fill: '#2563eb' });
+pin.shape.from(80, 60, 6);
+notes.add(pin);
+app.render();
+console.log(notes.hasRenderer); // true
+```
+
+- 只检查状态时读取 `hasRenderer`。挂载、拾取、调整尺寸、保存快照和导出空画面都不会为未使用的层创建画布。恢复时沿用目标 App 的分配策略。
+- 渲染器一旦创建就会复用。`clear()` 清除画面，保留画布。移除图层或销毁 App 才会释放它。
+- 首次使用某一层要支付创建成本。对第一次悬停的延迟敏感时，可以提前读取该交互层的 `renderer`，或使用默认配置。多图对比见[性能基准](/benchmarks#多图的图层分配)。
 
 ## 插件
 

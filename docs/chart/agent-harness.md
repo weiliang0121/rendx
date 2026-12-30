@@ -104,7 +104,7 @@ const theme = resolveChartTheme({
 import { App } from '@weiliang0121/rendx-engine';
 import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
 
-const app = new App({ width: 720, height: 240 });
+const app = new App({ width: 720, height: 240, lazyLayers: true });
 app.mount(document.getElementById('charts')!);
 
 const common = {
@@ -128,6 +128,8 @@ export function removeSales() {
 }
 ```
 
-具名图表使用 `chart:<id>` 作为插件名，`id` 不能为空或包含空白、冒号。通过 `sales.layerNames.marks` 读取实际图层名。未指定 `id` 的图表继续使用 `chart` 和 `CHART_LAYERS`。每个实例独占五个图层，数据更新、裁剪和交互相互独立。绘图区重叠时，最上方启用了交互的图表优先接收场景指针事件。
+具名图表使用 `chart:<id>` 作为插件名，`id` 不能为空或包含空白、冒号。通过 `sales.layerNames.marks` 读取实际图层名。未指定 `id` 的图表继续使用 `chart` 和 `CHART_LAYERS`。每个实例独占五个逻辑层，数据更新、裁剪和交互相互独立。绘图区重叠时，最上方启用了交互的图表优先接收场景指针事件。
+
+这里的 `lazyLayers` 属于 App 配置。未使用的图层没有对应的画布，例如首次显示提示时才创建交互层。遍历图层统计资源时先检查 `layer.hasRenderer`。如果交互延迟优先，可保留默认配置。静态导出内部会跳过空层。
 
 同一种图按地区分格时，优先使用 `facet` 共享图层。生命周期不同的独立图表使用多个实例。更多细节见[插件协作与持久化](./boundaries)。

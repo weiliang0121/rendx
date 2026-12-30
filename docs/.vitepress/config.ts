@@ -19,7 +19,7 @@ const pluginGroup = {
     { text: 'Drag：移动与约束', link: '/guide/plugins/drag' },
     { text: 'Connect：端口连线', link: '/guide/plugins/connect' },
     { text: 'Grid：点阵背景', link: '/guide/plugins/grid' },
-    { text: 'History：快照撤销', link: '/guide/plugins/history' },
+    { text: 'History：撤销与重做', link: '/guide/plugins/history' },
     { text: 'Minimap：场景缩略图', link: '/guide/plugins/minimap' },
     { text: 'Zoom：缩放与平移', link: '/guide/plugins/zoom' },
     { text: '覆盖层节点的复用', link: '/guide/overlay-nodes' },

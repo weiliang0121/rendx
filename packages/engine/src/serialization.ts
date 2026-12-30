@@ -4,7 +4,7 @@ import { Group } from './scene/group';
 import { Layer } from './scene/layer';
 
 import type { AO, GradientOptions, ClipPath, Mat2d } from '@weiliang0121/rendx-core';
-import type { RendererConfig } from './renderers/renderer';
+import type { LayerConfig } from './scene/layer';
 import type { ShapeType } from './shapes';
 
 // ========================
@@ -352,7 +352,7 @@ export function deserializeLayerInto(layer: Layer, json: LayerJSON) {
 }
 
 /** 从 JSON 反序列化，创建层和节点（不包含 App 实例） */
-export function deserialize(json: RendxJSON, cfg: Partial<RendererConfig>): Layer[] {
+export function deserialize(json: RendxJSON, cfg: Partial<LayerConfig>): Layer[] {
   assertJSONVersion(json);
   const layers: Layer[] = [];
   for (const layerJSON of json.layers) {

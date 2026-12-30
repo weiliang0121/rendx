@@ -9,11 +9,11 @@ import { serialize, deserialize, deserializeLayerInto, assertJSONVersion } from 
 import { imageLoader } from './core/image-loader';
 
 import type { Mat2d } from '@weiliang0121/rendx-core';
-import type { RendererConfig } from './renderers/renderer';
+import type { LayerConfig } from './scene/layer';
 import type { RendxJSON } from './serialization';
 import type { Plugin } from './plugin';
 
-export interface AppConfig extends RendererConfig {
+export interface AppConfig extends LayerConfig {
   layers?: string[];
   /** 是否监听容器尺寸变化自动 resize（默认 false） */
   autoResize?: boolean;
@@ -162,9 +162,7 @@ export class App {
     container.appendChild(this.#container);
 
     // 按 layerIndex 顺序挂载各层 Canvas
-    for (const layer of this.scene.layers) {
-      this.#container.appendChild(layer.renderer.el);
-    }
+    for (const layer of this.scene.layers) this.#mountLayer(layer);
 
     // 视口矩阵只挂在 Scene 上：节点 worldMatrix = scene × layer × node，
     // 层再挂一次就会被乘两遍（viewport 一旦不是默认值，图形会被放大两次）
@@ -188,6 +186,25 @@ export class App {
     return this;
   }
 
+  #mountLayer(layer: Layer) {
+    const container = this.#container;
+    if (!container) return;
+    layer.whenRendererReady(({ el }) => {
+      // 初次挂载按场景顺序追加。晚创建的元素插在下一张已有的画布前，
+      // 同 z-index 的层仍按注册顺序叠放，与拾取、导出一致。
+      if (this.#mounted) {
+        const layers = this.scene.layers;
+        for (let i = layers.indexOf(layer) + 1; i < layers.length; i++) {
+          if (layers[i].hasRenderer) {
+            container.insertBefore(el, layers[i].renderer.el);
+            return;
+          }
+        }
+      }
+      container.appendChild(el);
+    });
+  }
+
   /** 添加渲染层 */
   addLayer(name: string, index: number) {
     if (this.scene.getLayer(name)) {
@@ -196,11 +213,7 @@ export class App {
     const layer = new Layer(name, index, this.cfg);
     this.scene.registerLayer(layer);
 
-    // 如果已挂载，动态插入 DOM (在事件层之前)
-    if (this.#mounted && this.#container) {
-      // 事件层始终在最上面，其他层按 z-index 排列
-      this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
-    }
+    this.#mountLayer(layer);
     return layer;
   }
 
@@ -607,7 +620,7 @@ export class App {
     this.render();
     const sources: HTMLCanvasElement[] = [];
     for (const layer of this.scene.layers) {
-      if (layer.isEventLayer) continue;
+      if (layer.isEventLayer || !layer.hasRenderer) continue;
       const el = layer.renderer.el as HTMLCanvasElement;
       // 用能力探测而不是 instanceof：worker 里的 OffscreenCanvas 没有 tagName，SVG 元素没有 getContext
       if (typeof el?.getContext !== 'function') {
@@ -615,13 +628,15 @@ export class App {
       }
       sources.push(el);
     }
-    if (sources.length === 0) throw new Error('toCanvas() 没有可导出的渲染层');
+    // 全空的延迟场景仍能导出透明画布，只借用事件层的设备尺寸，不绘制事件层。
+    const reference = sources[0] ?? (this.#eventLayer.renderer.el as HTMLCanvasElement);
+    if (!sources.length && (!this.scene.layers.some((l) => !l.isEventLayer) || typeof reference.getContext !== 'function')) throw new Error('toCanvas() 没有可导出的渲染层');
 
     const canvas = document.createElement('canvas');
     // 按源 canvas 的位图尺寸导出：它已经乘过 devicePixelRatio，
     // 写逻辑尺寸会把高分屏下的内容裁掉一半。
-    canvas.width = sources[0].width;
-    canvas.height = sources[0].height;
+    canvas.width = reference.width;
+    canvas.height = reference.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('toCanvas() 拿不到 2D 上下文');
     for (const src of sources) {
@@ -714,9 +729,7 @@ export class App {
       const layer = new Layer(layerJSON.name, layerJSON.index, this.cfg);
       deserializeLayerInto(layer, layerJSON);
       this.scene.registerLayer(layer);
-      if (this.#mounted && this.#container) {
-        this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
-      }
+      this.#mountLayer(layer);
     }
 
     // 恢复插件状态

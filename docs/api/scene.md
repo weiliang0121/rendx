@@ -85,13 +85,14 @@ app.scene.add(group);
 
 ## Layer
 
-`Layer` 继承 `Group`，持有渲染器并独立更新。
+`Layer` 继承 `Group`，独立维护绘制队列和渲染器。开启[按需创建渲染器](./engine#按需创建渲染器)后，图层可以先于画布存在。
 
 | 属性/方法      | 说明                                     |
 | -------------- | ---------------------------------------- |
 | `layerName`    | 层名称                                   |
 | `layerIndex`   | 层级序号                                 |
-| `renderer`     | 独立渲染器                               |
+| `hasRenderer`  | 是否已创建渲染器，只读，查询不会触发创建 |
+| `renderer`     | 独立渲染器，按需模式下首次读取会创建     |
 | `culling`      | 是否启用视口裁剪（默认 true）            |
 | `spatialIndex` | 启用拾取网格索引，默认关闭               |
 | `dirtyRect`    | 启用 Canvas 局部重绘，默认关闭           |

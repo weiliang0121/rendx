@@ -21,14 +21,17 @@ function createChart(id: string, x: number, fill: string, background: string) {
 }
 
 describe.each(['canvas', 'svg'] as const)('%s 后端的多图表', (renderer) => {
-  it('独立绘制背景、数据与命中，局部更新、清场及单图卸载不污染邻图', async () => {
-    const app = mountApp({ width: 200, height: 100, renderer });
+  it.each([false, true])('独立绘制背景、数据与命中，局部更新、清场及单图卸载不污染邻图，lazyLayers=%s', async (lazyLayers) => {
+    const app = mountApp({ width: 200, height: 100, renderer, lazyLayers });
     const left = createChart('left', 10, 'red', 'blue');
     const right = createChart('right', 110, 'blue', 'red');
     app.use(left).use(right);
     app.render();
     const rightNode = right.nodes.get(0);
     const first = await snapshot(app);
+    const surfaces = () => app.container!.querySelectorAll('canvas,svg').length;
+    expect(app.scene.layers).toHaveLength(12);
+    expect(surfaces()).toBe(lazyLayers ? 5 : 12);
     expect(first.at(50, 20)).toEqual(BLUE);
     expect(first.at(50, 80)).toEqual(RED);
     expect(first.at(100, 50)).toEqual(EMPTY);
@@ -58,13 +61,21 @@ describe.each(['canvas', 'svg'] as const)('%s 后端的多图表', (renderer) =>
     const box = surface.getBoundingClientRect();
     const move = (x: number) => surface.dispatchEvent(new PointerEvent('pointermove', { clientX: box.left + x, clientY: box.top + 80, bubbles: true }));
     move(150);
+    app.render();
+    expect(surfaces()).toBe(lazyLayers ? 6 : 12);
     expect(right.hover?.datum.value).toBe(50);
     expect(left.hover).toBeNull();
     move(50);
+    app.render();
+    expect(surfaces()).toBe(lazyLayers ? 7 : 12);
     expect(right.hover).toBeNull();
     expect(left.hover?.datum.value).toBe(100);
-    const layers = Object.values(left.layerNames).map((name) => app.getLayer(name)!.renderer.el);
+    const layers = Object.values(left.layerNames)
+      .map((name) => app.getLayer(name)!)
+      .filter((layer) => layer.hasRenderer)
+      .map((layer) => layer.renderer.el);
     app.unuse(left).render();
+    expect(surfaces()).toBe(lazyLayers ? 4 : 7);
     expect(layers.every((el) => !el.isConnected)).toBe(true);
     expect(app.observer.dispatcher.last).toBeNull();
     const remaining = await snapshot(app);

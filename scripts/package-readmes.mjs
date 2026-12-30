@@ -273,7 +273,7 @@ app.use(gridPlugin());`,
     docs: 'packages/grid-plugin',
   },
   '@weiliang0121/rendx-history-plugin': {
-    summary: '通过场景快照实现撤销和重做，由宿主选择快照时机。',
+    summary: '用场景快照和可逆操作实现撤销与重做，支持按节点记录位移。',
     api: 'historyPlugin',
     dependencies: ['engine'],
     example: `import {App, Node} from '@weiliang0121/rendx-engine';

@@ -49,7 +49,7 @@ export async function snapshot(app: App): Promise<{ at(x: number, y: number): RG
   out.height = height;
   const ctx = out.getContext('2d', { willReadFrequently: true })!;
   for (const layer of app.scene.layers) {
-    if (layer.isEventLayer) continue;
+    if (layer.isEventLayer || !layer.hasRenderer) continue;
     const el = layer.renderer.el;
     const src = el instanceof HTMLCanvasElement ? el : await rasterizeSvg(el, width, height);
     ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, width, height);

@@ -60,7 +60,8 @@ function snapshot<T, R>(spec: ChartSpec<T>, options: ChartExportOptions, rendere
   const config = compileChartSpec({ ...spec, plot });
   const background = options.background === undefined ? config.background : options.background;
   const chart = chartPlugin({ ...config, background: undefined, transition: undefined, tooltip: undefined, brush: undefined });
-  const app = new App({ ...size, renderer });
+  // 单帧导出没有后续交互，省去空白图层的位图或命令缓冲。
+  const app = new App({ ...size, renderer, lazyLayers: true });
   try {
     if (background) {
       const rect = Node.create('rect', { fill: background });
@@ -87,7 +88,7 @@ export function renderChartSVG<T>(spec: ChartSpec<T>, options: ChartSVGOptions =
     },
     (app, size) => {
       app.render();
-      const ordered = app.scene.layers.filter((layer) => !layer.isEventLayer).map((layer) => layers.get(layer.renderer.el as SVGSVGElement)!);
+      const ordered = app.scene.layers.filter((layer) => !layer.isEventLayer && layer.hasRenderer).map((layer) => layers.get(layer.renderer.el as SVGSVGElement)!);
       return svgDocument(ordered, size, options.title, options.description);
     },
   );

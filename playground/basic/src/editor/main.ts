@@ -194,17 +194,17 @@ btnClear.addEventListener('click', () => {
   updateStatus();
 });
 
-btnUndo.addEventListener('click', () => {
-  history.undo();
+function replay(direction: 'undo' | 'redo') {
+  drag.cancel();
+  connect.cancel();
+  history[direction]();
   minimap.draw();
   updateStatus();
-});
+  updateSelectionInfo();
+}
 
-btnRedo.addEventListener('click', () => {
-  history.redo();
-  minimap.draw();
-  updateStatus();
-});
+btnUndo.addEventListener('click', () => replay('undo'));
+btnRedo.addEventListener('click', () => replay('redo'));
 
 /* ══════════════════════════════════════════════
    Keyboard shortcuts
@@ -221,13 +221,7 @@ window.addEventListener('keydown', (e: KeyboardEvent) => {
   // Undo / Redo
   if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
     e.preventDefault();
-    if (e.shiftKey) {
-      history.redo();
-    } else {
-      history.undo();
-    }
-    minimap.draw();
-    updateStatus();
+    replay(e.shiftKey ? 'redo' : 'undo');
     return;
   }
 
@@ -348,22 +342,42 @@ container.addEventListener('drop', (e: DragEvent) => {
    Gesture history
    ══════════════════════════════════════════════ */
 
-let dragStep: HistoryStep | undefined;
 let connectStep: HistoryStep | undefined;
 
-app.bus.on('drag:start', () => {
-  dragStep = history.begin();
-});
+interface Move {
+  id: string;
+  before: { x: number; y: number };
+  after: { x: number; y: number };
+}
+
+// Only retain IDs and coordinates. Restoring a snapshot replaces Graph elements.
+function recordMoves(moves: Move[]) {
+  const apply = (side: 'before' | 'after') => {
+    const targets = moves.map(({ id }) => graph.get(id));
+    if (targets.some((el) => el?.role !== 'node')) return false;
+    targets.forEach((el, i) => el!.update(moves[i][side]));
+    selection.refreshOverlay();
+    return true;
+  };
+  history.record({ undo: () => apply('before'), redo: () => apply('after') });
+}
 
 app.bus.on('drag:end', ({ startPositions, endPositions }: DragEndEvent) => {
-  const moved = endPositions.some(({ x, y }, i) => x !== startPositions[i].x || y !== startPositions[i].y);
-  if (moved) dragStep?.commit();
-  else dragStep?.cancel();
+  const moves: Move[] = [];
+  endPositions.forEach(({ target, x, y }, i) => {
+    const start = startPositions[i];
+    if (x !== start.x || y !== start.y) moves.push({ id: target.name, before: { x: start.x, y: start.y }, after: { x, y } });
+  });
+  if (moves.length) recordMoves(moves);
   minimap.draw();
   updateStatus();
+  updateSelectionInfo();
 });
 
-app.bus.on('drag:cancel', () => dragStep?.cancel());
+app.bus.on('drag:cancel', () => {
+  minimap.draw();
+  updateSelectionInfo();
+});
 
 app.bus.on('connect:start', () => {
   connectStep = history.begin();
@@ -393,7 +407,8 @@ function updateStatus() {
 }
 
 // Selection change → update info panel + status
-app.bus.on('selection:change', () => {
+app.bus.on('selection:change', updateSelectionInfo);
+function updateSelectionInfo() {
   const selected = selection.getSelected();
   if (selected.length === 0) {
     statusSelection.textContent = '未选中';
@@ -430,7 +445,7 @@ app.bus.on('selection:change', () => {
   } else {
     infoPanel.innerHTML = `<p class="hint">${selected.length} 个元素被选中</p>`;
   }
-});
+}
 
 /* ══════════════════════════════════════════════
    Window resize

@@ -41,6 +41,9 @@ importers:
       '@weiliang0121/rendx-graph-plugin':
         specifier: workspace:^
         version: link:packages/graph-plugin
+      '@weiliang0121/rendx-history-plugin':
+        specifier: workspace:^
+        version: link:packages/history-plugin
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.6.1)

@@ -8,6 +8,11 @@ import type { RendererConfig } from '../renderers/renderer';
 import type { Node } from './node';
 import type { Graphics } from '../core';
 
+export interface LayerConfig extends RendererConfig {
+  /** 延迟创建非事件层的渲染器，直至首次绘制内容或读取 layer.renderer。默认关闭。 */
+  lazyLayers?: boolean;
+}
+
 /**
  * Layer — 分层渲染节点
  * 每个 Layer 持有独立 Renderer（独立 Canvas/SVG 元素），实现多 Canvas 分层渲染。
@@ -22,8 +27,43 @@ export class Layer extends Group {
   /** 层级序号（CSS z-index） */
   layerIndex: number;
 
-  /** 独立渲染器 */
-  renderer: Renderer;
+  #renderer?: Renderer;
+  #pendingConfig?: Partial<RendererConfig>;
+  #attach?: (renderer: Renderer) => void;
+
+  /** 无副作用地检查本层是否已有渲染器。 */
+  get hasRenderer() {
+    return this.#renderer !== undefined;
+  }
+
+  /** 显式访问时立即分配，便于宿主提前设置样式或预热交互层。 */
+  get renderer(): Renderer {
+    if (this.#renderer) return this.#renderer;
+    if (!this.#pendingConfig) throw new Error(`Layer "${this.layerName}" has been disposed.`);
+    const renderer = new Renderer(this.#pendingConfig);
+    this.renderer = renderer;
+    return renderer;
+  }
+
+  set renderer(renderer: Renderer) {
+    this.#renderer = renderer;
+    this.#pendingConfig = undefined;
+    const el = renderer.el;
+    el.style.position = 'absolute';
+    el.style.left = '0';
+    el.style.top = '0';
+    el.style.zIndex = String(this.layerIndex);
+    if (this.isEventLayer) el.style.background = 'transparent';
+    else el.style.pointerEvents = 'none';
+    this.#attach?.(renderer);
+    this.#attach = undefined;
+  }
+
+  /** @internal 挂载时只登记一次。层先于渲染器卸载时丢弃回调。 */
+  whenRendererReady(attach: (renderer: Renderer) => void) {
+    if (this.#renderer) attach(this.#renderer);
+    else if (this.#pendingConfig) this.#attach = attach;
+  }
 
   /** 是否为内置事件层（不可删除，不渲染内容） */
   isEventLayer: boolean;
@@ -60,28 +100,14 @@ export class Layer extends Group {
     this.setDirty(true);
   }
 
-  constructor(name: string, index: number, cfg: Partial<RendererConfig>, isEventLayer = false) {
+  constructor(name: string, index: number, cfg: Partial<LayerConfig>, isEventLayer = false) {
     super();
     this.layerName = name;
     this.layerIndex = index;
     this.isEventLayer = isEventLayer;
     this.culling = !isEventLayer;
-    this.renderer = new Renderer(cfg);
-
-    // 设置 Canvas/SVG 元素的样式
-    const el = this.renderer.el;
-    el.style.position = 'absolute';
-    el.style.left = '0';
-    el.style.top = '0';
-    el.style.zIndex = String(index);
-
-    if (isEventLayer) {
-      // 事件层：透明、接收事件
-      el.style.background = 'transparent';
-    } else {
-      // 渲染层：不接收事件
-      el.style.pointerEvents = 'none';
-    }
+    if (cfg.lazyLayers && !isEventLayer) this.#pendingConfig = { ...cfg };
+    else this.renderer = new Renderer(cfg);
   }
 
   /** 子树里任何结构 / 层级 / 可见性变化都会冒泡到这里：队列缓存跟着过期 */
@@ -146,15 +172,24 @@ export class Layer extends Group {
     if (this.isEventLayer) return;
     this.update();
     const queue = this.getQueue();
+    if (!this.#renderer) {
+      // 先更新节点与命中范围。只有从未分配过的空层才可以跳过清屏。
+      const { width, height } = this.#pendingConfig ?? {};
+      if (!queue.some((node) => node.renderable() && (!this.culling || width === undefined || height === undefined || node.inViewport(width, height)))) {
+        this.setDirty(false);
+        return;
+      }
+    }
+    const renderer = this.renderer;
     this.setDirty(false);
     const region = this.#region;
     this.#region = undefined;
-    if (region?.draw(queue, this.renderer, this.culling)) {
+    if (region?.draw(queue, renderer, this.culling)) {
       this.#region = region;
       return;
     }
-    this.renderer.draw(this.culling ? this.#cullViewport(queue) : queue);
-    const ratio = this.#dirtyRect && this.renderer.regionPixelRatio;
+    renderer.draw(this.culling ? this.#cullViewport(queue) : queue);
+    const ratio = this.#dirtyRect && renderer.regionPixelRatio;
     if (ratio && queue.every(DirtyRegion.supports)) {
       this.#region = new DirtyRegion(this.culling, ratio);
     }
@@ -177,16 +212,19 @@ export class Layer extends Group {
 
   resize(size: { width: number; height: number }) {
     this.#region = undefined;
-    this.renderer.resize(size);
+    if (this.#pendingConfig) Object.assign(this.#pendingConfig, size);
+    this.#renderer?.resize(size);
   }
 
   override clear() {
     super.clear();
-    this.renderer.clear();
+    this.#renderer?.clear();
   }
 
   override dispose() {
     super.dispose();
-    this.renderer.dispose();
+    this.#pendingConfig = undefined;
+    this.#attach = undefined;
+    this.#renderer?.dispose();
   }
 }

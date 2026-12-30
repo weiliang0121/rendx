@@ -15,14 +15,14 @@ pnpm --filter rendx-playground dev
 
 ## 按一次操作阅读源码
 
-| 操作       | 实现                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 创建卡片   | 应用生成业务 id，将类型和初始坐标传给 Graph。卡片的背景、标题和端口由[节点定义](https://github.com/weiliang0121/rendx/blob/main/playground/basic/src/editor/nodes.ts)绘制 |
-| 点击与框选 | Selection 通过 `hitDelegate` 将叶子命中解析到元素。边的高亮形状由 `renderOverlay` 提供                                                                                    |
-| 拖动卡片   | Drag 更新元素坐标，Graph 沿依赖索引重绘关联边                                                                                                                             |
-| 从端口连线 | Connect 解析端口并显示预览，成功时添加边。路径、箭头和命中区域由[边定义](https://github.com/weiliang0121/rendx/blob/main/playground/basic/src/editor/edges.ts)生成        |
-| 撤销或重做 | 拖拽与连线用 `history.begin()` 暂存快照，成功后才提交。创建、删除与清空前调用 `history.push()`。恢复时 Graph 从快照重建元素                                               |
-| 导航       | Zoom 更新场景矩阵；应用通过回调刷新 Minimap 并更新缩放显示。Grid 使用独立背景画布                                                                                         |
+| 操作       | 实现                                                                                                                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 创建卡片   | 应用生成业务 id，将类型和初始坐标传给 Graph。卡片的背景、标题和端口由[节点定义](https://github.com/weiliang0121/rendx/blob/main/playground/basic/src/editor/nodes.ts)绘制                    |
+| 点击与框选 | Selection 通过 `hitDelegate` 将叶子命中解析到元素。边的高亮形状由 `renderOverlay` 提供                                                                                                       |
+| 拖动卡片   | Drag 更新元素坐标，Graph 沿依赖索引重绘关联边                                                                                                                                                |
+| 从端口连线 | Connect 解析端口并显示预览，成功时添加边。路径、箭头和命中区域由[边定义](https://github.com/weiliang0121/rendx/blob/main/playground/basic/src/editor/edges.ts)生成                           |
+| 撤销或重做 | 拖拽结束后用 `history.record()` 记录节点 ID 和起止坐标。连线用 `history.begin()` 暂存快照，成功后才提交。创建、删除与清空前调用 `history.push()`。回放移动时按 ID 查找当前节点，兼容快照重建 |
+| 导航       | Zoom 更新场景矩阵；应用通过回调刷新 Minimap 并更新缩放显示。Grid 使用独立背景画布                                                                                                            |
 
 完整的插件配置、事件接线、快捷键与工具栏代码在[应用入口](https://github.com/weiliang0121/rendx/blob/main/playground/basic/src/editor/main.ts)。
 

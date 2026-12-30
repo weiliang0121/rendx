@@ -10,7 +10,7 @@
 | [Selection](./selection)        | 点选、多选、框选、悬停       | `selection` 层               |
 | [Drag](./drag)                  | 位置写入、约束与多选拖拽     | 指针独占通道                 |
 | [Connect](./connect)            | 端口解析、预览与建边         | 指针独占通道、`selection` 层 |
-| [History](./history)            | 显式保存快照，撤销与重做     | App 序列化                   |
+| [History](./history)            | 撤销与重做                   | 可逆操作或 App 快照          |
 | [Zoom](./zoom)                  | 缩放、平移与适配视图         | 场景矩阵                     |
 | [Grid](./grid)                  | 点阵背景                     | 独立背景 Canvas              |
 | [Minimap](./minimap)            | 缩略图与视口导航             | 独立 DOM 容器与 Canvas       |
@@ -22,7 +22,7 @@
 
 - **指针锁**协调同一手势。Chart 刷选、Connect、Drag 和 Selection 的优先级依次为 25、15、10、5。插件生命周期应负责释放锁。详见 [InteractionManager](/api/interaction)。
 - **元素特征**描述节点是否可选、可拖或可连。Graph 注册 trait 提供者，交互插件通过 `app.interaction.queryTraits()` 查询。
-- **事件和状态**通过 `app.bus` 与 `app.getState()` 暴露给宿主。插件事件的签名在对应包参考中。接入 [History](./history) 时，宿主在 `drag:start` 与 `connect:start` 中调用 `history.begin()` 暂存快照，手势成功后提交，取消时丢弃。
+- **事件和状态**通过 `app.bus` 与 `app.getState()` 暴露给宿主。接入 [History](./history) 时，拖拽可以在 `drag:end` 后记录节点位移，连线可以在 `connect:start` 暂存快照，成功后提交，取消时丢弃。
 
 ## 清空与释放
 
