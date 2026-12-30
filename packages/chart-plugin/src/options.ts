@@ -1,6 +1,6 @@
-import type {BrushOptions, TooltipOptions} from './interaction';
-import type {GuideSpec} from './guide';
-import type {AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleFactory} from './types';
+import type { BrushOptions, TooltipOptions } from './interaction';
+import type { GuideSpec } from './guide';
+import type { AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleFactory } from './types';
 
 /**
  * 图表的公开选项面。
@@ -12,25 +12,34 @@ import type {AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, ScaleF
  * 对外仍是同一份东西：`main.ts` 与 `plugin.ts` 都照旧导出这些名字。
  */
 
+/** 可访问名称与摘要由宿主提供。键盘浏览只为当前图表创建一个焦点入口。 */
+export interface ChartAccessibilityOptions {
+  readonly label: string;
+  readonly description?: string;
+  readonly keyboard?: boolean;
+}
+
 export interface ChartWindowOptions {
-  /** 两侧各多留几行；会画到 plot 之外，等裁剪就位才有意义，默认 0 */
+  /** 连续窗口两侧各多取的行数，默认 0。越界部分默认由 plot 裁剪。 */
   readonly overscan?: number;
-  /** 折线 / 面积在窗口边界多带的邻点，默认 0 */
+  /** 连续窗口两侧额外保留的行数。折线和面积按面板内的每个系列分别补齐，默认 0。 */
   readonly pad?: number;
 }
 
 /**
- * 组合里的一个 mark 子层。
+ * 组合图中的一个 mark 子层。
  *
- * 图级持有 `coord`、窗口、三个图层与 x 轴；子层只持有「用哪个 mark 类型、读哪些通道」。
+ * 所有子层共享图级坐标系、窗口和图层。每个子层选择自己的 mark 和通道。
  * 子层写的 `encoding` / `channels` / `scales` 覆盖图级同名项，这是做双轴的唯一入口：
  * 柱看左轴、线看右轴，就是让两个子层各自声明 `y` 的标度。
  */
 export interface MarkSpec<T = Record<string, unknown>> {
   /** 子层标识，缺省用类型名；重名会自动加序号。节点名与公开 API 都用它定位 */
   readonly id?: string;
-  /** mark 类型，需已注册（内置 bar / point / line / area） */
+  /** 内置或已注册的 mark 类型。 */
   readonly type: string;
+  /** 仅对这个子层生效，类型必须与 type 一致。省略时查找公共注册表。 */
+  readonly definition?: AnyMarkDefinition<T>;
   /** 只覆盖字段：通道名 → 字段名 */
   readonly encoding?: Record<string, string>;
   /** 覆盖通道：字段 / 类型 / 基线 / 标度 */
@@ -110,10 +119,8 @@ export interface ChartTransitionOptions {
 }
 
 /**
- * 矩形网格（facet）：按某个字段的取值把一张图切成几格。
- *
- * 切成几列是调用方指定的下标，不是「看画布多宽能放几格」——那需要量文本，而这套东西
- * 一次也不量。列数定下来，行数就是 `ceil(面板数 / 列数)`，每格宽高由外层 plot 均分。
+ * 按字段切分面板。列数由调用方指定，行数向上取整，面板均分外层 plot。
+ * 自动布局保留列数，把指定的 gap 作为面板之间的最小间距。
  */
 export interface FacetOptions<T = Record<string, unknown>> {
   /** 分组字段；按它的取值切格，顺序是首次出现顺序（与类别域同一套口径） */
@@ -121,16 +128,18 @@ export interface FacetOptions<T = Record<string, unknown>> {
   /** 列数，显式给定 */
   readonly columns: number;
   /** 格间距，默认 0 */
-  readonly gap?: {readonly x: number; readonly y: number};
+  readonly gap?: { readonly x: number; readonly y: number };
   /** 每格顶部留给标题的高度，默认 0（写 0 就不画标题） */
   readonly titleHeight?: number;
   /** 标题文本，缺省用面板值本身 */
   readonly title?: (value: unknown, index: number) => string;
+  /** 分面标题颜色与字体。 */
+  readonly titleStyle?: { readonly fill?: string; readonly fontFamily?: string };
   /** 每格的坐标系，缺省 `cartesian(plot)`；极坐标网格就写 `plot => polar({...})` */
   readonly coord?: (plot: PlotRect) => Coord;
   /**
-   * 标度的归属，默认 `'shared'`：全部面板共用图级标度（量的尺子一样，格与格可比）。
-   * `'free'` 每格按自己那段数据算域——形状看得清，但**格与格之间不能比大小**。
+   * 默认 `'shared'` 按全量数据聚合域，`'free'` 按面板分别聚合。显式域优先。
+   * 两种模式都按当前面板的绘图区创建标度。
    */
   readonly scales?: 'shared' | 'free';
   /**
@@ -143,6 +152,10 @@ export interface FacetOptions<T = Record<string, unknown>> {
 }
 
 export interface ChartPluginOptions<T = Record<string, unknown>> {
+  /** 同一 App 内唯一的图表标识。非空，不含空白或冒号。省略时保留默认的 chart 插件与图层名。 */
+  id?: string;
+  /** 只填充当前图表的 plot 矩形，绘制在网格下方。 */
+  background?: string;
   /** 初始数据 */
   data?: readonly T[];
   /** 行身份，默认按数组下标；内容相同的新对象应得到同一个 key */
@@ -157,7 +170,7 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   coord?: Coord;
   /** 额外注册的 mark 类型 */
   marks?: AnyMarkDefinition<T>[];
-  /** 用哪个 mark 类型画，默认 'bar'；有 `children` 时作为第一个子层的缺省类型 */
+  /** 未提供子层或 children 为空时使用的 mark 类型，默认 'bar'。 */
   markType?: string;
   /**
    * 把多个 mark 叠在同一张图上（柱 + 线、柱 + 点 …），按声明顺序绘制，后声明的压在上面。
@@ -171,12 +184,11 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   /** 窗口：按 x 通道的 domain 推出要建节点的数据区间；不传就是全量 */
   window?: ChartWindowOptions | null;
   /** 节点池容量等预算；数字留到按场景标定，这里只留机制 */
-  performance?: {maxParked?: number};
+  performance?: { maxParked?: number };
   /**
    * 坐标轴 / 网格 / 图例。每次 `render()` 按当时的标度重算，节点按 id 复用。
    *
-   * 全部显式尺寸，不做文本测量：轴带 `size`、刻度线 `tickLength`、标签 `label.offset`、
-   * 图例 `itemWidth × itemHeight` 都由调用方给。同一份输入产出的坐标永远相同。
+   * 可直接指定轴带、标签间距和图例单元格尺寸，也可在编译前用 fitChartSpec() 估算。
    */
   guides?: readonly GuideSpec[];
   /**
@@ -187,10 +199,8 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    */
   clip?: boolean;
   /**
-   * 进场 / 退场的过渡。不传就是旧行为：节点一出现就是全不透明，数据没了就立刻摘掉。
-   *
-   * 只改 `opacity`，且逐帧由 `App.onFrame` 推进：未挂载的 App（测试、静态导出）
-   * 不会自己动，靠调用方 `app.advance(t)` 驱动。
+   * 进退场调整不透明度，更新时可插值通道值、标度和布局。默认无过渡。
+   * 已挂载的 App 自动推进，测试可调用 app.advance(t)。静态导出直接绘制目标状态。
    */
   transition?: ChartTransitionOptions;
   /**
@@ -201,12 +211,12 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    */
   facet?: FacetOptions<T>;
   /**
-   * 悬停提示。不传就没有 tooltip，也不装指针监听（行为与以前完全一致）。
-   *
-   * 内容与尺寸都由调用方给定：宽度、行高、内边距是像素常量，`format` 返回字符串数组——
-   * 框架不测量文本，也不猜字段含义。
+   * 悬停提示需指定宽度和行高。默认内容沿用轴上声明的格式，可用 format 自定义。
+   * 同时省略 tooltip 和 brush 时，图表不注册指针监听。
    */
   tooltip?: TooltipOptions<T>;
+  /** 可选的图表摘要和按数据行浏览。省略时不创建额外 DOM。 */
+  accessibility?: ChartAccessibilityOptions;
   /** 刷选。不传就没有刷选，也不占用 `pointer-exclusive` 通道 */
   brush?: BrushOptions;
   /**

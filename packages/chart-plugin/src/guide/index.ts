@@ -1,26 +1,26 @@
-import {buildAxis} from './axis';
-import {buildCustom} from './custom';
-import {buildGrid} from './grid';
-import {buildLegend} from './legend';
+import { buildAxis } from './axis';
+import { buildCustom } from './custom';
+import { buildGrid } from './grid';
+import { buildLegend } from './legend';
 
-import type {AxisGuideOptions} from './axis';
-import type {CustomGuideOptions} from './custom';
-import type {GridGuideOptions} from './grid';
-import type {LegendGuideOptions} from './legend';
-import type {GuideContext, GuideNodeSpec} from './types';
+import type { AxisGuideOptions } from './axis';
+import type { CustomGuideOptions } from './custom';
+import type { GridGuideOptions } from './grid';
+import type { LegendGuideOptions } from './legend';
+import type { GuideContext, GuideNodeSpec } from './types';
 
-export {buildAxis, axisSize} from './axis';
-export {buildCustom} from './custom';
-export {buildGrid} from './grid';
-export {buildLegend} from './legend';
-export {guideScales} from './scales';
-export {defaultMaxLabels, guideTicks, inferTickCount} from './ticks';
+export { buildAxis, axisSize } from './axis';
+export { buildCustom } from './custom';
+export { buildGrid } from './grid';
+export { buildLegend } from './legend';
+export { guideScales } from './scales';
+export { defaultMaxLabels, guideTicks, inferTickCount } from './ticks';
 
-export type {AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions} from './axis';
-export type {CustomGuideOptions} from './custom';
-export type {GridGuideOptions} from './grid';
-export type {LegendGuideOptions, LegendItem} from './legend';
-export type {GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, TickOptions} from './types';
+export type { AxisGuideOptions, AxisLabelOptions, AxisLineOptions, AxisSide, AxisTickLineOptions, AxisTitleOptions } from './axis';
+export type { CustomGuideOptions } from './custom';
+export type { GridGuideOptions } from './grid';
+export type { LegendGuideOptions, LegendItem } from './legend';
+export type { GuideContext, GuideGeometry, GuideLayerName, GuideNodeSpec, GuideRectGeometry, GuideLineGeometry, GuidePathGeometry, GuideTextGeometry, GuideTick, NumberTickFormat, TickFormat, TickOptions } from './types';
 
 /**
  * 一张图上可以挂的 guide。
@@ -45,6 +45,28 @@ function defaultGuideId(spec: GuideSpec): string {
   return spec.side ? `axis-${axis}-${spec.side}` : `axis-${axis}`;
 }
 
+/** 整张图统一编号，再按面板筛选。预留声明中的名字，避免自动后缀占用已有 id。 */
+export function identifyGuides(specs: readonly GuideSpec[]) {
+  if (!specs.length) return [];
+  const names = specs.map((spec) => spec.id ?? defaultGuideId(spec));
+  const reserved = new Set(names);
+  const counts = new Map<string, number>();
+  return specs.map((spec, index) => {
+    const base = names[index];
+    let count = (counts.get(base) ?? 0) + 1;
+    while (count > 1 && reserved.has(`${base}#${count}`)) count++;
+    counts.set(base, count);
+    return { spec, prefix: count === 1 ? base : `${base}#${count}` };
+  });
+}
+
+export function buildGuide(spec: GuideSpec, ctx: GuideContext, prefix: string): GuideNodeSpec[] {
+  if (spec.type === 'axis') return buildAxis(spec, ctx, prefix);
+  if (spec.type === 'grid') return buildGrid(spec, ctx, prefix);
+  if (spec.type === 'custom') return buildCustom(spec, ctx, prefix);
+  return buildLegend(spec, ctx, prefix);
+}
+
 /**
  * 把 guide 声明求值成节点清单。
  *
@@ -58,20 +80,5 @@ function defaultGuideId(spec: GuideSpec): string {
  * 所以这个函数对「同一份 specs + context」仍然是纯的，双轴图的左右两条轴也能逐值断言。
  */
 export function buildGuides(specs: readonly GuideSpec[], ctx: GuideContext): GuideNodeSpec[] {
-  const out: GuideNodeSpec[] = [];
-  const used = new Map<string, number>();
-
-  for (const spec of specs) {
-    const base = spec.id ?? defaultGuideId(spec);
-    const seen = (used.get(base) ?? 0) + 1;
-    used.set(base, seen);
-    const prefix = seen === 1 ? base : `${base}#${seen}`;
-
-    if (spec.type === 'axis') out.push(...buildAxis(spec, ctx, prefix));
-    else if (spec.type === 'grid') out.push(...buildGrid(spec, ctx, prefix));
-    else if (spec.type === 'custom') out.push(...buildCustom(spec, ctx, prefix));
-    else out.push(...buildLegend(spec, ctx, prefix));
-  }
-
-  return out;
+  return identifyGuides(specs).flatMap(({ spec, prefix }) => buildGuide(spec, ctx, prefix));
 }

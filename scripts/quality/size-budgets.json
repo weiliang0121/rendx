@@ -1,0 +1,94 @@
+{
+  "@weiliang0121/rendx-bounding": {
+    "esm": 2560,
+    "cjs": 2816
+  },
+  "@weiliang0121/rendx-canvas": {
+    "esm": 4352,
+    "cjs": 4864
+  },
+  "@weiliang0121/rendx-chart-plugin": {
+    "esm": 95232,
+    "cjs": 96768
+  },
+  "@weiliang0121/rendx-connect-plugin": {
+    "esm": 8960,
+    "cjs": 9472
+  },
+  "@weiliang0121/rendx-core": {
+    "esm": 5888,
+    "cjs": 6656
+  },
+  "@weiliang0121/rendx-curve": {
+    "esm": 2560,
+    "cjs": 3072
+  },
+  "@weiliang0121/rendx-diagram": {
+    "esm": 9472,
+    "cjs": 9984
+  },
+  "@weiliang0121/rendx-dom": {
+    "esm": 2560,
+    "cjs": 3072
+  },
+  "@weiliang0121/rendx-drag-plugin": {
+    "esm": 5376,
+    "cjs": 5632
+  },
+  "@weiliang0121/rendx-ease": {
+    "esm": 1792,
+    "cjs": 2304
+  },
+  "@weiliang0121/rendx-engine": {
+    "esm": 45568,
+    "cjs": 46592
+  },
+  "@weiliang0121/rendx-gradient": {
+    "esm": 1792,
+    "cjs": 2304
+  },
+  "@weiliang0121/rendx-graph-plugin": {
+    "esm": 5888,
+    "cjs": 6400
+  },
+  "@weiliang0121/rendx-grid-plugin": {
+    "esm": 2560,
+    "cjs": 2816
+  },
+  "@weiliang0121/rendx-history-plugin": {
+    "esm": 2560,
+    "cjs": 2816
+  },
+  "@weiliang0121/rendx-interpolate": {
+    "esm": 2304,
+    "cjs": 2816
+  },
+  "@weiliang0121/rendx-mini-chart": {
+    "esm": 4096,
+    "cjs": 4608
+  },
+  "@weiliang0121/rendx-minimap-plugin": {
+    "esm": 3328,
+    "cjs": 3840
+  },
+  "@weiliang0121/rendx-path": {
+    "esm": 2816,
+    "cjs": 3072
+  },
+  "@weiliang0121/rendx-selection-plugin": {
+    "esm": 8448,
+    "cjs": 8960
+  },
+  "@weiliang0121/rendx-shape": {
+    "esm": 4096,
+    "cjs": 4864
+  },
+  "@weiliang0121/rendx-svg": {
+    "esm": 5376,
+    "cjs": 5888
+  },
+  "@weiliang0121/rendx-zoom-plugin": {
+    "esm": 5120,
+    "cjs": 5376
+  }
+}

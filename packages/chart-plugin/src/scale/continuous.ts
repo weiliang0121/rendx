@@ -1,6 +1,6 @@
-import {nice as niceDomain, ticks as linearTicks} from '@weiliang0121/rendx-core';
+import { nice as niceDomain, ticks as linearTicks } from '@weiliang0121/rendx-core';
 
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 /** 单调变换：log / pow 通过它接入同一套连续标度实现，映射与反解都只写一次。 */
 export interface ScaleTransform {
@@ -9,8 +9,8 @@ export interface ScaleTransform {
 }
 
 const IDENTITY: ScaleTransform = {
-  forward: value => value,
-  inverse: value => value,
+  forward: (value) => value,
+  inverse: (value) => value,
 };
 
 export interface ContinuousScaleConfig {
@@ -36,7 +36,7 @@ export interface ContinuousScaleConfig {
  * 单值数据贴在边上会看起来像画错，落在中间更合常理。
  */
 export function continuousScale(config: ContinuousScaleConfig): Scale {
-  const {domain, range} = config;
+  const { domain, range } = config;
   const transform = config.transform ?? IDENTITY;
   const [r0, r1] = range;
   const [d0, d1] = domain;
@@ -76,7 +76,7 @@ export function continuousScale(config: ContinuousScaleConfig): Scale {
     },
     nice(count = 10) {
       const next = config.nice ? config.nice(domain, count) : niceLinear(domain, count);
-      return continuousScale({...config, domain: [next[0], next[1]]});
+      return continuousScale({ ...config, domain: [next[0], next[1]] });
     },
   };
 }

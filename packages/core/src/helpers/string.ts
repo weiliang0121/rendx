@@ -1,4 +1,4 @@
-import {isUndef} from '../guards';
+import { isUndef } from '../guards';
 
 /**
  * 小写转换（支持指定位置）

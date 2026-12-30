@@ -1,4 +1,4 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
 export interface BoxXOptions {
   cx: number;
@@ -27,7 +27,7 @@ export interface BoxYOptions {
 }
 
 export const createBoxX = (path: Path, options: BoxXOptions) => {
-  const {cx, minY, maxY, q1Y, q2Y, q3Y, x, y, width, height} = options;
+  const { cx, minY, maxY, q1Y, q2Y, q3Y, x, y, width, height } = options;
   path.clear();
   path
     .M(x, y)
@@ -43,7 +43,7 @@ export const createBoxX = (path: Path, options: BoxXOptions) => {
 };
 
 export const createBoxY = (path: Path, options: BoxYOptions) => {
-  const {cy, minX, maxX, q1X, q2X, q3X, x, y, width, height} = options;
+  const { cy, minX, maxX, q1X, q2X, q3X, x, y, width, height } = options;
   path.clear();
   path
     .M(x, y)

@@ -1,4 +1,4 @@
-import type {Scale, ScaleKind} from '../types';
+import type { Scale, ScaleKind } from '../types';
 
 /**
  * 像素可表达性的判定参数。

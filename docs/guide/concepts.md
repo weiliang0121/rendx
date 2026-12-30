@@ -13,15 +13,19 @@ accDescr: App 持有 Scene，Scene 组织多个 Layer。Layer 可以持有 Group
   Layer --> Node
 ```
 
-| 对象    | 职责                                       |
-| ------- | ------------------------------------------ |
-| `App`   | 管理渲染帧、挂载容器和插件                 |
-| `Scene` | 持有渲染层，跨层收集绘制节点和查找命中目标 |
-| `Layer` | 持有独立渲染器，按层级叠放，是重绘单位     |
-| `Group` | 持有子节点，向后代传播变换和状态           |
-| `Node`  | 持有形状与样式，提供单个绘制单元           |
+| 对象    | 职责                                           |
+| ------- | ---------------------------------------------- |
+| `App`   | 管理渲染帧、挂载容器和插件                     |
+| `Scene` | 持有渲染层，跨层收集绘制节点和查找命中目标     |
+| `Layer` | 独立管理绘制队列与渲染器，按层级叠放和调度绘制 |
+| `Group` | 持有子节点，向后代传播变换和状态               |
+| `Node`  | 持有形状与样式，提供单个绘制单元               |
 
 引擎创建 `default` 和透明事件层 `__event__`。`scene.add(child)` 追加到 `default`。使用 `layer.add(child, index)` 或 `group.add(child, index)` 指定子节点位置。同层还可用 `setZ()` 控制绘制顺序。
+
+使用 `new App({ lazyLayers: true })` 时，事件层立即分配渲染器，其他层可以[按需创建渲染器](/api/engine#按需创建渲染器)。检查图层是否已分配时读取 `layer.hasRenderer`，直接读取 `layer.renderer` 会触发分配。
+
+默认按层扫描命中、按层重绘。节点很多且经常查询时，可开启 `layer.spatialIndex`。Canvas 层每帧只有少量图形移动时，可以试用 `layer.dirtyRect`。两者的适用条件见[大图层的拾取与重绘](/api/scene#大图层的拾取与重绘)。
 
 ## 坐标与事件
 
@@ -35,7 +39,7 @@ accDescr: App 持有 Scene，Scene 组织多个 Layer。Layer 可以持有 Group
 2. 层检查节点与变换的更新标记，刷新绘制队列和需要更新的几何。
 3. 渲染器使用世界矩阵，并按形状的绘制命令执行 Canvas 2D 或 SVG 绘制。
 
-`app.render()` 同步绘制脏层。`app.requestRender()` 在挂载后安排下一次浏览器帧，动画和帧回调可使循环继续。测试可调用 `app.advance(time)`，以毫秒时间戳精确推进一帧。详见 [App API](/api/engine)与[动画 API](/api/transforms)。
+`app.render()` 同步绘制脏层，不推进动画。`app.requestRender()` 安排下一次浏览器帧。动画等待延迟时会继续请求帧，静止的图层无需重绘。测试可调用 `app.advance(time)`，用毫秒时间戳推进一帧。详见 [App API](/api/engine#帧循环) 与[动画 API](/api/transforms)。
 
 ```mermaid
 sequenceDiagram
@@ -47,6 +51,7 @@ accDescr: App 接到浏览器帧回调后推进场景动画，执行帧回调，
   participant Layer
   Browser->>+App: 帧回调
   App->>Scene: tick(time)
+  App->>App: 执行动画自然完成回调
   App->>App: 执行帧回调
   App->>Scene: updateMatrix()
   App->>Layer: 绘制待更新的层
@@ -56,5 +61,7 @@ accDescr: App 接到浏览器帧回调后推进场景动画，执行帧回调，
 ## 可见性与命中
 
 `visible` 和 `pointerEvents` 默认继承父级，显式布尔值可覆盖继承。`display: false` 会让整棵子树退出 tick、更新、绘制和命中。对于随交互频繁显隐的临时节点，可参考[覆盖层节点的复用](/guide/overlay-nodes)。
+
+通过 `node.attrs.clip()` 裁剪节点后，`scene.pick()` 会在节点的局部坐标中检查裁剪路径。点击被裁掉的部分可以选中下层节点。`node.attrs.unclip()` 会解除裁剪。如果运行环境缺少 `Path2D` 或 `OffscreenCanvas` 的 2D 上下文，引擎会跳过非空裁剪路径的检查，矩形等图形仍按自身几何命中，此时裁剪区域外也可能选中该节点。
 
 下一步可以通过[插件总览](./plugins/)选择所需交互，或者查阅[场景图 API](/api/scene)。

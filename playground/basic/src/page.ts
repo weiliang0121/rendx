@@ -1,5 +1,5 @@
-import {mountExamplePage} from '../../shared/src/example/page';
-import {basicExamples} from './registry';
+import { mountExamplePage } from '../../shared/src/example/page';
+import { basicExamples } from './registry';
 
 /**
  * basic 的用例页：`example.html?id=<id>`。

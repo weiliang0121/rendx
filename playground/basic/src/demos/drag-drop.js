@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Drag & drop using pointer events + coordinate mapping
@@ -21,7 +21,7 @@ for (let i = 0; i < 4; i++) {
   let offsetX = 0;
   let offsetY = 0;
 
-  rect.on('pointerdown', e => {
+  rect.on('pointerdown', (e) => {
     dragging = true;
     offsetX = e.offsetX - rect.translation[0];
     offsetY = e.offsetY - rect.translation[1];
@@ -32,7 +32,7 @@ for (let i = 0; i < 4; i++) {
   });
 
   // Use scene-level pointermove for smooth dragging
-  app.scene.on('pointermove', e => {
+  app.scene.on('pointermove', (e) => {
     if (!dragging) return;
     rect.translate(e.offsetX - offsetX, e.offsetY - offsetY);
     app.render();
@@ -45,14 +45,14 @@ for (let i = 0; i < 4; i++) {
     rect.attrs.set('stroke', '#333');
     rect.setZ(0);
     app.render();
-    console.log(rect.name + ' dropped at ' + rect.translation.map(v => Math.round(v)).join(', '));
+    console.log(rect.name + ' dropped at ' + rect.translation.map((v) => Math.round(v)).join(', '));
   });
 
   app.scene.add(rect);
 }
 
 // Instructions
-const hint = Node.create('text', {fill: '#333', fontSize: 14, fontFamily: 'sans-serif'});
+const hint = Node.create('text', { fill: '#333', fontSize: 14, fontFamily: 'sans-serif' });
 hint.shape.from('Drag the rectangles around', 190, 50);
 app.scene.add(hint);
 

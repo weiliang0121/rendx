@@ -1,4 +1,4 @@
-import type {GF, AO} from '../types';
+import type { GF, AO } from '../types';
 
 /** 数字类型守卫（排除 NaN） */
 export const isNum = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v);
@@ -31,4 +31,4 @@ export const isDateString = (v: unknown) => {
 export const isDate = (v: unknown) => {
   return v instanceof Date || isDateString(v);
 };
-export const isHTMLElement = (v: unknown): v is HTMLElement => v instanceof HTMLElement;
+export const isHTMLElement = (v: unknown): v is HTMLElement => typeof HTMLElement !== 'undefined' && v instanceof HTMLElement;

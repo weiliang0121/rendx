@@ -1,14 +1,29 @@
-import {SimulatedEvent} from './event';
+import { SimulatedEvent } from './event';
+import { isSecondaryTouch } from './pointer';
 
-import type {Graphics} from '../core';
+import type { Graphics } from '../core';
 
 const POINTERENTER = ['capture-pointerenter', 'pointerenter'];
 const POINTERLEAVE = ['capture-pointerleave', 'pointerleave'];
 const POINTEROVER = ['capture-pointerover', 'pointerover'];
 const POINTEROUT = ['capture-pointerout', 'pointerout'];
 
+// 派生事件沿用这次移动的坐标，传播状态和目标路径各自独立。
+function hoverEvent(move: SimulatedEvent, type: string, target: Graphics, bubbles: boolean) {
+  const event = new SimulatedEvent(type, target, move.nativeEvent);
+  event.truth = false;
+  event.bubbles = bubbles;
+  event.timestamp = move.timestamp;
+  event.offsetX = move.offsetX;
+  event.offsetY = move.offsetY;
+  event.worldX = move.worldX;
+  event.worldY = move.worldY;
+  return event;
+}
+
 export class EventDispatcher {
   last: SimulatedEvent | null = null;
+  #generation = 0;
   eventMap: Record<string, (event: SimulatedEvent) => void> = {};
 
   constructor() {
@@ -60,67 +75,61 @@ export class EventDispatcher {
   }
 
   process(event: SimulatedEvent) {
+    // 次触点仍派发原生对应事件，但不改变主指针的悬停目标。
+    if (isSecondaryTouch(event.nativeEvent)) return this.flow(event);
+    const generation = this.#generation;
     this.simulateOut(event);
     this.simulateLeave(event);
     this.simulateOver(event);
     this.simulateEnter(event);
     this.flow(event);
-    this.last = event;
+    // 监听器可能正在清场或恢复快照，不把旧节点再写回去。
+    if (generation !== this.#generation) return;
+    const ended = event.type === 'pointercancel' || (event.type === 'pointerup' && (event.nativeEvent as PointerEvent)?.pointerType === 'touch');
+    this.last = ended ? null : event;
   }
 
   simulateEnter(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target, nativeEvent} = event;
-    const evt = new SimulatedEvent('pointerenter', target, nativeEvent);
-    evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
-    evt.truth = false;
-    this.flow(evt);
+    this.flow(hoverEvent(event, 'pointerenter', event.target, false));
   }
 
   simulateLeave(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target: last} = this.last || {};
-    const {target: hit} = event;
+    const { target: last } = this.last || {};
+    const { target: hit } = event;
     if (last && !hit.equals(last)) {
-      const evt = new SimulatedEvent('pointerleave', last, event.nativeEvent);
-      evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
-      evt.truth = false;
-      this.flow(evt);
+      this.flow(hoverEvent(event, 'pointerleave', last, false));
     }
   }
 
   simulateOver(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target, nativeEvent} = event;
-    const evt = new SimulatedEvent('pointerover', target, nativeEvent);
-    evt.truth = false;
-    this.flow(evt);
+    this.flow(hoverEvent(event, 'pointerover', event.target, true));
   }
 
   simulateOut(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const {target: last} = this.last || {};
-    const {target: hit} = event;
+    const { target: last } = this.last || {};
+    const { target: hit } = event;
     if (last && !hit.equals(last)) {
-      const evt = new SimulatedEvent('pointerout', last, event.nativeEvent);
-      evt.truth = false;
-      this.flow(evt);
+      this.flow(hoverEvent(event, 'pointerout', last, true));
     }
   }
 
   normal(event: SimulatedEvent) {
-    const {type, captureType, eventPhase, currentTarget} = event;
+    const { type, captureType, eventPhase, currentTarget } = event;
     const name = eventPhase === 1 ? captureType : type;
     if (currentTarget.hasEvent(name)) currentTarget.emit(name, event);
   }
 
   onPointerEnter(event: SimulatedEvent) {
     const [t0, t1] = POINTERENTER;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: last} = this.last || {};
-      const {target: hit} = event;
+      const { target: last } = this.last || {};
+      const { target: hit } = event;
       if ((!last || !hit.equals(last)) && hit.equals(cur)) {
         cur.emit(name, event);
       }
@@ -129,10 +138,10 @@ export class EventDispatcher {
 
   onPointerLeave(event: SimulatedEvent) {
     const [t0, t1] = POINTERLEAVE;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: hit} = event;
+      const { target: hit } = event;
       if (hit.equals(cur)) {
         cur.emit(name, event);
       }
@@ -141,11 +150,11 @@ export class EventDispatcher {
 
   onPointerOver(event: SimulatedEvent) {
     const [t0, t1] = POINTEROVER;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: last} = this.last || {};
-      const {target: hit} = event;
+      const { target: last } = this.last || {};
+      const { target: hit } = event;
       if ((!last || !last.equals(hit)) && hit.source(cur)) {
         cur.emit(name, event);
       }
@@ -154,10 +163,10 @@ export class EventDispatcher {
 
   onPointerOut(event: SimulatedEvent) {
     const [t0, t1] = POINTEROUT;
-    const {eventPhase, currentTarget: cur} = event;
+    const { eventPhase, currentTarget: cur } = event;
     const name = eventPhase === 1 ? t0 : t1;
     if (cur.hasEvent(name)) {
-      const {target: hit} = event;
+      const { target: hit } = event;
       if (hit.source(cur)) {
         cur.emit(name, event);
       }
@@ -165,6 +174,7 @@ export class EventDispatcher {
   }
 
   clear() {
+    this.#generation++;
     this.last = null;
   }
 

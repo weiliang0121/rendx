@@ -1,9 +1,9 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {Shape} from '../core';
-import {imageLoader} from '../core/image-loader';
+import { Shape } from '../core';
+import { imageLoader } from '../core/image-loader';
 
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Point } from '@weiliang0121/rendx-core';
 
 type ImageSource = HTMLImageElement | ImageBitmap;
 
@@ -48,12 +48,12 @@ export class ImageShape extends Shape {
 
   hit(point: Point) {
     const [px, py] = point;
-    const {x, y, width, height} = this;
+    const { x, y, width, height } = this;
     return x <= px && px <= x + width && y <= py && py <= y + height;
   }
 
   box() {
-    const {x, y, width, height} = this;
+    const { x, y, width, height } = this;
     this.boundingBox = BoundingBox.fromRect(x, y, width, height);
     return this.boundingBox;
   }

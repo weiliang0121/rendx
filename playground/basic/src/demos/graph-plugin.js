@@ -1,9 +1,9 @@
-import {App, Node, Group} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node, Group } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(container);
 
 // ── 1. 定义 Node 类型 ── 用 engine 原生 API（Node.create / group.add）构建 Group 子树
@@ -33,12 +33,12 @@ const Card = createNode((ctx, data) => {
 
   // 左侧端口小方块
   const portSize = 8;
-  const leftPort = Node.create('rect', {fill: data.borderColor ?? '#333333'});
+  const leftPort = Node.create('rect', { fill: data.borderColor ?? '#333333' });
   leftPort.shape.from(-portSize / 2, ctx.height / 2 - portSize / 2, portSize, portSize);
   ctx.group.add(leftPort);
 
   // 右侧端口小方块
-  const rightPort = Node.create('rect', {fill: data.borderColor ?? '#333333'});
+  const rightPort = Node.create('rect', { fill: data.borderColor ?? '#333333' });
   rightPort.shape.from(ctx.width - portSize / 2, ctx.height / 2 - portSize / 2, portSize, portSize);
   ctx.group.add(rightPort);
 });
@@ -53,13 +53,13 @@ const ListNode = createNode((ctx, data) => {
   const themeColor = data.themeColor ?? '#6e8efb';
 
   // 背景
-  const bg = Node.create('round', {fill: '#ffffff', stroke: themeColor, strokeWidth: 2});
+  const bg = Node.create('round', { fill: '#ffffff', stroke: themeColor, strokeWidth: 2 });
   bg.shape.from(0, 0, w, totalHeight);
   bg.shape.options(6, 6);
   ctx.group.add(bg);
 
   // 标题栏背景
-  const headerBg = Node.create('rect', {fill: themeColor, opacity: 0.12});
+  const headerBg = Node.create('rect', { fill: themeColor, opacity: 0.12 });
   headerBg.shape.from(1, 1, w - 2, headerHeight - 1);
   ctx.group.add(headerBg);
 
@@ -77,7 +77,7 @@ const ListNode = createNode((ctx, data) => {
   }
 
   // 分隔线
-  const divider = Node.create('line', {stroke: themeColor, strokeWidth: 0.5, opacity: 0.4});
+  const divider = Node.create('line', { stroke: themeColor, strokeWidth: 0.5, opacity: 0.4 });
   divider.shape.from(0, headerHeight, w, headerHeight);
   ctx.group.add(divider);
 
@@ -88,7 +88,7 @@ const ListNode = createNode((ctx, data) => {
 
     // 行间分隔线
     if (i > 0) {
-      const sep = Node.create('line', {stroke: themeColor, strokeWidth: 0.5, opacity: 0.2});
+      const sep = Node.create('line', { stroke: themeColor, strokeWidth: 0.5, opacity: 0.2 });
       sep.shape.from(12, y, w - 12, y);
       ctx.group.add(sep);
     }
@@ -105,11 +105,11 @@ const ListNode = createNode((ctx, data) => {
 
     // 端口小方块
     const portSize = 8;
-    const leftPort = Node.create('rect', {fill: themeColor});
+    const leftPort = Node.create('rect', { fill: themeColor });
     leftPort.shape.from(-portSize / 2, centerY - portSize / 2, portSize, portSize);
     ctx.group.add(leftPort);
 
-    const rightPort = Node.create('rect', {fill: themeColor});
+    const rightPort = Node.create('rect', { fill: themeColor });
     rightPort.shape.from(w - portSize / 2, centerY - portSize / 2, portSize, portSize);
     ctx.group.add(rightPort);
   });
@@ -150,7 +150,7 @@ function resolvePort(nodeData, portSpec, defaultSide) {
   if (nodeData.rows && rowId) {
     const rowHeight = 30;
     const headerHeight = 32;
-    const idx = nodeData.rows.findIndex(r => r.id === rowId);
+    const idx = nodeData.rows.findIndex((r) => r.id === rowId);
     if (idx < 0) return null;
     const centerY = headerHeight + idx * rowHeight + rowHeight / 2;
     const x = side === 'left' ? nodeData.x : nodeData.x + nodeData.width;
@@ -182,9 +182,9 @@ const qc = graph.add('list-node', {
   header: 'QueueControl',
   themeColor: '#6e8efb',
   rows: [
-    {id: 'in1', label: 'input1'},
-    {id: 'in2', label: 'input2'},
-    {id: 'in3', label: 'input3'},
+    { id: 'in1', label: 'input1' },
+    { id: 'in2', label: 'input2' },
+    { id: 'in3', label: 'input3' },
   ],
 });
 
@@ -196,10 +196,10 @@ const proc = graph.add('list-node', {
   header: 'DataProcessor',
   themeColor: '#f59f00',
   rows: [
-    {id: 'src', label: 'source'},
-    {id: 'filter', label: 'filter'},
-    {id: 'transform', label: 'transform'},
-    {id: 'output', label: 'output'},
+    { id: 'src', label: 'source' },
+    { id: 'filter', label: 'filter' },
+    { id: 'transform', label: 'transform' },
+    { id: 'output', label: 'output' },
   ],
 });
 
@@ -220,8 +220,8 @@ graph.add('edge', {
   id: 'e1',
   source: 'queue-ctrl',
   target: 'processor',
-  sourcePort: {row: 'in1', side: 'right'},
-  targetPort: {row: 'src', side: 'left'},
+  sourcePort: { row: 'in1', side: 'right' },
+  targetPort: { row: 'src', side: 'left' },
   color: '#6e8efb',
 });
 
@@ -229,8 +229,8 @@ graph.add('edge', {
   id: 'e2',
   source: 'queue-ctrl',
   target: 'processor',
-  sourcePort: {row: 'in2', side: 'right'},
-  targetPort: {row: 'filter', side: 'left'},
+  sourcePort: { row: 'in2', side: 'right' },
+  targetPort: { row: 'filter', side: 'left' },
   color: '#6e8efb',
 });
 
@@ -238,8 +238,8 @@ graph.add('edge', {
   id: 'e3',
   source: 'queue-ctrl',
   target: 'aggregator',
-  sourcePort: {row: 'in3', side: 'right'},
-  targetPort: {side: 'left'},
+  sourcePort: { row: 'in3', side: 'right' },
+  targetPort: { side: 'left' },
   color: '#51cf66',
 });
 
@@ -247,8 +247,8 @@ graph.add('edge', {
   id: 'e4',
   source: 'processor',
   target: 'aggregator',
-  sourcePort: {row: 'output', side: 'right'},
-  targetPort: {side: 'left'},
+  sourcePort: { row: 'output', side: 'right' },
+  targetPort: { side: 'left' },
   color: '#f59f00',
 });
 
@@ -260,6 +260,6 @@ console.log('Nodes:', graph.getNodes().length);
 console.log('Edges:', graph.getEdges().length);
 console.log(
   'Edges of queue-ctrl:',
-  graph.getEdgesOf('queue-ctrl').map(e => e.id),
+  graph.getEdgesOf('queue-ctrl').map((e) => e.id),
 );
 console.log('Features: auto layer, auto deps, ctx.source/target injection');

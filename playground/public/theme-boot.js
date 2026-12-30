@@ -33,5 +33,5 @@
   // color-scheme 决定原生控件（滚动条、输入框、选区）用哪一档，光有 class 不够
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 
-  window.__rendxAppearance = {key: KEY, appearance: appearance, dark: dark};
+  window.__rendxAppearance = { key: KEY, appearance: appearance, dark: dark };
 })();

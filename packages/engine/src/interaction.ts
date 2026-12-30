@@ -14,7 +14,7 @@
  * ```ts
  * // 插件安装时声明参与的通道和优先级
  * app.interaction.register('drag', { channels: ['pointer-exclusive'], priority: 10 });
- * app.interaction.register('connect', { channels: ['pointer-exclusive'], priority: 20 });
+ * app.interaction.register('connect', { channels: ['pointer-exclusive'], priority: 15 });
  * app.interaction.register('selection', { channels: ['pointer-exclusive'], priority: 5 });
  *
  * // 交互开始时获取锁
@@ -23,15 +23,11 @@
  *   app.interaction.release('pointer-exclusive', 'drag');
  * }
  *
- * // 查询某通道是否被占用
- * if (app.interaction.isLocked('pointer-exclusive')) return;
- *
- * // 查询某通道的当前持有者
- * const owner = app.interaction.getOwner('pointer-exclusive'); // 'drag' | null
+ * const owner = app.interaction.getOwner('pointer-exclusive'); // string | null
  * ```
  */
 
-import {EventEmitter} from 'eventemitter3';
+import { EventEmitter } from 'eventemitter3';
 
 // ══════════════════════════════════════════════════════════
 //  类型定义
@@ -76,12 +72,12 @@ interface ChannelLock {
 
 /**
  * 元素特征声明。
- * 键为特征名，值为 boolean 或任意可序列化值。
+ * 键为特征名，值由提供者与使用者约定。
  *
  * 已知特征：
  * - `draggable` — 是否可拖拽（boolean）
  * - `selectable` — 是否可选中（boolean）
- * - `connectable` — 是否可连线（boolean）
+ * - `connectable` — 是否可连线，或查找端口的函数
  * - `deletable` — 是否可删除（boolean）
  * - `positionDerived` — 位置是否由其他元素派生（boolean）
  */
@@ -109,7 +105,7 @@ export class InteractionManager {
   #channels = new Map<string, ChannelLock>();
 
   /** 元素特征提供者 */
-  #traitProviders: {pluginName: string; provider: TraitProvider}[] = [];
+  #traitProviders: { pluginName: string; provider: TraitProvider }[] = [];
 
   // ═══════════════════════════════════════════
   //  插件注册
@@ -134,16 +130,9 @@ export class InteractionManager {
    * 释放该插件持有的所有锁。
    */
   unregister(pluginName: string): void {
-    // 释放所有该插件持有的锁
-    for (const [channel, lock] of this.#channels) {
-      if (lock.owner === pluginName) {
-        this.release(channel, pluginName);
-      }
-    }
     this.#registrations.delete(pluginName);
-
-    // 移除特征提供者
-    this.#traitProviders = this.#traitProviders.filter(p => p.pluginName !== pluginName);
+    this.#traitProviders = this.#traitProviders.filter((p) => p.pluginName !== pluginName);
+    this.releaseAll(pluginName);
   }
 
   /**
@@ -200,7 +189,10 @@ export class InteractionManager {
       // 抢占：先通知被抢占方
       const preempted = existing.owner;
       this.#channels.delete(channel);
-      this.events.emit('interaction:preempted', {channel, preempted, by: pluginName});
+      this.events.emit('interaction:preempted', { channel, preempted, by: pluginName });
+      // 旧持有者的取消回调也可能同步发起新手势，不能覆盖已经授予的锁。
+      const current = this.#channels.get(channel);
+      if (current) return current.owner === pluginName;
       return this.#setLock(channel, pluginName);
     }
 
@@ -217,18 +209,22 @@ export class InteractionManager {
     if (!existing || existing.owner !== pluginName) return;
 
     this.#channels.delete(channel);
-    this.events.emit('interaction:released', {channel, owner: pluginName});
+    this.events.emit('interaction:released', { channel, owner: pluginName });
   }
 
   /**
    * 释放指定插件持有的所有通道锁。
    */
   releaseAll(pluginName: string): void {
+    // 先释放全部锁再发同步通知，监听器即使抛错也不会留下未释放的通道。
+    const released: string[] = [];
     for (const [channel, lock] of this.#channels) {
       if (lock.owner === pluginName) {
-        this.release(channel, pluginName);
+        this.#channels.delete(channel);
+        released.push(channel);
       }
     }
+    for (const channel of released) this.events.emit('interaction:released', { channel, owner: pluginName });
   }
 
   /**
@@ -261,9 +257,10 @@ export class InteractionManager {
 
   #setLock(channel: string, pluginName: string): boolean {
     const priority = this.#registrations.get(pluginName)?.priority ?? 0;
-    this.#channels.set(channel, {owner: pluginName, priority});
-    this.events.emit('interaction:acquired', {channel, owner: pluginName});
-    return true;
+    this.#channels.set(channel, { owner: pluginName, priority });
+    this.events.emit('interaction:acquired', { channel, owner: pluginName });
+    // 通知完成时锁可能已被抢占或释放。
+    return this.getOwner(channel) === pluginName;
   }
 
   // ═══════════════════════════════════════════
@@ -279,7 +276,7 @@ export class InteractionManager {
    * @param provider - 特征查询函数，接收目标对象，返回特征 map 或 null
    */
   registerTraitProvider(pluginName: string, provider: TraitProvider): void {
-    this.#traitProviders.push({pluginName, provider});
+    this.#traitProviders.push({ pluginName, provider });
   }
 
   /**
@@ -291,7 +288,7 @@ export class InteractionManager {
    */
   queryTraits(target: unknown): ElementTraits {
     const merged: ElementTraits = {};
-    for (const {provider} of this.#traitProviders) {
+    for (const { provider } of this.#traitProviders) {
       const traits = provider(target);
       if (traits) {
         Object.assign(merged, traits);

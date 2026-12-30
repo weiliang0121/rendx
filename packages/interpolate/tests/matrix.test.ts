@@ -1,7 +1,7 @@
-import {describe, expect, it} from 'vitest';
-import {mat2d, vec2} from 'gl-matrix';
-import {decompose, interpolateMat2d} from '../src/matrix';
-import {interpolateRotate, interpolateVec2, slerp} from '../src/vector';
+import { describe, expect, it } from 'vitest';
+import { mat2d, vec2 } from 'gl-matrix';
+import { decompose, interpolateMat2d } from '../src/matrix';
+import { interpolateRotate, interpolateVec2, slerp } from '../src/vector';
 
 /**
  * gl-matrix 的 vec2 / mat2d 是 Float32Array，精度只到 ~1e-7，
@@ -14,7 +14,7 @@ const approx = (actual: ArrayLike<number>, expected: number[]) => {
 
 describe('decompose', () => {
   it('单位矩阵：无平移、无旋转、缩放为 1', () => {
-    const {translation, rotation, scale} = decompose(mat2d.create());
+    const { translation, rotation, scale } = decompose(mat2d.create());
 
     approx(translation, [0, 0]);
     approx(scale, [1, 1]);
@@ -22,7 +22,7 @@ describe('decompose', () => {
   });
 
   it('只有平移时旋转与缩放不受影响', () => {
-    const {translation, rotation, scale} = decompose(mat2d.fromValues(1, 0, 0, 1, 30, 40));
+    const { translation, rotation, scale } = decompose(mat2d.fromValues(1, 0, 0, 1, 30, 40));
 
     approx(translation, [30, 40]);
     expect(rotation).toBe(0);
@@ -31,13 +31,13 @@ describe('decompose', () => {
 
   it('非等比缩放按列长度取模', () => {
     // 第一列 (3,0) 长 3、第二列 (0,0.5) 长 0.5
-    const {scale} = decompose(mat2d.fromValues(3, 0, 0, 0.5, 0, 0));
+    const { scale } = decompose(mat2d.fromValues(3, 0, 0, 0.5, 0, 0));
 
     approx(scale, [3, 0.5]);
   });
 
   it('旋转 90° 时旋转角是 atan2(b, a)', () => {
-    const {rotation, scale} = decompose(mat2d.fromValues(0, 1, -1, 0, 0, 0));
+    const { rotation, scale } = decompose(mat2d.fromValues(0, 1, -1, 0, 0, 0));
 
     expect(rotation).toBeCloseTo(Math.PI / 2, 5);
     approx(scale, [1, 1]);
@@ -51,7 +51,7 @@ describe('decompose', () => {
     mat2d.translate(m, m, [11, 12]);
     mat2d.rotate(m, m, angle);
     mat2d.scale(m, m, [sx, sy]);
-    const {translation, rotation, scale} = decompose(m);
+    const { translation, rotation, scale } = decompose(m);
 
     approx(translation, [11, 12]);
     expect(rotation).toBeCloseTo(angle, 5);
@@ -147,6 +147,35 @@ describe('slerp', () => {
 });
 
 describe('interpolateMat2d', () => {
+  it('大剪切与有符号缩放相消时，中间帧不会因提前取整而偏移', () => {
+    const m = mat2d.fromValues(1, 1, 1e6, 0, 0, 0);
+    approx(interpolateMat2d(m, m)(0.5), [...m]);
+    const to = mat2d.fromValues(3, 3, 2e6, 0, 4, 8);
+    const fn = interpolateMat2d(m, to);
+    const output = fn(0.5);
+    approx(output, [2, 2, 1.5e6, 0, 2, 4]);
+    expect(fn(0)).toBe(output);
+    expect([...output]).toEqual([...m]);
+    expect(fn(1)).toBe(output);
+    expect([...output]).toEqual([...to]);
+  });
+
+  it('镜像和剪切都参与中间帧，保留两个端点', () => {
+    const from = mat2d.create();
+    const to = mat2d.fromValues(1, 0, 2, -1, 10, 20);
+    const f = interpolateMat2d(from, to);
+    approx(f(0), [...from]);
+    approx(f(0.5), [1, 0, 1, 0, 5, 10]);
+    approx(f(1), [...to]);
+  });
+
+  it('带旋转的剪切和退化矩阵能重组，插值连续', () => {
+    for (const m of [mat2d.fromValues(2, 3, 1, -2, 4, 5), mat2d.fromValues(0, 0, -2, 1, 3, 4), mat2d.fromValues(1, 2, 2, 4, 5, 6), mat2d.fromValues(0, 0, 0, 0, 0, 0)]) {
+      const f = interpolateMat2d(m, m);
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) approx(f(t), [...m]);
+    }
+  });
+
   it('t=0 与 t=1 分别是两个端点矩阵', () => {
     const a = mat2d.fromValues(1, 0, 0, 1, 0, 0);
     const b = mat2d.fromValues(2, 0, 0, 2, 10, 20);

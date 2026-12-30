@@ -4,6 +4,8 @@
   // 不写进根 tsconfig.json：各包的 tsconfig 都 extends 它，tsup 生成 .d.ts 时会顺着 paths
   // 把别的包的类型内联进产物。
   "extends": "./tsconfig.json",
+  // 生成的声明由 Playground 和 release:check 验证，源码检查可与 tsup 清理 dist 并行。
+  "exclude": ["**/node_modules", "**/dist", "playground/dist-preview"],
   "compilerOptions": {
     "paths": {
       "@weiliang0121/rendx-*": ["./packages/*/src/main.ts"]

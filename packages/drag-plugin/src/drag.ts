@@ -1,8 +1,10 @@
-import {applyConstraint} from './constraint';
+import { bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {DragPluginOptions, DragConstraint, DragSnapshot, DragStartEvent, DragMoveEvent, DragEndEvent, DragCancelEvent} from './types';
+import { applyConstraint } from './constraint';
+
+import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { DragPluginOptions, DragConstraint, DragSnapshot, DragStartEvent, DragMoveEvent, DragEndEvent, DragCancelEvent } from './types';
 
 // ── 默认值 ───────────────────────────────────────────────
 
@@ -37,8 +39,8 @@ export class DragPlugin implements Plugin {
   readonly name = 'drag';
 
   readonly state = [
-    {key: 'drag:dragging', description: '是否正在拖拽', initial: false},
-    {key: 'drag:targets', description: '当前拖拽目标列表', initial: [] as Graphics[]},
+    { key: 'drag:dragging', description: '是否正在拖拽', initial: false },
+    { key: 'drag:targets', description: '当前拖拽目标列表', initial: [] as Graphics[] },
   ];
 
   // ── 私有字段 ──
@@ -48,6 +50,7 @@ export class DragPlugin implements Plugin {
 
   /** 状态机 */
   #state: DragState = DragState.Idle;
+  #pointerId: number | undefined;
 
   /** 当前拖拽目标集合 */
   #targets: Graphics[] = [];
@@ -64,7 +67,7 @@ export class DragPlugin implements Plugin {
   /** 各目标的起始位置快照 */
   #snapshots: DragSnapshot[] = [];
 
-  /** 框选结束后跳过下一次 click 事件 */
+  /** 拖拽结束后标记下一次 click 事件 */
   #skipNextClick = false;
 
   /** 清理回调 */
@@ -92,7 +95,7 @@ export class DragPlugin implements Plugin {
     this.#app = app;
 
     // 注册到交互管理器
-    app.interaction.register('drag', {channels: ['pointer-exclusive'], priority: 10});
+    app.interaction.register('drag', { channels: ['pointer-exclusive'], priority: 10 });
 
     this.#bindEvents();
   }
@@ -102,17 +105,23 @@ export class DragPlugin implements Plugin {
     // 无需处理
   }
 
-  dispose() {
-    // 如果正在拖拽中，取消
-    if (this.#state === DragState.Dragging) {
-      this.#cancel();
-    }
+  /** 场景已被清空或即将替换，丢弃快照，不能回写旧位置。 */
+  clear() {
+    if (this.#state === DragState.Dragging) this.#cleanup();
+    else this.#reset();
+    this.#skipNextClick = false;
+  }
 
+  beforeRestore() {
+    this.clear();
+  }
+
+  dispose() {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
 
+    this.cancel();
     this.#app?.interaction.unregister('drag');
-    this.#app?.resetCursor();
     this.#reset();
     this.#app = null;
   }
@@ -126,16 +135,15 @@ export class DragPlugin implements Plugin {
     return this.#state === DragState.Dragging;
   }
 
-  /** 获取当前拖拽目标列表（只读副本） */
+  /** 获取当前拖拽目标列表（只读视图） */
   getTargets(): readonly Graphics[] {
     return this.#targets;
   }
 
   /** 编程式取消当前拖拽 */
   cancel(): void {
-    if (this.#state === DragState.Dragging) {
-      this.#cancel();
-    }
+    if (this.#state === DragState.Dragging) this.#cancel();
+    else if (this.#state === DragState.Pending) this.#reset();
   }
 
   // ════════════════════════════════════════════════════════════
@@ -143,7 +151,8 @@ export class DragPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   #bindEvents() {
-    const scene = this.#app!.scene;
+    const { scene, interaction } = this.#app!;
+    this.#cleanups.push(bindPointerEnd(interaction, this.name, { pointerId: () => this.#pointerId, end: this.#onPointerUp, cancel: () => this.cancel() }));
 
     scene.on('pointerdown', this.#onPointerDown);
     this.#cleanups.push(() => scene.off('pointerdown', this.#onPointerDown));
@@ -151,15 +160,11 @@ export class DragPlugin implements Plugin {
     scene.on('pointermove', this.#onPointerMove);
     this.#cleanups.push(() => scene.off('pointermove', this.#onPointerMove));
 
-    // pointerup 绑到 window（鼠标移出画布后松手也能结束拖拽）
-    window.addEventListener('pointerup', this.#onPointerUp);
-    this.#cleanups.push(() => window.removeEventListener('pointerup', this.#onPointerUp));
-
     // Escape 取消
     window.addEventListener('keydown', this.#onKeyDown);
     this.#cleanups.push(() => window.removeEventListener('keydown', this.#onKeyDown));
 
-    // 吞掉拖拽结束后的 click 事件
+    // 收到 click 后复位拖拽结束标记
     scene.on('click', this.#onClick);
     this.#cleanups.push(() => scene.off('click', this.#onClick));
   }
@@ -175,7 +180,7 @@ export class DragPlugin implements Plugin {
   };
 
   #onPointerDown = (e: SimulatedEvent) => {
-    if (this.#state !== DragState.Idle) return;
+    if (this.#state !== DragState.Idle || isSecondaryTouch(e.nativeEvent)) return;
 
     // 通道锁检查：pointer-exclusive 被其他插件占用时跳过
     if (this.#app!.interaction.isLockedByOther('pointer-exclusive', 'drag')) return;
@@ -194,14 +199,20 @@ export class DragPlugin implements Plugin {
     this.#totalDelta = [0, 0];
 
     // 快照（用于 cancel 回滚和 drag:end 负载）
-    this.#snapshots = this.#targets.map(t => this.#captureSnapshot(t));
+    this.#snapshots = this.#targets.map((t) => this.#captureSnapshot(t));
 
     // 进入 pending 状态
+    this.#pointerId = (e.nativeEvent as PointerEvent).pointerId;
     this.#state = DragState.Pending;
   };
 
   #onPointerMove = (e: SimulatedEvent) => {
     if (this.#state === DragState.Idle) return;
+    if (!matchesPointer(this.#pointerId, e.nativeEvent)) return;
+    if (this.#targets.some((target) => target.root() !== this.#app!.scene)) {
+      this.cancel();
+      return;
+    }
 
     const worldX = e.worldX;
     const worldY = e.worldY;
@@ -214,16 +225,15 @@ export class DragPlugin implements Plugin {
         return;
       }
 
-      // 进入 dragging
-      this.#state = DragState.Dragging;
-
-      // 获取 pointer-exclusive 通道锁
-      if (!this.#app!.interaction.acquire('pointer-exclusive', 'drag')) {
+      // acquired 通知期间也可能被更高优先级的插件同步抢占。
+      const { interaction } = this.#app!;
+      if (!interaction.acquire('pointer-exclusive', this.name)) {
         // 无法获取锁（更高优先级插件持有），放弃拖拽
         this.#reset();
         return;
       }
 
+      this.#state = DragState.Dragging;
       this.#app!.setCursor(this.#opts.cursor);
       this.#app!.setState('drag:dragging', true);
       this.#app!.setState('drag:targets', [...this.#targets]);
@@ -252,9 +262,7 @@ export class DragPlugin implements Plugin {
   };
 
   #onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && this.#state === DragState.Dragging) {
-      this.#cancel();
-    }
+    if (e.key === 'Escape') this.cancel();
   };
 
   // ════════════════════════════════════════════════════════════
@@ -298,19 +306,21 @@ export class DragPlugin implements Plugin {
    * 完成拖拽
    */
   #finish() {
-    const endPositions = this.#targets.map(t => this.#captureSnapshot(t));
+    const endPositions = this.#targets.map((t) => this.#captureSnapshot(t));
 
     this.#refreshSelectionOverlay();
 
-    this.#app!.bus.emit('drag:end', {
+    const app = this.#app!;
+    const event: DragEndEvent = {
       targets: [...this.#targets],
       totalDelta: [...this.#totalDelta] as Point,
       startPositions: [...this.#snapshots],
       endPositions,
-    } satisfies DragEndEvent);
+    };
 
     this.#skipNextClick = true;
     this.#cleanup();
+    app.bus.emit('drag:end', event);
   }
 
   /**
@@ -320,6 +330,7 @@ export class DragPlugin implements Plugin {
     // 回滚
     for (let i = 0; i < this.#targets.length; i++) {
       const target = this.#targets[i];
+      if (target.root() !== this.#app!.scene) continue;
       const snap = this.#snapshots[i];
       this.#writePosition(target, snap.x, snap.y, [snap.x - target.translation[0], snap.y - target.translation[1]]);
     }
@@ -327,22 +338,22 @@ export class DragPlugin implements Plugin {
     this.#app!.requestRender();
     this.#refreshSelectionOverlay();
 
-    this.#app!.bus.emit('drag:cancel', {
-      targets: [...this.#targets],
-    } satisfies DragCancelEvent);
-
+    // 监听器可以同步卸载插件，通知前先结束手势。
+    const app = this.#app!;
+    const targets = [...this.#targets];
     this.#cleanup();
+    app.bus.emit('drag:cancel', { targets } satisfies DragCancelEvent);
   }
 
   /**
    * 拖拽结束后的通用清理
    */
   #cleanup() {
-    this.#app!.interaction.release('pointer-exclusive', 'drag');
     this.#app!.resetCursor();
     this.#app!.setState('drag:dragging', false);
     this.#app!.setState('drag:targets', []);
     this.#reset();
+    this.#app!.interaction.release('pointer-exclusive', 'drag');
   }
 
   /**
@@ -350,6 +361,7 @@ export class DragPlugin implements Plugin {
    */
   #reset() {
     this.#state = DragState.Idle;
+    this.#pointerId = undefined;
     this.#targets = [];
     this.#snapshots = [];
     this.#originWorld = [0, 0];
@@ -391,7 +403,7 @@ export class DragPlugin implements Plugin {
           if (selected.includes(hit)) {
             // 对选中集合应用 filter + traits，排除不可拖拽的元素（如 edge）
             // 避免 edge group 被施加 translate 导致渲染错位
-            const filtered = selected.filter(t => {
+            const filtered = selected.filter((t) => {
               if (this.#opts.filter && !this.#opts.filter(t)) return false;
               const traits = this.#app!.interaction.queryTraits(t);
               if (traits.draggable === false) return false;
@@ -401,7 +413,7 @@ export class DragPlugin implements Plugin {
           }
         }
       } catch {
-        // selection:selected state 未声明（未安装 selection-plugin），忽略
+        // 第三方选择插件或过滤函数抛错时退回单目标拖拽
       }
     }
 
@@ -419,7 +431,7 @@ export class DragPlugin implements Plugin {
     // 优先从 graph-plugin 读 element data（更精确的业务坐标）
     const graphData = this.#getGraphElementData(target);
     if (graphData) {
-      return {target, x: graphData.x, y: graphData.y};
+      return { target, x: graphData.x, y: graphData.y };
     }
 
     // 纯 engine 场景：从 translation 读
@@ -444,7 +456,7 @@ export class DragPlugin implements Plugin {
     const el = this.#getGraphElement(target);
     if (el) {
       // graph 模式：通过 element.update 写入，自动触发依赖 edge 重绘
-      el.update({x: newX, y: newY});
+      el.update({ x: newX, y: newY });
       return;
     }
 
@@ -475,7 +487,7 @@ export class DragPlugin implements Plugin {
     if (!graph || typeof graph.get !== 'function') return null;
 
     const el = graph.get(target.name);
-    if (el && el.role === 'node') return el;
+    if (el && el.role === 'node' && el.group === target) return el;
 
     return null;
   }
@@ -483,12 +495,12 @@ export class DragPlugin implements Plugin {
   /**
    * 尝试从 graph-plugin 读取 element 的 data（x, y）
    */
-  #getGraphElementData(target: Graphics): {x: number; y: number} | null {
+  #getGraphElementData(target: Graphics): { x: number; y: number } | null {
     const el = this.#getGraphElement(target);
     if (!el) return null;
     const data = el.data;
     if (data && typeof data.x === 'number' && typeof data.y === 'number') {
-      return {x: data.x, y: data.y};
+      return { x: data.x, y: data.y };
     }
     return null;
   }

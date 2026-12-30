@@ -1,6 +1,6 @@
-import {describe, it, expect, vi} from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
-import {Scheduler} from '../src/scheduler';
+import { Scheduler } from '../src/scheduler';
 
 describe('Scheduler - 调度器', () => {
   describe('markState 批量通知', () => {

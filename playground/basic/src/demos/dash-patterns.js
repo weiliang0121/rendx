@@ -1,18 +1,18 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Demonstrate strokeDasharray patterns
 const patterns = [
-  {dash: '4,4', label: '4,4 (dotted)'},
-  {dash: '10,5', label: '10,5 (dashed)'},
-  {dash: '20,5,5,5', label: '20,5,5,5 (dash-dot)'},
-  {dash: '30,10,5,10,5,10', label: '30,10,5,10,5,10 (complex)'},
-  {dash: '2,8', label: '2,8 (sparse dots)'},
+  { dash: '4,4', label: '4,4 (dotted)' },
+  { dash: '10,5', label: '10,5 (dashed)' },
+  { dash: '20,5,5,5', label: '20,5,5,5 (dash-dot)' },
+  { dash: '30,10,5,10,5,10', label: '30,10,5,10,5,10 (complex)' },
+  { dash: '2,8', label: '2,8 (sparse dots)' },
 ];
 
-patterns.forEach(({dash, label}, i) => {
+patterns.forEach(({ dash, label }, i) => {
   const y = 60 + i * 60;
 
   // Dashed line
@@ -25,7 +25,7 @@ patterns.forEach(({dash, label}, i) => {
   app.scene.add(line);
 
   // Label
-  const text = Node.create('text', {fill: '#333', fontSize: 12, fontFamily: 'monospace'});
+  const text = Node.create('text', { fill: '#333', fontSize: 12, fontFamily: 'monospace' });
   text.shape.from(label, 10, y + 4);
   app.scene.add(text);
 });

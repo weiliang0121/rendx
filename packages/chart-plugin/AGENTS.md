@@ -4,30 +4,51 @@
 
 ## 源码地图
 
-| 入口                                                                                           | 职责                                     |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| [`plugin.ts`](./src/plugin.ts)、[`options.ts`](./src/options.ts)、[`types.ts`](./src/types.ts) | 公开配置、帧编排、数据域、窗口和节点表。 |
-| [`channel/`](./src/channel/)、[`scale/`](./src/scale/)、[`coord/`](./src/coord/)               | 取值、域聚合、位置映射、窗口与 join。    |
-| [`mark/`](./src/mark/)、[`guide/`](./src/guide/)、[`stat/`](./src/stat/)                       | 数据几何、参考元素和统计计算。           |
-| [`transition/`](./src/transition/)、[`interaction/`](./src/interaction/)                       | 过渡、逻辑命中、tooltip 和刷选。         |
+| 入口                                                                                                                         | 职责                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`plugin.ts`](./src/plugin.ts)、[`options.ts`](./src/options.ts)、[`types.ts`](./src/types.ts)                               | 公开配置、插件生命周期、帧编排和查询。                                   |
+| [`spec/`](./src/spec/)                                                                                                       | 将 `ChartSpec` 编译为 `ChartPluginOptions`，解析图形、坐标与标度默认值。 |
+| [`spec/input.ts`](./src/spec/input.ts)、[`spec/schema.ts`](./src/spec/schema.ts)、[`spec/theme.ts`](./src/spec/theme.ts)     | 校验 JSON 数据与字段引用，解析主题和系列色。                             |
+| [`spec/request.ts`](./src/spec/request.ts)、[`spec/fit.ts`](./src/spec/fit.ts)、[`spec/fit-axis.ts`](./src/spec/fit-axis.ts) | 解析宿主数据集，按轴标签和图例计算绘图区。                               |
+| [`static/`](./src/static/)                                                                                                   | 无 DOM 的 SVG 字符串导出和浏览器位图合成。                               |
+| [`internal/rows.ts`](./src/internal/rows.ts)、[`internal/facets.ts`](./src/internal/facets.ts)                               | 行键索引、窗口、系列排序、分组与面板布局。                               |
+| [`internal/channels.ts`](./src/internal/channels.ts)、[`internal/marks.ts`](./src/internal/marks.ts)                         | 通道继承与域缓存、节点复用、裁剪和绘制顺序。                             |
+| [`channel/`](./src/channel/)、[`scale/`](./src/scale/)、[`coord/`](./src/coord/)                                             | 取值、域聚合、位置映射、窗口与 join。                                    |
+| [`mark/`](./src/mark/)、[`guide/`](./src/guide/)、[`stat/`](./src/stat/)                                                     | 数据几何、参考元素和统计计算。                                           |
+| [`transition/`](./src/transition/)、[`interaction/`](./src/interaction/)                                                     | 过渡、逻辑命中、tooltip 和刷选。                                         |
 
 ## 修改约束
 
-- 先聚合全量域，再按 x 域计算窗口。子层覆盖自己声明的通道，其余共享图级标度。
+- `chartFromSpec()` 与 `chartPlugin()` 共用同一个插件。内置 mark 的局部选项通过子层 `definition` 传递，保持全局注册表不变。
+- 显式域可用于空数据。自动域在 `shared` 下按全量数据、在 `free` 下按面板数据聚合，图级和子层遵循同一规则。标度工厂使用实际面板尺寸。
+- 先聚合域，再按 x 域计算窗口。子层覆盖自己声明的通道，其余共享图级标度。
+- 类别窗口按横轴类别筛选行，系列按域顺序绘制并保留缺值断段。分面聚合与绘制使用原始行下标，空字符串是有效类别。
+- 连续窗口按系列和面板分别补齐邻点，逐行标记和窗口统计仍使用图级范围。改动时核对 `series-window.test.ts` 和 `pixel/chart-series.pixel.test.ts` 中的命中、缺值与跨面板裁剪。
 - 节点身份以行 key 或系列 key 为准。运行态按 mark 子层与面板隔离；进出窗口、退场中返回与销毁都须维持节点身份及层内顺序。
-- mark 通过 shape.from() / options() 和 attrs 更新，线宽使用 strokeWidth。guide 由标度与显式布局尺寸求值。
-- 图表声明五个独立变换的层。逻辑命中读取 offsetX/Y。启用刷选时注册指针锁，优先级为 25。
+- mark 通过 `shape.from()` / `shape.options()` 和 `attrs` 更新，线宽使用 `strokeWidth`。guide 先按整图声明分配标识，再按面板筛选。保持 `buildGuides()`、插件和静态导出对同名轴与网格的编号一致。
+- `sampling: 'minmax'` 只压缩投影后的连续线段。域、逻辑命中和过渡使用原始行，面积图上下边界同步保留极值。修改后运行 `pnpm bench:real large-series`。
+- 声明式选项变动时同步 JSON Schema、解析器和文档示例。JSON 入口只接受纯数据。可执行的扩展逻辑由宿主通过 `compileChartSpec()` 之后的选项接入。
+- `ChartRequest` 由宿主提供数据集和画布尺寸。通过数据集名称引用 `prepareChartDataset()` 生成的深冻结快照时可跨请求复用，仍逐图校验字段和行键。两种 JSON 入口共用 `validateReferences()`，按完整数据集校验 `tooltip.hit.panel`，空分面允许后续加载。
+- 自动布局按字符与字号估算轴和图例尺寸。固定绘图区的缺省坐标由 `spec/frame.ts` 计算。修改布局时核对交互和静态导出的标度、刻度及格式，注意第一个子层的通道覆盖和空分面回退。
+- `accessibility.keyboard` 开启后，按可浏览数据行维护一个列表焦点和一个当前选项，更新时以行键保持位置，卸载时移除 DOM 和挂载订阅。静态图只读取名称与摘要。
+- 静态导出启用 `lazyLayers` 并复用引擎绘制指令。合成时用 `hasRenderer` 跳过空层，避免为读取结果创建新后端。新增图形属性时检查 SVG 写出与 Canvas 的一致性，保持 Node.js 路径不依赖 DOM、Path2D 和 rAF。
+- 具名实例用 `chart.layerNames` 查找五个独立变换层，交互锁归属实例名。卸载通过 `app.unuse(chart)`。逻辑命中读取 offsetX/Y。启用刷选时注册指针锁，优先级为 25。
 
 ## 验证
 
-从仓库根目录运行 `pnpm test packages/chart-plugin/tests`。 涉及真实渲染行为时运行 `pnpm test:pixel`。
+从仓库根目录运行 `pnpm test packages/chart-plugin/tests`。运行 `pnpm test:pixel pixel/chart` 验证 Chromium 下的图表。需要对照三个浏览器时运行 `RENDX_BROWSER=all pnpm test:pixel pixel/chart`。
 
-| 测试                                                                                                                                                               | 覆盖内容                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| [`chart-join.test.ts`](./tests/chart-join.test.ts)、[`compose.test.ts`](./tests/compose.test.ts)、[`facet.test.ts`](./tests/facet.test.ts)                         | 标记复用、层叠和面板。       |
-| [`window.test.ts`](./tests/window.test.ts)、[`channel.test.ts`](./tests/channel.test.ts)、[`scale.test.ts`](./tests/scale.test.ts)                                 | 域、候选行与标度。           |
-| [`transition.test.ts`](./tests/transition.test.ts)、[`reflow-guides.test.ts`](./tests/reflow-guides.test.ts)、[`interaction.test.ts`](./tests/interaction.test.ts) | 过渡、同步布局与指针。       |
-| [`pixel/chart.pixel.test.ts`](../../pixel/chart.pixel.test.ts)                                                                                                     | 真实 Canvas 2D 和 SVG 输出。 |
+| 测试                                                                                                                                                                                                                                                       | 覆盖内容                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| [`accessibility.test.ts`](./tests/accessibility.test.ts)、[`pixel/chart-accessibility.pixel.test.ts`](../../pixel/chart-accessibility.pixel.test.ts)                                                                                                       | 焦点、键盘浏览、可访问性树与触控取消。     |
+| [`request.test.ts`](./tests/request.test.ts)、[`fit.test.ts`](./tests/fit.test.ts)、[`tick-format.test.ts`](./tests/tick-format.test.ts)、[`pixel/chart-request.pixel.test.ts`](../../pixel/chart-request.pixel.test.ts)                                   | 数据集引用、布局与交互和导出的标签一致性。 |
+| [`spec-input.test.ts`](./tests/spec-input.test.ts)、[`theme.test.ts`](./tests/theme.test.ts)                                                                                                                                                               | 结构化输入、错误路径与主题。               |
+| [`static.test.ts`](./tests/static.test.ts)、[`multi-chart.test.ts`](./tests/multi-chart.test.ts)、[`pixel/chart-static.pixel.test.ts`](../../pixel/chart-static.pixel.test.ts)、[`pixel/chart-multi.pixel.test.ts`](../../pixel/chart-multi.pixel.test.ts) | Node.js SVG、浏览器位图与多图生命周期。    |
+| [`spec.test.ts`](./tests/spec.test.ts)、[`spec-scale.test.ts`](./tests/spec-scale.test.ts)、[`chart-cache.test.ts`](./tests/chart-cache.test.ts)                                                                                                           | 声明编译、标度选项与缓存失效。             |
+| [`chart-join.test.ts`](./tests/chart-join.test.ts)、[`compose.test.ts`](./tests/compose.test.ts)、[`facet.test.ts`](./tests/facet.test.ts)                                                                                                                 | 标记复用、层叠和面板。                     |
+| [`window.test.ts`](./tests/window.test.ts)、[`channel.test.ts`](./tests/channel.test.ts)、[`scale.test.ts`](./tests/scale.test.ts)                                                                                                                         | 域、候选行与标度。                         |
+| [`transition.test.ts`](./tests/transition.test.ts)、[`reflow-guides.test.ts`](./tests/reflow-guides.test.ts)、[`interaction.test.ts`](./tests/interaction.test.ts)                                                                                         | 过渡、同步布局与指针。                     |
+| [`pixel/chart.pixel.test.ts`](../../pixel/chart.pixel.test.ts)、[`pixel/chart-spec.pixel.test.ts`](../../pixel/chart-spec.pixel.test.ts)                                                                                                                   | 真实 Canvas 2D 和 SVG 输出。               |
 
 ## 公开文档
 

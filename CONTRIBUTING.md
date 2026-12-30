@@ -4,7 +4,8 @@
 
 ## 提交 PR
 
-- 说明问题、改动行为和影响范围，列出实际运行的验证。按[本地开发](docs/guide/development.md)选用检查，渲染和命中行为带上 Chromium 像素验证。
+- 说明问题、改动行为和影响范围，列出实际运行的验证。按[本地开发](docs/guide/development.md)选用检查，渲染和命中行为带上像素验证。跨浏览器复现、API 迁移、包体积预算和性能阈值见[合并前检查](docs/guide/quality.md)。
+- 同步更新公开示例、源码注释与相关包的维护说明。包 README 请改 `scripts/package-readmes.mjs`，构建后运行 `pnpm readmes` 和 `pnpm docs:check`。
 - 修改公开接口、运行行为或 npm 产物时运行 `pnpm changeset`，选择受影响的包与版本升幅。仅文档或仓库维护的 PR 可以在描述里说明无需升号。
 - 维护者阅读 diff 和测试，确认分支跟上 `main`、最新提交的 `check` 通过、讨论已解决，再以 squash 合并。单维护者流程保留人工审阅，批准票数设为 0。合并后 GitHub 清理工作分支。
 

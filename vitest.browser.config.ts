@@ -1,28 +1,31 @@
-import {defineConfig} from 'vitest/config';
-import {playwright} from '@vitest/browser-playwright';
+import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
 
-import {workspaceAliases} from './scripts/vite-aliases.ts';
+import { workspaceAliases } from './scripts/vite-aliases.ts';
 
-/**
- * 像素测试专用配置：`pnpm test:pixel`。
- *
- * 单元测试跑在 happy-dom 里，那里没有 Canvas 上下文，所有用例都把渲染器 mock 掉了——
- * 「调用了 draw」能测，「画出来对不对」测不到。这一套在真实 Chromium 里跑，
- * 断言的是位图上某个点的颜色：Canvas 直接 getImageData，SVG 先光栅化再取。
- *
- * 不用整图截图比对：字体与抗锯齿随平台变，golden 图换台机器就红。取点断言只看
- * 「这里该有颜色 / 该没有」，结论与平台无关。
- */
-export default defineConfig({
-  resolve: {alias: workspaceAliases(import.meta.dirname)},
-  test: {
-    include: ['pixel/**/*.pixel.test.ts'],
-    browser: {
-      enabled: true,
-      headless: true,
-      provider: playwright(),
-      instances: [{browser: 'chromium'}],
-      screenshotFailures: false,
+import type { TestUserConfig } from 'vitest/config';
+
+const BROWSERS = ['chromium', 'firefox', 'webkit'] as const;
+
+/** 真实后端基准固定使用 Chromium，只有像素测试读取 RENDX_BROWSER。 */
+export function createBrowserConfig(target: string, test: Pick<TestUserConfig, 'include' | 'fileParallelism'>) {
+  const browsers = BROWSERS.filter((browser) => target === 'all' || target === browser);
+  if (!browsers.length) throw new Error(`Invalid RENDX_BROWSER=${JSON.stringify(target)}. Expected ${BROWSERS.join(', ')} or all.`);
+
+  return defineConfig({
+    resolve: { alias: workspaceAliases(import.meta.dirname) },
+    test: {
+      ...test,
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        instances: browsers.map((browser) => ({ browser })),
+        screenshotFailures: false,
+      },
     },
-  },
-});
+  });
+}
+
+// 在真实浏览器中读取 Canvas 像素或光栅化后的 SVG。默认只运行 Chromium。
+export default defineConfig(() => createBrowserConfig(process.env.RENDX_BROWSER ?? 'chromium', { include: ['pixel/**/*.pixel.test.ts'] }));

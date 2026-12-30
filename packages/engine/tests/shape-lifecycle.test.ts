@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // happy-dom 没有 Path2D：path2d() 只在 canvas 命中有用，这里给它一个记录 d 的桩
 vi.stubGlobal(
@@ -11,22 +11,22 @@ vi.stubGlobal(
   },
 );
 
-const {createShape} = await import('../src/shapes/shape');
-const {ArcShape} = await import('../src/shapes/arc');
-const {SectorShape} = await import('../src/shapes/sector');
-const {AreaShape} = await import('../src/shapes/area');
-const {CurveShape} = await import('../src/shapes/curve');
-const {PolygonShape} = await import('../src/shapes/polygon');
-const {RoundShape} = await import('../src/shapes/round');
-const {SymbolShape} = await import('../src/shapes/symbol');
-const {CircleShape} = await import('../src/shapes/circle');
-const {RectShape} = await import('../src/shapes/rect');
-const {LineShape} = await import('../src/shapes/line');
-const {PathShape} = await import('../src/shapes/path');
-const {RectBufferShape} = await import('../src/shapes/rect-buffer');
-const {ImageShape} = await import('../src/shapes/image');
+const { createShape } = await import('../src/shapes/shape');
+const { ArcShape } = await import('../src/shapes/arc');
+const { SectorShape } = await import('../src/shapes/sector');
+const { AreaShape } = await import('../src/shapes/area');
+const { CurveShape } = await import('../src/shapes/curve');
+const { PolygonShape } = await import('../src/shapes/polygon');
+const { RoundShape } = await import('../src/shapes/round');
+const { SymbolShape } = await import('../src/shapes/symbol');
+const { CircleShape } = await import('../src/shapes/circle');
+const { RectShape } = await import('../src/shapes/rect');
+const { LineShape } = await import('../src/shapes/line');
+const { PathShape } = await import('../src/shapes/path');
+const { RectBufferShape } = await import('../src/shapes/rect-buffer');
+const { ImageShape } = await import('../src/shapes/image');
 
-import type {Shape} from '../src/core/shape';
+import type { Shape } from '../src/core/shape';
 
 /**
  * 每种形状都必须满足的两条生命周期约定：
@@ -50,37 +50,37 @@ const cases: Case[] = [
   {
     name: 'circle',
     create: () => new CircleShape(),
-    set: s => (s as InstanceType<typeof CircleShape>).from(10, 10, 5),
-    setOther: s => (s as InstanceType<typeof CircleShape>).from(20, 20, 8),
+    set: (s) => (s as InstanceType<typeof CircleShape>).from(10, 10, 5),
+    setOther: (s) => (s as InstanceType<typeof CircleShape>).from(20, 20, 8),
   },
   {
     name: 'rect',
     create: () => new RectShape(),
-    set: s => (s as InstanceType<typeof RectShape>).from(0, 0, 10, 10),
-    setOther: s => (s as InstanceType<typeof RectShape>).from(5, 5, 20, 30),
+    set: (s) => (s as InstanceType<typeof RectShape>).from(0, 0, 10, 10),
+    setOther: (s) => (s as InstanceType<typeof RectShape>).from(5, 5, 20, 30),
   },
   {
     name: 'line',
     create: () => new LineShape(),
-    set: s => (s as InstanceType<typeof LineShape>).from(0, 0, 10, 10),
-    setOther: s => (s as InstanceType<typeof LineShape>).from(10, 10, 20, 0),
+    set: (s) => (s as InstanceType<typeof LineShape>).from(0, 0, 10, 10),
+    setOther: (s) => (s as InstanceType<typeof LineShape>).from(10, 10, 20, 0),
   },
   {
     name: 'path',
     create: () => new PathShape(),
-    set: s => (s as InstanceType<typeof PathShape>).from('M0 0 L10 10'),
-    setOther: s => (s as InstanceType<typeof PathShape>).from('M0 0 L20 20'),
+    set: (s) => (s as InstanceType<typeof PathShape>).from('M0 0 L10 10'),
+    setOther: (s) => (s as InstanceType<typeof PathShape>).from('M0 0 L20 20'),
   },
   {
     name: 'polygon',
     create: () => new PolygonShape(),
-    set: s =>
+    set: (s) =>
       (s as InstanceType<typeof PolygonShape>).from([
         [0, 0],
         [10, 0],
         [10, 10],
       ]),
-    setOther: s =>
+    setOther: (s) =>
       (s as InstanceType<typeof PolygonShape>).from([
         [0, 0],
         [20, 0],
@@ -90,31 +90,31 @@ const cases: Case[] = [
   {
     name: 'round',
     create: () => new RoundShape(),
-    set: s => (s as InstanceType<typeof RoundShape>).from(0, 0, 20, 20),
-    setOther: s => (s as InstanceType<typeof RoundShape>).from(10, 10, 40, 30),
+    set: (s) => (s as InstanceType<typeof RoundShape>).from(0, 0, 20, 20),
+    setOther: (s) => (s as InstanceType<typeof RoundShape>).from(10, 10, 40, 30),
   },
   {
     name: 'symbol',
     create: () => new SymbolShape(),
-    set: s => (s as InstanceType<typeof SymbolShape>).from(6),
-    setOther: s => (s as InstanceType<typeof SymbolShape>).from(12),
+    set: (s) => (s as InstanceType<typeof SymbolShape>).from(6),
+    setOther: (s) => (s as InstanceType<typeof SymbolShape>).from(12),
   },
   {
     name: 'arc',
     create: () => new ArcShape(),
-    set: s => (s as InstanceType<typeof ArcShape>).from(50, 0, Math.PI, 1),
-    setOther: s => (s as InstanceType<typeof ArcShape>).from(80, 0, Math.PI * 2, 1),
+    set: (s) => (s as InstanceType<typeof ArcShape>).from(50, 0, Math.PI, 1),
+    setOther: (s) => (s as InstanceType<typeof ArcShape>).from(80, 0, Math.PI * 2, 1),
   },
   {
     name: 'sector',
     create: () => new SectorShape(),
-    set: s => (s as InstanceType<typeof SectorShape>).from(50, 0, Math.PI / 2, 10, 50),
-    setOther: s => (s as InstanceType<typeof SectorShape>).from(80, 0, Math.PI, 20, 80),
+    set: (s) => (s as InstanceType<typeof SectorShape>).from(50, 0, Math.PI / 2, 10, 50),
+    setOther: (s) => (s as InstanceType<typeof SectorShape>).from(80, 0, Math.PI, 20, 80),
   },
   {
     name: 'area',
     create: () => new AreaShape(),
-    set: s =>
+    set: (s) =>
       (s as InstanceType<typeof AreaShape>).from(
         [
           [
@@ -129,7 +129,7 @@ const cases: Case[] = [
           ],
         ],
       ),
-    setOther: s =>
+    setOther: (s) =>
       (s as InstanceType<typeof AreaShape>).from(
         [
           [
@@ -148,7 +148,7 @@ const cases: Case[] = [
   {
     name: 'curve',
     create: () => new CurveShape(),
-    set: s =>
+    set: (s) =>
       (s as InstanceType<typeof CurveShape>).from([
         [
           [0, 0],
@@ -156,7 +156,7 @@ const cases: Case[] = [
           [20, 0],
         ],
       ]),
-    setOther: s =>
+    setOther: (s) =>
       (s as InstanceType<typeof CurveShape>).from([
         [
           [0, 0],
@@ -168,12 +168,12 @@ const cases: Case[] = [
   {
     name: 'rectBuffer',
     create: () => new RectBufferShape(),
-    set: s => (s as InstanceType<typeof RectBufferShape>).from(new Float32Array([0, 0, 10, 10, 20, 20, 5, 5])),
-    setOther: s => (s as InstanceType<typeof RectBufferShape>).from(new Float32Array([1, 1, 30, 30])),
+    set: (s) => (s as InstanceType<typeof RectBufferShape>).from(new Float32Array([0, 0, 10, 10, 20, 20, 5, 5])),
+    setOther: (s) => (s as InstanceType<typeof RectBufferShape>).from(new Float32Array([1, 1, 30, 30])),
   },
 ];
 
-describe.each(cases)('$name 的 build 生命周期', ({create, set, setOther}) => {
+describe.each(cases)('$name 的 build 生命周期', ({ create, set, setOther }) => {
   it('连续 build 两次不会把路径叠加起来', () => {
     const shape = create();
     set(shape);
@@ -250,12 +250,12 @@ describe.each(cases)('$name 的 build 生命周期', ({create, set, setOther}) =
 describe('options() 同样遵守 autoNeedUpdate', () => {
   it('polygon / curve / area / symbol / round / sector 的 options 都可开关', () => {
     const list: [Shape, (s: Shape) => void][] = [
-      [new PolygonShape(), s => (s as InstanceType<typeof PolygonShape>).options('basis', false)],
-      [new CurveShape(), s => (s as InstanceType<typeof CurveShape>).options('cardinal', true)],
-      [new AreaShape(), s => (s as InstanceType<typeof AreaShape>).options('step')],
-      [new SymbolShape(), s => (s as InstanceType<typeof SymbolShape>).options('square')],
-      [new RoundShape(), s => (s as InstanceType<typeof RoundShape>).options(4)],
-      [new SectorShape(), s => (s as InstanceType<typeof SectorShape>).options(2)],
+      [new PolygonShape(), (s) => (s as InstanceType<typeof PolygonShape>).options('basis', false)],
+      [new CurveShape(), (s) => (s as InstanceType<typeof CurveShape>).options('cardinal', true)],
+      [new AreaShape(), (s) => (s as InstanceType<typeof AreaShape>).options('step')],
+      [new SymbolShape(), (s) => (s as InstanceType<typeof SymbolShape>).options('square')],
+      [new RoundShape(), (s) => (s as InstanceType<typeof RoundShape>).options(4)],
+      [new SectorShape(), (s) => (s as InstanceType<typeof SectorShape>).options(2)],
     ];
 
     for (const [shape, apply] of list) {
@@ -346,7 +346,7 @@ describe('image 的来源缓存', () => {
 
   it('fromElement 直接吃现成的图源，不改 src', () => {
     const shape = new ImageShape();
-    const el = {width: 10, height: 10} as unknown as HTMLImageElement;
+    const el = { width: 10, height: 10 } as unknown as HTMLImageElement;
     shape.fromElement(el, 1, 2, 3, 4);
 
     expect(shape.source).toBe(el);

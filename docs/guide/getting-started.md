@@ -6,7 +6,7 @@ next:
 
 # 快速开始
 
-这篇指南用一个圆形节点介绍 Rendx 的三个基本动作：挂载画布、创建节点、同步绘制。示例适用于有模块构建工具的浏览器项目。
+在浏览器里画一个圆，点击后让它放大并变色。下面的代码按顺序放在同一个入口模块中。若你已有数据表或 Mermaid 源码，可以先[选择绘制入口](./why-rendx)。
 
 ## 安装与挂载
 
@@ -23,9 +23,9 @@ npm install @weiliang0121/rendx-engine
 在浏览器入口中创建 `App`。尺寸使用 CSS 像素。
 
 ```ts
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 480, height: 280});
+const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('stage')!);
 ```
 
@@ -33,10 +33,10 @@ app.mount(document.getElementById('stage')!);
 
 ## 创建与绘制
 
-把以下代码接在同一个模块中。
+先创建圆形节点，再把它加入场景。
 
 ```ts
-const circle = Node.create('circle', {fill: '#2563eb'});
+const circle = Node.create('circle', { fill: '#2563eb' });
 circle.shape.from(240, 140, 48);
 app.scene.add(circle);
 app.render();
@@ -54,7 +54,7 @@ circle.on('click', () => {
 });
 ```
 
-点击圆形后，`shape.from()` 更新半径并标记几何需要重算，`attrs.set()` 更新填充色。组件卸载或页面移除画布时，调用 `app.dispose()` 释放资源。
+页面初次显示半径为 48 的蓝色圆。点击后，`shape.from()` 更新半径并标记几何需要重算，`attrs.set()` 更新填充色。组件卸载或页面移除画布时，调用 `app.dispose()` 释放资源。
 
 ## 下一步
 

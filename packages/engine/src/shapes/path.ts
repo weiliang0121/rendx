@@ -1,7 +1,7 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {pathBBox} from '@weiliang0121/rendx-path';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { pathBBox } from '@weiliang0121/rendx-path';
 
-import {Shape} from '../core';
+import { Shape } from '../core';
 
 export class PathShape extends Shape {
   command = 'path' as const;

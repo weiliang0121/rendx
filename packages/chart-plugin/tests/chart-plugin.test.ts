@@ -1,10 +1,10 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, cartesian, chartPlugin, linearScale, CHART_LAYERS} from '../src/main';
+import { bandScale, cartesian, chartPlugin, linearScale, CHART_LAYERS } from '../src/main';
 
-import type {Layer, Node, RectShape} from '@weiliang0121/rendx-engine';
+import type { Layer, Node, RectShape } from '@weiliang0121/rendx-engine';
 
 // ── happy-dom 没有 Canvas2D，Layer 构造时会建 renderer，所以要给个假 ctx ──
 const mockCtx = {
@@ -29,9 +29,9 @@ const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: null as unknown as HTMLCanvasElement,
   globalAlpha: 1,
@@ -60,28 +60,28 @@ beforeEach(() => {
 });
 
 const ROWS = [
-  {month: '一月', value: 40},
-  {month: '二月', value: 80},
-  {month: '三月', value: 20},
+  { month: '一月', value: 40 },
+  { month: '二月', value: 80 },
+  { month: '三月', value: 20 },
 ];
 
-const PLOT = {x: 20, y: 10, width: 300, height: 100};
+const PLOT = { x: 20, y: 10, width: 300, height: 100 };
 
 function setup() {
-  const app = new App({width: 400, height: 200});
+  const app = new App({ width: 400, height: 200 });
   const chart = chartPlugin({
     data: ROWS,
-    key: datum => datum.month,
-    encoding: {x: 'month', y: 'value'},
+    key: (datum) => datum.month,
+    encoding: { x: 'month', y: 'value' },
     scales: {
-      x: bandScale({domain: ROWS.map(row => row.month), range: [0, PLOT.width]}),
-      y: linearScale({domain: [0, 100], range: [PLOT.height, 0]}),
+      x: bandScale({ domain: ROWS.map((row) => row.month), range: [0, PLOT.width] }),
+      y: linearScale({ domain: [0, 100], range: [PLOT.height, 0] }),
     },
     coord: cartesian(PLOT),
   });
   app.use(chart);
   const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
-  return {app, chart, layer};
+  return { app, chart, layer };
 }
 
 function rectAt(layer: Layer, index: number) {
@@ -91,7 +91,7 @@ function rectAt(layer: Layer, index: number) {
 
 describe('chart-plugin / P0 骨架', () => {
   it('注册 grid / marks / labels / guides 四层，且与 scene 矩阵解耦', () => {
-    const {app} = setup();
+    const { app } = setup();
 
     // default 层占着 0，所以 chart 的四个声明从 1 起；相对顺序才是语义
     expect(app.getLayer(CHART_LAYERS.grid)?.layerIndex).toBe(1);
@@ -115,7 +115,7 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('三行数据 → 三个 rect，几何由 scale + coord 推出', () => {
-    const {layer} = setup();
+    const { layer } = setup();
     expect(layer.getQueue().length).toBe(3);
 
     // 类别标度：[0,300] 三等分，无内边距时带宽 100、第一类中心 50
@@ -134,7 +134,7 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('命中走 scene.pick，命中区就是柱子的包围盒', () => {
-    const {app, chart} = setup();
+    const { app, chart } = setup();
     const hit = app.scene.pick([70, 90]);
     expect(hit).toBe(chart.nodes.get('一月'));
 
@@ -143,14 +143,14 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('数据变化时按 key 复用节点，不重建', () => {
-    const {chart} = setup();
+    const { chart } = setup();
     const before = chart.nodes.get('一月');
 
     chart
       .setData([
-        {month: '一月', value: 10},
-        {month: '二月', value: 80},
-        {month: '三月', value: 20},
+        { month: '一月', value: 10 },
+        { month: '二月', value: 80 },
+        { month: '三月', value: 20 },
       ])
       .render();
 
@@ -160,7 +160,7 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('数据变少时节点与 key 一起清掉', () => {
-    const {layer, chart} = setup();
+    const { layer, chart } = setup();
     chart.setData(ROWS.slice(0, 2)).render();
 
     expect(layer.getQueue().length).toBe(2);
@@ -169,13 +169,13 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('缩放只换 scale.domain，场景矩阵保持单位阵', () => {
-    const {chart, layer} = setup();
+    const { chart, layer } = setup();
     const matrixBefore = [...layer.worldMatrix];
 
     chart
       .setScales({
-        x: bandScale({domain: ROWS.map(row => row.month), range: [0, PLOT.width]}),
-        y: linearScale({domain: [0, 200], range: [PLOT.height, 0]}),
+        x: bandScale({ domain: ROWS.map((row) => row.month), range: [0, PLOT.width] }),
+        y: linearScale({ domain: [0, 200], range: [PLOT.height, 0] }),
       })
       .render();
 
@@ -185,12 +185,12 @@ describe('chart-plugin / P0 骨架', () => {
   });
 
   it('不参与快照：插件态与插件图层都不进 app.toJSON()', () => {
-    const {app} = setup();
+    const { app } = setup();
     const json = app.toJSON();
 
     // 没有实现 serialize → 没有插件状态
     expect(json.plugins).toBeUndefined();
     // 插件声明过的层（`Plugin.layers`）被跳过：层里的节点是数据的投影，不入快照
-    expect(json.layers.some(layer => layer.name === CHART_LAYERS.marks)).toBe(false);
+    expect(json.layers.some((layer) => layer.name === CHART_LAYERS.marks)).toBe(false);
   });
 });

@@ -66,11 +66,11 @@ export function indexByValue<T>(data: readonly T[], valueOf: (datum: T, index: n
 
   const values = new Array<number>(order.length);
   for (let i = 0; i < order.length; i += 1) values[i] = raw[order[i]];
-  return {order, values, sorted};
+  return { order, values, sorted };
 }
 
 /** 第一个 `values[i] >= x` 的下标 */
-function lowerBound(values: readonly number[], x: number): number {
+export function lowerBound(values: readonly number[], x: number): number {
   let lo = 0;
   let hi = values.length;
   while (lo < hi) {
@@ -104,7 +104,7 @@ export function windowIndices(values: readonly number[], domain: readonly [numbe
   const [d0, d1] = domain;
   const lo = Math.min(d0, d1);
   const hi = Math.max(d0, d1);
-  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return {start: 0, end: n};
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { start: 0, end: n };
 
   const extra = Math.max(0, options.overscan ?? 0) + Math.max(0, options.pad ?? 0);
   const start = lowerBound(values, lo);

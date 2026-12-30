@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {onMounted, ref, shallowRef, watchEffect} from 'vue';
+import { onMounted, ref, shallowRef, watchEffect } from 'vue';
 
-import type {DiagramColors, DiagramKind, renderDiagram} from '@weiliang0121/rendx-diagram';
+import type { DiagramColors, DiagramKind, renderDiagram } from '@weiliang0121/rendx-diagram';
 
-const props = defineProps<{source: string; kind?: DiagramKind}>();
+const props = defineProps<{ source: string; kind?: DiagramKind }>();
 const stage = ref<HTMLDivElement | null>(null);
 const render = shallowRef<typeof renderDiagram>();
 const failed = ref(false);

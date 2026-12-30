@@ -1,5 +1,5 @@
-import type {Group} from '@weiliang0121/rendx-engine';
-import type {DiagramTheme, ResolvedDiagramTheme} from './theme';
+import type { Group } from '@weiliang0121/rendx-engine';
+import type { DiagramTheme, ResolvedDiagramTheme } from './theme';
 
 export type DiagramKind = 'architecture' | 'flowchart' | 'sequence';
 
@@ -9,7 +9,7 @@ export interface ArchitectureNode {
 }
 
 export interface ArchitectureOptions {
-  /** Node IDs in reading order. Links joining consecutive IDs receive the primary color. */
+  /** 按阅读顺序排列的节点 ID，相邻 ID 之间的连线使用主色。 */
   mainPath?: readonly string[];
   nodes?: Readonly<Record<string, ArchitectureNode>>;
 }

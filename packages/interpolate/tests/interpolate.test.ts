@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {lerp, normalize, interpolateColor, interpolateColors, interpolateValue} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { lerp, normalize, interpolateColor, interpolateColors, interpolateValue } from '../src/main';
 
 describe('lerp', () => {
   it('returns start at t=0', () => {

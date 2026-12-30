@@ -1,8 +1,8 @@
-import {toKey, toNumber} from '../channel/channel';
+import { toKey, toNumber } from '../channel/channel';
 
-import {boxStats, quantileSorted} from './box';
+import { boxStats, quantileSorted } from './box';
 
-import type {BoxDatum, BoxSummary} from './box';
+import type { BoxDatum, BoxSummary } from './box';
 
 /**
  * 核密度估计的一个采样点：值（原始单位）+ 该处的密度。
@@ -109,10 +109,10 @@ export function kernelDensity(values: readonly unknown[], options: DensityOption
     for (const sample of numbers) density += gaussianKernel((value - sample) / bandwidth);
     density *= scale;
     if (density > maxDensity) maxDensity = density;
-    points.push({value, density});
+    points.push({ value, density });
   }
 
-  return {points, bandwidth, maxDensity, lo, hi};
+  return { points, bandwidth, maxDensity, lo, hi };
 }
 
 /** 一根小提琴：五数概括（可与箱线图/误差棒共用一行）+ 密度轮廓 */
@@ -156,7 +156,7 @@ function readField<T>(field: string | ((datum: T, index: number) => unknown), da
  * `violin`（轮廓）与 `box`（内箱）两个子层，不需要算两遍、也不会两处口径打架。
  */
 export function groupViolin<T>(rows: readonly T[], options: GroupViolinOptions<T>): GroupViolinResult<T> {
-  const groups = new Map<string, {x: string; datum: T; values: number[]}>();
+  const groups = new Map<string, { x: string; datum: T; values: number[] }>();
   const order: string[] = [];
 
   rows.forEach((datum, index) => {
@@ -165,7 +165,7 @@ export function groupViolin<T>(rows: readonly T[], options: GroupViolinOptions<T
     const key = String(toKey(raw));
     let bucket = groups.get(key);
     if (!bucket) {
-      bucket = {x: key, datum, values: []};
+      bucket = { x: key, datum, values: [] };
       groups.set(key, bucket);
       order.push(key);
     }
@@ -173,7 +173,7 @@ export function groupViolin<T>(rows: readonly T[], options: GroupViolinOptions<T
     if (value !== undefined) bucket.values.push(value);
   });
 
-  const draft: {x: string; datum: T; summary: BoxSummary; density: DensityResult}[] = [];
+  const draft: { x: string; datum: T; summary: BoxSummary; density: DensityResult }[] = [];
   let maxDensity = 0;
   let lo = Infinity;
   let hi = -Infinity;
@@ -184,13 +184,13 @@ export function groupViolin<T>(rows: readonly T[], options: GroupViolinOptions<T
     const density = kernelDensity(bucket.values, options);
     // 两样都不能少：没有五数就没法画内箱，没有密度就没有轮廓
     if (!summary || !density) continue;
-    draft.push({x: bucket.x, datum: bucket.datum, summary, density});
+    draft.push({ x: bucket.x, datum: bucket.datum, summary, density });
     if (density.maxDensity > maxDensity) maxDensity = density.maxDensity;
     if (density.lo < lo) lo = density.lo;
     if (density.hi > hi) hi = density.hi;
   }
 
-  const violins: ViolinDatum<T>[] = draft.map(entry => ({
+  const violins: ViolinDatum<T>[] = draft.map((entry) => ({
     x: entry.x,
     datum: entry.datum,
     ...entry.summary,
@@ -201,5 +201,5 @@ export function groupViolin<T>(rows: readonly T[], options: GroupViolinOptions<T
   }));
 
   const extent: readonly [number, number] = Number.isFinite(lo) && Number.isFinite(hi) ? [lo, hi] : [0, 1];
-  return {violins, maxDensity, extent};
+  return { violins, maxDensity, extent };
 }

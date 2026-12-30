@@ -1,23 +1,22 @@
-import {easeMap} from '@weiliang0121/rendx-ease';
-import {Path} from '@weiliang0121/rendx-path';
+import { Path } from '@weiliang0121/rendx-path';
 
-import {BaseTransform} from './base';
+import { BaseTransform } from './base';
 
-import type {BoundingBox} from '@weiliang0121/rendx-bounding';
-import type {ClipPath} from '@weiliang0121/rendx-core';
+import type { BoundingBox } from '@weiliang0121/rendx-bounding';
+import type { ClipPath } from '@weiliang0121/rendx-core';
 
-/**
- * 裁剪框动画，特有 init/clear 状态管理 clipPath 生命周期
- * 覆盖基类 interpolate 实现自定义状态流
- */
+/** 揭露动画在延迟的首帧写入零面积裁剪，终帧移除裁剪。 */
 export class ClipBoxTransform extends BaseTransform {
   type: 'lr' | 'rl' | 'tb' | 'bt' | undefined = undefined;
   boundingBox: BoundingBox | null = null;
   clipPath: ClipPath;
   #path: Path | null = null;
 
-  constructor(clipPath: ClipPath) {
+  private readonly _commit?: (clip: ClipPath | undefined) => void;
+
+  constructor(clipPath: ClipPath, commit?: (clip: ClipPath | undefined) => void) {
     super();
+    this._commit = commit;
     this.clipPath = clipPath;
   }
 
@@ -27,17 +26,23 @@ export class ClipBoxTransform extends BaseTransform {
   }
 
   box(box: BoundingBox) {
+    this.start();
     this.boundingBox = box;
-    this.status = 'start';
-    this._time = -1;
     return this;
   }
 
-  #generatePath(t: number) {
+  // 保留原有的终值展示窗口，再移除裁剪。
+  protected override _hold = 16;
+
+  override get active() {
+    return this.boundingBox !== null && super.active;
+  }
+
+  protected apply(t: number) {
     if (!this.boundingBox) return;
     if (!this.#path) this.#path = new Path();
     else this.#path.clear();
-    const {x, y, width, height} = this.boundingBox;
+    const { x, y, width, height } = this.boundingBox;
     const x0 = x,
       y0 = y,
       x1 = x + width,
@@ -71,39 +76,19 @@ export class ClipBoxTransform extends BaseTransform {
       this.#path.L(x1, y1);
       this.#path.Z();
     }
+    this.clipPath.path = this.#path.toString();
+    this._commit?.(this.clipPath);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  protected apply(_t: number) {}
+  protected override wait() {
+    if (this.status !== 'start') return super.wait();
+    this.status = 'init';
+    this.apply(0);
+  }
 
-  override interpolate(time: number) {
-    if (this.status === 'end') return;
-    // 没有 box() 过就没有可裁的矩形：#generatePath 会提前返回，
-    // 而下面的代码会解引用一个还空着的 #path。直接不动就是正确行为。
-    if (!this.boundingBox) return;
-
-    if (this._time === -1) this._time = time;
-    const elapsed = time - this._time;
-
-    if (elapsed < this._delay) {
-      if (this.status === 'init' || this.status === 'waiting') {
-        this.status = 'waiting';
-        return;
-      }
-      this.#generatePath(0);
-      this.clipPath.path = this.#path!.toString();
-      this.status = 'init';
-      return;
-    }
-    if (elapsed - 16 > this._delay + this._duration) {
-      if (this.status === 'running') this.status = 'clear';
-      else if (this.status === 'clear') this.status = 'end';
-      return;
-    }
-    this.status = 'running';
-    const ease = easeMap[this._easing] ?? easeMap['linear'];
-    const t = ease(Math.max(0, Math.min(1, (elapsed - this._delay) / this._duration)));
-    this.#generatePath(t);
-    this.clipPath.path = this.#path!.toString();
+  protected override last() {
+    this.status = 'clear';
+    if (this._commit) this._commit(undefined);
+    else this.apply(1);
   }
 }

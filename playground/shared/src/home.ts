@@ -1,4 +1,4 @@
-import {mountThemeToggle} from './theme';
+import { mountThemeToggle } from './theme';
 
 /**
  * 入口页的脚本：这一页是纯静态 HTML，没有用例页那套 shell，

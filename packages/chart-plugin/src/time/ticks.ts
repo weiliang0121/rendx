@@ -1,8 +1,8 @@
-import {tickStep} from '@weiliang0121/rendx-core';
+import { tickStep } from '@weiliang0121/rendx-core';
 
-import {timeInterval, UNIT_DURATION} from './interval';
+import { timeInterval, UNIT_DURATION } from './interval';
 
-import type {TimeInterval, TimeUnit} from './interval';
+import type { TimeInterval, TimeUnit } from './interval';
 
 /** 刻度候选表：与 d3 的选择一致，按“两种步长的相对误差”挑更整齐的那个 */
 const TICK_TABLE: readonly (readonly [TimeUnit, number])[] = [

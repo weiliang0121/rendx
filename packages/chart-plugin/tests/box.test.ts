@@ -1,12 +1,12 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
-import {bandScale, boxDomain, boxStats, boxValueChannels, cartesian, chartPlugin, createBoxMark, groupBox, linearScale, quantileSorted, CHART_LAYERS} from '../src/main';
-import {installMockCanvas} from './helpers/canvas';
+import { bandScale, boxDomain, boxStats, boxValueChannels, cartesian, chartPlugin, createBoxMark, groupBox, linearScale, quantileSorted, CHART_LAYERS } from '../src/main';
+import { installMockCanvas } from './helpers/canvas';
 
-import type {Layer, PathShape} from '@weiliang0121/rendx-engine';
-import type {BoxDatum, ChartPluginOptions} from '../src/main';
+import type { Layer, PathShape } from '@weiliang0121/rendx-engine';
+import type { BoxDatum, ChartPluginOptions } from '../src/main';
 
 beforeEach(() => {
   installMockCanvas();
@@ -21,7 +21,7 @@ describe('chart-plugin / box 统计', () => {
     expect(quantileSorted(values, 0.5)).toBeCloseTo(2.5, 10);
     expect(quantileSorted(values, 0.75)).toBeCloseTo(3.25, 10);
     // 单调序列上更直观：1..10 的三分位
-    const ten = Array.from({length: 10}, (_, i) => i + 1);
+    const ten = Array.from({ length: 10 }, (_, i) => i + 1);
     expect(quantileSorted(ten, 0.25)).toBeCloseTo(3.25, 10);
     expect(quantileSorted(ten, 0.75)).toBeCloseTo(7.75, 10);
     // 端点不插值，单个观测原样返回
@@ -66,26 +66,26 @@ describe('chart-plugin / box 统计', () => {
 
   it('groupBox 按首次出现排序，类别键归一成字符串，异常值摊平', () => {
     const rows = [
-      {g: 2, v: 5},
-      {g: 1, v: 1},
-      {g: 1, v: 2},
-      {g: 1, v: 3},
-      {g: 1, v: 100},
+      { g: 2, v: 5 },
+      { g: 1, v: 1 },
+      { g: 1, v: 2 },
+      { g: 1, v: 3 },
+      { g: 1, v: 100 },
     ];
-    const {boxes, outliers} = groupBox(rows, {x: 'g', y: 'v'});
+    const { boxes, outliers } = groupBox(rows, { x: 'g', y: 'v' });
 
     // 顺序是数据顺序，不是字典序：排序该由调用方决定
-    expect(boxes.map(box => box.x)).toEqual(['2', '1']);
+    expect(boxes.map((box) => box.x)).toEqual(['2', '1']);
     expect(boxes[1].count).toBe(4);
     expect(boxes[1].outliers).toEqual([100]);
     // 摊平后的异常值能直接喂给 point mark
-    expect(outliers).toEqual([{x: '1', y: 100}]);
+    expect(outliers).toEqual([{ x: '1', y: 100 }]);
   });
 
   it('值域把异常点也算进去，否则异常点会被画到 plot 外', () => {
     const boxes: BoxDatum[] = [
-      {x: 'a', datum: null, count: 4, min: 1, q1: 2, q2: 3, q3: 4, max: 5, mean: 3, outliers: [40]},
-      {x: 'b', datum: null, count: 4, min: 2, q1: 3, q2: 4, q3: 5, max: 6, mean: 4, outliers: []},
+      { x: 'a', datum: null, count: 4, min: 1, q1: 2, q2: 3, q3: 4, max: 5, mean: 3, outliers: [40] },
+      { x: 'b', datum: null, count: 4, min: 2, q1: 3, q2: 4, q3: 5, max: 6, mean: 4, outliers: [] },
     ];
     expect(boxDomain(boxes)).toEqual([1, 40]);
   });
@@ -93,10 +93,10 @@ describe('chart-plugin / box 统计', () => {
 
 // ── 几何 ──
 
-const PLOT = {x: 0, y: 0, width: 100, height: 100};
+const PLOT = { x: 0, y: 0, width: 100, height: 100 };
 
-function boxOf(x: string, stats: {min: number; q1: number; q2: number; q3: number; max: number; outliers: number[]}): BoxDatum {
-  return {x, datum: null, count: 10, mean: (stats.q1 + stats.q3) / 2, ...stats};
+function boxOf(x: string, stats: { min: number; q1: number; q2: number; q3: number; max: number; outliers: number[] }): BoxDatum {
+  return { x, datum: null, count: 10, mean: (stats.q1 + stats.q3) / 2, ...stats };
 }
 
 /**
@@ -104,13 +104,13 @@ function boxOf(x: string, stats: {min: number; q1: number; q2: number; q3: numbe
  * 值轴 [0, 100] → [100, 0]，所以值 25 落在 y=75。
  */
 function boxChart(data: readonly BoxDatum[], options: ChartPluginOptions<BoxDatum> = {}, markOptions: Parameters<typeof createBoxMark>[0] = {}) {
-  const xScale = bandScale({domain: data.map(row => String(row.x)), range: [0, 100]});
-  const yScale = linearScale({domain: [0, 100], range: [100, 0]});
-  const app = new App({width: 200, height: 200});
+  const xScale = bandScale({ domain: data.map((row) => String(row.x)), range: [0, 100] });
+  const yScale = linearScale({ domain: [0, 100], range: [100, 0] });
+  const app = new App({ width: 200, height: 200 });
   const chart = chartPlugin<BoxDatum>({
     data,
-    key: row => String(row.x),
-    channels: {...boxValueChannels(data, {scale: yScale}), x: {field: 'x', scale: xScale}},
+    key: (row) => String(row.x),
+    channels: { ...boxValueChannels(data, { scale: yScale }), x: { field: 'x', scale: xScale } },
     coord: cartesian(PLOT),
     markType: 'box',
     marks: [createBoxMark(markOptions)],
@@ -118,7 +118,7 @@ function boxChart(data: readonly BoxDatum[], options: ChartPluginOptions<BoxDatu
   });
   app.use(chart);
   const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
-  return {app, chart, layer};
+  return { app, chart, layer };
 }
 
 /** 一条 path 里每个子路径的起点：用来数“画了几段” */
@@ -126,8 +126,8 @@ const moveCount = (d: string) => (d.match(/M/g) ?? []).length;
 
 describe('chart-plugin / box 几何', () => {
   it('一条 path 画完箱体、中位线、两条须、两个帽', () => {
-    const data = [boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: []}), boxOf('b', {min: 20, q1: 40, q2: 55, q3: 70, max: 85, outliers: []})];
-    const {layer} = boxChart(data, {}, {width: 0.6, cap: 0.5});
+    const data = [boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] }), boxOf('b', { min: 20, q1: 40, q2: 55, q3: 70, max: 85, outliers: [] })];
+    const { layer } = boxChart(data, {}, { width: 0.6, cap: 0.5 });
     const d = (layer.getQueue()[0].shape as PathShape).d;
 
     // 2 个类别铺满 100px → 带宽 50、中心 25；箱宽 = 50 × 0.6 = 30 → x ∈ [10, 40]
@@ -147,7 +147,7 @@ describe('chart-plugin / box 几何', () => {
 
   it('须端比箱体还靠里就不画那条须，不会穿进箱体', () => {
     // min 落在箱体内（30 > q1 = 25）：下须应为零长度，只有上须与两个帽
-    const {layer} = boxChart([boxOf('a', {min: 30, q1: 25, q2: 50, q3: 75, max: 90, outliers: []})], {}, {width: 0.6});
+    const { layer } = boxChart([boxOf('a', { min: 30, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] })], {}, { width: 0.6 });
     const d = (layer.getQueue()[0].shape as PathShape).d;
     expect(d).toContain('M50,10L50,25');
     expect(d).not.toContain('M50,90L50,75');
@@ -156,8 +156,8 @@ describe('chart-plugin / box 几何', () => {
   });
 
   it('异常点画成形如方块的子路径，个数跟着数据走', () => {
-    const data = [boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [2, 98]}), boxOf('b', {min: 20, q1: 40, q2: 55, q3: 70, max: 85, outliers: []})];
-    const {layer} = boxChart(data, {}, {width: 0.6, outlierRadius: 2});
+    const data = [boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [2, 98] }), boxOf('b', { min: 20, q1: 40, q2: 55, q3: 70, max: 85, outliers: [] })];
+    const { layer } = boxChart(data, {}, { width: 0.6, outlierRadius: 2 });
     const d = (layer.getQueue()[0].shape as PathShape).d;
     // 每个异常点一段：中心 ±2 的方块，用相对命令避免重复写 x
     expect(d.match(/h4v4h-4z/g)?.length).toBe(2);
@@ -168,30 +168,30 @@ describe('chart-plugin / box 几何', () => {
   });
 
   it('缺统计量的处理：箱缺一个角就整箱隐藏，缺中位数只少一条线', () => {
-    const missingQ1 = {...boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: []}), q1: Number.NaN};
+    const missingQ1 = { ...boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] }), q1: Number.NaN };
     const hidden = boxChart([missingQ1]);
     expect(hidden.layer.getQueue()[0].visible).toBe(false);
 
     // q2 缺失：箱体与须照画，只是没有中位线
-    const missingMedian = {...boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: []}), q2: Number.NaN};
-    const {layer} = boxChart([missingMedian]);
+    const missingMedian = { ...boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] }), q2: Number.NaN };
+    const { layer } = boxChart([missingMedian]);
     const d = (layer.getQueue()[0].shape as PathShape).d;
     expect(d).toContain('M20,25L80,25L80,75L20,75Z');
     expect(moveCount(d)).toBe(5);
   });
 
   it('横向箱线图：类别轴走在 y 上，厚度在 x 方向', () => {
-    const xScale = linearScale({domain: [0, 100], range: [0, 100]});
-    const yScale = bandScale({domain: ['a', 'b'], range: [0, 100]});
-    const data = [boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: []})];
-    const app = new App({width: 200, height: 200});
+    const xScale = linearScale({ domain: [0, 100], range: [0, 100] });
+    const yScale = bandScale({ domain: ['a', 'b'], range: [0, 100] });
+    const data = [boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] })];
+    const app = new App({ width: 200, height: 200 });
     const chart = chartPlugin<BoxDatum>({
       data,
-      key: row => String(row.x),
-      channels: {...boxValueChannels(data, {valueAxis: 'x', scale: xScale}), y: {field: 'x', scale: yScale}},
+      key: (row) => String(row.x),
+      channels: { ...boxValueChannels(data, { valueAxis: 'x', scale: xScale }), y: { field: 'x', scale: yScale } },
       coord: cartesian(PLOT),
       markType: 'box',
-      marks: [createBoxMark({valueAxis: 'x', width: 0.6})],
+      marks: [createBoxMark({ valueAxis: 'x', width: 0.6 })],
     });
     app.use(chart);
     const layer = app.getLayer(CHART_LAYERS.marks) as Layer;
@@ -207,11 +207,11 @@ describe('chart-plugin / box 几何', () => {
   });
 
   it('两个子层共用一份数据：box 与 point 叠在同一张图上互不清空', () => {
-    const data = [boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [98]})];
-    const {chart, layer} = boxChart(data, {
+    const data = [boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [98] })];
+    const { chart, layer } = boxChart(data, {
       children: [
-        {type: 'box', id: 'box'},
-        {type: 'point', id: 'dots'},
+        { type: 'box', id: 'box' },
+        { type: 'point', id: 'dots' },
       ],
     });
 
@@ -225,12 +225,12 @@ describe('chart-plugin / box 几何', () => {
   });
 
   it('装箱子的行身份不随统计量变化：数据更新后仍是同一批节点', () => {
-    const before = [boxOf('a', {min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: []})];
-    const {chart} = boxChart(before);
+    const before = [boxOf('a', { min: 10, q1: 25, q2: 50, q3: 75, max: 90, outliers: [] })];
+    const { chart } = boxChart(before);
     const first = [...chart.nodesOf('box').values()][0];
 
     // 观测变化 → 五数概括变化，但类别没变，所以还是同一个节点
-    chart.setData([boxOf('a', {min: 5, q1: 20, q2: 40, q3: 60, max: 95, outliers: [99]})]).render();
+    chart.setData([boxOf('a', { min: 5, q1: 20, q2: 40, q3: 60, max: 95, outliers: [99] })]).render();
     expect([...chart.nodesOf('box').values()][0]).toBe(first);
   });
 });

@@ -1,8 +1,8 @@
-import {guideScales} from './scales';
-import {guideTicks} from './ticks';
+import { guideScales } from './scales';
+import { guideTicks } from './ticks';
 
-import type {Scale} from '../types';
-import type {GuideContext, GuideNodeSpec, GuideTick, TickOptions} from './types';
+import type { Scale } from '../types';
+import type { GuideContext, GuideNodeSpec, GuideTick, TickOptions } from './types';
 
 /** 轴画在哪一侧。y 轴用 `left` / `right`，x 轴用 `bottom` / `top` */
 export type AxisSide = 'left' | 'right' | 'bottom' | 'top';
@@ -24,7 +24,7 @@ export interface AxisLabelOptions {
   /** 旋转角，度；正数顺时针。旋转以标签锚点为中心 */
   readonly rotate?: number;
   readonly anchor?: 'start' | 'middle' | 'end';
-  /** `dominantBaseline` 的取值；x 轴默认 `hanging`（文字向下挂），y 轴默认 `middle` */
+  /** `dominantBaseline` 的取值；下轴默认 `hanging`，上轴默认 `auto`，y 轴默认 `middle` */
   readonly baseline?: string;
   /** 距刻度线末端的距离，默认 6 */
   readonly offset?: number;
@@ -36,7 +36,7 @@ export interface AxisLabelOptions {
 
 export interface AxisTitleOptions {
   readonly text: string;
-  /** 沿轴带方向的距离，默认 0；正值往轴带外侧推 */
+  /** 标题相对轴带外缘的偏移，默认 0。轴带厚度固定时，正值使标题靠近轴线。 */
   readonly offset?: number;
   readonly fontSize?: number;
   readonly fill?: string;
@@ -44,14 +44,8 @@ export interface AxisTitleOptions {
 }
 
 /**
- * 一条轴。
- *
- * 全部尺寸都是给定的：`size` 是轴带厚度、`tickLength` 是刻度线长度、`label.offset` 是
- * 标签离刻度线的距离。**没有一项来自文本测量**——标签靠 `textAnchor` + `dominantBaseline`
- * 对齐，所以换字体、换语言、在 CI 里跑 headless，坐标都完全一样。
- *
- * 轴画在 plot **外面**：这就是 guide 不能和 marks 共用裁剪框的原因（见 `GuideLayerName`）。
- * `size` 只影响标题位置，以及给调用方一个“这条轴占多厚”的口径——plot 矩形始终由调用方给。
+ * 坐标轴绘制在 plot 外侧。固定布局需为刻度、标签和标题留白。
+ * fitChartSpec() 会按标签估算轴带和间距，绘制时直接读取求得的尺寸。
  */
 export interface AxisGuideOptions {
   readonly type: 'axis';
@@ -61,13 +55,10 @@ export interface AxisGuideOptions {
   /**
    * 画在哪一侧：y 轴 `'left'` / `'right'`，x 轴 `'bottom'` / `'top'`。
    * 缺省 x 走下边、y 走左边；给了与方向不匹配的值（比如 x 轴写 `'left'`）按缺省算。
-   *
-   * **右侧留白归调用方**：库不分配 gutter，plot 矩形始终是你给的——`side: 'right'` 时
-   * 得自己把 plot 右边留够（偏移 + 刻度线 + 标签 + 轴带厚度），否否则会画到画布外面去。
    */
   readonly side?: AxisSide;
   /**
-   * 读哪个 mark 子层的标度，缺省是图级（第一个子层）。
+   * 读哪个 mark 子层的标度，默认读取第一个子层的有效标度，包含该层覆盖的通道。
    * 双轴图就靠它：`{type: 'axis', axis: 'y', side: 'right', child: 'rate'}` 的刻度来自
    * `rate` 子层的 y 标度——两份域不同，所以同一个数值在左右两边的高度也不同。
    * 子层不存在时这条轴不画，不会悄悄改用另一条轴的数值。
@@ -96,7 +87,7 @@ const LABEL_COLOR = '#56606d';
 const TITLE_COLOR = '#364152';
 
 export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: string): GuideNodeSpec[] {
-  const {coord, plot} = ctx;
+  const { coord, plot } = ctx;
   const axis = options.axis ?? 'x';
   const scale: Scale | undefined = guideScales(ctx, options.child)[axis];
   if (!scale) return [];
@@ -136,8 +127,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:line`,
         layer: 'guides',
-        attrs: {stroke: lineColor, strokeWidth},
-        geometry: {kind: 'line', x1: x0, y1: axisY, x2: x1, y2: axisY},
+        attrs: { stroke: lineColor, strokeWidth },
+        geometry: { kind: 'line', x1: x0, y1: axisY, x2: x1, y2: axisY },
       });
     }
 
@@ -152,16 +143,16 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
         out.push({
           id: `${prefix}:tick:${tick.index}`,
           layer: 'guides',
-          attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
-          geometry: {kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength},
+          attrs: { stroke: tickColor, strokeWidth: tickStrokeWidth },
+          geometry: { kind: 'line', x1: tx, y1: axisY, x2: tx, y2: axisY + dir * tickLength },
         });
       }
       if (!options.label?.hidden) {
         out.push({
           id: `${prefix}:label:${tick.index}`,
           layer: 'labels',
-          attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
-          geometry: {kind: 'text', text: tick.label, x: tx, y: axisY + dir * (tickLength + labelOffset), rotate},
+          attrs: { fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline },
+          geometry: { kind: 'text', text: tick.label, x: tx, y: axisY + dir * (tickLength + labelOffset), rotate },
         });
       }
     });
@@ -171,8 +162,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:title`,
         layer: 'labels',
-        attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle'},
-        geometry: {kind: 'text', text: options.title.text, x: (x0 + x1) / 2, y: axisY + dir * (size - titleSize / 2 - (options.title.offset ?? 0))},
+        attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle' },
+        geometry: { kind: 'text', text: options.title.text, x: (x0 + x1) / 2, y: axisY + dir * (size - titleSize / 2 - (options.title.offset ?? 0)) },
       });
     }
     return out;
@@ -188,8 +179,8 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     out.push({
       id: `${prefix}:line`,
       layer: 'guides',
-      attrs: {stroke: lineColor, strokeWidth},
-      geometry: {kind: 'line', x1: axisX, y1: y0, x2: axisX, y2: y1},
+      attrs: { stroke: lineColor, strokeWidth },
+      geometry: { kind: 'line', x1: axisX, y1: y0, x2: axisX, y2: y1 },
     });
   }
 
@@ -204,16 +195,16 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
       out.push({
         id: `${prefix}:tick:${tick.index}`,
         layer: 'guides',
-        attrs: {stroke: tickColor, strokeWidth: tickStrokeWidth},
-        geometry: {kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty},
+        attrs: { stroke: tickColor, strokeWidth: tickStrokeWidth },
+        geometry: { kind: 'line', x1: axisX, y1: ty, x2: axisX + dir * tickLength, y2: ty },
       });
     }
     if (!options.label?.hidden) {
       out.push({
         id: `${prefix}:label:${tick.index}`,
         layer: 'labels',
-        attrs: {fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline},
-        geometry: {kind: 'text', text: tick.label, x: axisX + dir * (tickLength + labelOffset), y: ty, rotate},
+        attrs: { fill: labelFill, fontSize, fontFamily, textAnchor: anchor, dominantBaseline: baseline },
+        geometry: { kind: 'text', text: tick.label, x: axisX + dir * (tickLength + labelOffset), y: ty, rotate },
       });
     }
   });
@@ -223,9 +214,9 @@ export function buildAxis(options: AxisGuideOptions, ctx: GuideContext, prefix: 
     out.push({
       id: `${prefix}:title`,
       layer: 'labels',
-      attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle'},
+      attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily: options.title.fontFamily ?? fontFamily, textAnchor: 'middle', dominantBaseline: 'middle' },
       // y 轴标题竖排：绕锚点转 -90°，位置在轴带外缘（左右两侧阅读方向一致，不随 side 翻）
-      geometry: {kind: 'text', text: options.title.text, x: axisX + dir * (size - titleSize / 2 - (options.title.offset ?? 0)), y: (y0 + y1) / 2, rotate: -90},
+      geometry: { kind: 'text', text: options.title.text, x: axisX + dir * (size - titleSize / 2 - (options.title.offset ?? 0)), y: (y0 + y1) / 2, rotate: -90 },
     });
   }
   return out;

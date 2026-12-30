@@ -1,7 +1,7 @@
-import {ascending, descending} from './array';
-import {numDelta} from './number';
+import { ascending, descending } from './array';
+import { numDelta } from './number';
 
-import type {GF} from '../types';
+import type { GF } from '../types';
 
 const zero = () => 0;
 

@@ -32,38 +32,38 @@ const utc = (time: number) => new Date(time);
 
 const SPECS: Record<TimeUnit, UnitSpec> = {
   millisecond: {
-    floor: time => time,
+    floor: (time) => time,
     offset: (time, count) => time + count,
     count: (start, end) => end - start,
     field: () => null,
   },
   second: {
-    floor: time => floorMultiple(time, SECOND),
+    floor: (time) => floorMultiple(time, SECOND),
     offset: (time, count) => time + count * SECOND,
     count: (start, end) => (end - start) / SECOND,
-    field: time => utc(time).getUTCSeconds(),
+    field: (time) => utc(time).getUTCSeconds(),
   },
   minute: {
-    floor: time => floorMultiple(time, MINUTE),
+    floor: (time) => floorMultiple(time, MINUTE),
     offset: (time, count) => time + count * MINUTE,
     count: (start, end) => (end - start) / MINUTE,
-    field: time => utc(time).getUTCMinutes(),
+    field: (time) => utc(time).getUTCMinutes(),
   },
   hour: {
-    floor: time => floorMultiple(time, HOUR),
+    floor: (time) => floorMultiple(time, HOUR),
     offset: (time, count) => time + count * HOUR,
     count: (start, end) => (end - start) / HOUR,
-    field: time => utc(time).getUTCHours(),
+    field: (time) => utc(time).getUTCHours(),
   },
   // 日、周用固定长度推进：UTC 没有夏令时，`+n*DAY` 与日历推进等价
   day: {
-    floor: time => floorMultiple(time, DAY),
+    floor: (time) => floorMultiple(time, DAY),
     offset: (time, count) => time + count * DAY,
     count: (start, end) => (end - start) / DAY,
     field: () => null,
   },
   week: {
-    floor: time => {
+    floor: (time) => {
       const day = floorMultiple(time, DAY);
       return day - utc(day).getUTCDay() * DAY;
     },
@@ -72,20 +72,20 @@ const SPECS: Record<TimeUnit, UnitSpec> = {
     field: () => null,
   },
   month: {
-    floor: time => Date.UTC(utc(time).getUTCFullYear(), utc(time).getUTCMonth(), 1),
+    floor: (time) => Date.UTC(utc(time).getUTCFullYear(), utc(time).getUTCMonth(), 1),
     offset: (time, count) => Date.UTC(utc(time).getUTCFullYear(), utc(time).getUTCMonth() + count, 1),
     count: (start, end) => {
       const a = utc(start);
       const b = utc(end);
       return (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
     },
-    field: time => utc(time).getUTCMonth(),
+    field: (time) => utc(time).getUTCMonth(),
   },
   year: {
-    floor: time => Date.UTC(utc(time).getUTCFullYear(), 0, 1),
+    floor: (time) => Date.UTC(utc(time).getUTCFullYear(), 0, 1),
     offset: (time, count) => Date.UTC(utc(time).getUTCFullYear() + count, 0, 1),
     count: (start, end) => utc(end).getUTCFullYear() - utc(start).getUTCFullYear(),
-    field: time => utc(time).getUTCFullYear(),
+    field: (time) => utc(time).getUTCFullYear(),
   },
 };
 
@@ -146,8 +146,8 @@ export function timeInterval(unit: TimeUnit, step = 1): TimeInterval {
   return {
     unit,
     step,
-    floor: value => new Date(floorTime(Number(value))),
-    ceil: value => new Date(ceilTime(Number(value))),
+    floor: (value) => new Date(floorTime(Number(value))),
+    ceil: (value) => new Date(ceilTime(Number(value))),
     offset: (value, count = 1) => new Date(offsetTime(Number(value), count)),
     range(start, stop) {
       const values: Date[] = [];

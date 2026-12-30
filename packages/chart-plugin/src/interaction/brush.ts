@@ -1,8 +1,8 @@
-import {toNumber} from '../channel';
-import {rowPixel} from './hit';
+import { toNumber } from '../channel';
+import { rowPixel } from './hit';
 
-import type {HitQuery} from './hit';
-import type {Key, PlotRect, Scale} from '../types';
+import type { HitQuery } from './hit';
+import type { Key, PlotRect, Scale } from '../types';
 
 /**
  * 刷选沿哪个方向取数。
@@ -31,7 +31,7 @@ export interface BrushOptions {
   readonly axes?: BrushAxes;
   readonly fill?: string;
   readonly stroke?: string;
-  /** 拖拽距离小于这个像素数就不算刷选（当作点击），默认 3 */
+  /** 拖拽距离超过此值才开始刷选，默认 3 像素。 */
   readonly threshold?: number;
   /** 选完（松手）时回调。拖拽过程中不叫，避免每帧一次上位逻辑 */
   readonly onSelect?: (selection: BrushSelection) => void;
@@ -65,16 +65,16 @@ export function brushBox(plot: PlotRect, from: readonly [number, number], to: re
   const right = Math.max(x0, x1);
   const top = Math.min(y0, y1);
   const bottom = Math.max(y0, y1);
-  if (axes === 'x') return {x: left, y: plot.y, width: right - left, height: plot.height};
-  if (axes === 'y') return {x: plot.x, y: top, width: plot.width, height: bottom - top};
-  return {x: left, y: top, width: right - left, height: bottom - top};
+  if (axes === 'x') return { x: left, y: plot.y, width: right - left, height: plot.height };
+  if (axes === 'y') return { x: plot.x, y: top, width: plot.width, height: bottom - top };
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**
  * 选区矩形 → 选中的行。
  *
- * 判据是每行的**位置是否落在框里**，而不是图形是否与框相交：这样框住一根柱的中段也算选中，
- * 不会因为柱子很高、框很矮而漏掉。缺值行没有位置，因此永远选不中——它本来就没画出来。
+ * 逐行计算 x 与 y 的映射位置，跳过任一位置缺失的行。
+ * 单轴刷选只检查指定方向，双轴刷选要求两个位置同时落在框内。
  */
 export function brushSelection(query: HitQuery, box: BrushBox, axes: BrushAxes, panel: string | null): BrushSelection {
   const [l0x, l0y] = query.coord.invert(box.x, box.y);

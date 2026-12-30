@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {Path} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { Path } from '../src/main';
 
 describe('Path', () => {
   it('starts empty', () => {

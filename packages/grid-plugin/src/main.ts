@@ -1,2 +1,2 @@
-export {gridPlugin} from './grid';
-export type {GridPluginOptions} from './grid';
+export { gridPlugin } from './grid';
+export type { GridPluginOptions } from './grid';

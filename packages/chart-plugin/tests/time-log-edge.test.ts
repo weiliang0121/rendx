@@ -1,6 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {logScale, timeInterval} from '../src/main';
+import { logScale, timeInterval } from '../src/main';
 
 /**
  * 这两个模块是「小工具，但算错没人报」的典型：
@@ -39,7 +39,7 @@ describe('timeInterval：range 与 offset 的边界', () => {
     const values = every2.range(at('2024-01-15T00:00:00.000Z'), at('2024-06-01T00:00:00.000Z'));
 
     // range 从「不早于起点的第一个边界」开始：1 月 15 日之后是 3 月 1 日（1 月的边界已过）
-    expect(values.map(v => v.toISOString().slice(0, 7))).toEqual(['2024-03', '2024-05']);
+    expect(values.map((v) => v.toISOString().slice(0, 7))).toEqual(['2024-03', '2024-05']);
   });
 
   it('offset 可以给负值往回走', () => {
@@ -119,63 +119,63 @@ describe('logScale：底数与反向域', () => {
   const ticksOf = (options: Parameters<typeof logScale>[0]) => logScale(options).ticks!(6) as number[];
 
   it('底数 2 / e / 自定义都走各自的取幂实现', () => {
-    const base2 = ticksOf({domain: [1, 16], range: [0, 100], base: 2});
+    const base2 = ticksOf({ domain: [1, 16], range: [0, 100], base: 2 });
     expect(base2).toEqual([1, 2, 4, 8, 16]);
 
-    const baseE = ticksOf({domain: [1, Math.E ** 3], range: [0, 100], base: Math.E});
-    expect(baseE.every(v => Number.isFinite(v))).toBe(true);
+    const baseE = ticksOf({ domain: [1, Math.E ** 3], range: [0, 100], base: Math.E });
+    expect(baseE.every((v) => Number.isFinite(v))).toBe(true);
 
-    const base3 = ticksOf({domain: [1, 81], range: [0, 100], base: 3});
+    const base3 = ticksOf({ domain: [1, 81], range: [0, 100], base: 3 });
     expect(base3).toContain(81);
   });
 
   it('跨度过小时逐个给出 1..base-1 的倍数，太少则退回线性刻度', () => {
     // 跨度小于 count：走「每个幂次的倍数」分支
-    const dense = ticksOf({domain: [1, 10], range: [0, 100], base: 10});
+    const dense = ticksOf({ domain: [1, 10], range: [0, 100], base: 10 });
     expect(dense[0]).toBe(1);
     expect(dense[dense.length - 1]).toBe(10);
 
     // 倍数太少（z.length * 2 < n）时退回线性
-    const sparse = logScale({domain: [1, 10], range: [0, 100], base: 10}).ticks!(100) as number[];
+    const sparse = logScale({ domain: [1, 10], range: [0, 100], base: 10 }).ticks!(100) as number[];
     expect(sparse.length).toBeGreaterThan(2);
   });
 
   it('负域从负方向取刻度', () => {
-    const ticks = ticksOf({domain: [-100, -1], range: [0, 100]});
+    const ticks = ticksOf({ domain: [-100, -1], range: [0, 100] });
 
-    expect(ticks.every(v => v < 0)).toBe(true);
+    expect(ticks.every((v) => v < 0)).toBe(true);
     expect(ticks).toContain(-100);
   });
 
   it('反向域给出反序刻度', () => {
-    const forward = ticksOf({domain: [1, 100], range: [0, 100]});
-    const reverse = ticksOf({domain: [100, 1], range: [0, 100]});
+    const forward = ticksOf({ domain: [1, 100], range: [0, 100] });
+    const reverse = ticksOf({ domain: [100, 1], range: [0, 100] });
 
     expect(reverse).toEqual([...forward].reverse());
   });
 
   it('跨零的域没有对数刻度', () => {
-    expect(ticksOf({domain: [-1, 1], range: [0, 100]})).toEqual([]);
+    expect(ticksOf({ domain: [-1, 1], range: [0, 100] })).toEqual([]);
   });
 
   it('nice() 把两端取到整数次幂，反向域也保持方向', () => {
     // nice() 不就地改，返回一把新标度
-    const scale = logScale({domain: [2, 90], range: [0, 100]});
+    const scale = logScale({ domain: [2, 90], range: [0, 100] });
     expect(scale.nice!().domain).toEqual([1, 100]);
     expect(scale.domain).toEqual([2, 90]);
 
-    const reversed = logScale({domain: [90, 2], range: [0, 100]});
+    const reversed = logScale({ domain: [90, 2], range: [0, 100] });
     expect(reversed.nice!().domain).toEqual([100, 1]);
   });
 
   it('负域的 nice 往「更负」的方向扩，而不是塌成零宽域', () => {
-    const scale = logScale({domain: [-90, -2], range: [0, 100]});
+    const scale = logScale({ domain: [-90, -2], range: [0, 100] });
 
     // 曾经这里是 [-10, -10]：取整方向没跟着符号翻，负域的直接后果是域宽度 0，
     // map() 于是把所有点都画在中间
     expect(scale.nice!().domain).toEqual([-100, -1]);
 
-    const reversed = logScale({domain: [-2, -90], range: [0, 100]});
+    const reversed = logScale({ domain: [-2, -90], range: [0, 100] });
     expect(reversed.nice!().domain).toEqual([-1, -100]);
   });
 });

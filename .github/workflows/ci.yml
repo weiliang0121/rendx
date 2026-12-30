@@ -49,35 +49,24 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # 根 tsc：源码 + 每个包的 tests + bench + pixel + playground 的 vite 配置，一处不漏。
-      # 跨包引用解析到源码（tsconfig.typecheck.json 的 paths），不依赖 build 的产物
+      # 根类型检查解析到源码，Playground 与文档示例另行验证构建后的声明。
       - name: Typecheck (sources, tests, bench)
         run: pnpm typecheck
 
-      # 这一条看的是各包 dist 里的 .d.ts（playground 按包名消费），所以要在 build 之后
       - name: Typecheck playground
         run: pnpm --filter rendx-playground typecheck
 
-      # 格式不入 CI 的后果：本地写的时候一律不查，谁都会忘，最后一批批出现格式差异
+      - name: Verify package READMEs and documentation examples
+        if: matrix.node-version == 22
+        run: pnpm docs:check
+
       - name: Format check
         run: pnpm format:check
 
       - name: Test
         run: pnpm test
 
-      # 像素测试：真实 Chromium 里画出来再取点比颜色。单元测试的渲染器是 mock 的，
-      # 「调了 draw」和「画得对」是两件事——透明度、残影、包围盒这类问题只有这一步拦得住。
-      # 只在一档 Node 上跑：被测的是浏览器里的行为，与 Node 版本无关。
-      - name: Install Chromium
-        if: matrix.node-version == 22
-        run: pnpm exec playwright install --with-deps --only-shell chromium
-
-      - name: Pixel tests (real browser)
-        if: matrix.node-version == 22
-        run: pnpm test:pixel
-
-      # 覆盖率只在 Node 22 上跑一次：三档矩阵算同一个数没意义，而且 v8 计数与 Node 版本无关到能影响结果的程度
-      # 发布前检查也在 CI 里跑：打包配置坏了应该在合并前就知道，而不是等到发版那一刻
+      # 按 Node 22 统一统计覆盖率，并在仓库外验证 tarball。
       - name: Release check (pack, install, import)
         if: matrix.node-version == 22
         run: node scripts/release-check.mjs
@@ -94,12 +83,66 @@ jobs:
         if: matrix.node-version == 22
         run: pnpm coverage:packages
 
+  browser:
+    name: Pixels (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      RENDX_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell "$RENDX_BROWSER"
+      - name: Pixel tests
+        id: pixels
+        run: pnpm test:pixel --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/pixel.json"
+      - name: Report browser results
+        if: ${{ !cancelled() && steps.pixels.outcome != 'skipped' }}
+        run: node scripts/quality/browser-report.mjs "$RENDX_BROWSER" "$RUNNER_TEMP/pixel.json" >> "$GITHUB_STEP_SUMMARY"
+
+  quality:
+    name: API, size and performance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm quality:test
+      - name: Compare built packages
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: pnpm quality:check --ref "$BASE_REF"
+
   check:
     if: ${{ always() }}
-    needs: verify
+    needs: [verify, browser, quality]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - env:
           VERIFY_RESULT: ${{ needs.verify.result }}
-        run: test "$VERIFY_RESULT" = success
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+        run: |
+          test "$VERIFY_RESULT" = success
+          test "$BROWSER_RESULT" = success
+          test "$QUALITY_RESULT" = success

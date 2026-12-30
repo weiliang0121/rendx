@@ -11,7 +11,7 @@ npm install @weiliang0121/rendx-diagram
 在浏览器入口导入 `renderDiagram()`，把返回的 SVG 挂载到页面。
 
 ```ts
-import {renderDiagram} from '@weiliang0121/rendx-diagram';
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
 
 const source = `flowchart TD
 accTitle: 判断是否需要重绘
@@ -19,7 +19,7 @@ accTitle: 判断是否需要重绘
   B -->|有| C[绘制脏层]
   B -. 无 .-> D([等待下一帧])`;
 
-const svg = renderDiagram(source, {theme: 'light'});
+const svg = renderDiagram(source, { theme: 'light' });
 document.body.append(svg);
 ```
 
@@ -37,7 +37,9 @@ accTitle: 判断是否需要重绘
 
 ## 在本站 Markdown 中添加图
 
-用 `mermaid` 围栏放流程图或时序图。系统架构沿用 `flowchart` 语法，用 `subgraph` 标记边界，围栏写作 `mermaid architecture`。文档站将这些围栏绘制为 inline SVG，并沿用页面的配色和字体。
+本站用 `mermaid` 代码围栏识别流程图和时序图，将它们绘制为内联 SVG，沿用页面配色和字体。
+
+架构图沿用 `flowchart` 语法，用 `subgraph` 标记系统边界。`mermaid architecture` 是本站的围栏标记。在自己的应用中，把围栏内的源码传给 `renderDiagram()`，并在第二个参数中指定 `kind: 'architecture'`。
 
 ````md
 ```mermaid architecture

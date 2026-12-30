@@ -1,11 +1,11 @@
-import {afterEach, describe, expect, it} from 'vitest';
-import {Group, Node} from '@weiliang0121/rendx-engine';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Group, Node } from '@weiliang0121/rendx-engine';
 
-import {BLUE, EMPTY, RED, cleanup, mountApp, near, snapshot} from './helpers';
+import { BLUE, EMPTY, RED, cleanup, mountApp, near, snapshot } from './helpers';
 
 afterEach(cleanup);
 
-const rect = (x: number, y: number, w: number, h: number, attrs: Record<string, unknown> = {fill: '#ff0000'}) => {
+const rect = (x: number, y: number, w: number, h: number, attrs: Record<string, unknown> = { fill: '#ff0000' }) => {
   const node = Node.create('rect', attrs);
   node.shape.from(x, y, w, h);
   return node;
@@ -14,10 +14,10 @@ const rect = (x: number, y: number, w: number, h: number, attrs: Record<string, 
 const BACKENDS = ['canvas', 'svg'] as const;
 
 describe('重绘：画面必须跟上场景', () => {
-  it.each(BACKENDS)('%s：从层上摘掉节点后来一次命中检测，下一帧仍然要重画', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：从层上摘掉节点后来一次命中检测，下一帧仍然要重画', async (renderer) => {
+    const app = mountApp({ renderer });
     const a = rect(0, 0, 80, 80);
-    const b = rect(100, 100, 80, 80, {fill: '#0000ff'});
+    const b = rect(100, 100, 80, 80, { fill: '#0000ff' });
     app.scene.add(a);
     app.scene.add(b);
     app.render();
@@ -31,10 +31,10 @@ describe('重绘：画面必须跟上场景', () => {
     expect(near(shot.at(140, 140), BLUE)).toBe(true);
   });
 
-  it.each(BACKENDS)('%s：第二帧节点变少，上一帧多出来的不留在画面上', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：第二帧节点变少，上一帧多出来的不留在画面上', async (renderer) => {
+    const app = mountApp({ renderer });
     const nodes = [rect(0, 0, 40, 40), rect(60, 0, 40, 40), rect(120, 0, 40, 40)];
-    nodes.forEach(n => app.scene.add(n));
+    nodes.forEach((n) => app.scene.add(n));
     app.render();
 
     const layer = app.getLayer('default')!;
@@ -48,9 +48,9 @@ describe('重绘：画面必须跟上场景', () => {
     expect(shot.at(140, 20)).toEqual(EMPTY);
   });
 
-  it.each(BACKENDS)('%s：路径换了形状，画出来的是新路径', async renderer => {
-    const app = mountApp({renderer});
-    const node = Node.create('path', {fill: '#ff0000'});
+  it.each(BACKENDS)('%s：路径换了形状，画出来的是新路径', async (renderer) => {
+    const app = mountApp({ renderer });
+    const node = Node.create('path', { fill: '#ff0000' });
     node.shape.from('M0 0H50V50H0Z');
     app.scene.add(node);
     app.render();
@@ -65,9 +65,9 @@ describe('重绘：画面必须跟上场景', () => {
 });
 
 describe('两个后端画出来要一样', () => {
-  it.each(BACKENDS)('%s：opacity 与 fillOpacity 相乘，不是互相覆盖', async renderer => {
-    const app = mountApp({renderer});
-    app.scene.add(rect(0, 0, 100, 100, {fill: '#ff0000', opacity: 0.5, fillOpacity: 0.5}));
+  it.each(BACKENDS)('%s：opacity 与 fillOpacity 相乘，不是互相覆盖', async (renderer) => {
+    const app = mountApp({ renderer });
+    app.scene.add(rect(0, 0, 100, 100, { fill: '#ff0000', opacity: 0.5, fillOpacity: 0.5 }));
     app.render();
 
     // 0.5 × 0.5 = 0.25 → alpha ≈ 64
@@ -75,9 +75,9 @@ describe('两个后端画出来要一样', () => {
     expect(Math.abs(alpha - 64)).toBeLessThanOrEqual(4);
   });
 
-  it.each(BACKENDS)('%s：描边同样吃 opacity × strokeOpacity', async renderer => {
-    const app = mountApp({renderer});
-    const line = Node.create('line', {stroke: '#ff0000', strokeWidth: 20, opacity: 0.5, strokeOpacity: 0.5});
+  it.each(BACKENDS)('%s：描边同样吃 opacity × strokeOpacity', async (renderer) => {
+    const app = mountApp({ renderer });
+    const line = Node.create('line', { stroke: '#ff0000', strokeWidth: 20, opacity: 0.5, strokeOpacity: 0.5 });
     line.shape.from(0, 50, 100, 50);
     app.scene.add(line);
     app.render();
@@ -86,10 +86,10 @@ describe('两个后端画出来要一样', () => {
     expect(Math.abs(alpha - 64)).toBeLessThanOrEqual(4);
   });
 
-  it.each(BACKENDS)('%s：裁剪只留下路径以内的部分', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：裁剪只留下路径以内的部分', async (renderer) => {
+    const app = mountApp({ renderer });
     const node = rect(0, 0, 100, 100);
-    node.attrs.clip({id: 'half', path: 'M0 0H50V100H0Z'});
+    node.attrs.clip({ id: 'half', path: 'M0 0H50V100H0Z' });
     app.scene.add(node);
     app.render();
 
@@ -102,8 +102,8 @@ describe('两个后端画出来要一样', () => {
     expect(near((await snapshot(app)).at(75, 50), RED)).toBe(true);
   });
 
-  it.each(BACKENDS)('%s：线性渐变从左到右由红变蓝', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：线性渐变从左到右由红变蓝', async (renderer) => {
+    const app = mountApp({ renderer });
     const node = rect(0, 0, 100, 100);
     node.attrs.gradient({
       id: 'lr',
@@ -128,8 +128,8 @@ describe('两个后端画出来要一样', () => {
 });
 
 describe('可见性沿父链求值', () => {
-  it.each(BACKENDS)('%s：从隐藏的组移到可见的组，节点重新可见', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：从隐藏的组移到可见的组，节点重新可见', async (renderer) => {
+    const app = mountApp({ renderer });
     const hidden = new Group();
     hidden.setVisible(false);
     const shown = new Group();
@@ -146,8 +146,8 @@ describe('可见性沿父链求值', () => {
     expect(near((await snapshot(app)).at(40, 40), RED)).toBe(true);
   });
 
-  it.each(BACKENDS)('%s：组 display=false 时整棵子树不画，恢复后回来', async renderer => {
-    const app = mountApp({renderer});
+  it.each(BACKENDS)('%s：组 display=false 时整棵子树不画，恢复后回来', async (renderer) => {
+    const app = mountApp({ renderer });
     const group = new Group();
     group.add(rect(0, 0, 80, 80));
     app.scene.add(group);

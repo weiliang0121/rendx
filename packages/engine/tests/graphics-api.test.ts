@@ -1,7 +1,7 @@
-import {describe, expect, it} from 'vitest';
-import {Graphics} from '../src/core/graphics';
-import {Group} from '../src/scene/group';
-import {Node} from '../src/scene/node';
+import { describe, expect, it } from 'vitest';
+import { Graphics } from '../src/core/graphics';
+import { Group } from '../src/scene/group';
+import { Node } from '../src/scene/node';
 
 /**
  * 场景图里那些「只有一处调用、所以从没被单独测过」的公开方法。
@@ -247,7 +247,7 @@ describe('display = false 时让路', () => {
 
 describe('Node：可见性进入 hit 判定', () => {
   const makeRect = () => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(0, 0, 20, 20);
     node.update();
     return node;

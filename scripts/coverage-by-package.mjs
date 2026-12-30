@@ -42,7 +42,7 @@ if (!fs.existsSync(SUMMARY)) {
 const summary = JSON.parse(fs.readFileSync(SUMMARY, 'utf8'));
 
 /** 从绝对路径里取出包名：/…/packages/<pkg>/src/… → <pkg>；不在 packages 下的归到 (other) */
-const packageOf = file => {
+const packageOf = (file) => {
   const normalized = file.replace(/\\/g, '/');
   const match = /\/packages\/([^/]+)\/src\//.exec(normalized);
   return match ? match[1] : '(other)';
@@ -51,10 +51,10 @@ const packageOf = file => {
 /** 累加器：覆盖率不能用百分比取平均，必须把 covered/total 各自加完再相除 */
 const blank = () => ({
   files: 0,
-  lines: {covered: 0, total: 0},
-  statements: {covered: 0, total: 0},
-  functions: {covered: 0, total: 0},
-  branches: {covered: 0, total: 0},
+  lines: { covered: 0, total: 0 },
+  statements: { covered: 0, total: 0 },
+  functions: { covered: 0, total: 0 },
+  branches: { covered: 0, total: 0 },
 });
 
 const buckets = new Map();
@@ -70,7 +70,7 @@ for (const [file, metrics] of Object.entries(summary)) {
   buckets.set(name, acc);
 }
 
-const pct = ({covered, total}) => (total === 0 ? 100 : (covered / total) * 100);
+const pct = ({ covered, total }) => (total === 0 ? 100 : (covered / total) * 100);
 
 const rows = [...buckets.entries()]
   .map(([name, acc]) => ({
@@ -97,41 +97,23 @@ const overall = {
 };
 
 if (asJson) {
-  console.log(JSON.stringify({packages: rows, overall}, null, 2));
+  console.log(JSON.stringify({ packages: rows, overall }, null, 2));
 } else {
-  const width = Math.max(7, ...rows.map(row => row.package.length));
+  const width = Math.max(7, ...rows.map((row) => row.package.length));
   const header = ['package'.padEnd(width), 'files'.padStart(5), 'lines'.padStart(7), 'stmt'.padStart(7), 'func'.padStart(7), 'branch'.padStart(7)].join('  ');
   console.log(header);
   console.log('-'.repeat(header.length));
   for (const row of rows) {
-    console.log(
-      [
-        row.package.padEnd(width),
-        String(row.files).padStart(5),
-        `${row.lines.toFixed(1)}%`.padStart(7),
-        `${row.statements.toFixed(1)}%`.padStart(7),
-        `${row.functions.toFixed(1)}%`.padStart(7),
-        `${row.branches.toFixed(1)}%`.padStart(7),
-      ].join('  '),
-    );
+    console.log([row.package.padEnd(width), String(row.files).padStart(5), `${row.lines.toFixed(1)}%`.padStart(7), `${row.statements.toFixed(1)}%`.padStart(7), `${row.functions.toFixed(1)}%`.padStart(7), `${row.branches.toFixed(1)}%`.padStart(7)].join('  '));
   }
   console.log('-'.repeat(header.length));
-  console.log(
-    [
-      'ALL'.padEnd(width),
-      String(overall.files).padStart(5),
-      `${overall.lines.toFixed(1)}%`.padStart(7),
-      `${overall.statements.toFixed(1)}%`.padStart(7),
-      `${overall.functions.toFixed(1)}%`.padStart(7),
-      `${overall.branches.toFixed(1)}%`.padStart(7),
-    ].join('  '),
-  );
+  console.log(['ALL'.padEnd(width), String(overall.files).padStart(5), `${overall.lines.toFixed(1)}%`.padStart(7), `${overall.statements.toFixed(1)}%`.padStart(7), `${overall.functions.toFixed(1)}%`.padStart(7), `${overall.branches.toFixed(1)}%`.padStart(7)].join('  '));
 }
 
 if (min !== null) {
-  const below = rows.filter(row => row.lines < min);
+  const below = rows.filter((row) => row.lines < min);
   if (below.length > 0) {
-    const names = below.map(row => `${row.package} ${row.lines.toFixed(1)}%`).join('、');
+    const names = below.map((row) => `${row.package} ${row.lines.toFixed(1)}%`).join('、');
     console.error(`\n${below.length} 个包的行覆盖率低于 ${min}%：${names}`);
     process.exit(1);
   }

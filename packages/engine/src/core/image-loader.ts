@@ -39,15 +39,15 @@ class ImageLoader {
 
   #createEntry(src: string): LoadEntry {
     const listeners = new Set<() => void>();
-    const entry: LoadEntry = {source: null, ready: false, failed: false, listeners};
+    const entry: LoadEntry = { source: null, ready: false, failed: false, listeners };
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       entry.source = img;
       entry.ready = true;
-      listeners.forEach(fn => fn());
+      listeners.forEach((fn) => fn());
       listeners.clear();
-      this.#subscribers.forEach(fn => fn());
+      this.#subscribers.forEach((fn) => fn());
     };
     img.onerror = () => {
       entry.failed = true;

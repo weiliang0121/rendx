@@ -1,11 +1,11 @@
 # rendx-diagram
 
-将技术文档里的 Mermaid 图定义排版为 Rendx 场景，可在浏览器中导出独立 SVG。首次使用可从 [Mermaid 配图指南](/guide/mermaid) 开始。
+用 `@weiliang0121/rendx-diagram` 将 Mermaid 流程图或时序图排版为 Rendx 场景，可在浏览器中导出独立 SVG。首次使用可从 [Mermaid 配图指南](/guide/mermaid) 开始。
 
 ## 绘制一张图
 
 ```ts
-import {renderDiagram} from '@weiliang0121/rendx-diagram';
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
 
 const svg = renderDiagram(`flowchart TD
   Input([输入]) --> Check{需要重绘？}
@@ -26,6 +26,8 @@ document.body.append(svg);
 | 时序图 | `sequenceDiagram`，支持参与者、调用和返回、自调用、激活条、注释及 `alt/else`、`loop` 片段                         |
 
 ```ts
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
+
 const svg = renderDiagram(
   `flowchart LR
   subgraph Engine[Rendx Engine]
@@ -37,21 +39,24 @@ const svg = renderDiagram(
     architecture: {
       mainPath: ['App', 'Scene', 'Layer'],
       nodes: {
-        Scene: {detail: '组织图层与场景节点'},
-        Plugin: {detail: '扩展交互能力', tone: 'secondary'},
+        Scene: { detail: '组织图层与场景节点' },
+        Plugin: { detail: '扩展交互能力', tone: 'secondary' },
       },
     },
   },
 );
+document.body.append(svg);
 ```
 
-主链 ID 取自源码，按阅读顺序填写。标注后的卡片和相邻关系使用主色，其余关系使用次要色。布局根据节点尺寸和连线计算位置。首版从 Mermaid 读取表中所列的结构和文本，样式由 `theme` 配置提供。
+主链 ID 取自源码，按阅读顺序填写。标注后的卡片和相邻关系使用主色，其余关系使用次要色。布局根据节点尺寸和连线计算位置。Mermaid 源码提供结构和文本，`theme` 决定配色与排版。
 
 ## 配置主题
 
 `theme` 可设为 `'dark'`、`'light'`，也可传入覆盖对象。默认从 `'dark'` 开始，`preset` 可选择另一套基底。
 
 ```ts
+import { renderDiagram } from '@weiliang0121/rendx-diagram';
+
 const svg = renderDiagram(
   `sequenceDiagram
   participant B as 浏览器
@@ -77,6 +82,7 @@ const svg = renderDiagram(
     },
   },
 );
+document.body.append(svg);
 ```
 
 - `colors` 包含背景、卡片、边界、文字、生命线及主链、次要关系、判断节点的语义色。

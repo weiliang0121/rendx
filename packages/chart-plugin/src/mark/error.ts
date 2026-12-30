@@ -1,12 +1,12 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {toNumber} from '../channel/channel';
-import {DEFAULT_OUTLINE_COLOR} from '../palette/series';
+import { toNumber } from '../channel/channel';
+import { DEFAULT_OUTLINE_COLOR } from '../palette/series';
 
-import {project} from './base';
+import { project } from './base';
 
-import type {MarkContext, MarkDefinition, MarkRow, Scale} from '../types';
-import type {PathShape} from '@weiliang0121/rendx-engine';
+import type { MarkContext, MarkDefinition, MarkRow, Scale } from '../types';
+import type { PathShape } from '@weiliang0121/rendx-engine';
 
 /** 一根误差棒在通道表里的名字 */
 export interface ErrorChannelNames {
@@ -16,7 +16,7 @@ export interface ErrorChannelNames {
   readonly center: string;
 }
 
-export const DEFAULT_ERROR_CHANNELS: ErrorChannelNames = {lo: 'lo', hi: 'hi', center: 'center'};
+export const DEFAULT_ERROR_CHANNELS: ErrorChannelNames = { lo: 'lo', hi: 'hi', center: 'center' };
 
 export interface ErrorMarkOptions {
   /** 值轴，默认 `'y'`（竖棒）。横向误差棒用 `'x'` */
@@ -44,14 +44,14 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * 是“按这个口径算出来的误差是 0”，隐掉会让人以为这组数据缺失。
  */
 export function createErrorMark<T = Record<string, unknown>>(options: ErrorMarkOptions = {}): MarkDefinition<T> {
-  const {valueAxis = 'y', width = 0.4, strokeWidth = 1, stroke = DEFAULT_OUTLINE_COLOR} = options;
-  const names: ErrorChannelNames = {...DEFAULT_ERROR_CHANNELS, ...options.channels};
+  const { valueAxis = 'y', width = 0.4, strokeWidth = 1, stroke = DEFAULT_OUTLINE_COLOR } = options;
+  const names: ErrorChannelNames = { ...DEFAULT_ERROR_CHANNELS, ...options.channels };
   const categoryAxis = valueAxis === 'y' ? 'x' : 'y';
 
   return {
     type: 'errorbar',
     create() {
-      return Node.create('path', {fill: 'none', stroke, strokeWidth});
+      return Node.create('path', { fill: 'none', stroke, strokeWidth });
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const categoryScale = ctx.scales[categoryAxis];

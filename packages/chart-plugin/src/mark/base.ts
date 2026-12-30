@@ -1,18 +1,20 @@
-import {toKey, toNumber} from '../channel/channel';
+import { toKey, toNumber } from '../channel/channel';
 
-import type {MarkContext, Scale} from '../types';
-import type {Point} from '@weiliang0121/rendx-core';
+import type { MarkContext, Scale } from '../types';
+import type { Point } from '@weiliang0121/rendx-core';
 
 /**
  * 原始值 → 标度空间像素。
  *
  * 两类标度的取键方式不同：类别标度按 key 查表（`toKey` 归一化，与建 domain 时一致），
- * 连续标度喂数字。缺值（`null` / `undefined` / 空串）与不可映射的值（域外、脏域）都返回
+ * 连续标度喂数字。空串在类别域内是有效键，在连续轴上视为缺值。缺值与不可映射的值都返回
  * `undefined`——mark 据此把节点隐掉，而不是把它画在零上冒充真实数据。
  */
 export function project(scale: Scale | undefined, value: unknown): number | undefined {
-  if (!scale || value === null || value === undefined || value === '') return undefined;
-  const px = typeof scale.bandwidth === 'function' ? scale.map(toKey(value)) : scale.map(toNumber(value));
+  if (!scale || value === null || value === undefined) return undefined;
+  const input = typeof scale.bandwidth === 'function' ? toKey(value) : toNumber(value);
+  if (input === undefined) return undefined;
+  const px = scale.map(input);
   return Number.isFinite(px) ? px : undefined;
 }
 
@@ -45,7 +47,7 @@ export function baselineOf(ctx: MarkContext, channel: string, values: Readonly<R
  * 返回的是**若干段**而不是一串点：折线在缺值处必须断开，否则会把两个相隔很远的点
  * 连成一条假线段（真实含义是“这段时间没数据”，不是“数据从 a 直线走到 b”）。
  */
-export function pointSegments(rows: readonly {values: Readonly<Record<string, unknown>>}[], ctx: MarkContext, valueChannel: string): Point[][] {
+export function pointSegments(rows: readonly { values: Readonly<Record<string, unknown>> }[], ctx: MarkContext, valueChannel: string): Point[][] {
   const segments: Point[][] = [];
   let current: Point[] | null = null;
 
@@ -71,7 +73,7 @@ export function pointSegments(rows: readonly {values: Readonly<Record<string, un
  * 上下两侧必须共用一个断点：某一行的上边界缺值时，下边界也不能单独延续，
  * 否则生出来的多边形会从缺值处折回去，视觉上是一块多出来的三角。
  */
-export function areaSegments(rows: readonly {values: Readonly<Record<string, unknown>>}[], ctx: MarkContext, valueChannel: string, baselineChannel: string): {upper: Point[][]; lower: Point[][]} {
+export function areaSegments(rows: readonly { values: Readonly<Record<string, unknown>> }[], ctx: MarkContext, valueChannel: string, baselineChannel: string): { upper: Point[][]; lower: Point[][] } {
   const upper: Point[][] = [];
   const lower: Point[][] = [];
   let currentUpper: Point[] | null = null;
@@ -98,5 +100,46 @@ export function areaSegments(rows: readonly {values: Readonly<Record<string, unk
     currentLower.push(bottom);
   }
 
-  return {upper, lower};
+  return { upper, lower };
+}
+
+/**
+ * 只压缩本次投影生成的点列。各连续段独立处理，面积的上下边界保留相同行。
+ * 按原下标写回可同时去重和保序，不用为每个像素列建集合或排序。
+ */
+export function sampleByPixel(upper: Point[][], lower?: Point[][]) {
+  for (let s = 0; s < upper.length; s++) {
+    const top = upper[s];
+    const bottom = lower?.[s];
+    const limit = bottom ? 6 : 4;
+    if (top.length <= limit) continue;
+    let write = 0;
+    let start = 0;
+    while (start < top.length) {
+      const column = Math.floor(top[start][0]);
+      let min = start;
+      let max = start;
+      let minBase = start;
+      let maxBase = start;
+      let end = start + 1;
+      while (end < top.length && Math.floor(top[end][0]) === column) {
+        if (top[end][1] < top[min][1]) min = end;
+        if (top[end][1] > top[max][1]) max = end;
+        if (bottom) {
+          if (bottom[end][1] < bottom[minBase][1]) minBase = end;
+          if (bottom[end][1] > bottom[maxBase][1]) maxBase = end;
+        }
+        end++;
+      }
+      for (let i = start; i < end; i++) {
+        if (end - start > limit && i !== start && i !== end - 1 && i !== min && i !== max && i !== minBase && i !== maxBase) continue;
+        top[write] = top[i];
+        if (bottom) bottom[write] = bottom[i];
+        write++;
+      }
+      start = end;
+    }
+    top.length = write;
+    if (bottom) bottom.length = write;
+  }
 }

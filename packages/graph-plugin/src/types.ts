@@ -1,4 +1,4 @@
-import type {Group, Graphics} from '@weiliang0121/rendx-engine';
+import type { Group, Graphics } from '@weiliang0121/rendx-engine';
 
 // ═══════════════════════════════════════════════
 // Base data — 所有元素的公共字段

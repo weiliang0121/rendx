@@ -1,11 +1,11 @@
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {APPEARANCE_KEY, mountThemeToggle, onThemeChange, setAppearance, themeState, toggleTheme} from '../src/theme';
+import { APPEARANCE_KEY, mountThemeToggle, onThemeChange, setAppearance, themeState, toggleTheme } from '../src/theme';
 
-import type {ThemeState} from '../src/theme';
+import type { ThemeState } from '../src/theme';
 
 /**
  * 明暗主题。
@@ -91,7 +91,7 @@ describe('theme：跟 docs 是同一套', () => {
   it('没存过值时用 docs 的默认（appearance: dark）', () => {
     expect(docsConfig).toContain("appearance: 'dark'");
     expect(boot).toContain("var FALLBACK = 'dark'");
-    expect(themeState()).toEqual({appearance: 'dark', dark: true});
+    expect(themeState()).toEqual({ appearance: 'dark', dark: true });
   });
 
   it('首帧脚本与 theme.ts 用的是同一个 storage 键', () => {
@@ -114,7 +114,7 @@ describe('theme：读', () => {
   it('存了 light 就用浅色，不再看系统', () => {
     fakeSystem(true);
     window.localStorage.setItem(APPEARANCE_KEY, 'light');
-    expect(themeState()).toEqual({appearance: 'light', dark: false});
+    expect(themeState()).toEqual({ appearance: 'light', dark: false });
   });
 
   it("'auto' 跟随系统；系统变了要重新应用并广播", () => {
@@ -123,12 +123,12 @@ describe('theme：读', () => {
     expect(themeState().dark).toBe(false);
 
     const seen: ThemeState[] = [];
-    onThemeChange(state => seen.push(state));
+    onThemeChange((state) => seen.push(state));
 
     system.flip(true);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(seen).toEqual([{appearance: 'auto', dark: true}]);
+    expect(seen).toEqual([{ appearance: 'auto', dark: true }]);
   });
 
   it('用户点过明暗之后，系统再怎么变也不覆盖他的选择', () => {
@@ -137,7 +137,7 @@ describe('theme：读', () => {
     setAppearance('light');
 
     system.flip(true);
-    expect(themeState()).toEqual({appearance: 'light', dark: false});
+    expect(themeState()).toEqual({ appearance: 'light', dark: false });
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 });
@@ -158,17 +158,17 @@ describe('theme：切换', () => {
   it('toggleTheme 在两态之间翻，不经过 auto', () => {
     setAppearance('dark');
     toggleTheme();
-    expect(themeState()).toEqual({appearance: 'light', dark: false});
+    expect(themeState()).toEqual({ appearance: 'light', dark: false });
     expect(window.localStorage.getItem(APPEARANCE_KEY)).toBe('light');
 
     toggleTheme();
-    expect(themeState()).toEqual({appearance: 'dark', dark: true});
+    expect(themeState()).toEqual({ appearance: 'dark', dark: true });
     expect(window.localStorage.getItem(APPEARANCE_KEY)).toBe('dark');
   });
 
   it('订阅者收到每次切换，退订后不再收到', () => {
     const seen: ThemeState[] = [];
-    const off = onThemeChange(state => seen.push(state));
+    const off = onThemeChange((state) => seen.push(state));
 
     setAppearance('light');
     setAppearance('dark');
@@ -176,8 +176,8 @@ describe('theme：切换', () => {
     setAppearance('light');
 
     expect(seen).toEqual([
-      {appearance: 'light', dark: false},
-      {appearance: 'dark', dark: true},
+      { appearance: 'light', dark: false },
+      { appearance: 'dark', dark: true },
     ]);
   });
 
@@ -186,7 +186,7 @@ describe('theme：切换', () => {
       throw new Error('QuotaExceededError');
     });
     expect(() => setAppearance('light')).not.toThrow();
-    expect(themeState()).toEqual({appearance: 'light', dark: false});
+    expect(themeState()).toEqual({ appearance: 'light', dark: false });
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     setItem.mockRestore();
   });

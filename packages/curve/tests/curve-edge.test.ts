@@ -1,6 +1,6 @@
-import {describe, it, expect} from 'vitest';
-import {Path} from '@weiliang0121/rendx-path';
-import {linear, step, stepBefore, stepAfter, bumpX, bumpY, natural, monotoneX, monotoneY, basis, cardinal, catmullRom, curveMap} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { Path } from '@weiliang0121/rendx-path';
+import { linear, step, stepBefore, stepAfter, bumpX, bumpY, natural, monotoneX, monotoneY, basis, cardinal, catmullRom, curveMap } from '../src/main';
 
 /**
  * 曲线函数的「边角」：空数组、单点、start=false、退化坐标。
@@ -180,7 +180,7 @@ describe('注册表里每条曲线都能跑通同一批输入', () => {
     [120, 40],
   ];
 
-  it.each(Object.keys(curveMap))('%s 能画出含 4 个以上坐标的路径', name => {
+  it.each(Object.keys(curveMap))('%s 能画出含 4 个以上坐标的路径', (name) => {
     const p = mkPath();
     curveMap[name](p, points);
     const d = p.toString();

@@ -1,10 +1,10 @@
-import type {Graphics, Node} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Graphics, Node } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
 
 // ── 连接快照 ──────────────────────────────────────────
 
 /**
- * 纯引擎模式下维护的连接记录。
+ * 未指定 edgeType 时维护的普通连线记录。
  * connect 插件自身创建的 line Node 及其两端 Graphics 引用。
  */
 export interface ConnectionRecord {
@@ -24,7 +24,7 @@ export interface ConnectionRecord {
 export interface ConnectStartEvent {
   /** 起点 Graphics */
   source: Graphics;
-  /** 鼠标按下位置（世界坐标） */
+  /** 指针按下位置（场景坐标） */
   origin: Point;
 }
 
@@ -32,7 +32,7 @@ export interface ConnectStartEvent {
 export interface ConnectMoveEvent {
   /** 起点 Graphics */
   source: Graphics;
-  /** 当前鼠标位置（世界坐标） */
+  /** 当前指针位置（场景坐标） */
   cursor: Point;
   /** 当前吸附到的目标（null 表示未吸附） */
   snapTarget: Graphics | null;
@@ -73,8 +73,8 @@ export interface ConnectPluginOptions {
 
   /**
    * 自定义连接点坐标计算。
-   * 接收 Graphics，返回世界坐标 [x, y]。
-   * 默认取 Node.getWorldBBox() 中心，Group 取 translation。
+   * 接收 Graphics，返回画布像素坐标 [x, y]。
+   * 默认取节点或分组直属叶子包围盒的中心，缺少范围时使用世界矩阵的平移量。
    */
   anchor?: (target: Graphics) => Point;
 
@@ -83,7 +83,7 @@ export interface ConnectPluginOptions {
   /**
    * graph-plugin 中注册的 edge 类型名。
    * 设置后连接完成时自动调用 `graph.add(edgeType, edgeData)`。
-   * 未设置则走纯引擎模式（自行创建 line）。
+   * 未设置则自行创建 line，两种模式都通过 Graph 解析端点。
    *
    * `null` 与不写等价：内部解析成 `edgeType: string | null`（`options.edgeType ?? null`），
    * 所以传 `null` 能让「这里就是不要边类型」写成显式的一句。
@@ -97,10 +97,10 @@ export interface ConnectPluginOptions {
    */
   edgeFactory?: (source: Graphics, target: Graphics) => Record<string, unknown>;
 
-  // ── 纯引擎模式配置 ──
+  // ── 普通连线配置 ──
 
   /**
-   * 无 graph-plugin 时，自行创建的连接线样式。
+   * 未指定 edgeType 时的普通连线样式。
    */
   lineStyle?: {
     stroke?: string;
@@ -118,7 +118,7 @@ export interface ConnectPluginOptions {
 
   /**
    * 自定义预览路径生成器。
-   * 接收起点和终点坐标，返回 SVG path data 字符串。
+   * 接收起点和终点的画布像素坐标，返回 SVG path data 字符串。
    * 未设置则使用直线 (`M x1 y1 L x2 y2`)。
    * @example
    * ```typescript

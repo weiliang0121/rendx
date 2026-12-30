@@ -1,4 +1,4 @@
-import {App} from '@weiliang0121/rendx-engine';
+import { App } from '@weiliang0121/rendx-engine';
 
 /**
  * 双后端一致性回归：同一份场景在 canvas 与 SVG 上各画一遍，两边都归一成
@@ -62,10 +62,10 @@ const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 export const multiply = (a: Matrix, b: Matrix): Matrix => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 
 /** canvas 的 textAlign → 统一词汇 */
-const ALIGN_FROM_CANVAS: Record<string, Align> = {start: 'start', left: 'start', center: 'middle', right: 'end', end: 'end'};
+const ALIGN_FROM_CANVAS: Record<string, Align> = { start: 'start', left: 'start', center: 'middle', right: 'end', end: 'end' };
 
 /** SVG 的 text-anchor → 统一词汇 */
-const ALIGN_FROM_SVG: Record<string, Align> = {start: 'start', middle: 'middle', end: 'end'};
+const ALIGN_FROM_SVG: Record<string, Align> = { start: 'start', middle: 'middle', end: 'end' };
 
 /**
  * dominant-baseline → canvas 的 textBaseline。
@@ -141,7 +141,7 @@ class RecordingContext {
   #matrix: Matrix = [...IDENTITY] as Matrix;
   #stack: Snapshot[] = [];
   #clip: string | undefined;
-  #cmds: {type: string; args: number[]}[] = [];
+  #cmds: { type: string; args: number[] }[] = [];
   #pathToken = 0;
   #tags = new WeakMap<object, string>();
   #tagSeq = 0;
@@ -233,19 +233,19 @@ class RecordingContext {
   closePath(): void {}
 
   moveTo(x: number, y: number): void {
-    this.#cmds.push({type: 'moveTo', args: [x, y]});
+    this.#cmds.push({ type: 'moveTo', args: [x, y] });
   }
 
   lineTo(x: number, y: number): void {
-    this.#cmds.push({type: 'lineTo', args: [x, y]});
+    this.#cmds.push({ type: 'lineTo', args: [x, y] });
   }
 
   rect(x: number, y: number, width: number, height: number): void {
-    this.#cmds.push({type: 'rect', args: [x, y, width, height]});
+    this.#cmds.push({ type: 'rect', args: [x, y, width, height] });
   }
 
   arc(cx: number, cy: number, r: number, a0: number, a1: number): void {
-    this.#cmds.push({type: 'arc', args: [cx, cy, r, a0, a1]});
+    this.#cmds.push({ type: 'arc', args: [cx, cy, r, a0, a1] });
   }
 
   setLineDash(dash: number[]): void {
@@ -256,16 +256,16 @@ class RecordingContext {
     return [...this.#dash];
   }
 
-  measureText(): {width: number} {
-    return {width: 0};
+  measureText(): { width: number } {
+    return { width: 0 };
   }
 
-  createLinearGradient(): {addColorStop: () => void} {
-    return {addColorStop: () => {}};
+  createLinearGradient(): { addColorStop: () => void } {
+    return { addColorStop: () => {} };
   }
 
-  createRadialGradient(): {addColorStop: () => void} {
-    return {addColorStop: () => {}};
+  createRadialGradient(): { addColorStop: () => void } {
+    return { addColorStop: () => {} };
   }
 
   clip(pathArg?: PathArg): void {
@@ -290,7 +290,7 @@ class RecordingContext {
   }
 
   drawImage(_source: unknown, x: number, y: number, width: number, height: number): void {
-    this.#push({tag: `img${this.#pathToken}`, paint: 'fill', kind: 'image', geometry: {x, y, width, height}});
+    this.#push({ tag: `img${this.#pathToken}`, paint: 'fill', kind: 'image', geometry: { x, y, width, height } });
   }
 
   /* ── 内部 ── */
@@ -310,7 +310,7 @@ class RecordingContext {
     return '[gradient]';
   }
 
-  #push(op: {tag: string; paint: 'fill' | 'stroke'; kind: Kind; geometry: Record<string, number | string>}): void {
+  #push(op: { tag: string; paint: 'fill' | 'stroke'; kind: Kind; geometry: Record<string, number | string> }): void {
     const size = FONT_SIZE.exec(this.font);
     const family = FONT_FAMILY.exec(this.font);
     this.#ops.push({
@@ -329,37 +329,37 @@ class RecordingContext {
 
   #emit(paint: 'fill' | 'stroke', pathArg?: PathArg): void {
     if (pathArg) {
-      this.#push({tag: this.#tagFor(pathArg), paint, kind: 'path', geometry: {d: pathArg.d}});
+      this.#push({ tag: this.#tagFor(pathArg), paint, kind: 'path', geometry: { d: pathArg.d } });
       return;
     }
     const cmds = this.#cmds;
     const tag = `path${this.#pathToken}`;
     if (cmds.length === 1 && cmds[0].type === 'rect') {
       const [x, y, width, height] = cmds[0].args;
-      this.#push({tag, paint, kind: 'rect', geometry: {x, y, width, height}});
+      this.#push({ tag, paint, kind: 'rect', geometry: { x, y, width, height } });
       return;
     }
     if (cmds.length === 1 && cmds[0].type === 'arc') {
       const [cx, cy, r, a0, a1] = cmds[0].args;
       if (Math.abs(a1 - a0 - Math.PI * 2) < 1e-9) {
-        this.#push({tag, paint, kind: 'circle', geometry: {cx, cy, r}});
+        this.#push({ tag, paint, kind: 'circle', geometry: { cx, cy, r } });
         return;
       }
-      this.#push({tag, paint, kind: 'path', geometry: {d: this.#cmdsToPath()}});
+      this.#push({ tag, paint, kind: 'path', geometry: { d: this.#cmdsToPath() } });
       return;
     }
     if (cmds.length === 2 && cmds[0].type === 'moveTo' && cmds[1].type === 'lineTo') {
       const [x1, y1] = cmds[0].args;
       const [x2, y2] = cmds[1].args;
-      this.#push({tag, paint, kind: 'line', geometry: {x1, y1, x2, y2}});
+      this.#push({ tag, paint, kind: 'line', geometry: { x1, y1, x2, y2 } });
       return;
     }
-    this.#push({tag, paint, kind: 'path', geometry: {d: this.#cmdsToPath()}});
+    this.#push({ tag, paint, kind: 'path', geometry: { d: this.#cmdsToPath() } });
   }
 
   #emitText(paint: 'fill' | 'stroke', text: string, x: number, y: number): void {
     // 同一次文字绘制会 fillText + strokeText，两次的实参一样，用内容做 tag 就能配成对
-    this.#push({tag: `text:${text}|${x}|${y}`, paint, kind: 'text', geometry: {text, x, y}});
+    this.#push({ tag: `text:${text}|${x}|${y}`, paint, kind: 'text', geometry: { text, x, y } });
   }
 
   #cmdsToPath(): string {
@@ -423,7 +423,7 @@ const PathCtor = () =>
  */
 export function collectCanvas(width: number, height: number, build: (app: App) => void): Collected {
   const contexts: RecordingContext[] = [];
-  const proto = HTMLCanvasElement.prototype as unknown as {getContext: unknown};
+  const proto = HTMLCanvasElement.prototype as unknown as { getContext: unknown };
   const original = proto.getContext;
   const originalPath2D = globalThis.Path2D;
   proto.getContext = () => {
@@ -432,11 +432,11 @@ export function collectCanvas(width: number, height: number, build: (app: App) =
     return ctx;
   };
   globalThis.Path2D = PathCtor() as unknown as typeof Path2D;
-  const app = new App({width, height, renderer: 'canvas'});
+  const app = new App({ width, height, renderer: 'canvas' });
   try {
     build(app);
     app.render();
-    return {nodes: contexts.flatMap(ctx => ctx.finish())};
+    return { nodes: contexts.flatMap((ctx) => ctx.finish()) };
   } finally {
     proto.getContext = original;
     globalThis.Path2D = originalPath2D;
@@ -452,7 +452,7 @@ const numbers = (value: string): number[] =>
   value
     .trim()
     .split(/[\s,]+/)
-    .filter(part => part.length > 0)
+    .filter((part) => part.length > 0)
     .map(Number);
 
 /** 解析 `transform` 串并叠到 base 上：SVG 的 transform 列表是「先写的先作用」 */
@@ -492,17 +492,17 @@ const readLeaf = (el: Element, matrix: Matrix, clips: Map<string, string>): Back
   const kind = tagName as Kind;
   let geometry: Record<string, number | string> = {};
   if (tagName === 'rect') {
-    geometry = {x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0), width: attrNum(el, 'width', 0), height: attrNum(el, 'height', 0)};
+    geometry = { x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0), width: attrNum(el, 'width', 0), height: attrNum(el, 'height', 0) };
   } else if (tagName === 'circle') {
-    geometry = {cx: attrNum(el, 'cx', 0), cy: attrNum(el, 'cy', 0), r: attrNum(el, 'r', 0)};
+    geometry = { cx: attrNum(el, 'cx', 0), cy: attrNum(el, 'cy', 0), r: attrNum(el, 'r', 0) };
   } else if (tagName === 'line') {
-    geometry = {x1: attrNum(el, 'x1', 0), y1: attrNum(el, 'y1', 0), x2: attrNum(el, 'x2', 0), y2: attrNum(el, 'y2', 0)};
+    geometry = { x1: attrNum(el, 'x1', 0), y1: attrNum(el, 'y1', 0), x2: attrNum(el, 'x2', 0), y2: attrNum(el, 'y2', 0) };
   } else if (tagName === 'path') {
-    geometry = {d: el.getAttribute('d') ?? ''};
+    geometry = { d: el.getAttribute('d') ?? '' };
   } else if (tagName === 'text') {
-    geometry = {text: el.textContent ?? '', x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0)};
+    geometry = { text: el.textContent ?? '', x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0) };
   } else if (tagName === 'image') {
-    geometry = {x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0), width: attrNum(el, 'width', 0), height: attrNum(el, 'height', 0)};
+    geometry = { x: attrNum(el, 'x', 0), y: attrNum(el, 'y', 0), width: attrNum(el, 'width', 0), height: attrNum(el, 'height', 0) };
   }
 
   const fill = attrPaint(el, 'fill');
@@ -552,12 +552,12 @@ export function collectSvgTree(svg: SVGSVGElement): Collected {
     for (const child of [...el.children]) walk(child, next);
   };
   walk(svg, [...IDENTITY] as Matrix);
-  return {nodes};
+  return { nodes };
 }
 
 /** 把真场景在 SVG 后端上画一遍，按图层顺序拼接各层节点 */
-export function collectSvgBackend(width: number, height: number, build: (app: App) => void): Collected & {root: SVGSVGElement} {
-  const app = new App({width, height, renderer: 'svg'});
+export function collectSvgBackend(width: number, height: number, build: (app: App) => void): Collected & { root: SVGSVGElement } {
+  const app = new App({ width, height, renderer: 'svg' });
   build(app);
   app.render();
   const nodes: BackendNode[] = [];
@@ -565,12 +565,12 @@ export function collectSvgBackend(width: number, height: number, build: (app: Ap
     const el = layer.renderer.el as unknown as SVGSVGElement;
     nodes.push(...collectSvgTree(el).nodes);
   }
-  return {nodes, root: app.scene.layers[0].renderer.el as unknown as SVGSVGElement};
+  return { nodes, root: app.scene.layers[0].renderer.el as unknown as SVGSVGElement };
 }
 
 /** 所有图层里的 SVG 根元素（用来查非标准属性） */
 export function svgRoots(app: App): SVGSVGElement[] {
-  return app.scene.layers.map(layer => layer.renderer.el as unknown as SVGSVGElement);
+  return app.scene.layers.map((layer) => layer.renderer.el as unknown as SVGSVGElement);
 }
 
 /* ────────────────────────────── 比对 ────────────────────────────── */
@@ -638,12 +638,12 @@ export function diffBackends(canvas: BackendNode[], svg: BackendNode[]): string[
 }
 
 /** 同一份场景跑两遍（canvas / SVG），返回两边的节点表 */
-export function collectBoth(width: number, height: number, build: (app: App) => void): {canvas: BackendNode[]; svg: BackendNode[]; roots: SVGSVGElement[]} {
+export function collectBoth(width: number, height: number, build: (app: App) => void): { canvas: BackendNode[]; svg: BackendNode[]; roots: SVGSVGElement[] } {
   const canvas = collectCanvas(width, height, build).nodes;
   let roots: SVGSVGElement[] = [];
-  const svg = collectSvgBackend(width, height, app => {
+  const svg = collectSvgBackend(width, height, (app) => {
     build(app);
     roots = svgRoots(app);
   }).nodes;
-  return {canvas, svg, roots};
+  return { canvas, svg, roots };
 }

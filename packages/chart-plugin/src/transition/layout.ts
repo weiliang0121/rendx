@@ -1,4 +1,4 @@
-import type {PlotRect, Scale} from '../types';
+import type { PlotRect, Scale } from '../types';
 
 /**
  * 重排的三个判据与本一轮的插值。
@@ -36,7 +36,7 @@ export function samePlot(a: PlotRect, b: PlotRect): boolean {
 export function lerpPlot(a: PlotRect, b: PlotRect, t: number): PlotRect {
   if (t <= 0) return a;
   if (t >= 1) return b;
-  return {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t};
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t };
 }
 
 /** 一批 plot 的指纹；`null` 与空表都算「没有面板布局」 */

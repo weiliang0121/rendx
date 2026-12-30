@@ -1,4 +1,4 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
 // Create a custom plugin
 const FPSPlugin = {
@@ -6,13 +6,13 @@ const FPSPlugin = {
   _rafId: null,
   install(app) {
     // Create FPS display node
-    const fpsText = Node.create('text', {fill: '#333', fontSize: 14, fontFamily: 'monospace'});
+    const fpsText = Node.create('text', { fill: '#333', fontSize: 14, fontFamily: 'monospace' });
     fpsText.shape.from('FPS: --', 10, 20);
     app.scene.add(fpsText);
     this._fpsText = fpsText;
     this._app = app;
 
-    // Use an independent rAF loop to measure actual FPS
+    // Count browser animation frame callbacks in an independent loop
     let frames = 0;
     let lastTime = performance.now();
     const tick = () => {
@@ -37,7 +37,7 @@ const FPSPlugin = {
   },
 };
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Register plugin

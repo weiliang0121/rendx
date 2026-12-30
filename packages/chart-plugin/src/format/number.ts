@@ -13,10 +13,14 @@ export interface NumberFormatOptions {
   percent?: boolean;
   /** SI 前缀：k / M / G / T / P / E */
   si?: boolean;
+  /** 放在符号与数字之前的文字 */
+  prefix?: string;
+  /** 放在 SI 和百分号之后的文字 */
+  suffix?: string;
 }
 
 const SI_PREFIXES = ['', 'k', 'M', 'G', 'T', 'P', 'E'];
-const MAX_PRECISION = 20;
+export const MAX_PRECISION = 20;
 
 /**
  * 数字格式化。
@@ -30,30 +34,31 @@ const MAX_PRECISION = 20;
 export function formatNumber(value: number, options: NumberFormatOptions = {}): string {
   if (!Number.isFinite(value)) return String(value);
 
-  const {precision = 0, trim = false, thousands = false, group = ',', decimal = '.', percent = false, si = false} = options;
+  const { precision = 0, trim = false, thousands = false, group = ',', decimal = '.', percent = false, si = false } = options;
 
   let scaled = percent ? value * 100 : value;
-  let suffix = percent ? '%' : '';
+  let unit = percent ? '%' : '';
 
   if (si && scaled !== 0) {
     const magnitude = Math.floor(Math.log10(Math.abs(scaled)) / 3);
     const index = Math.min(SI_PREFIXES.length - 1, Math.max(0, magnitude));
     scaled /= Math.pow(1000, index);
-    suffix = `${SI_PREFIXES[index]}${suffix}`;
+    unit = `${SI_PREFIXES[index]}${unit}`;
   }
 
   const digits = Math.min(MAX_PRECISION, Math.max(0, Math.floor(precision)));
   let text = scaled.toFixed(digits);
-  if (trim && text.includes('.')) text = text.replace(/\.?0+$/, '');
+  // toFixed 在绝对值达到 1e21 后改用科学计数法，指数里的零必须保留。
+  if (trim && text.includes('.') && !text.includes('e')) text = text.replace(/\.?0+$/, '');
 
   const negative = text.startsWith('-');
   if (negative) text = text.slice(1);
 
   const [integer, fraction] = text.split('.');
-  const grouped = thousands ? integer.replace(/\B(?=(\d{3})+(?!\d))/g, group) : integer;
+  const grouped = thousands ? integer.replace(/\B(?=(\d{3})+(?!\d))/g, () => group) : integer;
   const body = fraction === undefined ? grouped : `${grouped}${decimal}${fraction}`;
 
-  return `${negative ? '-' : ''}${body}${suffix}`;
+  return `${options.prefix ?? ''}${negative ? '-' : ''}${body}${unit}${options.suffix ?? ''}`;
 }
 
 /**
@@ -62,5 +67,5 @@ export function formatNumber(value: number, options: NumberFormatOptions = {}): 
  * 与 `options.si` 的区别只有默认精度（这里 1 位，那边 0 位），轴上用它读起来更紧凑。
  */
 export function formatSI(value: number, precision = 1): string {
-  return formatNumber(value, {si: true, precision, trim: true});
+  return formatNumber(value, { si: true, precision, trim: true });
 }

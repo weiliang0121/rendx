@@ -8,11 +8,8 @@ export interface ClipPath {
 }
 
 /**
- * 路径的来源：能给出一份缓存好的 `Path2D`。
- *
- * 路径以字符串为通用表示（SVG 直接写进 `d`），但 Canvas 要的是 `Path2D`——只传字符串的话，
- * 后端每帧都得把同一条路径重新解析一遍。来源对象让持有路径的一方（引擎里的 Shape）
- * 自己缓存、自己失效，后端只管取。
+ * Canvas 可从路径来源获取缓存的 Path2D，由来源在几何变化时使缓存失效。
+ * SVG 使用路径字符串，忽略这个可选来源。
  */
 export interface PathSource {
   path2d(): Path2D;

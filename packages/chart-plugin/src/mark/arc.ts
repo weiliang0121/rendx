@@ -1,11 +1,11 @@
-import {Node} from '@weiliang0121/rendx-engine';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {DEFAULT_MARK_COLOR} from '../palette/series';
+import { DEFAULT_MARK_COLOR } from '../palette/series';
 
-import {baselineOf, project} from './base';
+import { baselineOf, project } from './base';
 
-import type {MarkContext, MarkDefinition, MarkRow} from '../types';
-import type {PathShape} from '@weiliang0121/rendx-engine';
+import type { MarkContext, MarkDefinition, MarkRow } from '../types';
+import type { PathShape } from '@weiliang0121/rendx-engine';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-9;
@@ -30,14 +30,14 @@ interface Corner {
 function outerCorner(radius: number, corner: number, inset: number): Corner {
   const rho = radius - corner;
   const shift = Math.asin((inset + corner) / rho);
-  return {shift, along: rho * Math.cos(shift)};
+  return { shift, along: rho * Math.cos(shift) };
 }
 
 /** 内角的圆心在半径 R + r 上，切边偏移相同。 */
 function innerCorner(radius: number, corner: number, inset: number): Corner {
   const rho = radius + corner;
   const shift = Math.asin((inset + corner) / rho);
-  return {shift, along: rho * Math.cos(shift)};
+  return { shift, along: rho * Math.cos(shift) };
 }
 
 /** 尖角落在圆心时：两条径向线夹成 `span`，切点离圆心 `r / tan(span / 2)` */
@@ -50,7 +50,7 @@ function centerCorner(corner: number, span: number): number {
  * 两个切点之间的直线须保留非负长度。
  */
 function fitsCorner(corner: number, span: number, radii: Radii, inset: number): boolean {
-  const {inner, outer} = radii;
+  const { inner, outer } = radii;
   const rho = outer - corner;
   if (inset + corner >= rho) return false;
   const o = outerCorner(outer, corner, inset);
@@ -90,7 +90,7 @@ function fitCorner(requested: number, span: number, radii: Radii, inset: number)
  * 不缩放），屏幕上的圆在参数空间里仍是圆。
  */
 function sectorPath(segment: Segment, from: number, to: number, radii: Radii, requested: number, inset: number): string {
-  const {inner, outer} = radii;
+  const { inner, outer } = radii;
   const span = to - from;
   // 第三个参数是这一条弧**实际画过**的角度：`largeArc` 只看它，不看整片的 span
   const arc = (radius: number, drawn: number, sweep: 0 | 1, end: string) => `A${round(radius)} ${round(radius)} 0 ${drawn > Math.PI ? 1 : 0} ${sweep} ${end}`;
@@ -186,13 +186,13 @@ function radiiOf(options: ArcMarkOptions, ctx: MarkContext, values: Readonly<Rec
     const outer = project(scale, values.y);
     const inner = options.innerRadius ?? 0;
     if (outer === undefined || outer <= inner) return null;
-    return {inner, outer};
+    return { inner, outer };
   }
 
   const inner = options.innerRadius ?? (range ? Math.min(range[0], range[1]) : 0);
   const outer = options.outerRadius ?? (range ? Math.max(range[0], range[1]) : undefined);
   if (outer === undefined || outer <= inner) return null;
-  return {inner, outer};
+  return { inner, outer };
 }
 
 /**
@@ -212,12 +212,12 @@ function radiiOf(options: ArcMarkOptions, ctx: MarkContext, values: Readonly<Rec
  * 而 SVG 的 sweep=1 是顺时针，所以正向扇区的 sweep 是 0。
  */
 export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptions = {}): MarkDefinition<T> {
-  const {padAngle = 0, gap = 0, fill = DEFAULT_MARK_COLOR, palette, stroke = 'none', strokeWidth, cornerRadius = 0} = options;
+  const { padAngle = 0, gap = 0, fill = DEFAULT_MARK_COLOR, palette, stroke = 'none', strokeWidth, cornerRadius = 0 } = options;
 
   return {
     type: 'arc',
     create() {
-      return Node.create('path', {fill, stroke, strokeWidth});
+      return Node.create('path', { fill, stroke, strokeWidth });
     },
     update(node: Node, row: MarkRow<T>, ctx: MarkContext) {
       const angleScale = ctx.scales.x;
@@ -231,7 +231,7 @@ export function createArcMark<T = Record<string, unknown>>(options: ArcMarkOptio
         return;
       }
 
-      const {inner, outer} = radii;
+      const { inner, outer } = radii;
       const pixelGap = gap > 0 && inner > 0;
       const half = pixelGap ? 0 : Math.max(0, padAngle) / 2;
       const from = Math.min(start, end) + half;

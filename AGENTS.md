@@ -1,51 +1,59 @@
 # Rendx 仓库维护指南
 
-## 工作区
+Rendx 以场景图组织 2D 绘制、动画和交互，支持 Canvas 2D 和 SVG。先读目标包的 `AGENTS.md`，再从 `src/main.ts` 核对公开导出、实现和测试。产品用法见 [README](./README.md#阅读路线)，阶段进度见[路线图](./docs/roadmap.md)。Node.js 下限和 pnpm 版本以根 `package.json` 为准。
 
-Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm workspace、Turborepo、tsup、Vitest、ESLint、Prettier 与 Changesets。Node.js 要求和 pnpm 固定版本以根目录 `package.json` 为准。
+## 从改动定位代码
 
-| 目录               | 职责                                  |
-| ------------------ | ------------------------------------- |
-| `packages/*/src`   | 各包实现与公开入口 `main.ts`          |
-| `packages/*/tests` | 行为与 API 测试                       |
-| `pixel/`           | Chromium 中的 Canvas 与 SVG 像素断言  |
-| `bench/`           | 空后端与真实后端基准                  |
-| `playground/`      | 引擎示例、图表示例和图编辑器          |
-| `docs/`            | VitePress 指南、API、包参考和维护文档 |
+| 任务                               | 实现与回归入口                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 节点、图层、坐标、帧和插件生命周期 | [engine](./packages/engine/AGENTS.md) 的 `core/`、`scene/`、`events/`、`transforms/` 和 `app.ts`                                                                                                                                                                         |
+| 图形、几何与绘制                   | [core](./packages/core/AGENTS.md) 定义共享契约，[shape](./packages/shape/AGENTS.md) 生成路径，[path](./packages/path/AGENTS.md) 与 [bounding](./packages/bounding/AGENTS.md) 计算边界，[canvas](./packages/canvas/AGENTS.md) 与 [svg](./packages/svg/AGENTS.md) 执行绘制 |
+| 图编辑器                           | [graph-plugin](./packages/graph-plugin/AGENTS.md) 管理元素与依赖，手势和历史由相应插件实现。集成示例在 [Playground](./docs/graph-editor.md)                                                                                                                              |
+| 图表与 Agent 请求                  | [chart-plugin](./packages/chart-plugin/AGENTS.md) 的 `spec/`、`guide/`、`mark/`、`interaction/` 和 `static/`                                                                                                                                                             |
+| 表格小图与 Mermaid 配图            | [mini-chart](./packages/mini-chart/AGENTS.md) 直接使用 SVG 后端，[diagram](./packages/diagram/AGENTS.md) 从 Mermaid 构建场景                                                                                                                                             |
+| 行为、像素和性能                   | `packages/*/tests/` 验证包契约，`pixel/` 在 Chromium、Firefox 和 WebKit 中验证绘制与交互，`bench/` 比较空后端和真实后端                                                                                                                                                  |
+| 文档、示例与交付                   | `docs/`、`playground/`、`scripts/quality/` 和 `scripts/release/`。分支与 PR 见[贡献说明](./CONTRIBUTING.md)，正式发布见 [npm 发布](./docs/guide/publishing.md)                                                                                                           |
 
-先阅读目标包的 `AGENTS.md`。公开用法见 [文档入口](./README.md#阅读路线)，开发命令见 [本地开发](./docs/guide/development.md)。分支与 PR 遵循 [贡献说明](./CONTRIBUTING.md)，正式发布见 [npm 发布](./docs/guide/publishing.md)。
+## 保持模块边界
 
-## 模块与编码约定
+- 跨包依赖使用 `@weiliang0121/rendx-<name>`，在消费方的 `package.json` 声明 `workspace:^`。按清单核对依赖方向，保持依赖无环。
+- 包入口使用命名导出和 `import type`。公开选项优先用 `interface`。TypeScript 开启 strict，tsup 以 ES2020 为目标，仓内包外部化，产出 ESM、CJS 和对应声明。
+- 类用 PascalCase，函数用 camelCase，工厂以 `create` 开头，常量用 UPPER_SNAKE_CASE。私有字段用 `#`。逐节点逐帧访问的热字段可用 TypeScript `private _x`，避免 ES2020 产物中的 WeakMap 查找。
+- 矩阵和向量运算复用 gl-matrix。引入 DOM、`OffscreenCanvas`、`Path2D` 或 rAF 时检查运行环境。图表 SVG 字符串导出和 Mermaid 场景构建须保留 Node.js 路径。
 
-- 跨包依赖通过 `@weiliang0121/rendx-<name>` 引用，并在包清单中声明 `workspace:^`。以各包 `package.json` 核对真实依赖。工具和几何包供渲染器与引擎使用，插件依赖引擎，保持依赖无环。
-- 包入口为 `src/main.ts`，使用命名导出。外部类型用 `import type`；公开选项优先用 `interface`。TypeScript 开启 strict，构建目标 ES2020，输出 ESM、CJS 和 DTS，仓内包在 tsup 中外部化。
-- 类用 PascalCase，函数用 camelCase，工厂以 `create` 开头，常量用 UPPER_SNAKE_CASE。私有字段使用 `#`。逐节点逐帧访问的热字段可使用 TypeScript `private _x`，避免 ES2020 产物中的 WeakMap 查找。
-- 矩阵与向量运算复用 gl-matrix。引入 DOM、`OffscreenCanvas`、`Path2D` 和 rAF 时，保持各包现有的运行环境边界。
+## 改动时核对的行为
 
-## 引擎与插件约束
+### 引擎与渲染器
 
-- 形状更新走 `shape.from()` / `shape.options()`，以同步几何、路径缓存和包围盒。样式更新走 `attrs`。渲染由层调度，修改时核对 `dirty`、`needUpdate` 与世界矩阵传播。
-- `Scene.add(child)` 追加到默认层，指定插入位置用 `Layer.add(child, index)` 或 `Group.add(child, index)`。`App.render()` 同步绘制脏层，`App.advance(time)` 推进帧；测试动画直接提供时间戳。
-- 交互插件优先通过 `InteractionManager` 协调。在事件入口检查 `pointer-exclusive`，在操作结束或释放插件时释放锁。优先级为 chart 刷选 25、connect 15、drag 10、selection 5。跨插件能力用 `queryTraits()` 查询，保留选择插件对声明状态的兼容读取。
-- 状态键由 `Plugin.state` 声明。读未声明键返回 `undefined`，写未声明键抛错。可选插件通过 `app.getPlugin()` 探测并处理缺失。插件声明层由 `app.use()` 获取，`app.clear()` 后由插件管理自己的节点引用。
-- 图表以通道、标度、坐标系、mark 和 guide 生成引擎节点。五个 `chart:*` 层由图表插件声明，实际层级取决于已占用的索引。
+- 几何变化通过 `shape.from()` 或 `shape.options()` 更新，样式走 `attrs`。核对 `dirty`、`needUpdate`、世界矩阵传播、路径缓存、包围盒和拾取范围。
+- `Scene.add(child)` 追加到默认层。指定插入位置用 `Layer.add(child, index)` 或 `Group.add(child, index)`。`App.render()` 同步绘制脏层，`App.advance(time)` 推进帧。动画测试直接提供时间戳。
+- `lazyLayers`、空间索引、Canvas 局部重绘和系列采样均按需启用。检查默认路径和优化路径。统计已创建的渲染器用 `layer.hasRenderer`，读取 `renderer` 会触发创建。
 
-## 验证
+### 插件与交互
 
-| 修改范围                   | 验证入口                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| 源码与契约                 | `pnpm lint`、`pnpm typecheck`、`pnpm test`                                                |
-| 后端、包围盒、命中或可见性 | 再运行 `pnpm test:pixel`，首次安装用 `pnpm exec playwright install chromium --only-shell` |
-| 文档                       | `pnpm format:check`、`pnpm --filter rendx-docs build`；可运行示例应对照源码和测试         |
-| 发布包                     | `pnpm release:check`，验证打包、安装和两种模块入口                                        |
+- 用 `InteractionManager` 协调 `pointer-exclusive`。优先级从高到低为 chart 刷选 25、connect 15、drag 10、selection 5、zoom 平移 0。用 `isSecondaryTouch()` 过滤次触点，`matchesPointer()` 匹配移动事件，`bindPointerEnd()` 监听松手、取消、失焦与抢占。结束或释放时清理预览、订阅和锁。
+- 能力通过 `queryTraits()` 查询，保留选择插件对声明状态的兼容读取。可选插件通过 `app.getPlugin()` 探测。`Plugin.state` 声明状态键，读未声明键返回 `undefined`，写未声明键抛错。
+- `app.use()` 获取插件声明层。`app.clear()` 后由插件管理自己的节点引用。恢复前用 `beforeRestore()` 结束旧手势，恢复后用 `afterRestore()` 按稳定 ID 重新绑定跨插件引用。
+- 每张图表声明五个逻辑层，实际层级受已有索引影响。具名实例用 `chart.layerNames` 查找层。修改请求字段时同步核对 JSON Schema、解析、编译、交互预览和静态导出。
 
-单元测试、像素测试和根类型检查解析到源码。Playground 的独立类型检查消费 `dist` 中的声明文件。
+## 选择验证范围
 
-## 文档分工
+| 修改范围                    | 验证入口                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 源码与契约                  | `pnpm lint`、`pnpm typecheck`、`pnpm test`                                                                                |
+| 后端、包围盒、命中或可见性  | 再运行 `pnpm test:pixel`。跨浏览器用 `RENDX_BROWSER=all pnpm test:pixel`，安装命令见[合并前检查](./docs/guide/quality.md) |
+| 文档、可运行示例或包 README | `pnpm build`、`pnpm docs:check`、`pnpm format:check`。只改站点时可用 `pnpm --filter rendx-docs build`                     |
+| Playground 消费方           | 构建后运行 `pnpm --filter rendx-playground typecheck`                                                                     |
+| 公开 API、包体积或性能      | `pnpm quality:check --ref origin/main`。修改检查脚本后运行 `pnpm quality:test`                                            |
+| 发布包与流程                | `pnpm release:check` 验证打包、隔离安装和两种模块入口。发布脚本用 `node --test scripts/release/*.test.mjs`                |
 
-- 根 README 提供安装、最小示例和阅读入口。包 README 由 `scripts/package-readmes.mjs` 生成，编辑模板后运行 `pnpm build && pnpm readmes`。
-- `docs/guide/` 按学习顺序组织，`docs/api/`、`docs/packages/` 用于按名称查阅。包级 `AGENTS.md` 记录实现入口、维护约束和验证点。
-- 对齐当前可执行行为。编辑公开示例时使用完整包名。把版本变动保留在对应包的 `CHANGELOG.md`，把待讨论事项放在路线图。
+单元测试、像素测试和根类型检查解析到源码。Playground 的独立类型检查与文档示例检查读取 `dist` 声明。开发命令见[本地开发](./docs/guide/development.md)。
+
+## 同步文档
+
+- 根 README 提供安装、最小示例与阅读入口。包 README 和 LICENSE 由 `scripts/package-readmes.mjs` 生成。编辑模板后运行 `pnpm build && pnpm readmes`，再用 `pnpm docs:check` 核对。
+- `docs/guide/` 按学习顺序组织，`docs/chart/` 说明图表配置与宿主接入，`docs/api/` 和 `docs/packages/` 用于查阅。包级 `AGENTS.md` 记录实现入口、维护约束和验证点。公开示例使用完整包名。
+- 更新行为时同时修正源码注释、对应指南和测试。公开接口、运行行为或发布产物变化写入 changeset，版本 PR 生成 CHANGELOG。待验证的问题放进路线图。
 
 ## 子 agent 的模型与推理强度
 

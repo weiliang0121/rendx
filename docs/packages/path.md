@@ -5,7 +5,7 @@
 ## Path
 
 ```typescript
-import {Path} from '@weiliang0121/rendx-path';
+import { Path } from '@weiliang0121/rendx-path';
 
 const p = new Path();
 p.M(10, 10).L(100, 10).L(100, 100).Z();
@@ -41,7 +41,7 @@ console.log(p.toString()); // "M10 10 L100 10 L100 100 Z "
 从 SVG path `d` 字符串中解析轴对齐包围盒 (AABB)。
 
 ```typescript
-import {pathBBox} from '@weiliang0121/rendx-path';
+import { pathBBox } from '@weiliang0121/rendx-path';
 
 const bbox = pathBBox('M10 20 L110 20 L110 80 L10 80 Z');
 // [10, 20, 110, 80]  →  [minX, minY, maxX, maxY]
@@ -51,9 +51,8 @@ pathBBox(''); // null
 
 ### 签名
 
-```typescript
-function pathBBox(d: string): [number, number, number, number] | null;
-```
+`pathBBox(d: string): [number, number, number, number] | null`
 
-支持所有 SVG 路径命令：M/m, L/l, H/h, V/v, C/c, Q/q, S/s, T/t, A/a, Z/z。
-贝塞尔曲线使用控制点凸包（保守上界），弧线使用 ±半径（保守上界）。
+`pathBBox()` 能读取 `M/m`、`L/l`、`H/h`、`V/v`、`C/c`、`Q/q`、`S/s`、`T/t`、`A/a` 和 `Z/z`。上面的 `Path` 构建器只提供其中一部分方法，已有的 SVG 字符串可以直接传给解析器。
+
+返回值适合裁剪和命中预筛，范围可能大于实际路径。贝塞尔曲线计入控制点，含平滑曲线的反射控制点。椭圆弧先按端点距离修正半径，再根据旋转后的投影半径扩展范围，大弧还会覆盖椭圆远端。

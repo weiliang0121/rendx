@@ -1,8 +1,8 @@
-import {getPalette, palettes, sampleRamp} from '@weiliang0121/rendx-chart-plugin';
+import { getPalette, palettes, sampleRamp } from '@weiliang0121/rendx-chart-plugin';
 
-import {mountShell} from '../../shared/src/example/layout';
+import { mountShell } from '../../shared/src/example/layout';
 
-import type {PaletteDef, PaletteGroup} from '@weiliang0121/rendx-chart-plugin';
+import type { PaletteDef, PaletteGroup } from '@weiliang0121/rendx-chart-plugin';
 
 /**
  * 色卡目录页。
@@ -13,7 +13,7 @@ import type {PaletteDef, PaletteGroup} from '@weiliang0121/rendx-chart-plugin';
  * 页面只做三件事：把色值摆成色条、把值抄在下面、点一下能复制。
  */
 
-const GROUPS: readonly {key: PaletteGroup; name: string; summary: string}[] = [
+const GROUPS: readonly { key: PaletteGroup; name: string; summary: string }[] = [
   {
     key: 'd3',
     name: 'd3 / ColorBrewer',
@@ -42,8 +42,7 @@ const swatchHtml = (steps: readonly string[], labels?: readonly string[]): strin
 
 const hexLine = (def: PaletteDef): string => (def.labels ? def.steps.map((hex, i) => `${def.labels![i]} ${hex}`).join(' · ') : def.steps.join(' '));
 
-const sourceHtml = (def: PaletteDef): string =>
-  def.source.startsWith('http') ? `<a class="pal-src" href="${def.source}" target="_blank" rel="noreferrer">出处 →</a>` : `<span class="pal-src" title="${def.source}">出处：${def.source}</span>`;
+const sourceHtml = (def: PaletteDef): string => (def.source.startsWith('http') ? `<a class="pal-src" href="${def.source}" target="_blank" rel="noreferrer">出处 →</a>` : `<span class="pal-src" title="${def.source}">出处：${def.source}</span>`);
 
 const cardHtml = (def: PaletteDef): string => {
   const unit = def.kind === 'linear' ? '档' : '色';
@@ -71,8 +70,8 @@ const main = mountShell('palette');
 const colorCount = palettes.reduce((sum, def) => sum + def.steps.length, 0);
 const rampPreview = sampleRamp('mono.tw-neutral', 5).join(' ');
 
-const sections = GROUPS.map(group => {
-  const items = palettes.filter(def => def.group === group.key);
+const sections = GROUPS.map((group) => {
+  const items = palettes.filter((def) => def.group === group.key);
   if (items.length === 0) return '';
   return `
     <section class="group">
@@ -121,7 +120,7 @@ const copy = async (text: string): Promise<void> => {
   }
 };
 
-main.addEventListener('click', event => {
+main.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
   const swatch = target.closest<HTMLElement>('.pal-swatch');
   if (swatch?.dataset.hex) {
@@ -132,7 +131,7 @@ main.addEventListener('click', event => {
   if (button?.dataset.id) {
     void copy(
       `[${getPalette(button.dataset.id)
-        .steps.map(step => `'${step}'`)
+        .steps.map((step) => `'${step}'`)
         .join(', ')}]`,
     );
   }

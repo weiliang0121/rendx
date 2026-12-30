@@ -1,20 +1,20 @@
-import {TextShape} from './text';
-import {CircleShape} from './circle';
-import {RectShape} from './rect';
-import {LineShape} from './line';
-import {PathShape} from './path';
-import {CurveShape} from './curve';
-import {AreaShape} from './area';
-import {PolygonShape} from './polygon';
-import {SectorShape} from './sector';
-import {ArcShape} from './arc';
-import {SymbolShape} from './symbol';
-import {RoundShape} from './round';
+import { TextShape } from './text';
+import { CircleShape } from './circle';
+import { RectShape } from './rect';
+import { LineShape } from './line';
+import { PathShape } from './path';
+import { CurveShape } from './curve';
+import { AreaShape } from './area';
+import { PolygonShape } from './polygon';
+import { SectorShape } from './sector';
+import { ArcShape } from './arc';
+import { SymbolShape } from './symbol';
+import { RoundShape } from './round';
 
-import {RectBufferShape} from './rect-buffer';
-import {ImageShape} from './image';
+import { RectBufferShape } from './rect-buffer';
+import { ImageShape } from './image';
 
-import type {Shape} from '../core';
+import type { Shape } from '../core';
 
 /**
  * 形状类型名 → 形状类。`Node.create('circle')` 靠它推出 `node.shape` 是 `CircleShape`，
@@ -40,7 +40,7 @@ export interface ShapeMap {
 /** 内置形状的类型名 */
 export type ShapeType = keyof ShapeMap;
 
-const shapes: {[K in ShapeType]: new () => ShapeMap[K]} = {
+const shapes: { [K in ShapeType]: new () => ShapeMap[K] } = {
   text: TextShape,
   circle: CircleShape,
   rect: RectShape,

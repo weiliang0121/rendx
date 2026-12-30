@@ -1,4 +1,4 @@
-import type {SequentialScale} from '../types';
+import type { SequentialScale } from '../types';
 
 export interface SequentialScaleOptions<R> {
   domain: readonly [number, number];
@@ -13,7 +13,7 @@ export interface SequentialScaleOptions<R> {
  *
  * 和 `linearScale` 的区别只在终点：一个落到像素，一个落到颜色。归一化逻辑共用同一套退化域处理。
  */
-export function sequentialScale<R>({domain, interpolator, clamp = false}: SequentialScaleOptions<R>): SequentialScale<R> {
+export function sequentialScale<R>({ domain, interpolator, clamp = false }: SequentialScaleOptions<R>): SequentialScale<R> {
   const [d0, d1] = domain;
   const span = d1 - d0;
   const flat = span === 0 || !Number.isFinite(span);

@@ -1,8 +1,8 @@
-import {ticks as linearTicks} from '@weiliang0121/rendx-core';
+import { ticks as linearTicks } from '@weiliang0121/rendx-core';
 
-import {continuousScale} from './continuous';
+import { continuousScale } from './continuous';
 
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 export interface LogScaleOptions {
   domain: readonly [number, number];
@@ -18,10 +18,10 @@ export interface LogScaleOptions {
  * 域必须同号且不含 0：混号或含 0 的域在对数空间没有意义，`map` 会返回 NaN 而不是抛错——
  * 数据脏了应当由上层过滤，标度不适合在这里替调用方做决定。
  */
-export function logScale({domain, range, base = 10, clamp = false}: LogScaleOptions): Scale {
+export function logScale({ domain, range, base = 10, clamp = false }: LogScaleOptions): Scale {
   const [d0, d1] = domain;
   const negative = d0 < 0 && d1 < 0;
-  const transform = negative ? {forward: (x: number) => -Math.log(-x), inverse: (y: number) => -Math.exp(-y)} : {forward: (x: number) => Math.log(x), inverse: (y: number) => Math.exp(y)};
+  const transform = negative ? { forward: (x: number) => -Math.log(-x), inverse: (y: number) => -Math.exp(-y) } : { forward: (x: number) => Math.log(x), inverse: (y: number) => Math.exp(y) };
 
   return continuousScale({
     domain,
@@ -29,7 +29,7 @@ export function logScale({domain, range, base = 10, clamp = false}: LogScaleOpti
     clamp,
     transform,
     ticks: (next, count) => logTicks(base, next, count),
-    nice: next => logNice(base, next),
+    nice: (next) => logNice(base, next),
   });
 }
 
@@ -41,7 +41,7 @@ function logTicks(base: number, [d0, d1]: readonly [number, number], count: numb
   const negative = d0 < 0;
   const u = Math.abs(reverse ? d1 : d0);
   const v = Math.abs(reverse ? d0 : d1);
-  const values = positiveLogTicks(base, u, v, count).map(x => (negative ? -x : x));
+  const values = positiveLogTicks(base, u, v, count).map((x) => (negative ? -x : x));
   return reverse ? values.reverse() : values;
 }
 

@@ -7,13 +7,13 @@
  *
  * 每个整帧用例先把层标脏再 `render()`：量的是「这一层整帧重画」的成本。
  */
-import {afterAll, it} from 'vitest';
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { afterAll, it } from 'vitest';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
 const W = 1200;
 const H = 800;
 
-const rows: {name: string; 'mean (ms)': string; 'p75 (ms)': string; runs: number}[] = [];
+const rows: { name: string; 'mean (ms)': string; 'p75 (ms)': string; runs: number }[] = [];
 
 /** 预热后连续跑满 ~400ms，报均值与 p75 */
 function measure(name: string, fn: () => void) {
@@ -27,13 +27,13 @@ function measure(name: string, fn: () => void) {
   }
   samples.sort((a, b) => a - b);
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
-  rows.push({name, 'mean (ms)': mean.toFixed(3), 'p75 (ms)': samples[Math.floor(samples.length * 0.75)].toFixed(3), runs: samples.length});
+  rows.push({ name, 'mean (ms)': mean.toFixed(3), 'p75 (ms)': samples[Math.floor(samples.length * 0.75)].toFixed(3), runs: samples.length });
 }
 
 function mount(renderer: 'canvas' | 'svg') {
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const app = new App({width: W, height: H, renderer});
+  const app = new App({ width: W, height: H, renderer });
   app.mount(host);
   return app;
 }
@@ -48,20 +48,20 @@ function fill(app: App, n: number, make: (x: number, y: number) => Node) {
 }
 
 const rectNode = (x: number, y: number) => {
-  const node = Node.create('rect', {fill: '#4e79a7', stroke: '#1f2d3d', strokeWidth: 1});
+  const node = Node.create('rect', { fill: '#4e79a7', stroke: '#1f2d3d', strokeWidth: 1 });
   node.shape.from(x, y, 8, 8);
   return node;
 };
 
 const pathNode = (x: number, y: number) => {
-  const node = Node.create('path', {fill: '#e15759', stroke: '#1f2d3d', strokeWidth: 1});
+  const node = Node.create('path', { fill: '#e15759', stroke: '#1f2d3d', strokeWidth: 1 });
   node.shape.from(`M${x} ${y}l8 0l0 8l-4 3l-4 -3Z`);
   return node;
 };
 
 const clippedPathNode = (x: number, y: number) => {
   const node = pathNode(x, y);
-  node.attrs.clip({id: 'plot', path: `M0 0H${W}V${H}H0Z`});
+  node.attrs.clip({ id: 'plot', path: `M0 0H${W}V${H}H0Z` });
   return node;
 };
 

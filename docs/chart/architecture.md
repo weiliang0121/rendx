@@ -2,24 +2,34 @@
 
 `ChartPlugin` 将结构化数据转换为 Rendx 节点。它管理数据、标度、坐标系与节点生命周期，绘制由引擎的 Canvas 2D 或 SVG 后端完成。首次配置见[图表快速开始](./getting-started)。
 
+## 从配置到图表实例
+
+[绘图请求](./agent-harness)经过 `parseChartRequest()` 解析后得到 `spec` 和 `size`。解析器从宿主提供的映射中取出数据，校验字段和行键。自动布局时，它复用编译后的标度和分面配置，按格式化后的刻度计算绘图区。交互插件和静态导出都使用这份显式布局。
+
+`chartFromSpec(spec)` 依次调用 `compileChartSpec(spec)` 和 `chartPlugin(options)`。编译阶段选择图形、创建标度工厂，并把字段名转换为取值规则。此时无需挂载画布。传给 `app.use()` 后，实例负责数据更新、交互和帧调度。
+
 ## 数据管线
 
 ```mermaid
 flowchart TB
 accTitle: 图表的数据管线
 accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可选的 x 窗口筛选行，mark 将可见行转换为场景节点，guide 根据标度和绘图区生成。
-  Data[全量数据] --> Scale[按通道聚合域并建立标度]
+  Data[全量数据] --> Panels[按需分面]
+  Panels --> Scale[按通道聚合域并建立标度]
+  Plot[绘图区] --> Scale
   Scale -->|可选的 x 窗口| Rows[选择可见行及行 key]
   Rows --> Mark[mark 生成场景节点]
   Scale --> Guide[guide 生成坐标轴和图例]
-  Plot[绘图区] --> Guide
+  Plot --> Guide
 ```
 
-标度工厂接收聚合后的 `ChannelDomain` 和当前绘图区 `PlotRect`。标度实例保留调用方给定的域。窗口在域聚合之后筛选可见行，因此改变 x 窗口时不必重新按屏内数据缩小其他轴的域。
+标度工厂接收 `ChannelDomain` 和当前绘图区 `PlotRect`。通道显式指定 `domain` 时使用该域，否则从数据聚合。分面默认共用全量数据域，每个面板按自身尺寸计算映射范围。`facet.scales: 'free'` 时，图级通道和子层自己的通道都会按当前面板的行聚合。
+
+标度实例保留调用方给定的域。窗口在域聚合之后筛选可见行，因此改变 x 窗口时不必重新按屏内数据缩小其他轴的域。
 
 | 契约             | 输入与输出                            | 关键语义                                                           |
 | ---------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| `ChannelSpec<T>` | 字段名或取值函数 → 原始通道值         | 可声明连续或类别类型、基线和标度                                   |
+| `ChannelSpec<T>` | 字段名或取值函数 → 原始通道值         | 可声明连续或类别类型、显式域、基线和标度                           |
 | `Scale`          | 域中的值 ↔ 标度空间中的位置           | `map()` / `invert()`；类别标度可提供带宽，连续与时间标度可提供刻度 |
 | `Coord`          | 一对标度位置 ↔ 画布局部坐标           | 直角坐标接收绘图区内的像素，极坐标接收弧度和像素半径               |
 | `MarkDefinition` | 一行或一组行、标度与坐标系 → 视觉节点 | `create()` 分配节点，`update()` 更新几何、属性与可见性             |
@@ -29,7 +39,7 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 ## 行身份与节点生命周期
 
-`key` 默认为行索引。数据会排序、插入或删除时，提供稳定的业务 key。重复 key 保留首次出现的行。逐行 mark（如 `bar`、`point`）每行维护一个节点；系列 mark（如 `line`、`area`）按指定的系列通道分组，组内按 x 排序，每组维护一个节点。
+`key` 默认为行索引。数据会排序、插入或删除时，提供稳定的业务 key。插件按首次出现的行匹配节点。两种 JSON 解析入口都要求显式行键唯一。逐行 mark（如 `bar`、`point`）每行维护一个节点；系列 mark（如 `line`、`area`）按指定的系列通道分组，组内按 x 排序，每组维护一个节点。
 
 | 状态      | 含义                             | 处理                 |
 | --------- | -------------------------------- | -------------------- |
@@ -45,15 +55,15 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 | 图层            | 内容                   | 默认实际层级 |
 | --------------- | ---------------------- | ------------ |
-| `chart:grid`    | 网格线                 | 1            |
+| `chart:grid`    | 绘图区背景和网格线     | 1            |
 | `chart:marks`   | 数据 mark              | 2            |
 | `chart:labels`  | 刻度、轴标题和图例文字 | 3            |
 | `chart:guides`  | 轴线、刻度线和图例图形 | 4            |
 | `chart:overlay` | 悬停提示、准线与刷选框 | 5            |
 
-这组层级以只有引擎默认层和事件层为前提。其他插件或用户层占用索引时，`App.acquireLayer()` 按可用索引分配。图表层使用 `independentTransform`，坐标由标度和绘图区决定。只有 marks 层默认接受几何命中，图表 tooltip 与刷选使用逻辑命中。
+这组层级以只有引擎默认层和事件层为前提。其他插件或用户层占用索引时，`App.acquireLayer()` 按可用索引分配。具名实例通过 `chart.layerNames` 读取层名。图表层使用 `independentTransform`，坐标由标度和绘图区决定。只有 marks 层默认接受几何命中，图表 tooltip 与刷选使用逻辑命中。
 
-默认 plot 裁剪应用到 mark 节点，指导线和标签仍可绘制在绘图区之外。用图级 `clip` 设置默认值，或用子层 `clip` 覆盖。分面共享由多个矩形拼成的裁剪路径。引擎的逐层视口剔除是另一层机制，`chart:labels` 与 `chart:overlay` 关闭该剔除。
+默认 plot 裁剪应用到 mark 节点，参考线和标签仍可绘制在绘图区之外。用图级 `clip` 设置默认值，或用子层 `clip` 覆盖。分面使用系列标记、`window.pad` 补边或 `window.overscan` 预取时，每个面板单独裁剪，避免域外线段进入相邻面板。其余情况下，分面共享由多个矩形拼成的裁剪路径。引擎的逐层视口剔除是另一层机制，`chart:labels` 与 `chart:overlay` 关闭该剔除。
 
 ## 过渡与帧
 
@@ -67,21 +77,30 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层的 `offsetX/Y`，经过坐标系和标度反解后，在可见候选行中选取结果。类别轴取最近类别，连续轴可通过 `radius` 限制像素距离。组合图的 tooltip 可从一次命中取得多个子层的通道值。
 
+[键盘浏览](./agent-harness#键盘浏览和图表摘要)从同一组面板、有效子层和窗口取行。按行键定位可区分同一类别的多条记录。挂载后，插件在画布容器中创建一个 DOM 焦点入口，只为当前行创建选项元素。焦点标记和读数独立于图表的五个逻辑层，卸载时移除元素、监听器和待执行的挂载回调。
+
 ## 成本与限制
 
-- `App.use()` 按插件名去重，每个 App 可装一个 `chart`。多张图分别创建 App。
-- 默认 Canvas 后端下，独立图表拥有五个图表渲染层，加引擎默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，仅按 RGBA 位图估算约 51.3 MiB。
-- `performance.maxParked` 限制停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
-- Guide 使用显式布局尺寸。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
+- 每个 App 可安装一个默认图表和多个[具名图表](./agent-harness)。各实例独立维护图层和指针交互。卸载一个实例使用 `app.unuse(chart)`。
+- 每个实例声明五个逻辑层。默认 Canvas 配置下，单图加上默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，按每像素 4 字节折算约 51.3 MiB。每增加一个实例再分配五张画布。
+- 开启 [`lazyLayers`](/api/engine#按需创建渲染器) 后，实际画布数量取决于用到的图层。事件层始终保留，背景、坐标轴、标记、标签和交互等内容按各自所在的层分配。独立图表的实测开销见[多图基准](/benchmarks#多图的图层分配)。相同结构的小图可优先使用分面。
+- `performance.maxParked` 分别限制每个子层、每个面板的停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
+- 折线和面积可启用[按像素列采样](./configuration#密集折线与面积图)。mark 只压缩投影后的点列，过渡仍按行插值，每帧重新选择极值。运行 `pnpm bench:real large-series` 对比两种后端在相同数据下的更新耗时和绘制点数。
+- `fitChartSpec()` 将自动布局的结果写入绘图区和辅助元素配置，guide 按这些显式尺寸绘制。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
 - 图表数据、标度与运行状态由宿主持有。场景快照跳过图表声明层，持久化方式见[插件协作与持久化](./boundaries)。
 
 ## 实现与验证
 
-| 契约                 | 源码                              | 测试入口                                                               |
-| -------------------- | --------------------------------- | ---------------------------------------------------------------------- |
-| 通道、域与窗口       | `channel/`、`scale/`、`plugin.ts` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                   |
-| 节点复用、组合与分面 | `plugin.ts`、`mark/`              | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`               |
-| 布局与过渡           | `transition/`、`guide/`           | `transition.test.ts`、`reflow-guides.test.ts`                          |
-| 交互与后端           | `interaction/`、`guide/`          | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts` |
+| 契约                 | 源码                                                 | 测试入口                                                                                                       |
+| -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 工具输入与主题       | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`   | `spec-input.test.ts`、`theme.test.ts`                                                                          |
+| 数据集与自动布局     | `spec/request.ts`、`spec/fit.ts`、`guide/format.ts`  | `request.test.ts`、`fit.test.ts`、`tick-format.test.ts`、`pixel/chart-request.pixel.test.ts`                   |
+| 静态导出与多图       | `static/`、`plugin.ts`                               | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts` |
+| 通道、域与窗口       | `internal/rows.ts`、`internal/channels.ts`、`scale/` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                           |
+| 节点复用、组合与分面 | `internal/marks.ts`、`internal/facets.ts`、`mark/`   | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                       |
+| 系列采样             | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`       | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                     |
+| 布局与过渡           | `transition/`、`guide/`                              | `transition.test.ts`、`reflow-guides.test.ts`                                                                  |
+| 键盘与辅助技术       | `interaction/accessibility.ts`                       | `accessibility.test.ts`、`pixel/chart-accessibility.pixel.test.ts`                                             |
+| 交互与后端           | `interaction/`、`guide/`                             | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                         |
 
 包级路径分别以 `packages/chart-plugin/src/` 与 `packages/chart-plugin/tests/` 为根。

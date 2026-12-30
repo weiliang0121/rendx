@@ -1,18 +1,18 @@
-import {easeMap} from '@weiliang0121/rendx-ease';
-import {Node} from '@weiliang0121/rendx-engine';
+import { easeMap } from '@weiliang0121/rendx-ease';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {buildGuides} from './index';
-import {defaultDpr} from '../internal/dpr';
-import {opacityOf, restoreOpacity, snapshotOpacity, writeOpacity} from '../internal/node';
+import { buildGuide, identifyGuides } from './index';
+import { defaultDpr } from '../internal/dpr';
+import { opacityOf, restoreOpacity, snapshotOpacity, writeOpacity } from '../internal/node';
 
-import type {Layer} from '@weiliang0121/rendx-engine';
+import type { Layer } from '@weiliang0121/rendx-engine';
 
-import type {GuideLayerName, GuideNodeSpec, GuideSpec} from './index';
-import type {OpacityRestore} from '../internal/node';
-import type {FacetPanel, GuideEntry, GuideFade} from '../internal/state';
-import type {ChartTransitionOptions} from '../options';
-import type {Coord, PlotRect, Scale} from '../types';
-import type {LineShape, PathShape, RectShape, TextShape} from '@weiliang0121/rendx-engine';
+import type { GuideLayerName, GuideNodeSpec, GuideSpec } from './index';
+import type { OpacityRestore } from '../internal/node';
+import type { FacetPanel, GuideEntry, GuideFade } from '../internal/state';
+import type { ChartTransitionOptions, FacetOptions } from '../options';
+import type { Coord, PlotRect, Scale } from '../types';
+import type { LineShape, PathShape, RectShape, TextShape } from '@weiliang0121/rendx-engine';
 
 /**
  * 插件交给 guide 渲染器的那一面。
@@ -24,7 +24,7 @@ import type {LineShape, PathShape, RectShape, TextShape} from '@weiliang0121/ren
 export interface GuideRenderHost {
   /** 图级坐标系；`null` 表示还没装配好（不画） */
   coord(): Coord | null;
-  /** 目标面板；空数据时调用方给一个退化面板（id 为 `''`，plot 就是外层 plot） */
+  /** 目标面板；未分面时调用方给一个退化面板（id 为 `null`，plot 就是外层 plot） */
   panels(): readonly FacetPanel[];
   /** 某一面板这一帧的 plot：重排中返回插值结果 */
   plotOf(panel: FacetPanel): PlotRect;
@@ -45,6 +45,7 @@ export interface GuideRenderHost {
   edge(): boolean;
   /** `facet.columns`；没开 facet 时按 1 */
   columns(): number;
+  titleStyle?(): FacetOptions['titleStyle'];
 }
 
 /**
@@ -99,22 +100,22 @@ export class GuideRenderer {
     this.#scalesCache.clear();
     const wanted: GuideNodeSpec[] = [];
     // 空数据时没有面板，但仍要把轴画出来：退回外层 plot，刻度由标度自己给
-    const panels = host.panels().length === 0 ? [{id: '', value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null}] : host.panels();
+    const panels = host.panels().length === 0 ? [{ id: null, value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null }] : host.panels();
     const edge = host.edge();
-    const guides = host.guides();
+    const guides = identifyGuides(host.guides());
     for (const panel of panels) {
       const plot = host.plotOf(panel);
       const panelCoord = host.coordFor(plot);
       const scales = host.panelScales(panel);
       const scalesFor = this.#scalesFor(panel);
-      for (const spec of guides) {
+      for (const { spec, prefix } of guides) {
         // 图例是整张图一份：每格都画一遍会叠在同一个位置，看起来像加粗了
         if (spec.type === 'legend' && panel.index > 0) continue;
         if (edge && !this.#onEdge(spec, panel, panels.length)) continue;
-        for (const node of buildGuides([spec], {coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr()})) {
+        for (const node of buildGuide(spec, { coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr() }, prefix)) {
           // 图例是整张图的一份，不挂面板前缀：否则某格消失时它会被当成新节点重建
-          const global = panel.id === '' || spec.type === 'legend';
-          wanted.push(global ? node : {...node, id: `${panel.id}/${node.id}`});
+          const global = panel.id === null || spec.type === 'legend';
+          wanted.push(global ? node : { ...node, id: `${panel.id}/${node.id}` });
         }
       }
       if (panel.title !== null) wanted.push(this.#title(panel, plot));
@@ -146,7 +147,7 @@ export class GuideRenderer {
       const node = Node.create(spec.geometry.kind);
       node.setName(spec.id);
       layer.add(node);
-      this.#nodes.set(spec.id, {node, layer, kind: spec.geometry.kind, leaving: false});
+      this.#nodes.set(spec.id, { node, layer, kind: spec.geometry.kind, leaving: false });
       this.#apply(node, spec);
       this.#startFade(node, 'enter');
     }
@@ -198,8 +199,9 @@ export class GuideRenderer {
    * 画面上什么都没有，也不报错。`app.clear()` 之后正是这种状态。
    */
   clear() {
+    // 单独卸载图表时层仍在场景中，只移除本实例持有的节点。
+    for (const id of this.#nodes.keys()) this.#drop(id);
     this.#fades.clear();
-    this.#nodes.clear();
     this.#misses.clear();
     this.#scalesCache.clear();
   }
@@ -245,18 +247,19 @@ export class GuideRenderer {
 
   /** 面板标题：贴在画图区正上方，水平居中；标题带高度是调用方给的，所以位置不用量 */
   #title(panel: FacetPanel, plot: PlotRect): GuideNodeSpec {
+    const style = this.#host.titleStyle?.();
     return {
-      id: panel.id === '' ? 'facet:title' : `${panel.id}/facet:title`,
+      id: panel.id === null ? 'facet:title' : `${panel.id}/facet:title`,
       layer: 'labels',
-      attrs: {fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto'},
-      geometry: {kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6},
+      attrs: { fill: style?.fill ?? '#475467', fontSize: 11, fontFamily: style?.fontFamily ?? 'inherit', textAnchor: 'middle', dominantBaseline: 'auto' },
+      geometry: { kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6 },
     };
   }
 
   /** 写一个 guide 节点的属性与几何；旋转以锚点为中心，交给节点矩阵 */
   #apply(node: Node, spec: GuideNodeSpec) {
     // 多条网格线可以共用样式。每个节点独立持有属性，避免淡入写入同一个对象。
-    node.attrs.from({...spec.attrs});
+    node.attrs.from({ ...spec.attrs });
     const g = spec.geometry;
 
     if (g.kind === 'rect') {

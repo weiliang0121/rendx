@@ -1,8 +1,8 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {Shape} from '../core';
+import { Shape } from '../core';
 
-import {Point} from '@weiliang0121/rendx-core';
+import { Point } from '@weiliang0121/rendx-core';
 
 /** 圆形形状，用于 Scene Graph 中的圆形节点 */
 export class CircleShape extends Shape {
@@ -34,7 +34,7 @@ export class CircleShape extends Shape {
   }
 
   box() {
-    const {cx, cy, r} = this;
+    const { cx, cy, r } = this;
     this.boundingBox = BoundingBox.fromPoints(cx - r, cy - r, cx + r, cy + r);
     return this.boundingBox;
   }

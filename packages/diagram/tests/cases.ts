@@ -1,4 +1,4 @@
-import type {DiagramOptions} from '../src/main';
+import type { DiagramOptions } from '../src/main';
 
 interface Example {
   name: string;
@@ -24,12 +24,12 @@ Renderer --> SVG`,
       architecture: {
         mainPath: ['App', 'Scene', 'Layer', 'Renderer'],
         nodes: {
-          App: {detail: '管理生命周期和帧'},
-          Scene: {detail: '组织场景与层'},
-          Layer: {detail: '收集并裁剪节点'},
-          Renderer: {detail: '派发绘制命令'},
-          Observer: {tone: 'secondary', detail: '接收原生指针事件'},
-          Plugin: {tone: 'secondary', detail: '扩展交互能力'},
+          App: { detail: '管理生命周期和帧' },
+          Scene: { detail: '组织场景与层' },
+          Layer: { detail: '收集并裁剪节点' },
+          Renderer: { detail: '派发绘制命令' },
+          Observer: { tone: 'secondary', detail: '接收原生指针事件' },
+          Plugin: { tone: 'secondary', detail: '扩展交互能力' },
         },
       },
     },
@@ -51,7 +51,7 @@ subgraph Engine[引擎]
 end
 Graph --> App`,
     labels: ['编辑器', '交互插件', '历史快照'],
-    options: {kind: 'architecture'},
+    options: { kind: 'architecture' },
   },
   {
     name: '构建与文档站点',
@@ -66,7 +66,7 @@ BuildPackages --> Tests[运行单元与像素测试]
 BuildPackages --> Docs[VitePress 构建站点]
 Docs --> Publish[GitHub Pages]`,
     labels: ['构建与发布', '构建产物', 'VitePress 构建站点', 'GitHub Pages'],
-    options: {kind: 'architecture', theme: 'light'},
+    options: { kind: 'architecture', theme: 'light' },
   },
   {
     name: '视口裁剪',

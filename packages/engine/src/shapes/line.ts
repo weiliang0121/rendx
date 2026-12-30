@@ -1,6 +1,6 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {Shape} from '../core';
+import { Shape } from '../core';
 
 /** 线段形状 */
 export class LineShape extends Shape {
@@ -34,7 +34,7 @@ export class LineShape extends Shape {
   }
 
   box() {
-    const {x1, y1, x2, y2} = this;
+    const { x1, y1, x2, y2 } = this;
     this.boundingBox = BoundingBox.fromPoints(x1, y1, x2, y2);
     return this.boundingBox;
   }

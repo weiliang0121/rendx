@@ -41,6 +41,9 @@ importers:
       '@weiliang0121/rendx-graph-plugin':
         specifier: workspace:^
         version: link:packages/graph-plugin
+      '@weiliang0121/rendx-history-plugin':
+        specifier: workspace:^
+        version: link:packages/history-plugin
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.6.1)
@@ -77,9 +80,18 @@ importers:
 
   docs:
     dependencies:
+      '@weiliang0121/rendx-chart-plugin':
+        specifier: workspace:^
+        version: link:../packages/chart-plugin
       '@weiliang0121/rendx-diagram':
         specifier: workspace:^
         version: link:../packages/diagram
+      '@weiliang0121/rendx-engine':
+        specifier: workspace:^
+        version: link:../packages/engine
+      '@weiliang0121/rendx-mini-chart':
+        specifier: workspace:^
+        version: link:../packages/mini-chart
     devDependencies:
       vitepress:
         specifier: ^1.6.4

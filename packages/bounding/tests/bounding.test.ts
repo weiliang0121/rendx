@@ -1,5 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {BoundingBox} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { BoundingBox } from '../src/main';
 
 describe('BoundingBox', () => {
   // ── 静态工厂 ──
@@ -225,7 +225,7 @@ describe('BoundingBox', () => {
 
   describe('divideXByScale / divideYByScale', () => {
     const b = BoundingBox.fromRect(0, 0, 100, 100);
-    const scale = {scale: (i: number) => i * 25, bandwidth: 20};
+    const scale = { scale: (i: number) => i * 25, bandwidth: 20 };
 
     it('divideXByScale uses scale function', () => {
       const d = b.divideXByScale(scale, 2);

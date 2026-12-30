@@ -1,4 +1,4 @@
-import {isNumEq} from './math';
+import { isNumEq } from './math';
 
 const i10 = Math.sqrt(50);
 const i5 = Math.sqrt(10);

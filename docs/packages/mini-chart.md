@@ -1,3 +1,7 @@
+<script setup>
+import MiniChartGallery from '../.vitepress/theme/MiniChartGallery.vue';
+</script>
+
 # rendx-mini-chart
 
 在表格单元格和指标卡片中展示趋势、分布和进度。每张小图使用一张 SVG，宿主负责挂载、更新和回收。
@@ -10,16 +14,16 @@ npm install @weiliang0121/rendx-mini-chart
 
 ## 创建行内图
 
-在页面中准备 `<td id="status-cell"></td>`，并在浏览器入口中创建实例。传给 `createMiniChart()` 的宽高以像素计。
+给表格里已有的单元格设置 `id="status-cell"`，并在浏览器入口中创建实例。传给 `createMiniChart()` 的宽高以像素计。
 
 ```ts
-import {createMiniChart} from '@weiliang0121/rendx-mini-chart';
+import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
 
-const chart = createMiniChart({width: 120, height: 8}, {type: 'progress', value: 42, max: 100, label: '完成 42%'});
+const chart = createMiniChart({ width: 120, height: 8 }, { type: 'progress', value: 42, max: 100, label: '完成 42%' });
 
 document.querySelector('#status-cell')!.append(chart.el);
-chart.update({type: 'progress', value: 68, max: 100, label: '完成 68%'});
-chart.resize({width: 96, height: 8});
+chart.update({ type: 'progress', value: 68, max: 100, label: '完成 68%' });
+chart.resize({ width: 96, height: 8 });
 ```
 
 `update()` 接收一份完整的图型配置，可以更新数据或切换 `type`。虚拟表格复用一行时，可以继续使用当前实例。宿主回收这行时调用 `dispose()`，它会移除 SVG。传入 `label` 为图形提供无障碍名称。若同一个单元格已有等效文字，可省略 `label`，将图形标记为装饰内容。
@@ -42,17 +46,23 @@ chart.resize({width: 96, height: 8});
 
 ## 绘制和比较无轴小图
 
-折线适合看趋势，柱状图适合比较逐期数值，面积图突出数值与基线之间的距离。下面三张图使用同一组样本和纵向值域，分别挂载到 `#trend-cell`、`#bar-cell` 和 `#area-cell`。
+切换第三期的缺失状态，观察折线和面积如何断开、柱状图如何保留空位。三张图使用同一值域 `[-6, 6]`，切换时仅调用各实例的 `update()`。
+
+<ClientOnly>
+  <MiniChartGallery />
+</ClientOnly>
+
+折线适合看趋势，柱状图适合比较逐期数值，面积图突出数值与基线之间的距离。下面的代码把同一组样本分别挂载到 `#trend-cell`、`#bar-cell` 和 `#area-cell`。
 
 ```ts
-import {createMiniChart} from '@weiliang0121/rendx-mini-chart';
+import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
 
-const size = {width: 104, height: 24};
-const series = {values: [2, 5, null, -3, 4, 6], domain: [-6, 6] as const};
+const size = { width: 104, height: 24 };
+const series = { values: [2, 5, null, -3, 4, 6], domain: [-6, 6] as const };
 
-const trend = createMiniChart(size, {...series, type: 'line', stroke: '#287269', label: '近六期净变动趋势'});
-const columns = createMiniChart(size, {...series, type: 'bar', fill: '#287269', negativeFill: '#a75149', label: '近六期净变动'});
-const area = createMiniChart(size, {...series, type: 'area', stroke: '#4b62a6', baseline: 0, label: '近六期净变动距零值的幅度'});
+const trend = createMiniChart(size, { ...series, type: 'line', stroke: '#287269', label: '近六期净变动趋势' });
+const columns = createMiniChart(size, { ...series, type: 'bar', fill: '#287269', negativeFill: '#a75149', label: '近六期净变动' });
+const area = createMiniChart(size, { ...series, type: 'area', stroke: '#4b62a6', baseline: 0, label: '近六期净变动距零值的幅度' });
 
 document.querySelector('#trend-cell')!.append(trend.el);
 document.querySelector('#bar-cell')!.append(columns.el);

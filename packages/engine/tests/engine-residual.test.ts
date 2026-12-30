@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // 每个方法都记一笔：Renderer.draw 是按 shape.command 派发的，靠这个看走了哪一条
 const canvasCalls: string[] = [];
@@ -37,13 +37,13 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-const {App, Node, Group, Layer, Graphics} = await import('../src/main');
-const {Shape} = await import('../src/core/shape');
-const {serialize} = await import('../src/serialization');
-const {imageLoader} = await import('../src/core/image-loader');
-const {EventTarget} = await import('../src/events/target');
-const {CircleShape} = await import('../src/shapes/circle');
-const {ImageShape} = await import('../src/shapes/image');
+const { App, Node, Group, Layer, Graphics } = await import('../src/main');
+const { Shape } = await import('../src/core/shape');
+const { serialize } = await import('../src/serialization');
+const { imageLoader } = await import('../src/core/image-loader');
+const { EventTarget } = await import('../src/events/target');
+const { CircleShape } = await import('../src/shapes/circle');
+const { ImageShape } = await import('../src/shapes/image');
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,7 +54,7 @@ describe('形状的「没事可做」分支', () => {
   it('基类 hit() 在没有包围盒时返回 false', () => {
     const shape = new Shape();
     // 构造函数会先给一个默认包围盒；这里把它拿掉，模拟「还没 build 过」
-    (shape as unknown as {boundingBox: null}).boundingBox = null;
+    (shape as unknown as { boundingBox: null }).boundingBox = null;
 
     expect(shape.hit([0, 0])).toBe(false);
   });
@@ -165,7 +165,7 @@ describe('Node：镜像变换后的世界包围盒', () => {
       },
     );
 
-    const node = Node.create('path', {fill: 'red'});
+    const node = Node.create('path', { fill: 'red' });
     node.shape.from('M0 0 L10 0 L10 10 Z');
     node.update();
 
@@ -176,11 +176,11 @@ describe('Node：镜像变换后的世界包围盒', () => {
 
 describe('Layer：旋转之后四个角点都参与视口判定', () => {
   it('层旋转 30° 时视口内的节点留下、远处的剔除', () => {
-    const layer = new Layer('rot30', 0, {width: 200, height: 200});
+    const layer = new Layer('rot30', 0, { width: 200, height: 200 });
     layer.rotate(Math.PI / 6);
-    const inside = Node.create('rect', {fill: 'red'});
+    const inside = Node.create('rect', { fill: 'red' });
     inside.shape.from(10, 10, 20, 20);
-    const far = Node.create('rect', {fill: 'red'});
+    const far = Node.create('rect', { fill: 'red' });
     far.shape.from(900, 900, 20, 20);
     layer.add(far).add(inside);
 
@@ -196,9 +196,9 @@ describe('Layer：旋转之后四个角点都参与视口判定', () => {
 
 describe('序列化：不可复原的东西不进快照', () => {
   it('没注册 from 参数的形状返回 null（不进 children）', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     const layer = app.scene.getLayer('default')!;
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shapeType = 'hexagon';
     layer.add(node);
 
@@ -208,7 +208,7 @@ describe('序列化：不可复原的东西不进快照', () => {
   });
 
   it('裸 Graphics（既不是 node 也不是 group）被跳过', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     const layer = app.scene.getLayer('default')!;
     layer.add(new Graphics());
 
@@ -218,16 +218,16 @@ describe('序列化：不可复原的东西不进快照', () => {
   });
 
   it('组里混着裸 Graphics 时只丢那一个', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     const layer = app.scene.getLayer('default')!;
     const group = new Group();
-    const rect = Node.create('rect', {fill: 'red'});
+    const rect = Node.create('rect', { fill: 'red' });
     rect.shape.from(0, 0, 5, 5);
     group.add(rect);
     group.add(new Graphics());
     layer.add(group);
 
-    const child = serialize([layer], 100, 100).layers[0].children[0] as unknown as {children: unknown[]};
+    const child = serialize([layer], 100, 100).layers[0].children[0] as unknown as { children: unknown[] };
 
     expect(child.children).toHaveLength(1);
 
@@ -235,13 +235,13 @@ describe('序列化：不可复原的东西不进快照', () => {
   });
 
   it('options 全是 undefined 时快照里不带 options 键', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     const layer = app.scene.getLayer('default')!;
-    const node = Node.create('arc', {fill: 'red'});
+    const node = Node.create('arc', { fill: 'red' });
     node.shape.from(10, 0, Math.PI, 1);
     layer.add(node);
 
-    const json = serialize([layer], 100, 100).layers[0].children[0] as unknown as {options?: unknown};
+    const json = serialize([layer], 100, 100).layers[0].children[0] as unknown as { options?: unknown };
 
     expect(json.options).toBeUndefined();
 
@@ -253,9 +253,9 @@ describe('EventTarget：off 的 capture 前缀与空 emitter', () => {
   it('off 带 capture 选项时摘的是 capture- 前缀的监听', () => {
     const target = new EventTarget();
     const fn = vi.fn();
-    target.on('click', fn, {capture: true});
+    target.on('click', fn, { capture: true });
 
-    target.off('click', fn, {capture: true});
+    target.off('click', fn, { capture: true });
     target.emit('capture-click');
 
     expect(fn).not.toHaveBeenCalled();
@@ -274,11 +274,11 @@ describe('Renderer.draw：按 command 派发', () => {
 
   it('line / path 走各自的绘制函数', () => {
     calls.length = 0;
-    const layer = new Layer('d', 0, {width: 100, height: 100});
-    const line = Node.create('line', {stroke: 'black'});
+    const layer = new Layer('d', 0, { width: 100, height: 100 });
+    const line = Node.create('line', { stroke: 'black' });
     line.shape.from(0, 0, 10, 10);
     line.update();
-    const path = Node.create('path', {fill: 'red'});
+    const path = Node.create('path', { fill: 'red' });
     path.shape.from('M0 0 L10 0 L10 10 Z');
     path.update();
 
@@ -290,8 +290,8 @@ describe('Renderer.draw：按 command 派发', () => {
 
   it('未知 command 不调用任何绘制函数（也不抛）', () => {
     calls.length = 0;
-    const layer = new Layer('d', 0, {width: 100, height: 100});
-    const node = Node.create('rect', {fill: 'red'});
+    const layer = new Layer('d', 0, { width: 100, height: 100 });
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.command = 'hexagon' as never;
     node.update();
 
@@ -318,18 +318,18 @@ describe('App：autoResize 与导出的边界', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(public cb: (entries: {contentRect: {width: number; height: number}}[]) => void) {}
+        constructor(public cb: (entries: { contentRect: { width: number; height: number } }[]) => void) {}
         observe = observe;
         disconnect = disconnect;
       },
     );
-    const app = new App({width: 100, height: 100, autoResize: true});
+    const app = new App({ width: 100, height: 100, autoResize: true });
     const resize = vi.spyOn(app, 'resize').mockImplementation(() => {});
-    let fire: ((entries: {contentRect: {width: number; height: number}}[]) => void) | null = null;
+    let fire: ((entries: { contentRect: { width: number; height: number } }[]) => void) | null = null;
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(cb: (entries: {contentRect: {width: number; height: number}}[]) => void) {
+        constructor(cb: (entries: { contentRect: { width: number; height: number } }[]) => void) {
           fire = cb;
         }
         observe = observe;
@@ -342,10 +342,10 @@ describe('App：autoResize 与导出的边界', () => {
 
     // 回调：空条目 → 不动；零尺寸 → 不动；有尺寸 → resize
     fire!([]);
-    fire!([{contentRect: {width: 0, height: 0}}]);
+    fire!([{ contentRect: { width: 0, height: 0 } }]);
     expect(resize).not.toHaveBeenCalled();
 
-    fire!([{contentRect: {width: 320, height: 240}}]);
+    fire!([{ contentRect: { width: 320, height: 240 } }]);
     expect(resize).toHaveBeenCalledWith(320, 240);
 
     app.dispose();
@@ -353,7 +353,7 @@ describe('App：autoResize 与导出的边界', () => {
   });
 
   it('toCanvas 拿不到 2D 上下文时给出明确错误', () => {
-    const app = new App({width: 10, height: 10});
+    const app = new App({ width: 10, height: 10 });
     vi.spyOn(app, 'render').mockImplementation(() => {});
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
@@ -375,7 +375,7 @@ describe('App：autoResize 与导出的边界', () => {
 
 describe('ImageShape：图源到位之后自动重建', () => {
   it('loader 回报之后 shape.source 变成图片、needUpdate 置脏', () => {
-    const created: {onload: (() => void) | null; src: string}[] = [];
+    const created: { onload: (() => void) | null; src: string }[] = [];
     vi.stubGlobal(
       'Image',
       class {
@@ -383,7 +383,7 @@ describe('ImageShape：图源到位之后自动重建', () => {
         crossOrigin = '';
         src = '';
         constructor() {
-          created.push(this as unknown as {onload: (() => void) | null; src: string});
+          created.push(this as unknown as { onload: (() => void) | null; src: string });
         }
       },
     );
@@ -406,7 +406,7 @@ describe('ImageShape：图源到位之后自动重建', () => {
 
 describe('imageLoader：加载完成的三个副作用', () => {
   it('onload 之后 source 就位、ready 置真、监听器各跑一次', () => {
-    const created: {onload: (() => void) | null; src: string}[] = [];
+    const created: { onload: (() => void) | null; src: string }[] = [];
     vi.stubGlobal(
       'Image',
       class {
@@ -414,7 +414,7 @@ describe('imageLoader：加载完成的三个副作用', () => {
         crossOrigin = '';
         src = '';
         constructor() {
-          created.push(this as unknown as {onload: (() => void) | null; src: string});
+          created.push(this as unknown as { onload: (() => void) | null; src: string });
         }
       },
     );

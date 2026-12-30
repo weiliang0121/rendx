@@ -25,7 +25,7 @@ const DEFAULT_LINE_HEIGHT = 1.2;
  * 代价要认：最大盒比实际文字宽，相邻标签的命中区会互相压，所以可点的条目应当把命中
  * 挂在背景 `rect` 上，文本只负责显示。
  */
-export function declareTextSize({maxChars, fontSize, ratio = DEFAULT_RATIO, lineHeight = DEFAULT_LINE_HEIGHT}: DeclaredTextSize): TextSize {
+export function declareTextSize({ maxChars, fontSize, ratio = DEFAULT_RATIO, lineHeight = DEFAULT_LINE_HEIGHT }: DeclaredTextSize): TextSize {
   const chars = Math.max(0, maxChars);
   return {
     width: chars * fontSize * ratio,
@@ -35,14 +35,14 @@ export function declareTextSize({maxChars, fontSize, ratio = DEFAULT_RATIO, line
 
 /** 只要宽度时的快捷方式，等价于 `declareTextSize(...).width`。 */
 export function declareTextWidth(maxChars: number, fontSize: number, ratio = DEFAULT_RATIO): number {
-  return declareTextSize({maxChars, fontSize, ratio}).width;
+  return declareTextSize({ maxChars, fontSize, ratio }).width;
 }
 
 /**
  * 不知道最长字符串时的兜底：按字符类型给权重估一个宽度。
  *
- * 东亚全角字符 ≈ 1 em，其余 ≈ 0.55 em。这个函数存在的意义是“别在渲染时去测量”，
- * 结果仍然只依赖入参，与字体无关；精度不够就回到 `declareTextSize` 显式声明。
+ * 常见东亚全角字符按 1 em 估算，其余字符按 ratio 估算，默认 0.62 em。
+ * 自动布局按此规则估算标签宽度，不依赖浏览器或系统字体。
  */
 export function estimateTextWidth(text: string, fontSize: number, ratio = DEFAULT_RATIO): number {
   let em = 0;

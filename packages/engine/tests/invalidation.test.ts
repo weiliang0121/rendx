@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, afterEach} from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // 与 frame.test.ts 一样：避开 OffscreenCanvas / Canvas2D 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -39,9 +39,9 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {App, Node, Group, Scene} from '../src/main';
+import { App, Node, Group, Scene } from '../src/main';
 
-import type {Plugin} from '../src/plugin';
+import type { Plugin } from '../src/plugin';
 
 /**
  * 「改了东西之后，什么时候重算、什么时候重画」这一层。
@@ -50,7 +50,7 @@ import type {Plugin} from '../src/plugin';
  * 「外部可观察的结果」（worldMatrix / 渲染队列 / find() / 包围盒）出发断言。
  */
 function makeApp(cfg: Record<string, unknown> = {}) {
-  const app = new App({width: 100, height: 100, ...cfg} as never);
+  const app = new App({ width: 100, height: 100, ...cfg } as never);
   const draws: string[] = [];
   for (const layer of app.scene.layers) {
     const orig = layer.draw.bind(layer);
@@ -59,11 +59,11 @@ function makeApp(cfg: Record<string, unknown> = {}) {
       orig();
     });
   }
-  return {app, draws};
+  return { app, draws };
 }
 
-function addRect(container: {add: (n: Node) => unknown}, name = 'r') {
-  const node = Node.create('rect', {fill: 'red'});
+function addRect(container: { add: (n: Node) => unknown }, name = 'r') {
+  const node = Node.create('rect', { fill: 'red' });
   node.setName(name);
   node.shape.from(0, 0, 40, 40);
   container.add(node);
@@ -72,7 +72,7 @@ function addRect(container: {add: (n: Node) => unknown}, name = 'r') {
 
 describe('Scene 变换的传播', () => {
   it('scene.translate() 之后 render()，节点的 worldMatrix 跟上', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const node = addRect(app.scene);
     app.render();
     expect(Array.from(node.worldMatrix)).toEqual([1, 0, 0, 1, 0, 0]);
@@ -86,7 +86,7 @@ describe('Scene 变换的传播', () => {
   });
 
   it('scene.scale() 走 advance()（rAF 那条路径）也传播', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const node = addRect(app.scene);
     app.render();
 
@@ -99,7 +99,7 @@ describe('Scene 变换的传播', () => {
   });
 
   it('多层嵌套时每一级都重算', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const group = new Group();
     group.setName('g');
     group.translate(20, 0);
@@ -117,7 +117,7 @@ describe('Scene 变换的传播', () => {
   });
 
   it('挂到已渲染过的父级下，新节点仍能拿到父级变换', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const group = new Group();
     group.translate(30, 0);
     app.scene.add(group);
@@ -132,7 +132,7 @@ describe('Scene 变换的传播', () => {
   });
 
   it('独立变换层不受 scene 变换影响', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const overlay = app.acquireLayer('overlay', 5);
     overlay.independentTransform = true;
     const node = addRect(overlay);
@@ -149,7 +149,7 @@ describe('Scene 变换的传播', () => {
 
 describe('viewport / setMatrix', () => {
   it('自定义 viewport 只乘一次（挂在 Scene 上，不重复挂在层上）', () => {
-    const app = new App({width: 100, height: 100, viewport: [0, 0, 50, 50]} as never);
+    const app = new App({ width: 100, height: 100, viewport: [0, 0, 50, 50] } as never);
     app.mount(document.createElement('div'));
     const node = addRect(app.scene);
     app.render();
@@ -179,7 +179,7 @@ describe('viewport / setMatrix', () => {
 
 describe('命中检测', () => {
   it('setVisible(false) 的节点不再被 pick 命中，恢复可见后又能', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const node = addRect(app.scene, 'a');
     app.render();
     expect(app.scene.pick([20, 20])?.name).toBe('a');
@@ -198,7 +198,7 @@ describe('命中检测', () => {
 
 describe('resize', () => {
   it('静态场景 resize 后会请求重画，并真的重画', () => {
-    const {app, draws} = makeApp();
+    const { app, draws } = makeApp();
     addRect(app.scene);
     app.render();
     draws.length = 0;
@@ -219,7 +219,7 @@ describe('resize', () => {
 
 describe('取队列不影响重画', () => {
   it('从层上直接摘掉节点后来一次 pick()，下一帧照样重画', () => {
-    const {app, draws} = makeApp();
+    const { app, draws } = makeApp();
     const a = addRect(app.scene, 'a');
     addRect(app.scene, 'b');
     app.render();
@@ -234,7 +234,7 @@ describe('取队列不影响重画', () => {
   });
 
   it('getQueue() 本身不清 dirty', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     addRect(app.scene);
     const layer = app.getLayer('default')!;
     expect(layer.dirty).toBe(true);
@@ -247,17 +247,17 @@ describe('取队列不影响重画', () => {
 
 describe('渲染队列', () => {
   it('运行时 setZ() 会让队列重排', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const a = addRect(app.scene, 'a');
     addRect(app.scene, 'b');
     app.render();
 
     const layer = app.getLayer('default')!;
-    expect(layer.getQueue().map(n => n.name)).toEqual(['a', 'b']);
+    expect(layer.getQueue().map((n) => n.name)).toEqual(['a', 'b']);
 
     a.setZ(20);
     app.render();
-    expect(layer.getQueue().map(n => n.name)).toEqual(['b', 'a']);
+    expect(layer.getQueue().map((n) => n.name)).toEqual(['b', 'a']);
 
     app.dispose();
   });
@@ -265,7 +265,7 @@ describe('渲染队列', () => {
 
 describe('nameMap（find / unshift / setName）', () => {
   it('unshift 进来的节点能被 find 到', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const layer = app.getLayer('default')!;
     const node = addRect(layer, 'c');
     layer.remove(node);
@@ -275,7 +275,7 @@ describe('nameMap（find / unshift / setName）', () => {
   });
 
   it('setName 之后旧名字查不到、新名字查得到', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const layer = app.getLayer('default')!;
     const node = addRect(layer, 'old');
     expect(layer.find('old')).toBe(node);
@@ -288,7 +288,7 @@ describe('nameMap（find / unshift / setName）', () => {
   });
 
   it('改名撞上兄弟节点的名字会抛错，且不改动索引', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const layer = app.getLayer('default')!;
     const a = addRect(layer, 'a');
     const b = addRect(layer, 'b');
@@ -302,7 +302,7 @@ describe('nameMap（find / unshift / setName）', () => {
   });
 
   it('remove 之后名字释放，可以给别的节点用', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const layer = app.getLayer('default')!;
     const a = addRect(layer, 'x');
     layer.remove(a);
@@ -314,8 +314,8 @@ describe('nameMap（find / unshift / setName）', () => {
 
 describe('形状参数变更后包围盒重建', () => {
   it('circle.from() 改半径后 bbox 跟着变', () => {
-    const {app} = makeApp();
-    const node = Node.create('circle', {fill: 'red'});
+    const { app } = makeApp();
+    const node = Node.create('circle', { fill: 'red' });
     node.shape.from(0, 0, 10);
     app.scene.add(node);
     app.render();
@@ -329,8 +329,8 @@ describe('形状参数变更后包围盒重建', () => {
   });
 
   it('rect.from() 改尺寸后 bbox 跟着变', () => {
-    const {app} = makeApp();
-    const node = Node.create('rect', {fill: 'red'});
+    const { app } = makeApp();
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(0, 0, 10, 10);
     app.scene.add(node);
     app.render();
@@ -352,14 +352,14 @@ describe('导出与快照', () => {
   });
 
   it('toCanvas() 按源位图尺寸合成（devicePixelRatio 已乘在里面）', () => {
-    const {app} = makeApp();
+    const { app } = makeApp();
     const el = app.getLayer('default')!.renderer.el as HTMLCanvasElement;
     el.width = 200;
     el.height = 200;
 
     const drawImage = vi.fn();
     HTMLCanvasElement.prototype.getContext = function () {
-      return {drawImage} as never;
+      return { drawImage } as never;
     } as never;
 
     const canvas = app.toCanvas();
@@ -373,25 +373,25 @@ describe('导出与快照', () => {
   });
 
   it('SVG 后端调 toCanvas() 给出明确错误，而不是画出一张空图', () => {
-    const app = new App({width: 100, height: 100, renderer: 'svg'} as never);
+    const app = new App({ width: 100, height: 100, renderer: 'svg' } as never);
     expect(() => app.toCanvas()).toThrow(/canvas/);
     app.dispose();
   });
 
   it('插件声明的层不进快照，恢复时也保留原对象', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     const plugin: Plugin = {
       name: 'demo',
-      layers: [{name: 'demo-overlay', zIndex: 7}],
+      layers: [{ name: 'demo-overlay', zIndex: 7 }],
       install() {},
     };
     app.use(plugin);
     const overlay = app.getLayer('demo-overlay')!;
-    overlay.add(Node.create('rect', {fill: 'red'}));
+    overlay.add(Node.create('rect', { fill: 'red' }));
     addRect(app.scene, 'plain');
 
     const json = app.toJSON();
-    expect(json.layers.map(l => l.name)).toEqual(['default']);
+    expect(json.layers.map((l) => l.name)).toEqual(['default']);
 
     app.restoreFromJSON(json);
     // 插件层没被移除重建；插件仍持有同一个 Layer

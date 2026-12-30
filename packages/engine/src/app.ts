@@ -1,28 +1,30 @@
-import {EventEmitter} from 'eventemitter3';
+import { EventEmitter } from 'eventemitter3';
 
-import {Scene} from './scene';
-import {Layer} from './scene/layer';
-import {EventObserver} from './events';
-import {Scheduler} from './scheduler';
-import {InteractionManager} from './interaction';
-import {serialize, deserialize, deserializeLayerInto, assertJSONVersion} from './serialization';
-import {imageLoader} from './core/image-loader';
+import { Scene } from './scene';
+import { Layer } from './scene/layer';
+import { EventObserver } from './events';
+import { Scheduler } from './scheduler';
+import { InteractionManager } from './interaction';
+import { serialize, deserialize, deserializeLayerInto, assertJSONVersion } from './serialization';
+import { imageLoader } from './core/image-loader';
 
-import type {Mat2d} from '@weiliang0121/rendx-core';
-import type {RendererConfig} from './renderers/renderer';
-import type {RendxJSON} from './serialization';
-import type {Plugin} from './plugin';
+import type { Mat2d } from '@weiliang0121/rendx-core';
+import type { LayerConfig } from './scene/layer';
+import type { RendxJSON } from './serialization';
+import type { Plugin } from './plugin';
 
-export interface AppConfig extends RendererConfig {
+export interface AppConfig extends LayerConfig {
   layers?: string[];
   /** 是否监听容器尺寸变化自动 resize（默认 false） */
   autoResize?: boolean;
+  /** 内部容器的 CSS touch-action。省略时沿用浏览器与宿主样式。 */
+  touchAction?: string;
 }
 
 /**
  * 逐帧回调。
  *
- * 返回 `true` 表示「还有事没做完」，这一帧结束后 rAF 链会继续——哪怕没有任何层变脏。
+ * 返回 `true` 请求下一帧，即使当前帧没有脏层。
  */
 export type FrameHook = (time: number) => boolean | void;
 
@@ -37,6 +39,8 @@ interface StateMeta {
  *
  * @example
  * ```ts
+ * import { App, Node } from '@weiliang0121/rendx-engine';
+ *
  * const app = new App({ width: 800, height: 600 });
  * app.mount(document.getElementById('container')!);
  *
@@ -51,11 +55,7 @@ export class App {
   scene: Scene;
   observer: EventObserver;
 
-  /**
-   * 中心化事件总线 — 纯信号（不传数据）。
-   * 插件通过 `app.bus.emit('eventName')` 发布信号，
-   * 消费方通过 `app.bus.on('eventName', handler)` 订阅。
-   */
+  /** 应用和插件共用的事件总线。事件可携带数据，状态变更通知仅发送事件名。 */
   bus = new EventEmitter();
 
   /**
@@ -78,13 +78,19 @@ export class App {
   #rafId: number | null = null;
   #renderDirty = false;
   #mounted = false;
+  #disposed = false;
   #container: HTMLDivElement | null = null;
   #eventLayer: Layer;
   #resizeObserver: ResizeObserver | null = null;
   #plugins: Plugin[] = [];
-  #frameHooks = new Set<FrameHook>();
-  /** 插件声明过的层名：这些层的内容由插件自己重建，不进快照 */
-  #pluginLayerNames = new Set<string>();
+  /** 同一函数每帧执行一次，订阅可分别撤回。 */
+  #frameHooks = new Map<FrameHook, number>();
+  /** 同步安装期间记录撤销操作，嵌套安装各自管理自己的资源。 */
+  #installUndo?: (() => void)[];
+  /** 安装成功后保留撤销操作，按插件实例卸载，避免旧引用误删同名新插件。 */
+  #pluginUndo = new Map<Plugin, (() => void)[]>();
+  /** 声明层不进快照。最后一个插件卸载时只移除安装期间创建的层。 */
+  #pluginLayers = new Map<string, { refs: number; created?: Layer }>();
 
   // ========================
   // State Management
@@ -109,17 +115,17 @@ export class App {
    */
   constructor(cfg: Partial<AppConfig> = {}) {
     // 拷一份：resize() 会改 width / height，不该改到调用方手里那个对象上
-    this.cfg = {...cfg} as AppConfig;
+    this.cfg = { ...cfg } as AppConfig;
     this.scene = new Scene();
 
     // 调度器：batch state 通知到微任务
-    this.#scheduler = new Scheduler(keys => {
+    this.#scheduler = new Scheduler((keys) => {
       for (const key of keys) {
         this.bus.emit(`state:${key}`);
       }
     });
 
-    // 创建内置事件层（透明 Canvas，不渲染，仅接收事件）
+    // 事件层总是立即分配，用于事件绑定和坐标换算。
     this.#eventLayer = new Layer('__event__', 99999, this.cfg, true);
     this.scene.registerLayer(this.#eventLayer);
 
@@ -142,24 +148,23 @@ export class App {
   }
 
   /**
-   * 挂载到 DOM 容器，初始化渲染层并绑定事件。必须在 render() 之前调用。
-   * @param container - 目标 DOM 元素，引擎会在其中创建 Canvas 元素
+   * 挂载已有的渲染元素，设置视口映射并绑定事件。后续按需创建的元素按层序插入。
+   * @param container - 宿主 DOM 元素
    */
   mount(container: HTMLElement) {
-    if (this.#mounted) return this;
+    if (this.#mounted || this.#disposed) return this;
 
-    // 创建包装 DIV（position:relative），所有 Canvas 堆叠其中
+    // 各层的 Canvas 或 SVG 元素在内部容器中堆叠。
     this.#container = document.createElement('div');
     this.#container.style.position = 'relative';
     this.#container.style.width = `${this.cfg.width ?? 800}px`;
     this.#container.style.height = `${this.cfg.height ?? 600}px`;
     this.#container.style.overflow = 'hidden';
+    if (this.cfg.touchAction !== undefined) this.#container.style.touchAction = this.cfg.touchAction;
     container.appendChild(this.#container);
 
-    // 按 layerIndex 顺序挂载各层 Canvas
-    for (const layer of this.scene.layers) {
-      this.#container.appendChild(layer.renderer.el);
-    }
+    // 按 layerIndex 顺序挂载各层。
+    for (const layer of this.scene.layers) this.#mountLayer(layer);
 
     // 视口矩阵只挂在 Scene 上：节点 worldMatrix = scene × layer × node，
     // 层再挂一次就会被乘两遍（viewport 一旦不是默认值，图形会被放大两次）
@@ -169,10 +174,10 @@ export class App {
 
     // 自动 resize
     if (this.cfg.autoResize) {
-      this.#resizeObserver = new ResizeObserver(entries => {
+      this.#resizeObserver = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (!entry) return;
-        const {width, height} = entry.contentRect;
+        const { width, height } = entry.contentRect;
         if (width > 0 && height > 0) {
           this.resize(width, height);
         }
@@ -180,7 +185,28 @@ export class App {
       this.#resizeObserver.observe(container);
     }
 
+    // 允许先安装的插件等到容器和事件层都就绪后再挂载 DOM。
+    this.bus.emit('app:mount');
     return this;
+  }
+
+  #mountLayer(layer: Layer) {
+    const container = this.#container;
+    if (!container) return;
+    layer.whenRendererReady(({ el }) => {
+      // 初次挂载按场景顺序追加。晚创建的元素插在下一张已有的画布前，
+      // 同 z-index 的层仍按注册顺序叠放，与拾取、导出一致。
+      if (this.#mounted) {
+        const layers = this.scene.layers;
+        for (let i = layers.indexOf(layer) + 1; i < layers.length; i++) {
+          if (layers[i].hasRenderer) {
+            container.insertBefore(el, layers[i].renderer.el);
+            return;
+          }
+        }
+      }
+      container.appendChild(el);
+    });
   }
 
   /** 添加渲染层 */
@@ -191,11 +217,7 @@ export class App {
     const layer = new Layer(name, index, this.cfg);
     this.scene.registerLayer(layer);
 
-    // 如果已挂载，动态插入 DOM (在事件层之前)
-    if (this.#mounted && this.#container) {
-      // 事件层始终在最上面，其他层按 z-index 排列
-      this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
-    }
+    this.#mountLayer(layer);
     return layer;
   }
 
@@ -228,7 +250,7 @@ export class App {
    * 保证返回值不会与任何已有层的 layerIndex 冲突。
    */
   #resolveIndex(desired: number): number {
-    const used = new Set(this.scene.layers.map(l => l.layerIndex));
+    const used = new Set(this.scene.layers.map((l) => l.layerIndex));
     while (used.has(desired)) desired++;
     return desired;
   }
@@ -247,7 +269,7 @@ export class App {
 
   /**
    * 注册插件。流程：
-   * 1. 去重检查（同名跳过）
+   * 1. 检查安装条件并按名去重
    * 2. 注册 state 声明（key 冲突则抛错）
    * 3. 自动 acquireLayer（声明的图层）
    * 4. 调用 plugin.install(app)
@@ -255,40 +277,95 @@ export class App {
    * @param plugin - 实现 Plugin 接口的插件实例
    */
   use(plugin: Plugin) {
-    if (this.#plugins.some(p => p.name === plugin.name)) {
+    plugin.validateInstall?.(this);
+    if (this.#plugins.some((p) => p.name === plugin.name)) {
       console.warn(`Plugin "${plugin.name}" is already registered.`);
       return this;
     }
 
-    // 注册 state 声明
-    if (plugin.state) {
-      for (const decl of plugin.state) {
-        if (this.#stateMeta.has(decl.key)) {
-          const owner = this.#stateMeta.get(decl.key)!.owner;
-          throw new Error(`State key "${decl.key}" already declared by plugin "${owner}". ` + `Plugin "${plugin.name}" cannot redeclare it.`);
-        }
-        this.#stateMeta.set(decl.key, {owner: plugin.name, description: decl.description});
-        this.#state.set(decl.key, decl.initial);
+    // 先校验所有声明，包含同一插件内部的重复键。
+    const state = plugin.state ?? [];
+    const keys = new Set<string>();
+    for (const { key } of state) {
+      const owner = this.#stateMeta.get(key)?.owner ?? (keys.has(key) ? plugin.name : undefined);
+      if (owner !== undefined) {
+        throw new Error(`State key "${key}" already declared by plugin "${owner}". Plugin "${plugin.name}" cannot redeclare it.`);
       }
+      keys.add(key);
     }
-
-    // 自动创建/复用图层（按 zIndex 排序后依次创建，传透 zIndex 保留全局层级意图）
-    if (plugin.layers) {
-      const sorted = [...plugin.layers].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
-      for (const decl of sorted) {
-        this.#pluginLayerNames.add(decl.name);
-        this.acquireLayer(decl.name, decl.zIndex);
+    const layers = [...(plugin.layers ?? [])].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+    const parent = this.#installUndo;
+    const undo: (() => void)[] = [];
+    this.#installUndo = undo;
+    try {
+      for (const decl of state) {
+        const { key } = decl;
+        undo.push(() => {
+          this.#scheduler.forgetState(key);
+          this.#stateMeta.delete(key);
+          this.#state.delete(key);
+        });
+        this.#stateMeta.set(key, { owner: plugin.name, description: decl.description });
+        this.#state.set(key, decl.initial);
       }
+      for (const { name, zIndex } of layers) {
+        const entry = this.#pluginLayers.get(name) ?? { refs: 0 };
+        if (!this.getLayer(name)) entry.created = this.acquireLayer(name, zIndex);
+        entry.refs++;
+        this.#pluginLayers.set(name, entry);
+        undo.push(() => {
+          if (--entry.refs > 0) return;
+          this.#pluginLayers.delete(name);
+          if (entry.created && this.getLayer(name) === entry.created) this.scene.removeLayer(name);
+        });
+      }
+      this.#plugins.push(plugin);
+      undo.push(() => {
+        const index = this.#plugins.indexOf(plugin);
+        if (index !== -1) this.#plugins.splice(index, 1);
+        this.interaction.unregister(plugin.name);
+      });
+      plugin.install(this);
+      this.#pluginUndo.set(plugin, undo);
+      return this;
+    } catch (error) {
+      this.#releasePlugin(plugin, undo, true);
+      throw error;
+    } finally {
+      this.#installUndo = parent;
     }
+  }
 
-    this.#plugins.push(plugin);
-    plugin.install(this);
+  /** 卸载指定实例，保留用户创建的层和仍由其他插件声明的层。 */
+  unuse(plugin: Plugin) {
+    const undo = this.#pluginUndo.get(plugin);
+    if (!undo) return this;
+    this.#pluginUndo.delete(plugin);
+    this.#releasePlugin(plugin, undo, false);
     return this;
+  }
+
+  #releasePlugin(plugin: Plugin, undo: (() => void)[], rollback: boolean) {
+    // dispose 仍可访问声明的层与状态。某一步出错也应继续清理，回滚时保留原始安装异常。
+    if (this.#plugins.includes(plugin)) undo.push(() => plugin.dispose?.());
+    const errors: unknown[] = [];
+    while (undo.length) {
+      const release = undo.pop()!;
+      try {
+        release();
+      } catch (error) {
+        if (rollback) console.warn(`Plugin "${plugin.name}" cleanup failed during installation rollback.`, error);
+        else errors.push(error);
+      }
+    }
+    const dispatcher = this.observer.dispatcher;
+    if (dispatcher.last && !dispatcher.last.target.source(this.scene)) dispatcher.clear();
+    if (errors.length) throw errors[0];
   }
 
   /** 获取已注册的插件 */
   getPlugin(name: string): Plugin | undefined {
-    return this.#plugins.find(p => p.name === name);
+    return this.#plugins.find((p) => p.name === name);
   }
 
   // ========================
@@ -320,17 +397,18 @@ export class App {
    * 导出完整 state 快照（调试/devtools 用）。
    * 返回每个 key 的当前值、所属插件和描述信息。
    */
-  dumpState(): Record<string, {value: unknown; owner: string; description: string}> {
-    const result: Record<string, {value: unknown; owner: string; description: string}> = {};
+  dumpState(): Record<string, { value: unknown; owner: string; description: string }> {
+    const result: Record<string, { value: unknown; owner: string; description: string }> = {};
     for (const [key, value] of this.#state) {
       const meta = this.#stateMeta.get(key)!;
-      result[key] = {value, owner: meta.owner, description: meta.description};
+      result[key] = { value, owner: meta.owner, description: meta.description };
     }
     return result;
   }
 
   /** 同步渲染一帧。适用于静态内容，仅重绘脏层 */
   render() {
+    if (this.#disposed) return;
     // 确保 Scene 的 local/world matrix 已刷新（zoom-plugin 等外部修改 translate/scale 后需要）
     const sceneChanged = this.scene.updateMatrix();
     for (const layer of this.scene.layers) {
@@ -345,45 +423,55 @@ export class App {
 
   /** 请求异步渲染帧（幂等，一帧只执行一次）。无变化时自动停止 rAF 链 */
   requestRender() {
+    if (this.#disposed) return;
     this.#renderDirty = true;
     if (this.#rafId === null) {
-      this.#rafId = requestAnimationFrame(t => this.#frame(t));
+      this.#rafId = requestAnimationFrame((t) => this.#frame(t));
     }
   }
 
   /**
    * 注册逐帧回调。
    *
-   * 回调在 `scene.tick` 之后、绘制**之前**执行，所以改完属性同一帧就画出来了。
-   * 返回 `true` 表示「还有事没做完」，rAF 链会继续——即使这一帧没有任何层变脏
-   * （过渡刚开始还在延迟里、或者进度恰好落在同一个像素上）。返回取消函数。
-   *
-   * 没有这个入口，插件只能靠反复 `requestRender()` 猜时机，或者自己另开一条
-   * 与引擎无关的 rAF。
+   * 回调在动画推进和自然完成通知之后、绘制之前执行。返回 true 请求下一帧。
+   * 同一函数每帧执行一次，每次注册返回独立的取消函数。
    */
   onFrame(hook: FrameHook): () => void {
-    this.#frameHooks.add(hook);
-    return () => {
-      this.#frameHooks.delete(hook);
+    this.#frameHooks.set(hook, (this.#frameHooks.get(hook) ?? 0) + 1);
+    let active = true;
+    const off = () => {
+      if (!active) return;
+      active = false;
+      const count = this.#frameHooks.get(hook) ?? 0;
+      if (count > 1) this.#frameHooks.set(hook, count - 1);
+      else this.#frameHooks.delete(hook);
     };
+    this.#installUndo?.push(off);
+    return off;
   }
 
   /**
    * 同步推进一帧：tick → 帧回调 → 绘制脏层。
    *
-   * 返回「是否还需要下一帧」：有脏层、帧回调要求继续、或者这一帧里又有人调了
+   * 返回「是否还需要下一帧」：有活跃动画、脏层、帧回调要求继续、或者这一帧里又有人调了
    * `requestRender()`。rAF 链（`#frame`）就是循环调用它；测试也能直接调它，
    * 用给定时间戳把动画推到确定的位置，不必等真实帧、也不必 mock rAF。
    */
   advance(time: number): boolean {
+    if (this.#disposed) return false;
     // 先清标记，推进期间如果又有新请求会重新标脏
     this.#renderDirty = false;
 
-    this.scene.tick(time);
+    const frame = { pending: false, completions: [] as (() => void)[] };
+    this.scene.tick(time, frame);
+    for (const complete of frame.completions) {
+      complete();
+      if (this.#disposed) return false;
+    }
 
-    let pending = false;
-    for (const hook of this.#frameHooks) {
-      if (hook(time)) pending = true;
+    for (const hook of this.#frameHooks.keys()) {
+      if (hook(time)) frame.pending = true;
+      if (this.#disposed) return false;
     }
 
     const sceneChanged = this.scene.updateMatrix();
@@ -397,16 +485,16 @@ export class App {
       }
     }
 
-    // 继续下一帧的三个理由：
-    // 1. 有脏层（动画还在跑）
-    // 2. 帧回调说还没完（在延迟里、或这一帧恰好没有属性变化）
-    // 3. 这一帧里又有新的 requestRender 调用
-    return anyDirty || pending || this.#renderDirty;
+    return anyDirty || frame.pending || this.#renderDirty;
   }
 
   #frame(time: number) {
-    if (this.advance(time)) {
-      this.#rafId = requestAnimationFrame(t => this.#frame(t));
+    const current = this.#rafId;
+    const pending = this.advance(time);
+    // 清场或销毁可能发生在帧回调中，不能重启已取消的调度或覆盖新的请求。
+    if (this.#rafId !== current) return;
+    if (pending) {
+      this.#rafId = requestAnimationFrame((t) => this.#frame(t));
     } else {
       this.#rafId = null;
     }
@@ -423,7 +511,7 @@ export class App {
 
     // 同步 resize 所有层
     for (const layer of this.scene.layers) {
-      layer.resize({width, height});
+      layer.resize({ width, height });
     }
 
     // 更新容器尺寸
@@ -479,6 +567,7 @@ export class App {
    * 之后往那个已离层的组里加东西既不报错、也画不出来（`layer.find()` 更是找不到）。
    */
   clear() {
+    this.observer.dispatcher.clear();
     if (this.#rafId !== null) {
       cancelAnimationFrame(this.#rafId);
       this.#rafId = null;
@@ -491,7 +580,10 @@ export class App {
     }
   }
 
+  /** 结束应用生命周期。插件清理失败时，先释放其余资源再抛出首个异常。 */
   dispose() {
+    if (this.#disposed) return;
+    this.#disposed = true;
     // 不调 clear()：那个会先让插件把节点重建一遍，而它们马上就要被 dispose 掉。
     // 这里只要把层里的节点摘干净。
     if (this.#rafId !== null) {
@@ -503,10 +595,17 @@ export class App {
     }
 
     // 卸载所有插件
+    const errors: unknown[] = [];
+    this.#pluginUndo.clear();
     for (const plugin of this.#plugins) {
-      plugin.dispose?.();
+      try {
+        plugin.dispose?.();
+      } catch (error) {
+        errors.push(error);
+      }
     }
     this.#plugins = [];
+    this.#pluginLayers.clear();
 
     // 清理事件总线、帧回调、状态和交互管理器
     this.bus.removeAllListeners();
@@ -530,6 +629,8 @@ export class App {
       this.#container.remove();
       this.#container = null;
     }
+    this.#mounted = false;
+    if (errors.length) throw errors[0];
   }
 
   // ========================
@@ -541,7 +642,7 @@ export class App {
     this.render();
     const sources: HTMLCanvasElement[] = [];
     for (const layer of this.scene.layers) {
-      if (layer.isEventLayer) continue;
+      if (layer.isEventLayer || !layer.hasRenderer) continue;
       const el = layer.renderer.el as HTMLCanvasElement;
       // 用能力探测而不是 instanceof：worker 里的 OffscreenCanvas 没有 tagName，SVG 元素没有 getContext
       if (typeof el?.getContext !== 'function') {
@@ -549,13 +650,15 @@ export class App {
       }
       sources.push(el);
     }
-    if (sources.length === 0) throw new Error('toCanvas() 没有可导出的渲染层');
+    // 全空的延迟场景仍能导出透明画布，只借用事件层的设备尺寸，不绘制事件层。
+    const reference = sources[0] ?? (this.#eventLayer.renderer.el as HTMLCanvasElement);
+    if (!sources.length && (!this.scene.layers.some((l) => !l.isEventLayer) || typeof reference.getContext !== 'function')) throw new Error('toCanvas() 没有可导出的渲染层');
 
     const canvas = document.createElement('canvas');
     // 按源 canvas 的位图尺寸导出：它已经乘过 devicePixelRatio，
     // 写逻辑尺寸会把高分屏下的内容裁掉一半。
-    canvas.width = sources[0].width;
-    canvas.height = sources[0].height;
+    canvas.width = reference.width;
+    canvas.height = reference.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('toCanvas() 拿不到 2D 上下文');
     for (const src of sources) {
@@ -572,7 +675,7 @@ export class App {
   toJSON(): RendxJSON {
     // 插件自己的层不进快照：这些层的内容是插件状态的投影，由插件的 serialize() 负责重建。
     // 把它们当普通节点存下来，恢复时既会和插件重建的东西重叠，又会把插件持有的层换掉。
-    const layers = this.scene.layers.filter(l => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName));
+    const layers = this.scene.layers.filter((l) => !l.isEventLayer && !this.#pluginLayers.has(l.layerName));
     const json = serialize(layers, this.cfg.width ?? 800, this.cfg.height ?? 600);
 
     // 收集插件状态
@@ -623,11 +726,13 @@ export class App {
    */
   restoreFromJSON(json: RendxJSON) {
     assertJSONVersion(json);
+    for (const plugin of this.#plugins) plugin.beforeRestore?.();
+    this.observer.dispatcher.clear();
 
     // 就地恢复：名字与层级都对得上的层留着（层对象、画布元素都不换），只换内容。
     // 整层删了重建的话，外面拿着的 `getLayer()` 引用全部指向一张已经不在页面上的画布。
-    const incoming = new Map(json.layers.map(l => [l.name, l]));
-    const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName);
+    const incoming = new Map(json.layers.map((l) => [l.name, l]));
+    const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayers.has(l.layerName);
 
     for (const layer of this.scene.layers.filter(isUserLayer)) {
       const target = incoming.get(layer.layerName);
@@ -637,7 +742,7 @@ export class App {
 
     for (const layerJSON of json.layers) {
       // 插件声明的层由插件自己重建（`toJSON()` 本来也不会写出它们）
-      if (this.#pluginLayerNames.has(layerJSON.name)) continue;
+      if (this.#pluginLayers.has(layerJSON.name)) continue;
       const existing = this.scene.getLayer(layerJSON.name);
       if (existing) {
         deserializeLayerInto(existing, layerJSON);
@@ -646,9 +751,7 @@ export class App {
       const layer = new Layer(layerJSON.name, layerJSON.index, this.cfg);
       deserializeLayerInto(layer, layerJSON);
       this.scene.registerLayer(layer);
-      if (this.#mounted && this.#container) {
-        this.#container.insertBefore(layer.renderer.el, this.#eventLayer.renderer.el);
-      }
+      this.#mountLayer(layer);
     }
 
     // 恢复插件状态
@@ -660,5 +763,6 @@ export class App {
         }
       }
     }
+    for (const plugin of this.#plugins) plugin.afterRestore?.();
   }
 }

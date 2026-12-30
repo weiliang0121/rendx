@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Showcase symbol types in a grid
@@ -29,13 +29,13 @@ allSymbols.forEach((symbolType, i) => {
   app.scene.add(symbol);
 
   // Label
-  const label = Node.create('text', {fill: '#555', fontSize: 11, fontFamily: 'sans-serif'});
+  const label = Node.create('text', { fill: '#555', fontSize: 11, fontFamily: 'sans-serif' });
   label.shape.from(symbolType, cx - 20, cy + 40);
   app.scene.add(label);
 });
 
 // Title
-const title = Node.create('text', {fill: '#333', fontSize: 16, fontFamily: 'sans-serif'});
+const title = Node.create('text', { fill: '#333', fontSize: 16, fontFamily: 'sans-serif' });
 title.shape.from('Symbol Types', 240, 30);
 app.scene.add(title);
 

@@ -1,5 +1,5 @@
-import {describe, expect, it, vi} from 'vitest';
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { describe, expect, it, vi } from 'vitest';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 /**
  * omit / split 的判据只有「文本有多宽」，宽度从哪来与算法无关。
@@ -11,8 +11,8 @@ vi.mock('../src/measure', () => ({
   getTextBoundingBox: (_style: unknown, text: string) => BoundingBox.fromRect(0, 0, String(text).length * 10, 20),
 }));
 
-const {omitText} = await import('../src/omit');
-const {splitText} = await import('../src/split');
+const { omitText } = await import('../src/omit');
+const { splitText } = await import('../src/split');
 // canvas 那张表要在每个用例里重新载入（模块级缓存了 ctx），所以不用顶层解构
 
 describe('omitText（截断加省略号）', () => {
@@ -106,7 +106,7 @@ describe('getTextBoundingBoxByCanvas', () => {
         getContext() {
           return {
             font: '',
-            measureText: () => ({actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: -3, actualBoundingBoxRight: 40}),
+            measureText: () => ({ actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: -3, actualBoundingBoxRight: 40 }),
           };
         }
       },

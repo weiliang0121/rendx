@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock rendx-canvas 和 rendx-svg 避免 OffscreenCanvas 依赖
 vi.mock('@weiliang0121/rendx-canvas', () => ({
@@ -34,10 +34,10 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-import {App} from '../src/app';
-import {Node, Group} from '../src/scene';
+import { App } from '../src/app';
+import { Node, Group } from '../src/scene';
 
-import type {RendxJSON} from '../src/serialization';
+import type { RendxJSON } from '../src/serialization';
 
 /**
  * 序列化 / 反序列化 性能基准测试
@@ -62,11 +62,11 @@ describe('序列化性能基准', () => {
   });
 
   function createAppWithNodes(count: number): App {
-    const app = new App({width: 800, height: 600});
+    const app = new App({ width: 800, height: 600 });
     app.mount(container);
     const layer = app.getLayer('default')!;
     for (let i = 0; i < count; i++) {
-      const node = Node.create('rect', {fill: `#${(i % 256).toString(16).padStart(2, '0')}6688`, opacity: 0.9, stroke: '#333'});
+      const node = Node.create('rect', { fill: `#${(i % 256).toString(16).padStart(2, '0')}6688`, opacity: 0.9, stroke: '#333' });
       node.shape.from(i * 12, Math.floor(i / 50) * 12, 10, 10);
       node.translate(i * 12, Math.floor(i / 50) * 12);
       node.name = `node-${i}`;
@@ -76,7 +76,7 @@ describe('序列化性能基准', () => {
   }
 
   function createAppWithGroups(groupCount: number, nodesPerGroup: number): App {
-    const app = new App({width: 800, height: 600});
+    const app = new App({ width: 800, height: 600 });
     app.mount(container);
     const layer = app.getLayer('default')!;
     for (let g = 0; g < groupCount; g++) {
@@ -84,7 +84,7 @@ describe('序列化性能基准', () => {
       group.setName(`group-${g}`);
       group.translate(g * 100, 0);
       for (let n = 0; n < nodesPerGroup; n++) {
-        const node = Node.create('circle', {fill: '#ff0000', stroke: '#333'});
+        const node = Node.create('circle', { fill: '#ff0000', stroke: '#333' });
         node.shape.from(n * 20, n * 20, 5);
         group.add(node);
       }
@@ -279,13 +279,13 @@ describe('序列化性能基准', () => {
 
   describe('多层场景', () => {
     it('5 层 × 200 节点 toJSON + restoreFromJSON', () => {
-      const app = new App({width: 800, height: 600});
+      const app = new App({ width: 800, height: 600 });
       app.mount(container);
       for (let l = 0; l < 5; l++) {
         const layerName = l === 0 ? 'default' : `layer-${l}`;
         const layer = l === 0 ? app.getLayer('default')! : app.addLayer(layerName, l);
         for (let n = 0; n < 200; n++) {
-          const node = Node.create('rect', {fill: '#aabb00', opacity: 0.8});
+          const node = Node.create('rect', { fill: '#aabb00', opacity: 0.8 });
           node.shape.from(n * 10, l * 100, 8, 8);
           layer.add(node);
         }

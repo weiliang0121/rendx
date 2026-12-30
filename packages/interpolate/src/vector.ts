@@ -1,4 +1,4 @@
-import {vec2} from 'gl-matrix';
+import { vec2 } from 'gl-matrix';
 
 /**
  * 球面二维向量插值构造器，预分配输出向量避免 GC

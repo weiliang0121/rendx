@@ -96,9 +96,9 @@ export interface ResolvedDiagramTheme extends Required<Omit<DiagramThemeOptions,
 }
 
 export function resolveDiagramTheme(theme: DiagramTheme = 'dark'): ResolvedDiagramTheme {
-  const {preset = 'dark', colors, fontFamily = defaults.fontFamily, ...size} = typeof theme === 'string' ? {preset: theme} : theme;
+  const { preset = 'dark', colors, fontFamily = defaults.fontFamily, ...size } = typeof theme === 'string' ? { preset: theme } : theme;
   if (preset !== 'dark' && preset !== 'light') throw new RangeError(`Unknown diagram theme: ${preset}`);
-  const resolved = {...defaults, fontFamily, colors: {...palettes[preset]}};
+  const resolved = { ...defaults, fontFamily, colors: { ...palettes[preset] } };
   for (const key of Object.keys(resolved.colors) as Array<keyof DiagramColors>) {
     const color = colors?.[key];
     if (color !== undefined) resolved.colors[key] = color;

@@ -11,20 +11,22 @@ npm install @weiliang0121/rendx-bounding
 ## 用法
 
 ```ts
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
 const box = new BoundingBox();
 box.set(10, 20, 100, 50);
-box.expandPoint(200, 100); // 扩展包围盒以包含该点
-box.toArray(); // [x, y, width, height]
+const expanded = box.expandPoint(200, 100);
+expanded.toArray(); // [10, 20, 190, 80]
 ```
+
+`set()` 改写当前实例。`expandPoint()`、`union()` 和 `intersection()` 返回新实例。判断交集是否有面积时读取 `empty`。
 
 ## 参考
 
-常用入口为 `BoundingBox`。
+`BoundingBox`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/bounding.html)
-- [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/bounding)
+- [源码](https://github.com/weiliang0121/rendx/tree/main/packages/bounding/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/bounding/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/bounding/CHANGELOG.md)
 
 ## 许可证

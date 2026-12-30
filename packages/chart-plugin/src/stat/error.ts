@@ -1,6 +1,6 @@
-import {toKey, toNumber} from '../channel/channel';
+import { toKey, toNumber } from '../channel/channel';
 
-import {quantileSorted} from './box';
+import { quantileSorted } from './box';
 
 /**
  * 误差棒的区间口径。
@@ -76,19 +76,19 @@ export function errorStats(values: readonly unknown[], options: ErrorStatsOption
       if (value < lo) lo = value;
       if (value > hi) hi = value;
     }
-    return {count, center, lo, hi};
+    return { count, center, lo, hi };
   }
 
   if (type === 'iqr') {
     const sorted = numbers.slice().sort((a, b) => a - b);
-    return {count, center, lo: quantileSorted(sorted, 0.25), hi: quantileSorted(sorted, 0.75)};
+    return { count, center, lo: quantileSorted(sorted, 0.25), hi: quantileSorted(sorted, 0.75) };
   }
 
   const sd = sampleStdev(numbers, center);
   const multiplier = options.multiplier ?? (type === 'ci' ? 1.96 : 1);
   // se 与 ci 共用一个公式：ci 就是 se 再乘一个正态分位数，分开写会把同一件事算两遍
   const half = type === 'sd' ? multiplier * sd : (multiplier * sd) / Math.sqrt(count);
-  return {count, center, lo: center - half, hi: center + half};
+  return { count, center, lo: center - half, hi: center + half };
 }
 
 export interface GroupErrorOptions<T> extends ErrorStatsOptions {
@@ -109,7 +109,7 @@ function readField<T>(field: string | ((datum: T, index: number) => unknown), da
  * `x` 归一成字符串键，与类别标度的 domain 一致。
  */
 export function groupError<T>(rows: readonly T[], options: GroupErrorOptions<T>): ErrorDatum<T>[] {
-  const groups = new Map<string, {x: string; datum: T; values: number[]}>();
+  const groups = new Map<string, { x: string; datum: T; values: number[] }>();
   const order: string[] = [];
 
   rows.forEach((datum, index) => {
@@ -118,7 +118,7 @@ export function groupError<T>(rows: readonly T[], options: GroupErrorOptions<T>)
     const key = String(toKey(raw));
     let bucket = groups.get(key);
     if (!bucket) {
-      bucket = {x: key, datum, values: []};
+      bucket = { x: key, datum, values: [] };
       groups.set(key, bucket);
       order.push(key);
     }
@@ -132,7 +132,7 @@ export function groupError<T>(rows: readonly T[], options: GroupErrorOptions<T>)
     if (!bucket) continue;
     const summary = errorStats(bucket.values, options);
     if (!summary) continue;
-    out.push({x: bucket.x, datum: bucket.datum, ...summary});
+    out.push({ x: bucket.x, datum: bucket.datum, ...summary });
   }
   return out;
 }

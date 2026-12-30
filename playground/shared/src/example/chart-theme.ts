@@ -1,4 +1,4 @@
-import {defaultSeries} from '@weiliang0121/rendx-chart-plugin';
+import { defaultSeries } from '@weiliang0121/rendx-chart-plugin';
 
 /**
  * 图表示例的配色。**值不在 TypeScript 里，在 CSS 里**（`shared/src/base.css` 的 `--chart-*`），
@@ -43,9 +43,9 @@ export interface ChartTheme {
    * （`line.color`、`label.fill`、`stroke`…），没法用一个 CSS 变量顶替，只好凑成组让示例展开。
    */
   readonly guide: {
-    readonly axis: {readonly line: {readonly color: string}; readonly label: {readonly fill: string}; readonly title: {readonly fill: string}};
-    readonly grid: {readonly stroke: string};
-    readonly legend: {readonly label: {readonly fill: string}; readonly title: {readonly fill: string}};
+    readonly axis: { readonly line: { readonly color: string }; readonly label: { readonly fill: string }; readonly title: { readonly fill: string } };
+    readonly grid: { readonly stroke: string };
+    readonly legend: { readonly label: { readonly fill: string }; readonly title: { readonly fill: string } };
   };
 }
 
@@ -87,9 +87,9 @@ export function chartTheme(): ChartTheme {
     hilite: read('--chart-hilite', FALLBACK.hilite),
     series: defaultSeries(dark ? 'dark' : 'light'),
     guide: {
-      axis: {line: {color: read('--chart-axis', FALLBACK.axis)}, label: {fill: read('--chart-muted', FALLBACK.muted)}, title: {fill: read('--chart-ink', FALLBACK.ink)}},
-      grid: {stroke: read('--chart-grid', FALLBACK.grid)},
-      legend: {label: {fill: read('--chart-muted', FALLBACK.muted)}, title: {fill: read('--chart-ink', FALLBACK.ink)}},
+      axis: { line: { color: read('--chart-axis', FALLBACK.axis) }, label: { fill: read('--chart-muted', FALLBACK.muted) }, title: { fill: read('--chart-ink', FALLBACK.ink) } },
+      grid: { stroke: read('--chart-grid', FALLBACK.grid) },
+      legend: { label: { fill: read('--chart-muted', FALLBACK.muted) }, title: { fill: read('--chart-ink', FALLBACK.ink) } },
     },
   };
 }

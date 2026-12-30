@@ -1,7 +1,7 @@
-import {afterEach, describe, expect, it} from 'vitest';
-import {Node} from '@weiliang0121/rendx-engine';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Node } from '@weiliang0121/rendx-engine';
 
-import {RED, cleanup, mountApp, near, snapshot} from './helpers';
+import { RED, cleanup, mountApp, near, snapshot } from './helpers';
 
 afterEach(cleanup);
 
@@ -13,7 +13,7 @@ const PI = Math.PI;
  * 半透明的像素（抗锯齿的边缘）两边都说得通，跳过。
  */
 async function expectHitMatchesPixels(make: () => Node) {
-  const app = mountApp({width: SIZE, height: SIZE});
+  const app = mountApp({ width: SIZE, height: SIZE });
   const node = make();
   app.scene.add(node);
   app.render();
@@ -38,7 +38,7 @@ async function expectHitMatchesPixels(make: () => Node) {
 describe('命中检测与画面一致', () => {
   it('旋转 + 缩放过的矩形', async () => {
     await expectHitMatchesPixels(() => {
-      const node = Node.create('rect', {fill: '#f00'});
+      const node = Node.create('rect', { fill: '#f00' });
       node.shape.from(-60, -30, 120, 60);
       node.translate(150, 150);
       node.rotate(PI / 5);
@@ -49,7 +49,7 @@ describe('命中检测与画面一致', () => {
 
   it('大半圈的粗圆弧（描边命中）', async () => {
     await expectHitMatchesPixels(() => {
-      const node = Node.create('arc', {stroke: '#f00', strokeWidth: 24});
+      const node = Node.create('arc', { stroke: '#f00', strokeWidth: 24 });
       node.shape.from(90, PI / 4, (7 * PI) / 4, 1);
       node.translate(150, 150);
       return node;
@@ -58,7 +58,7 @@ describe('命中检测与画面一致', () => {
 
   it('越过数据点的平滑曲线（填充命中）', async () => {
     await expectHitMatchesPixels(() => {
-      const node = Node.create('polygon', {fill: '#f00'});
+      const node = Node.create('polygon', { fill: '#f00' });
       node.shape.options('catmull-rom', true);
       node.shape.from([
         [60, 80],
@@ -72,7 +72,7 @@ describe('命中检测与画面一致', () => {
 
   it('带尖角的折线路径：斜接外凸的部分也点得中', async () => {
     await expectHitMatchesPixels(() => {
-      const node = Node.create('path', {stroke: '#f00', strokeWidth: 16, fill: 'none'});
+      const node = Node.create('path', { stroke: '#f00', strokeWidth: 16, fill: 'none' });
       node.shape.from('M40 220L150 60L260 220');
       return node;
     });
@@ -81,8 +81,8 @@ describe('命中检测与画面一致', () => {
 
 describe('视口裁剪不丢看得见的东西', () => {
   it('几何在画布外、描边伸进画布的节点仍然要画', async () => {
-    const app = mountApp({width: SIZE, height: SIZE});
-    const node = Node.create('rect', {fill: 'none', stroke: '#f00', strokeWidth: 40});
+    const app = mountApp({ width: SIZE, height: SIZE });
+    const node = Node.create('rect', { fill: 'none', stroke: '#f00', strokeWidth: 40 });
     node.shape.from(-100, 50, 90, 200); // 右边缘 x = -10，描边外沿到 x = 10
     app.scene.add(node);
     app.render();
@@ -91,8 +91,8 @@ describe('视口裁剪不丢看得见的东西', () => {
   });
 
   it('拖回画布里的节点重新出现（包围盒缓存跟着矩阵走）', async () => {
-    const app = mountApp({width: SIZE, height: SIZE});
-    const node = Node.create('rect', {fill: '#f00'});
+    const app = mountApp({ width: SIZE, height: SIZE });
+    const node = Node.create('rect', { fill: '#f00' });
     node.shape.from(0, 0, 50, 50);
     node.translate(-500, -500);
     app.scene.add(node);

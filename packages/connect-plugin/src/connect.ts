@@ -1,9 +1,10 @@
-import {uid8} from '@weiliang0121/rendx-core';
-import {Node as EngineNode} from '@weiliang0121/rendx-engine';
+import { uid8 } from '@weiliang0121/rendx-core';
+import { Node as EngineNode, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent, Layer} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {ConnectPluginOptions, ConnectStartEvent, ConnectMoveEvent, ConnectCompleteEvent, ConnectCancelEvent, ConnectionRecord} from './types';
+import type { App, Plugin, Graphics, SimulatedEvent, Layer } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { Element as GraphElement, GraphQuery } from '@weiliang0121/rendx-graph-plugin';
+import type { ConnectPluginOptions, ConnectStartEvent, ConnectMoveEvent, ConnectCompleteEvent, ConnectCancelEvent, ConnectionRecord } from './types';
 
 // ── 默认值 ───────────────────────────────────────────────
 
@@ -14,6 +15,41 @@ const DEFAULT_PREVIEW_STROKE_WIDTH = 2;
 const DEFAULT_PREVIEW_DASH = [6, 4];
 const DEFAULT_LINE_STROKE = '#999';
 const DEFAULT_LINE_STROKE_WIDTH = 2;
+
+interface EndpointRef {
+  elementId: string;
+  portKey?: string;
+  ordinal?: number;
+}
+
+interface SavedConnection {
+  id: string;
+  source: EndpointRef;
+  target: EndpointRef;
+}
+
+// 同一个元素重建后，端口对象和 uid 都会变化。优先显式标识；匿名端口按
+// 相同数据（例如 role、side）中的出现顺序区分，不依赖背景等非端口节点。
+function portKey(port: Graphics): string {
+  if (port.name) return 'name:' + port.name;
+  const { id } = port.data;
+  if (typeof id === 'string' || typeof id === 'number') return 'id:' + JSON.stringify(id);
+  const keys = Object.keys(port.data).filter((key) => ['string', 'number', 'boolean'].includes(typeof port.data[key]));
+  return JSON.stringify(keys.sort().map((key) => [key, port.data[key]]));
+}
+
+type ConnectGraph = GraphQuery & { add(type: string, data: Record<string, unknown>): void };
+
+function matchingPorts(element: GraphElement, key: string): Graphics[] {
+  const resolver = element.traits.connectable;
+  return typeof resolver === 'function' ? resolver(element.group).filter((port) => portKey(port) === key) : [];
+}
+
+function resolveEndpoint(graph: GraphQuery, ref: EndpointRef): Graphics | undefined {
+  const element = graph.get(ref.elementId);
+  if (!element) return;
+  return ref.portKey === undefined ? element.group : matchingPorts(element, ref.portKey)[ref.ordinal ?? 0];
+}
 
 // ── 状态枚举 ─────────────────────────────────────────────
 
@@ -48,11 +84,11 @@ export class ConnectPlugin implements Plugin {
   readonly name = 'connect';
 
   readonly state = [
-    {key: 'connect:connecting', description: '是否正在连接', initial: false},
-    {key: 'connect:source', description: '连接起点 Graphics', initial: null as Graphics | null},
+    { key: 'connect:connecting', description: '是否正在连接', initial: false },
+    { key: 'connect:source', description: '连接起点 Graphics', initial: null as Graphics | null },
   ];
 
-  readonly layers = [{name: 'selection', zIndex: 10}];
+  readonly layers = [{ name: 'selection', zIndex: 10 }];
 
   // ── 私有字段 ──
 
@@ -61,6 +97,7 @@ export class ConnectPlugin implements Plugin {
 
   /** 状态机 */
   #state: ConnectState = ConnectState.Idle;
+  #pointerId: number | undefined;
 
   /** 连接起点 */
   #source: Graphics | null = null;
@@ -80,8 +117,9 @@ export class ConnectPlugin implements Plugin {
   /** overlay 层（与 selection-plugin 共享的交互层） */
   #overlayLayer: Layer | null = null;
 
-  /** 纯引擎模式下维护的连接列表 */
-  #connections: Map<string, ConnectionRecord> = new Map();
+  /** 普通连线模式下维护的连接列表 */
+  #connections = new Map<string, { record: ConnectionRecord; refs: SavedConnection }>();
+  #restoring: SavedConnection[] = [];
 
   /** 清理回调 */
   #cleanups: (() => void)[] = [];
@@ -113,7 +151,7 @@ export class ConnectPlugin implements Plugin {
   install(app: App) {
     this.#app = app;
 
-    // 注册到交互管理器（最高优先级，连线操作不可被抢占）
+    // 优先级高于拖拽和框选，仍可能被图表刷选等手势抢占。
     app.interaction.register('connect', {
       channels: ['pointer-exclusive'],
       priority: 15,
@@ -140,25 +178,53 @@ export class ConnectPlugin implements Plugin {
   }
 
   serialize(): Record<string, unknown> {
-    // 纯引擎模式下序列化连接记录
-    const connections: {id: string; sourceUid: string; targetUid: string}[] = [];
-    for (const conn of this.#connections.values()) {
-      connections.push({
-        id: conn.id,
-        sourceUid: conn.source.uid,
-        targetUid: conn.target.uid,
-      });
+    // 保留旧格式的 uid 供调用方读取，恢复只使用跨实例稳定的元素和端口标识。
+    const connections = [];
+    for (const { record, refs } of this.#connections.values()) {
+      connections.push({ id: refs.id, sourceUid: record.source.uid, targetUid: record.target.uid, source: { ...refs.source }, target: { ...refs.target } });
     }
-    return {connections};
+    return { connections };
+  }
+
+  beforeRestore() {
+    this.cancel();
+    if (this.#hoveringPort) this.#app?.resetCursor();
+    this.#hoveringPort = null;
+    this.#connections.clear();
+    this.#restoring = [];
+  }
+
+  deserialize(data: Record<string, unknown>) {
+    this.#restoring = Array.isArray(data.connections) ? data.connections : [];
+  }
+
+  afterRestore() {
+    // graph 可能在 connect 之后安装，要等所有插件恢复完才能取得新端点。
+    const saved = this.#restoring;
+    this.#restoring = [];
+    const graph = this.#getGraph();
+    const layer = this.#app?.getLayer('default');
+    if (!graph || !layer) return;
+    for (const refs of saved) {
+      // 旧快照没有端点标识和线名，保留原有静态线，不按图形顺序猜测绑定。
+      if (!refs?.source || !refs.target) continue;
+      const line = layer.find('__connect_' + refs.id);
+      if (!(line instanceof EngineNode) || line.shapeType !== 'line') continue;
+      const source = resolveEndpoint(graph, refs.source);
+      const target = resolveEndpoint(graph, refs.target);
+      if (!source || !target) continue;
+      const record = { id: refs.id, line, source, target };
+      this.#connections.set(record.id, { record, refs: { id: record.id, source: { ...refs.source }, target: { ...refs.target } } });
+    }
   }
 
   dispose() {
-    if (this.#state === ConnectState.Connecting) {
-      this.#cancelConnect();
-    }
+    for (const fn of this.#cleanups) fn();
+    this.#cleanups = [];
+    this.cancel();
 
-    // 清理纯引擎模式的连接线
-    for (const conn of this.#connections.values()) {
+    // 清理普通连线模式的连接线
+    for (const { record: conn } of this.#connections.values()) {
       if (conn.line.parent) {
         conn.line.parent.remove(conn.line);
       }
@@ -171,11 +237,9 @@ export class ConnectPlugin implements Plugin {
     }
     this.#previewLine = null;
 
-    for (const fn of this.#cleanups) fn();
-    this.#cleanups = [];
-
     this.#app?.interaction.unregister('connect');
-    this.#app?.resetCursor();
+    if (this.#hoveringPort && !this.#app?.interaction.isLocked('pointer-exclusive')) this.#app?.resetCursor();
+    this.#hoveringPort = null;
     this.#reset();
     this.#app = null;
   }
@@ -183,13 +247,13 @@ export class ConnectPlugin implements Plugin {
   /**
    * `app.clear()` 之后调用：所有层的内容都被清空了。
    *
-   * 纯引擎模式的连接线挂在场景层上，线还在、端点指向的元素已经不在场景里了，
+   * 普通连线模式的连接线挂在场景层上，线和端点都已离场，
    * 记录一起丢掉；预览线的节点同样离层，字段置空，下次绘制时由
    * `#ensurePreviewLine()` 重建。
    */
   clear() {
     if (this.#state === ConnectState.Connecting) this.#cancelConnect();
-    for (const conn of this.#connections.values()) {
+    for (const { record: conn } of this.#connections.values()) {
       if (conn.line.parent) conn.line.parent.remove(conn.line);
     }
     this.#connections.clear();
@@ -221,14 +285,14 @@ export class ConnectPlugin implements Plugin {
     }
   }
 
-  /** 获取纯引擎模式下的所有连接记录（只读） */
+  /** 获取普通连线模式下的所有连接记录（只读） */
   getConnections(): readonly ConnectionRecord[] {
-    return [...this.#connections.values()];
+    return Array.from(this.#connections.values(), (entry) => entry.record);
   }
 
-  /** 移除纯引擎模式下的连接 */
+  /** 移除普通连线模式下的连接 */
   removeConnection(id: string): boolean {
-    const conn = this.#connections.get(id);
+    const conn = this.#connections.get(id)?.record;
     if (!conn) return false;
 
     if (conn.line.parent) {
@@ -297,16 +361,14 @@ export class ConnectPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   #bindEvents() {
-    const scene = this.#app!.scene;
+    const { scene, interaction } = this.#app!;
+    this.#cleanups.push(bindPointerEnd(interaction, this.name, { pointerId: () => this.#pointerId, end: this.#onPointerUp, cancel: () => this.cancel() }));
 
     scene.on('pointerdown', this.#onPointerDown);
     this.#cleanups.push(() => scene.off('pointerdown', this.#onPointerDown));
 
     scene.on('pointermove', this.#onPointerMove);
     this.#cleanups.push(() => scene.off('pointermove', this.#onPointerMove));
-
-    window.addEventListener('pointerup', this.#onPointerUp);
-    this.#cleanups.push(() => window.removeEventListener('pointerup', this.#onPointerUp));
 
     window.addEventListener('keydown', this.#onKeyDown);
     this.#cleanups.push(() => window.removeEventListener('keydown', this.#onKeyDown));
@@ -317,7 +379,7 @@ export class ConnectPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   #onPointerDown = (e: SimulatedEvent) => {
-    if (this.#state !== ConnectState.Idle) return;
+    if (this.#state !== ConnectState.Idle || isSecondaryTouch(e.nativeEvent)) return;
 
     // 通道锁检查：pointer-exclusive 被其他插件占用时跳过
     if (this.#app!.interaction.isLockedByOther('pointer-exclusive', 'connect')) return;
@@ -326,12 +388,12 @@ export class ConnectPlugin implements Plugin {
     const source = this.#resolveConnectable(e.target);
     if (!source) return;
 
-    // 获取 pointer-exclusive 通道锁
-    if (!this.#app!.interaction.acquire('pointer-exclusive', 'connect')) {
-      return;
-    }
+    // acquired 通知期间也可能被更高优先级的插件同步抢占。
+    const { interaction } = this.#app!;
+    if (!interaction.acquire('pointer-exclusive', this.name)) return;
 
     // 开始连接
+    this.#pointerId = (e.nativeEvent as PointerEvent).pointerId;
     this.#source = source;
     this.#sourceAnchor = this.#getAnchor(source);
     this.#state = ConnectState.Connecting;
@@ -353,7 +415,10 @@ export class ConnectPlugin implements Plugin {
   };
 
   #onPointerMove = (e: SimulatedEvent) => {
+    if (!matchesPointer(this.#pointerId, e.nativeEvent)) return;
     if (this.#state !== ConnectState.Connecting) {
+      if ((e.nativeEvent as PointerEvent)?.pointerType === 'touch') return;
+      if (this.#app!.interaction.isLockedByOther('pointer-exclusive', this.name)) return;
       // ── Idle 状态：hover 到可连接端口时显示 crosshair ──
       const connectable = this.#resolveConnectable(e.target);
       if (connectable) {
@@ -374,7 +439,9 @@ export class ConnectPlugin implements Plugin {
 
     // 扫描吸附目标
     const prevSnap = this.#snapTarget;
-    this.#snapTarget = this.#findSnapTarget(px, py);
+    const snapTarget = this.#findSnapTarget(px, py);
+    if (this.#state !== ConnectState.Connecting) return;
+    this.#snapTarget = snapTarget;
 
     // 吸附目标变化 → 更新光标
     if (this.#snapTarget !== prevSnap) {
@@ -426,25 +493,30 @@ export class ConnectPlugin implements Plugin {
   #completeConnect(target: Graphics) {
     const source = this.#source!;
 
-    // ── 重复边检查 ──
-    // 如果 graph-plugin 中已存在连接相同 source → target 的边，跳过创建
-    if (this.#hasDuplicateEdge(source, target)) {
-      this.#hidePreview();
-      this.#cleanupState();
+    this.#hidePreview();
+
+    let created: boolean;
+    try {
+      created = !this.#hasDuplicateEdge(source, target) && this.#createEdge(source, target);
+    } catch (error) {
+      // 让历史监听器丢弃暂存步骤，即使取消监听器也失败，仍报告建边时的原始异常。
+      try {
+        this.cancel();
+      } catch {
+        // 手势状态和交互锁已在派发取消事件前清理。
+      }
+      throw error;
+    }
+    if (!created) {
+      this.cancel();
       return;
     }
 
-    this.#hidePreview();
-
-    // 创建边
-    this.#createEdge(source, target);
-
-    this.#app!.bus.emit('connect:complete', {
-      source,
-      target,
-    } satisfies ConnectCompleteEvent);
-
+    // 建边通知可能同步取消手势或卸载插件。
+    if (this.#source !== source) return;
+    const app = this.#app!;
     this.#cleanupState();
+    app.bus.emit('connect:complete', { source, target } satisfies ConnectCompleteEvent);
   }
 
   /**
@@ -453,23 +525,22 @@ export class ConnectPlugin implements Plugin {
   #cancelConnect() {
     this.#hidePreview();
 
-    this.#app!.bus.emit('connect:cancel', {
-      source: this.#source!,
-    } satisfies ConnectCancelEvent);
-
+    const app = this.#app!;
+    const source = this.#source!;
     this.#cleanupState();
+    app.bus.emit('connect:cancel', { source } satisfies ConnectCancelEvent);
   }
 
   /**
    * 连接结束后的状态清理
    */
   #cleanupState() {
-    this.#app!.interaction.release('pointer-exclusive', 'connect');
     this.#app!.resetCursor();
     this.#app!.setState('connect:connecting', false);
     this.#app!.setState('connect:source', null);
     this.#app!.requestRender();
     this.#reset();
+    this.#app!.interaction.release('pointer-exclusive', 'connect');
   }
 
   /**
@@ -477,6 +548,7 @@ export class ConnectPlugin implements Plugin {
    */
   #reset() {
     this.#state = ConnectState.Idle;
+    this.#pointerId = undefined;
     this.#source = null;
     this.#sourceAnchor = [0, 0];
     this.#snapTarget = null;
@@ -497,11 +569,11 @@ export class ConnectPlugin implements Plugin {
       const edgeData = this.#buildEdgeData(source, target);
       graph.add(this.#opts.edgeType, edgeData);
       this.#app!.requestRender();
-      return;
+      return true;
     }
 
-    // ── 纯引擎模式 ── 自行创建 line Node
-    this.#createEngineLine(source, target);
+    // ── 普通连线模式 ── 自行创建 line Node
+    return this.#createEngineLine(source, target);
   }
 
   /**
@@ -514,8 +586,8 @@ export class ConnectPlugin implements Plugin {
     }
 
     // 默认工厂：自动溯源 element ID
-    const sourceId = this.#resolveElementId(source);
-    const targetId = this.#resolveElementId(target);
+    const sourceId = this.#resolveElement(source)?.id;
+    const targetId = this.#resolveElement(target)?.id;
 
     const data: Record<string, unknown> = {
       id: `edge-${uid8()}`,
@@ -525,52 +597,77 @@ export class ConnectPlugin implements Plugin {
 
     // 如果端口 Graphics 上有 data，自动带上为 sourcePort / targetPort
     if (source.data && Object.keys(source.data).length > 0) {
-      data.sourcePort = {...source.data};
+      data.sourcePort = { ...source.data };
     }
     if (target.data && Object.keys(target.data).length > 0) {
-      data.targetPort = {...target.data};
+      data.targetPort = { ...target.data };
     }
 
     return data;
   }
 
-  /**
-   * 纯引擎模式：创建 line Node 并添加到场景
-   */
+  #endpointRef(endpoint: Graphics): EndpointRef | undefined {
+    const element = this.#resolveElement(endpoint);
+    if (!element) return;
+    if (element.group === endpoint) return { elementId: element.id };
+    const key = portKey(endpoint);
+    const ordinal = matchingPorts(element, key).indexOf(endpoint);
+    if (ordinal >= 0) return { elementId: element.id, portKey: key, ordinal };
+  }
+
+  /** 预览用画布像素，实际的线随父节点变换，写入几何前要换回父节点坐标。 */
+  #setLineGeometry(line: EngineNode, parent: Graphics, source: Graphics, target: Graphics): boolean {
+    const start = parent.worldToLocal(this.#getAnchor(source));
+    const end = parent.worldToLocal(this.#getAnchor(target));
+    if (!start || !end) return false;
+    line.shape.from(start[0], start[1], end[0], end[1]);
+    return true;
+  }
+
   #createEngineLine(source: Graphics, target: Graphics) {
-    const [sx, sy] = this.#getAnchor(source);
-    const [tx, ty] = this.#getAnchor(target);
+    const parent = this.#app!.getLayer('default');
+    const from = this.#endpointRef(source);
+    const to = this.#endpointRef(target);
+    if (!parent || !from || !to) return false;
 
     const line = EngineNode.create('line', {
       stroke: this.#opts.lineStroke,
       strokeWidth: this.#opts.lineStrokeWidth,
     });
-    line.shape.from(sx, sy, tx, ty);
-
-    // 添加到主场景（不在 overlay 层）
-    this.#app!.scene.add(line);
+    if (!this.#setLineGeometry(line, parent, source, target)) return false;
 
     const id = `conn-${uid8()}`;
-    this.#connections.set(id, {id, line, source, target});
+    line.setName('__connect_' + id);
+    parent.add(line);
+    this.#connections.set(id, { record: { id, line, source, target }, refs: { id, source: from, target: to } });
 
     this.#app!.requestRender();
-    this.#app!.bus.emit('connect:edge-created', {id, source, target});
+    this.#app!.bus.emit('connect:edge-created', { id, source, target });
+    return true;
   }
 
   /**
-   * 同步纯引擎模式下的连接线位置。
-   * 在 render 前调用，更新所有 line 端点为最新的 anchor 坐标。
+   * 同步普通连线模式下的连接线位置。
+   * 在端点变换经 render 或 advance 更新后调用，刷新线段并请求重绘。
    */
   syncConnections() {
     if (this.#connections.size === 0) return;
 
     let dirty = false;
-    for (const conn of this.#connections.values()) {
-      const [sx, sy] = this.#getAnchor(conn.source);
-      const [tx, ty] = this.#getAnchor(conn.target);
+    for (const { record: conn, refs } of this.#connections.values()) {
+      if (!conn.line.parent) continue;
+      // Graph 非位置更新会重建子节点。只在旧端口已离场时重新解析。
+      if (conn.source.root() !== this.#app!.scene || conn.target.root() !== this.#app!.scene) {
+        const graph = this.#getGraph();
+        if (!graph) continue;
+        const source = resolveEndpoint(graph, refs.source);
+        const target = resolveEndpoint(graph, refs.target);
+        if (!source || !target) continue;
+        conn.source = source;
+        conn.target = target;
+      }
       // 几何改动只靠 from() 的 needUpdate 就会被画到；再 setDirty 只是让整层重排队列
-      conn.line.shape.from(sx, sy, tx, ty);
-      dirty = true;
+      if (this.#setLineGeometry(conn.line, conn.line.parent, conn.source, conn.target)) dirty = true;
     }
 
     if (dirty) {
@@ -595,21 +692,7 @@ export class ConnectPlugin implements Plugin {
   #resolveConnectable(target: Graphics): Graphics | null {
     if (target === this.#app!.scene) return null;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const graph = this.#getGraph() as any;
-    if (!graph) return null;
-
-    // 沿 parent chain 走到 element group
-    let elementGroup: Graphics | null = null;
-    let current: Graphics | null = target;
-    while (current) {
-      if (current.name && graph.has(current.name)) {
-        elementGroup = current;
-        break;
-      }
-      current = current.parent;
-    }
-
+    const elementGroup = this.#resolveElement(target)?.group;
     if (!elementGroup) return null;
 
     const traits = this.#app!.interaction.queryTraits(elementGroup);
@@ -688,28 +771,22 @@ export class ConnectPlugin implements Plugin {
    */
   #collectConnectables(): Graphics[] {
     const result: Graphics[] = [];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const graph = this.#getGraph() as any;
-
+    const graph = this.#getGraph();
     if (!graph || typeof graph.getAll !== 'function') return result;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const elements = graph.getAll() as any[];
-
-    for (const el of elements) {
+    for (const el of graph.getAll()) {
       const connectable = el.traits?.connectable;
 
       if (connectable === false || connectable === undefined) continue;
 
       if (typeof connectable === 'function') {
         // PortResolver
-        const ports = (connectable as (g: Graphics) => Graphics[])(el.group);
+        const ports = connectable(el.group);
         for (const port of ports) {
-          if (port.display) result.push(port);
+          if (port.renderable()) result.push(port);
         }
       } else if (connectable === true) {
         // element group 本身作为连接目标
-        if (el.group.display) result.push(el.group);
+        if (el.group.renderable()) result.push(el.group);
       }
     }
 
@@ -721,13 +798,8 @@ export class ConnectPlugin implements Plugin {
    * 有 graph-plugin 时按 element ID 比较；否则按 Graphics 引用比较。
    */
   #isSameElement(a: Graphics, b: Graphics): boolean {
-    const graph = this.#getGraph();
-    if (graph) {
-      const idA = this.#resolveElementId(a);
-      const idB = this.#resolveElementId(b);
-      if (idA && idB) return idA === idB;
-    }
-    return a.uid === b.uid;
+    const element = this.#resolveElement(a);
+    return element ? element === this.#resolveElement(b) : a === b;
   }
 
   // ════════════════════════════════════════════════════════════
@@ -735,7 +807,7 @@ export class ConnectPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   /**
-   * 获取 Graphics 的连接锚点（世界坐标）。
+   * 获取 Graphics 的连接锚点（画布像素）。
    */
   #getAnchor(target: Graphics): Point {
     // 用户自定义 anchor
@@ -795,15 +867,15 @@ export class ConnectPlugin implements Plugin {
    * 从端口 Graphics 沿 parent chain 向上走，
    * 找到 graph-plugin 认识的 element group（group.name === element.id）。
    */
-  #resolveElementId(graphics: Graphics): string | null {
+  #resolveElement(graphics: Graphics): GraphElement | null {
     const graph = this.#getGraph();
     if (!graph) return null;
 
     let current: Graphics | null = graphics;
     while (current) {
-      if (current.name && graph.has(current.name)) {
-        return current.name;
-      }
+      // 端口的名字也可能恰好是另外一个元素的 ID。
+      const element: GraphElement | undefined = current.name ? graph.get(current.name) : undefined;
+      if (element?.group === current) return element;
       current = current.parent;
     }
     return null;
@@ -813,14 +885,14 @@ export class ConnectPlugin implements Plugin {
    * 检查 graph-plugin 中是否已存在相同 source→target 的边（防止重复连线）。
    *
    * 当 source/target 是端口级 Graphics（PortResolver 模式）时，
-   * 仅节点 ID 相同不算重复，还需端口 uid 也相同才是真正重复。
+   * 除元素 ID 外还比较两端的端口数据。
    */
   #hasDuplicateEdge(source: Graphics, target: Graphics): boolean {
     const graph = this.#getGraph();
     if (!graph || typeof graph.getEdges !== 'function') return false;
 
-    const sourceId = this.#resolveElementId(source);
-    const targetId = this.#resolveElementId(target);
+    const sourceId = this.#resolveElement(source)?.id;
+    const targetId = this.#resolveElement(target)?.id;
     if (!sourceId || !targetId) return false;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -831,7 +903,7 @@ export class ConnectPlugin implements Plugin {
     // 不区分它的话，connectable:true 模式的重复边永远判不出来（`!{}` 恒为假）
     const portOf = (data: Record<string, unknown> | undefined) => (data && Object.keys(data).length > 0 ? data : null);
 
-    return edges.some((e: {data: Record<string, unknown>}) => {
+    return edges.some((e: { data: Record<string, unknown> }) => {
       if (e.data.source !== sourceId || e.data.target !== targetId) return false;
 
       // 节点 ID 匹配后，检查端口级别是否也匹配
@@ -858,12 +930,9 @@ export class ConnectPlugin implements Plugin {
   /**
    * 获取 graph-plugin 实例（软感知，无则返回 null）
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  #getGraph(): any | null {
-    if (!this.#app) return null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const graph = this.#app.getPlugin('graph') as any;
-    if (!graph || typeof graph.add !== 'function' || typeof graph.has !== 'function') return null;
+  #getGraph(): ConnectGraph | null {
+    const graph = this.#app?.getPlugin('graph') as (Plugin & ConnectGraph) | undefined;
+    if (!graph || typeof graph.add !== 'function' || typeof graph.get !== 'function') return null;
     return graph;
   }
 }

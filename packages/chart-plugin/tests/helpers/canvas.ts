@@ -1,4 +1,4 @@
-import {vi} from 'vitest';
+import { vi } from 'vitest';
 
 /**
  * happy-dom 没有 Canvas2D，而 `Layer` 构造时会建 renderer，所以要给一个假的 ctx。
@@ -26,9 +26,9 @@ export const mockCtx = {
   clip: vi.fn(),
   fillText: vi.fn(),
   strokeText: vi.fn(),
-  measureText: vi.fn(() => ({width: 0})),
-  createLinearGradient: vi.fn(() => ({addColorStop: vi.fn()})),
-  createRadialGradient: vi.fn(() => ({addColorStop: vi.fn()})),
+  measureText: vi.fn(() => ({ width: 0 })),
+  createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
   drawImage: vi.fn(),
   canvas: null as unknown as HTMLCanvasElement,
   globalAlpha: 1,

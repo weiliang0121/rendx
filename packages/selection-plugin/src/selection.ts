@@ -1,12 +1,12 @@
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-import {getWorldBBox} from './bbox';
+import { getWorldBBox } from './bbox';
 
-import {Group, Node} from '@weiliang0121/rendx-engine';
+import { Group, Node, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
 
-import type {App, Plugin, Graphics, SimulatedEvent} from '@weiliang0121/rendx-engine';
-import type {Point} from '@weiliang0121/rendx-core';
-import type {SelectionPluginOptions, SelectionBoxStyle, HoverStyle, MarqueeStyle, SelectionChangeEvent, HoverChangeEvent} from './types';
+import type { App, Plugin, Graphics, SimulatedEvent } from '@weiliang0121/rendx-engine';
+import type { Point } from '@weiliang0121/rendx-core';
+import type { SelectionPluginOptions, SelectionBoxStyle, HoverStyle, MarqueeStyle, SelectionChangeEvent, HoverChangeEvent } from './types';
 
 // ── 默认样式 ─────────────────────────────────────────────
 
@@ -53,10 +53,10 @@ interface ResolvedOptions {
 }
 
 /** 覆盖矩形用得到的样式字段（与 `#createOverlayRect` 的入参一致） */
-type OverlayStyle = {fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string};
+type OverlayStyle = { fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string };
 
 /** 一帧里的一个覆盖层条目：要么是调用方给的自定义节点，要么是一个矩形（坐标已含 padding） */
-type OverlayEntry = {custom: Graphics} | {x: number; y: number; width: number; height: number};
+type OverlayEntry = { custom: Graphics } | { x: number; y: number; width: number; height: number };
 
 // ════════════════════════════════════════════════════════════
 //  SelectionPlugin
@@ -66,12 +66,12 @@ export class SelectionPlugin implements Plugin {
   readonly name = 'selection';
 
   readonly state = [
-    {key: 'selection:selected', description: '当前选中的节点列表', initial: [] as Graphics[]},
-    {key: 'selection:hovering', description: '当前悬停的节点', initial: null as Graphics | null},
+    { key: 'selection:selected', description: '当前选中的节点列表', initial: [] as Graphics[] },
+    { key: 'selection:hovering', description: '当前悬停的节点', initial: null as Graphics | null },
   ];
 
   get layers() {
-    return [{name: 'selection', zIndex: this.#opts.zIndex}];
+    return [{ name: 'selection', zIndex: this.#opts.zIndex }];
   }
 
   // ── 私有字段 ──
@@ -86,6 +86,7 @@ export class SelectionPlugin implements Plugin {
 
   // ── 框选拖拽状态 ──
   #isDragging = false;
+  #pointerId: number | undefined;
   #dragStartOffset: Point | null = null;
   #lastDragOffset: Point | null = null;
   /** 框选完成后跳过下一次 click 事件 */
@@ -111,9 +112,9 @@ export class SelectionPlugin implements Plugin {
 
   constructor(options: SelectionPluginOptions = {}) {
     this.#opts = {
-      selectionStyle: {...DEFAULT_SELECTION_STYLE, ...options.selectionStyle},
-      hoverStyle: {...DEFAULT_HOVER_STYLE, ...options.hoverStyle},
-      marqueeStyle: {...DEFAULT_MARQUEE_STYLE, ...options.marqueeStyle},
+      selectionStyle: { ...DEFAULT_SELECTION_STYLE, ...options.selectionStyle },
+      hoverStyle: { ...DEFAULT_HOVER_STYLE, ...options.hoverStyle },
+      marqueeStyle: { ...DEFAULT_MARQUEE_STYLE, ...options.marqueeStyle },
       enableHover: options.enableHover ?? false,
       enableMultiSelect: options.enableMultiSelect ?? true,
       enableMarquee: options.enableMarquee ?? false,
@@ -165,14 +166,13 @@ export class SelectionPlugin implements Plugin {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
 
-    this.#boxGroup?.removeChildren();
-    this.#hoverGroup?.removeChildren();
-    this.#boxPool = [];
-    this.#hoverPool = [];
-    if (this.#marqueeNode) this.#marqueeNode.setDisplay(false);
+    this.#endMarquee();
+    // 共享层在卸载后仍会保留，下一帧清掉已绘制的覆盖层。
+    if (this.#boxGroup?.parent) this.#app?.requestRender();
+    this.#dropOverlay();
 
     this.#app?.interaction.unregister('selection');
-    this.#app?.resetCursor();
+    if (this.#hovering && !this.#app?.interaction.isLocked('pointer-exclusive')) this.#app?.resetCursor();
     this.#selected = [];
     this.#hovering = null;
     this.#app = null;
@@ -193,14 +193,18 @@ export class SelectionPlugin implements Plugin {
     this.#buildOverlay();
   }
 
+  /** 快照可能来自没有安装 selection 的应用，这种情况下不会调用 deserialize。 */
+  beforeRestore() {
+    this.#resetState();
+    this.#updateOverlay();
+  }
+
   /** 清掉一切「指向场景里的节点」的交互态（不碰覆盖层容器） */
   #resetState() {
+    this.#endMarquee();
+    if (this.#hovering) this.#app?.resetCursor();
     this.#selected = [];
     this.#hovering = null;
-    this.#isDragging = false;
-    this.#dragStartOffset = null;
-    this.#lastDragOffset = null;
-    this.#skipNextClick = false;
     this.#syncState();
     this.#app?.setState('selection:hovering', null);
   }
@@ -208,6 +212,8 @@ export class SelectionPlugin implements Plugin {
   /** 摘掉自己建的三个覆盖层节点并清空池（不动同层里别人的节点） */
   #dropOverlay() {
     const layer = this.#app?.getLayer('selection');
+    this.#boxGroup?.removeChildren();
+    this.#hoverGroup?.removeChildren();
     for (const node of [this.#boxGroup, this.#hoverGroup, this.#marqueeNode]) {
       if (node && layer && node.parent === layer) layer.remove(node);
     }
@@ -282,7 +288,7 @@ export class SelectionPlugin implements Plugin {
   //  Public API
   // ════════════════════════════════════════════════════════════
 
-  /** 获取当前选中列表（只读副本） */
+  /** 获取当前选中列表（只读视图） */
   getSelected(): readonly Graphics[] {
     return this.#selected;
   }
@@ -295,8 +301,8 @@ export class SelectionPlugin implements Plugin {
   /** 编程式设置选中列表 */
   select(targets: Graphics[]) {
     const filtered = this.#applyFilter(targets);
-    const added = filtered.filter(t => !this.#selected.includes(t));
-    const removed = this.#selected.filter(t => !filtered.includes(t));
+    const added = filtered.filter((t) => !this.#selected.includes(t));
+    const removed = this.#selected.filter((t) => !filtered.includes(t));
     if (!added.length && !removed.length) return;
 
     this.#selected = filtered;
@@ -307,7 +313,17 @@ export class SelectionPlugin implements Plugin {
 
   /** 刷新 overlay（供外部插件在位置变化后调用） */
   refreshOverlay() {
+    // 拖拽和历史回放在绘制前写入位置。只提前更新发生变换的目标子树，
+    // 保留世界矩阵更新标记，让所属层在下一帧仍能检测到这次位移。
+    for (const target of this.#selected) this.#updateTarget(target);
+    if (this.#hovering && !this.#selected.includes(this.#hovering)) this.#updateTarget(this.#hovering);
     this.#updateOverlay();
+  }
+
+  #updateTarget(target: Graphics) {
+    if ((!target.needUpdate && !target.worldMatrixNeedUpdate) || !target.display) return;
+    target.update();
+    target.worldMatrixNeedUpdate = true;
   }
 
   /** 编程式清空选中 */
@@ -342,9 +358,8 @@ export class SelectionPlugin implements Plugin {
       scene.on('pointerdown', this.#onPointerDown);
       this.#cleanups.push(() => scene.off('pointerdown', this.#onPointerDown));
 
-      const onUp = this.#onPointerUp;
-      window.addEventListener('pointerup', onUp);
-      this.#cleanups.push(() => window.removeEventListener('pointerup', onUp));
+      const { interaction } = this.#app!;
+      this.#cleanups.push(bindPointerEnd(interaction, this.name, { pointerId: () => this.#pointerId, end: this.#onPointerUp, cancel: () => this.#endMarquee(true) }));
     }
 
     // zoom 变化后刷新 overlay（选中节点的 worldBBox 跟随 scene 变换而改变）
@@ -396,7 +411,7 @@ export class SelectionPlugin implements Plugin {
       this.#emitSelectionChange(added, removed);
     } else {
       if (this.#selected.length === 1 && this.#selected[0] === hit) return;
-      const removed = this.#selected.filter(t => t !== hit);
+      const removed = this.#selected.filter((t) => t !== hit);
       this.#selected = [hit];
       this.#syncState();
       this.#updateOverlay();
@@ -405,8 +420,12 @@ export class SelectionPlugin implements Plugin {
   };
 
   #onPointerMove = (e: SimulatedEvent) => {
+    if (!matchesPointer(this.#pointerId, e.nativeEvent)) return;
     // 其他插件交互进行中 → 跳过
-    if (this.#isOtherPluginBusy()) return;
+    if (this.#isOtherPluginBusy()) {
+      if (this.#dragStartOffset) this.#endMarquee(true);
+      return;
+    }
 
     // ── 框选拖拽中 ──
     if (this.#isDragging && this.#dragStartOffset) {
@@ -420,6 +439,8 @@ export class SelectionPlugin implements Plugin {
       const dx = e.offsetX - this.#dragStartOffset[0];
       const dy = e.offsetY - this.#dragStartOffset[1];
       if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+        const { interaction } = this.#app!;
+        if (!interaction.acquire('pointer-exclusive', this.name)) return;
         this.#isDragging = true;
         this.#lastDragOffset = [e.offsetX, e.offsetY];
         this.#marqueeNode!.setDisplay(true);
@@ -430,7 +451,7 @@ export class SelectionPlugin implements Plugin {
     }
 
     // ── 悬停高亮 ──
-    if (!this.#opts.enableHover) return;
+    if (!this.#opts.enableHover || (e.nativeEvent as PointerEvent)?.pointerType === 'touch') return;
 
     const hit = this.#resolve(e.target);
     if (hit === this.#hovering) return;
@@ -455,32 +476,43 @@ export class SelectionPlugin implements Plugin {
 
   #onPointerDown = (e: SimulatedEvent) => {
     // 其他插件交互进行中 → 跳过框选
-    if (this.#isOtherPluginBusy()) return;
+    if (isSecondaryTouch(e.nativeEvent) || this.#dragStartOffset || this.#isOtherPluginBusy()) return;
+    this.#skipNextClick = false;
 
     // 仅空白区域开始框选
     const hit = this.#resolve(e.target);
     if (hit) return;
 
+    this.#pointerId = (e.nativeEvent as PointerEvent).pointerId;
     this.#dragStartOffset = [e.offsetX, e.offsetY];
     this.#isDragging = false;
   };
 
   #onPointerUp = () => {
     if (!this.#dragStartOffset) return;
-
-    if (this.#isDragging) {
-      this.#finishMarquee();
-      // 标记跳过下一次 click，防止框选结果被清空
+    const start = this.#dragStartOffset;
+    const end = this.#lastDragOffset;
+    this.#endMarquee(true);
+    if (end && !this.#isOtherPluginBusy()) {
       this.#skipNextClick = true;
-      this.#app!.resetCursor();
+      this.#finishMarquee(start, end);
     }
+  };
 
+  /** 先释放交互状态，再结算正常松手的选区。中断时不改动既有选区。 */
+  #endMarquee(redraw = false) {
+    const active = this.#isDragging;
     this.#isDragging = false;
+    this.#pointerId = undefined;
     this.#dragStartOffset = null;
     this.#lastDragOffset = null;
-    this.#marqueeNode!.setDisplay(false);
-    this.#app!.requestRender();
-  };
+    this.#skipNextClick = false;
+    if (!active) return;
+    this.#marqueeNode?.setDisplay(false);
+    this.#app?.resetCursor();
+    this.#app?.interaction.release('pointer-exclusive', this.name);
+    if (redraw) this.#app?.requestRender();
+  }
 
   // ════════════════════════════════════════════════════════════
   //  Internal — 框选（marquee）
@@ -501,10 +533,7 @@ export class SelectionPlugin implements Plugin {
     this.#app!.requestRender();
   }
 
-  #finishMarquee() {
-    const [sx, sy] = this.#dragStartOffset!;
-    const [ex, ey] = this.#lastDragOffset!;
-
+  #finishMarquee([sx, sy]: Point, [ex, ey]: Point) {
     const mx = Math.min(sx, ex);
     const my = Math.min(sy, ey);
     const mw = Math.abs(ex - sx);
@@ -519,7 +548,7 @@ export class SelectionPlugin implements Plugin {
     const seen = new Set<Graphics>();
 
     defaultLayer.traverse((child: Graphics) => {
-      if (child.type !== 3) return;
+      if (child.type !== 3 || !child.renderable() || !child.pointerEvents) return;
       const worldBB = (child as Node).getWorldBBox();
       if (!worldBB || worldBB.empty) return;
       if (!marqueeBBox.intersects(worldBB)) return;
@@ -530,8 +559,8 @@ export class SelectionPlugin implements Plugin {
       hits.push(resolved);
     });
 
-    const added = hits.filter(t => !this.#selected.includes(t));
-    const removed = this.#selected.filter(t => !hits.includes(t));
+    const added = hits.filter((t) => !this.#selected.includes(t));
+    const removed = this.#selected.filter((t) => !hits.includes(t));
     this.#selected = hits;
     this.#syncState();
     this.#updateOverlay();
@@ -569,7 +598,7 @@ export class SelectionPlugin implements Plugin {
       const custom = this.#opts.renderOverlay?.(target, 'selection');
       if (custom) {
         this.#inheritTargetTransform(custom, target);
-        entries.push({custom});
+        entries.push({ custom });
         continue;
       }
 
@@ -578,7 +607,7 @@ export class SelectionPlugin implements Plugin {
       if (!bbox || bbox.empty) continue;
 
       const p = style.padding;
-      entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
+      entries.push({ x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2 });
     }
     this.#syncOverlayGroup(this.#boxGroup!, this.#boxPool, style, entries);
   }
@@ -591,12 +620,12 @@ export class SelectionPlugin implements Plugin {
       const custom = this.#opts.renderOverlay?.(this.#hovering, 'hover');
       if (custom) {
         this.#inheritTargetTransform(custom, this.#hovering);
-        entries.push({custom});
+        entries.push({ custom });
       } else {
         const bbox = getWorldBBox(this.#hovering);
         if (bbox && !bbox.empty) {
           const p = style.padding;
-          entries.push({x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2});
+          entries.push({ x: bbox.x - p, y: bbox.y - p, width: bbox.width + p * 2, height: bbox.height + p * 2 });
         }
       }
     }
@@ -661,18 +690,9 @@ export class SelectionPlugin implements Plugin {
     om[3] = m[3];
     om[4] = m[4];
     om[5] = m[5];
-    // 直接设置 worldMatrix —— parent.update() 的传播会将 child.worldMatrixNeedUpdate
-    // 覆盖为 false（因为 parent 自身 needUpdateWorldMatrix 为 false），导致
-    // #updateWorldMatrix() 永远不执行。必须在此处直接赋值。
-    const wm = overlay.worldMatrix;
-    wm[0] = m[0];
-    wm[1] = m[1];
-    wm[2] = m[2];
-    wm[3] = m[3];
-    wm[4] = m[4];
-    wm[5] = m[5];
+    // 复用同一个覆盖节点时也要通知图层重绘，并由引擎更新矩阵版本与裁剪范围。
     overlay.needUpdate = false;
-    overlay.worldMatrixNeedUpdate = false;
+    overlay.worldMatrixNeedUpdate = true;
   }
 
   /**
@@ -723,7 +743,7 @@ export class SelectionPlugin implements Plugin {
 
   #applyFilter(targets: Graphics[]): Graphics[] {
     if (!this.#opts.filter) return targets;
-    return targets.filter(t => this.#opts.filter!(t));
+    return targets.filter((t) => this.#opts.filter!(t));
   }
 
   #syncState() {
@@ -745,7 +765,7 @@ export class SelectionPlugin implements Plugin {
   }
 
   /** 创建带虚线样式的覆盖矩形节点 */
-  #createOverlayRect(style: {fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string}): Node {
+  #createOverlayRect(style: { fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string }): Node {
     return Node.create('rect', {
       fill: style.fill ?? 'transparent',
       stroke: style.stroke ?? '#1890ff',

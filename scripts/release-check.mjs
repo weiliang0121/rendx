@@ -14,14 +14,14 @@
  * 用法：`pnpm build && node scripts/release-check.mjs`（`pnpm release:check` 会先 build）。
  * 只读不发：不碰 registry 上的任何东西（第 3 步会从 registry 下载第三方依赖）。
  */
-import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 
-import {archiveName, packagePrefix as PREFIX, publicPackages, registry} from './release/packages.mjs';
+import { archiveName, packagePrefix as PREFIX, publicPackages, registry } from './release/packages.mjs';
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -32,16 +32,16 @@ const outputDirectory = args[1] && path.resolve(args[1]);
 
 const problems = [];
 const fail = (pkg, message) => problems.push(`${pkg}: ${message}`);
-const run = (cmd, args, cwd) => execFileSync(cmd, args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-const manifests = publicPackages().map(({directory, manifest}) => ({dir: path.join(ROOT, directory), manifest}));
-const versions = new Map(manifests.map(({manifest}) => [manifest.name, manifest.version]));
+const manifests = publicPackages().map(({ directory, manifest }) => ({ dir: path.join(ROOT, directory), manifest }));
+const versions = new Map(manifests.map(({ manifest }) => [manifest.name, manifest.version]));
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rendx-release-check-'));
 const tarballs = [];
 const archives = [];
 
-for (const {dir, manifest} of manifests) {
+for (const { dir, manifest } of manifests) {
   const name = manifest.name;
   if (!name.startsWith(PREFIX)) fail(name, `包名不在 ${PREFIX}* 下`);
   if (manifest.publishConfig?.access !== 'public') fail(name, 'scope 包必须声明 publishConfig.access = "public"，否则 npm 按私有包处理而发布失败');
@@ -54,13 +54,13 @@ for (const {dir, manifest} of manifests) {
     continue;
   }
   tarballs.push(file);
-  archives.push({name, version: manifest.version, file: path.basename(file), integrity: 'sha512-' + createHash('sha512').update(fs.readFileSync(file)).digest('base64')});
+  archives.push({ name, version: manifest.version, file: path.basename(file), integrity: 'sha512-' + createHash('sha512').update(fs.readFileSync(file)).digest('base64') });
 
   const listed = new Set(
     run('tar', ['-tzf', file])
       .split('\n')
       .filter(Boolean)
-      .map(entry => entry.replace(/^package\//, '')),
+      .map((entry) => entry.replace(/^package\//, '')),
   );
   for (const required of ['package.json', 'README.md', 'LICENSE', 'dist/main.js', 'dist/main.cjs', 'dist/main.d.ts', 'dist/main.d.cts']) {
     if (!listed.has(required)) fail(name, `tarball 里缺 ${required}`);
@@ -70,7 +70,7 @@ for (const {dir, manifest} of manifests) {
   }
 
   const packed = JSON.parse(run('tar', ['-xOzf', file, 'package/package.json']));
-  const declared = {...packed.dependencies, ...packed.peerDependencies};
+  const declared = { ...packed.dependencies, ...packed.peerDependencies };
   for (const [dep, range] of Object.entries(declared)) {
     if (String(range).startsWith('workspace:')) fail(name, `依赖 ${dep} 还是 ${range}，没有换成版本号`);
     if (/^rendx-/.test(dep)) fail(name, `依赖 ${dep} 没带 scope`);
@@ -84,8 +84,8 @@ for (const {dir, manifest} of manifests) {
   for (const entry of ['dist/main.js', 'dist/main.cjs']) {
     // 识别产物里的 ESM 和 CJS 依赖，避免把普通字符串当成 import。
     const code = fs.readFileSync(path.join(dir, entry), 'utf8');
-    const {importedFiles} = ts.preProcessFile(code, true, true);
-    const specifiers = new Set(importedFiles.map(({fileName}) => fileName).filter(fileName => !fileName.startsWith('.')));
+    const { importedFiles } = ts.preProcessFile(code, true, true);
+    const specifiers = new Set(importedFiles.map(({ fileName }) => fileName).filter((fileName) => !fileName.startsWith('.')));
     for (const specifier of specifiers) {
       const dep = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
       if (/^rendx-/.test(dep)) fail(name, `${entry} 里 import 了不带 scope 的 ${dep}`);
@@ -98,7 +98,7 @@ for (const {dir, manifest} of manifests) {
 if (problems.length === 0) {
   const consumer = path.join(work, 'consumer');
   fs.mkdirSync(consumer);
-  fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({name: 'rendx-release-consumer', private: true, type: 'module'}));
+  fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({ name: 'rendx-release-consumer', private: true, type: 'module' }));
   try {
     run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--registry=' + registry, ...tarballs], consumer);
     const names = JSON.stringify([...versions.keys()]);
@@ -133,7 +133,7 @@ try {
     fs.writeFileSync(path.join(outputDirectory, 'verified.json'), JSON.stringify(archives, null, 2) + '\n');
   }
 } finally {
-  fs.rmSync(work, {recursive: true, force: true});
+  fs.rmSync(work, { recursive: true, force: true });
 }
 
 if (problems.length > 0) {

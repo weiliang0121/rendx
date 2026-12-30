@@ -1,6 +1,6 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Animated pie chart — sectors grow from 0 to their target angles
@@ -11,7 +11,7 @@ let startAngle = 0;
 for (let i = 0; i < data.length; i++) {
   const endAngle = startAngle + data[i] * Math.PI * 2;
 
-  const sector = Node.create('sector', {fill: colors[i], stroke: '#fff', strokeWidth: 2});
+  const sector = Node.create('sector', { fill: colors[i], stroke: '#fff', strokeWidth: 2 });
   // Start with zero-width sector (startAngle === endAngle)
   sector.shape.from(1, startAngle, startAngle, 0, 120);
   sector.translate(180, 200);
@@ -33,7 +33,7 @@ startAngle = 0;
 for (let i = 0; i < data.length; i++) {
   const endAngle = startAngle + data[i] * Math.PI * 2;
 
-  const sector = Node.create('sector', {fill: colors[i], stroke: '#fff', strokeWidth: 2});
+  const sector = Node.create('sector', { fill: colors[i], stroke: '#fff', strokeWidth: 2 });
   sector.shape.from(1, startAngle, startAngle, 60, 120);
   sector.translate(440, 200);
 
@@ -49,10 +49,10 @@ for (let i = 0; i < data.length; i++) {
 }
 
 // Labels
-const l1 = Node.create('text', {fill: '#333', fontSize: 13, fontFamily: 'sans-serif'});
+const l1 = Node.create('text', { fill: '#333', fontSize: 13, fontFamily: 'sans-serif' });
 l1.shape.from('Animated Pie', 130, 365);
 app.scene.add(l1);
-const l2 = Node.create('text', {fill: '#333', fontSize: 13, fontFamily: 'sans-serif'});
+const l2 = Node.create('text', { fill: '#333', fontSize: 13, fontFamily: 'sans-serif' });
 l2.shape.from('Animated Donut', 385, 365);
 app.scene.add(l2);
 

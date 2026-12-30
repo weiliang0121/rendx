@@ -1,4 +1,5 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SimulatedEvent } from '../src/events/event';
 
 vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
@@ -19,13 +20,12 @@ vi.mock('@weiliang0121/rendx-svg', () => ({
   },
 }));
 
-const {App} = await import('../src/main');
-const {Layer} = await import('../src/scene/layer');
-const {Node} = await import('../src/scene');
-const {EventObserver} = await import('../src/events/observer');
-const {EventDispatcher} = await import('../src/events/dispatcher');
-const {SimulatedEvent} = await import('../src/events/event');
-const {Graphics} = await import('../src/core/graphics');
+const { App } = await import('../src/main');
+const { Layer } = await import('../src/scene/layer');
+const { Node } = await import('../src/scene');
+const { EventObserver } = await import('../src/events/observer');
+const { EventDispatcher } = await import('../src/events/dispatcher');
+const { Graphics } = await import('../src/core/graphics');
 
 /**
  * 事件链路与视口裁剪里「只走另一条分支」的路径。
@@ -40,21 +40,62 @@ afterEach(() => {
 });
 
 const makePointer = (type: string, x: number, y: number) => {
-  const evt = new Event(type) as Event & {clientX: number; clientY: number};
-  Object.defineProperty(evt, 'clientX', {value: x});
-  Object.defineProperty(evt, 'clientY', {value: y});
+  const evt = new Event(type) as Event & { clientX: number; clientY: number };
+  Object.defineProperty(evt, 'clientX', { value: x });
+  Object.defineProperty(evt, 'clientY', { value: y });
   return evt;
 };
 
 describe('EventObserver：绑定与转发', () => {
+  it.each(['clear', 'restore', 'clear-in-handler'])('%s 后指针不再向已移除的旧节点发送离开事件', (action) => {
+    const app = new App({ width: 100, height: 100 });
+    app.mount(document.createElement('div'));
+    const rect = Node.create('rect', { fill: 'red' });
+    rect.shape.from(0, 0, 30, 30);
+    app.scene.add(rect);
+    app.scene.update();
+    const surface = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
+    const leave = vi.fn();
+    const move = vi.fn();
+    rect.on('pointerleave', leave);
+    rect.on('pointermove', move);
+    if (action === 'clear-in-handler') rect.on('pointermove', () => app.clear());
+    surface.dispatchEvent(makePointer('pointermove', 10, 10));
+    expect(move).toHaveBeenCalledOnce();
+    if (action === 'clear') app.clear();
+    if (action === 'restore') app.restoreFromJSON(app.toJSON());
+    expect(app.observer.dispatcher.last).toBeNull();
+    surface.dispatchEvent(makePointer('pointermove', 50, 50));
+    expect(leave).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
+  it('不可逆的场景不派发错误坐标，恢复矩阵后继续派发', () => {
+    const app = new App({ width: 100, height: 100 });
+    app.mount(document.createElement('div'));
+    const el = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
+    const move = vi.fn();
+    app.scene.on('pointermove', move);
+    app.scene.scale(0, 0);
+    app.render();
+    expect(app.scene.position([12, 12])).toBeNull();
+    el.dispatchEvent(makePointer('pointermove', 12, 12));
+    expect(move).not.toHaveBeenCalled();
+    app.scene.scale(2, 2);
+    app.render();
+    el.dispatchEvent(makePointer('pointermove', 12, 12));
+    expect(move).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ worldX: 6, worldY: 6 }));
+    app.dispose();
+  });
+
   it('mount 之后原生事件会走 scene.pick → dispatchEvent', () => {
-    const app = new App({width: 100, height: 100});
+    const app = new App({ width: 100, height: 100 });
     app.mount(document.createElement('div'));
 
     const hits: string[] = [];
     app.scene.on('pointermove', () => hits.push('move'));
 
-    const el = app.scene.layers.find(l => l.isEventLayer)!.renderer.el;
+    const el = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
     el.dispatchEvent(makePointer('pointermove', 10, 10));
 
     expect(hits).toEqual(['move']);
@@ -63,8 +104,8 @@ describe('EventObserver：绑定与转发', () => {
   });
 
   it('bindEvents 幂等；unbind 之后再派发就没有监听器了', () => {
-    const app = new App({width: 100, height: 100});
-    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const app = new App({ width: 100, height: 100 });
+    const entry = app.scene.layers.find((l) => l.isEventLayer)!;
     const observer = new EventObserver(app.scene, entry.renderer);
     let calls = 0;
     app.scene.on('pointermove', () => (calls += 1));
@@ -83,10 +124,10 @@ describe('EventObserver：绑定与转发', () => {
   });
 
   it('feats 关掉某个特性后不再监听对应原生事件', () => {
-    const app = new App({width: 100, height: 100});
-    const entry = app.scene.layers.find(l => l.isEventLayer)!;
+    const app = new App({ width: 100, height: 100 });
+    const entry = app.scene.layers.find((l) => l.isEventLayer)!;
     const observer = new EventObserver(app.scene, entry.renderer);
-    observer.feats = {move: false, click: false, wheel: false};
+    observer.feats = { move: false, click: false, wheel: false };
     let calls = 0;
     app.scene.on('pointermove', () => (calls += 1));
 
@@ -119,28 +160,31 @@ describe('EventDispatcher：没有专门处理器的类型走 normal()', () => {
     dispatcher.dispose();
   });
 
-  it('pointerenter / leave / over / out 都从 pointermove 派生出来', () => {
+  it('移入与移出事件沿用本次移动的坐标和时间戳，各自独立传播', () => {
     const dispatcher = new EventDispatcher();
     const target = new Graphics();
-    const seen: string[] = [];
+    const seen: SimulatedEvent[] = [];
     for (const name of ['pointerenter', 'pointerleave', 'pointerover', 'pointerout']) {
-      target.on(name, () => seen.push(name));
+      target.on(name, (event: SimulatedEvent) => {
+        seen.push(event);
+        event.stopPropagation();
+      });
     }
-
-    const evt = new SimulatedEvent('pointermove', target, new Event('pointermove'));
-    target.setDispatcher(dispatcher);
-    dispatcher.process(evt);
-
-    // 首次进入：enter / over / out 之一会触发，leave 不会
-    expect(seen).not.toContain('pointerleave');
-
+    for (const [i, node] of [target, new Graphics()].entries()) {
+      const coords = { offsetX: 10 + i, offsetY: 20, worldX: 5 + i, worldY: 7, timestamp: 42 + i };
+      const move = Object.assign(new SimulatedEvent('pointermove', node, new Event('pointermove')), coords);
+      dispatcher.process(move);
+      expect(move.propagationStopped).toBe(false);
+      for (const event of seen.slice(i * 2)) expect(event).toMatchObject({ ...coords, truth: false });
+    }
+    expect(seen.map((event) => event.type)).toEqual(['pointerover', 'pointerenter', 'pointerout', 'pointerleave']);
     dispatcher.dispose();
   });
 });
 
 describe('Renderer.position：扣掉画布偏移', () => {
   it('clientX/Y 减去元素的矩形左/上边界', () => {
-    const layer = new Layer('t', 0, {width: 100, height: 100});
+    const layer = new Layer('t', 0, { width: 100, height: 100 });
     vi.spyOn(layer.renderer.el, 'getBoundingClientRect').mockReturnValue({
       left: 20,
       top: 30,
@@ -159,13 +203,13 @@ describe('Renderer.position：扣掉画布偏移', () => {
 
 describe('Layer 裁剪：镜像与旋转后的角点', () => {
   const createRect = (x: number, y: number, w: number, h: number) => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(x, y, w, h);
     return node;
   };
 
   it('层被水平镜像后，视口外的节点仍被剔除', () => {
-    const layer = new Layer('mirror', 0, {width: 100, height: 100});
+    const layer = new Layer('mirror', 0, { width: 100, height: 100 });
     // 镜像之后必须补一个平移，否则整层跑到负坐标上去
     layer.scale(-1, 1);
     layer.translate(100, 0);
@@ -184,7 +228,7 @@ describe('Layer 裁剪：镜像与旋转后的角点', () => {
   });
 
   it('层旋转 180° 后坐标翻转，视口判定仍成立', () => {
-    const layer = new Layer('rot', 0, {width: 100, height: 100});
+    const layer = new Layer('rot', 0, { width: 100, height: 100 });
     layer.rotate(Math.PI);
     layer.translate(100, 100);
     const inside = createRect(10, 10, 20, 20);

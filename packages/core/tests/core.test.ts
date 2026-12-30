@@ -1,66 +1,5 @@
-import {describe, it, expect} from 'vitest';
-import {
-  isNum,
-  isArr,
-  isStr,
-  isBool,
-  isObj,
-  isFunc,
-  isUndef,
-  isNull,
-  isNil,
-  isNone,
-  isNaN,
-  isEmpty,
-  isDateString,
-  isDate,
-  min,
-  max,
-  minBy,
-  maxBy,
-  sum,
-  mean,
-  extent,
-  extentBy,
-  range,
-  uniqueArray,
-  ascending,
-  descending,
-  quantile,
-  median,
-  arrayFromThresholds,
-  arrayFromRange,
-  r2d,
-  d2r,
-  normalizeRadian,
-  normalizeDegree,
-  calcCenter,
-  convertP2C,
-  isNumEq,
-  inRange,
-  clamper,
-  tickStep,
-  nice,
-  ticks,
-  toNum,
-  financial,
-  financialFormat,
-  lowercase,
-  uppercase,
-  hashFnv32a,
-  startsWith,
-  subAttrs,
-  defaultsDeep,
-  groupBy,
-  flatGroupBy,
-  uid,
-  uid8,
-  identity,
-  compose,
-  quickSort,
-  Bisector,
-  Bin,
-} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { isNum, isArr, isStr, isBool, isObj, isFunc, isUndef, isNull, isNil, isNone, isNaN, isEmpty, isDateString, isDate, min, max, minBy, maxBy, sum, mean, extent, extentBy, range, uniqueArray, ascending, descending, quantile, median, arrayFromThresholds, arrayFromRange, r2d, d2r, normalizeRadian, normalizeDegree, calcCenter, convertP2C, isNumEq, inRange, clamper, tickStep, nice, ticks, toNum, financial, financialFormat, lowercase, uppercase, hashFnv32a, startsWith, subAttrs, defaultsDeep, groupBy, flatGroupBy, uid, uid8, identity, compose, quickSort, Bisector, Bin } from '../src/main';
 
 // ── 类型守卫 ──
 
@@ -167,7 +106,7 @@ describe('guards', () => {
     });
     it('empty object is empty', () => {
       expect(isEmpty({})).toBe(true);
-      expect(isEmpty({a: 1})).toBe(false);
+      expect(isEmpty({ a: 1 })).toBe(false);
     });
   });
 
@@ -199,10 +138,10 @@ describe('array helpers', () => {
   });
 
   describe('minBy / maxBy', () => {
-    const data = [{v: 3}, {v: 1}, {v: 4}];
+    const data = [{ v: 3 }, { v: 1 }, { v: 4 }];
     it('finds element with min/max accessor value', () => {
-      expect(minBy(data, d => d.v)).toEqual({v: 1});
-      expect(maxBy(data, d => d.v)).toEqual({v: 4});
+      expect(minBy(data, (d) => d.v)).toEqual({ v: 1 });
+      expect(maxBy(data, (d) => d.v)).toEqual({ v: 4 });
     });
   });
 
@@ -220,10 +159,10 @@ describe('array helpers', () => {
       expect(extent([5, 2, 8, 1])).toEqual([1, 8]);
     });
     it('extentBy works with accessor', () => {
-      const data = [{v: 5}, {v: 2}, {v: 8}];
-      const [lo, hi] = extentBy(data, d => d.v);
-      expect(lo).toEqual({v: 2});
-      expect(hi).toEqual({v: 8});
+      const data = [{ v: 5 }, { v: 2 }, { v: 8 }];
+      const [lo, hi] = extentBy(data, (d) => d.v);
+      expect(lo).toEqual({ v: 2 });
+      expect(hi).toEqual({ v: 8 });
     });
   });
 
@@ -438,20 +377,20 @@ describe('string helpers', () => {
 
 describe('object helpers', () => {
   it('startsWith filters keys by prefix', () => {
-    const result = startsWith({fooBar: 1, fooBaz: 2, qux: 3}, 'foo');
-    expect(result).toEqual({fooBar: 1, fooBaz: 2});
+    const result = startsWith({ fooBar: 1, fooBaz: 2, qux: 3 }, 'foo');
+    expect(result).toEqual({ fooBar: 1, fooBaz: 2 });
   });
 
   it('subAttrs extracts and strips prefix', () => {
-    const result = subAttrs({labelText: 'hello', labelSize: 12, fill: 'red'}, 'label');
+    const result = subAttrs({ labelText: 'hello', labelSize: 12, fill: 'red' }, 'label');
     expect(result).toHaveProperty('text', 'hello');
     expect(result).toHaveProperty('size', 12);
     expect(result).not.toHaveProperty('fill');
   });
 
   it('defaultsDeep fills missing values', () => {
-    const target = {a: 1, b: {c: 2}};
-    const result = defaultsDeep(target, [{a: 99, b: {c: 99, d: 3}, e: 4}]);
+    const target = { a: 1, b: { c: 2 } };
+    const result = defaultsDeep(target, [{ a: 99, b: { c: 99, d: 3 }, e: 4 }]);
     expect(result.a).toBe(1); // existing value not overwritten
     expect(result.b.c).toBe(2); // existing nested not overwritten
     expect(result.b.d).toBe(3); // missing nested filled
@@ -460,9 +399,9 @@ describe('object helpers', () => {
 
   it('groupBy groups by key', () => {
     const data = [
-      {type: 'a', v: 1},
-      {type: 'b', v: 2},
-      {type: 'a', v: 3},
+      { type: 'a', v: 1 },
+      { type: 'b', v: 2 },
+      { type: 'a', v: 3 },
     ];
     const grouped = groupBy(data, 'type');
     expect(grouped.a).toHaveLength(2);
@@ -471,9 +410,9 @@ describe('object helpers', () => {
 
   it('flatGroupBy creates flat groups', () => {
     const data = [
-      {x: 1, y: 'a', v: 10},
-      {x: 1, y: 'b', v: 20},
-      {x: 2, y: 'a', v: 30},
+      { x: 1, y: 'a', v: 10 },
+      { x: 1, y: 'b', v: 20 },
+      { x: 2, y: 'a', v: 30 },
     ];
     const grouped = flatGroupBy(data, 'x', 'y');
     expect(grouped['1-a']).toHaveLength(1);
@@ -541,8 +480,8 @@ describe('Bisector', () => {
   });
 
   it('fromField creates bisector with accessor', () => {
-    const data = [{v: 1}, {v: 3}, {v: 5}];
-    const b = Bisector.fromField((d: {v: number}) => d.v);
+    const data = [{ v: 1 }, { v: 3 }, { v: 5 }];
+    const b = Bisector.fromField((d: { v: number }) => d.v);
     expect(b.left(data, 3)).toBe(1);
   });
 });

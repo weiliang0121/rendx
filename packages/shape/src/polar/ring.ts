@@ -1,4 +1,4 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
 export interface RingOptions {
   cx: number;
@@ -9,7 +9,7 @@ export interface RingOptions {
 }
 
 export const createRing = (path: Path, options: RingOptions) => {
-  const {cx, cy, r, innerRadius, outerRadius} = options;
+  const { cx, cy, r, innerRadius, outerRadius } = options;
   const r0 = innerRadius * r;
   const r1 = outerRadius * r;
   path.M(cx, cy - r1);

@@ -1,9 +1,9 @@
-import {describe, it, expect} from 'vitest';
-import {Node} from '../src/scene';
+import { describe, it, expect } from 'vitest';
+import { Node } from '../src/scene';
 
 describe('PathShape - box()', () => {
   it('computes bounding box from path d string', () => {
-    const node = Node.create('path', {fill: 'red'});
+    const node = Node.create('path', { fill: 'red' });
     node.shape.from('M10 20 L110 20 L110 80 L10 80 Z');
     node.update();
 
@@ -15,7 +15,7 @@ describe('PathShape - box()', () => {
   });
 
   it('getWorldBBox returns non-null for path nodes', () => {
-    const node = Node.create('path', {fill: 'blue'});
+    const node = Node.create('path', { fill: 'blue' });
     node.shape.from('M0 0 L100 0 L100 50 L0 50 Z');
     node.update();
 
@@ -28,7 +28,7 @@ describe('PathShape - box()', () => {
   });
 
   it('updates bounding box when path changes', () => {
-    const node = Node.create('path', {fill: 'green'});
+    const node = Node.create('path', { fill: 'green' });
     node.shape.from('M0 0 L50 50');
     node.update();
 
@@ -45,7 +45,7 @@ describe('PathShape - box()', () => {
   });
 
   it('handles cubic bezier paths', () => {
-    const node = Node.create('path', {fill: 'red'});
+    const node = Node.create('path', { fill: 'red' });
     node.shape.from('M0 0 C50 100 100 100 150 0');
     node.update();
 
@@ -57,7 +57,7 @@ describe('PathShape - box()', () => {
   });
 
   it('getWorldBBox returns null for empty path', () => {
-    const node = Node.create('path', {fill: 'red'});
+    const node = Node.create('path', { fill: 'red' });
     node.shape.from('');
     node.update();
 

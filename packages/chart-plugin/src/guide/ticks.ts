@@ -1,7 +1,9 @@
-import {scaleResolution} from '../scale/resolution';
+import { scaleResolution } from '../scale/resolution';
+import { checkTickFormat, formatTick } from './format';
+import { timeTickLabel } from './time';
 
-import type {Scale} from '../types';
-import type {GuideTick, TickOptions} from './types';
+import type { Scale } from '../types';
+import type { GuideTick, TickOptions } from './types';
 
 /**
  * 按轴长推一个默认刻度数。
@@ -25,9 +27,9 @@ export function inferTickCount(extent: number): number {
  * 两者都不是测量：`slots` 只由 range 与 dpr 决定，`minGap` 是调用方声明的常量。
  * 于是 2000 个类别的轴不会去建 2000 个标签——标签数量是输入的确定函数。
  */
-export function defaultMaxLabels(scale: Scale, extent: number, options: {dpr?: number; minGap?: number} = {}): number {
-  const {dpr = 1, minGap = 24} = options;
-  const {slots} = scaleResolution(scale, {dpr});
+export function defaultMaxLabels(scale: Scale, extent: number, options: { dpr?: number; minGap?: number } = {}): number {
+  const { dpr = 1, minGap = 24 } = options;
+  const { slots } = scaleResolution(scale, { dpr });
   const byGap = Math.max(1, Math.floor(Math.max(0, extent) / Math.max(1, minGap)));
   const limit = Number.isFinite(slots) ? Math.min(slots, byGap) : byGap;
   return Math.max(1, limit);
@@ -35,6 +37,8 @@ export function defaultMaxLabels(scale: Scale, extent: number, options: {dpr?: n
 
 /** 数字去噪：0.1 累加三次得到 0.30000000000000004，刻度标签不该把这个印出来 */
 function tidy(value: number): number {
+  // 现代时间戳已有 13 位有效数字，截成 12 位会把相邻毫秒合并。
+  if (Number.isSafeInteger(value)) return value;
   return Number(value.toPrecision(12));
 }
 
@@ -47,6 +51,14 @@ function defaultTickLabel(value: unknown): string {
   }
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value);
+}
+
+function tickLabel(scale: Scale, values: readonly unknown[], format: TickOptions['format']) {
+  if (typeof format === 'function') return format;
+  if (format === undefined) return scale.kind === 'time' ? timeTickLabel(scale, values) : defaultTickLabel;
+  const ordinal = scale.kind === 'band' || scale.kind === 'point' || typeof scale.step === 'function';
+  checkTickFormat(format, scale.kind === 'time' ? 'time' : ordinal ? 'ordinal' : 'continuous', 'tick.format');
+  return (value: unknown) => formatTick(value, format);
 }
 
 /** 按显式步长铺刻度，锚在 interval 的整数倍上（不是从域下界起算） */
@@ -106,9 +118,9 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
  * 下标用的是过滤**之前**的位置，所以越界不会让别的刻度改名。
  */
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
-  const format = options.format ?? defaultTickLabel;
-  const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, {dpr, minGap: options.minGap}));
+  const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, { dpr, minGap: options.minGap }));
   const values = clampTicks(tickValues(scale, extent, options), limit);
+  const format = tickLabel(scale, values, options.format);
 
   const out: GuideTick[] = [];
   for (let i = 0; i < values.length; i += 1) {
@@ -116,7 +128,7 @@ export function guideTicks(scale: Scale, extent: number, options: TickOptions = 
     const position = scale.map(value);
     if (!Number.isFinite(position)) continue;
     if (position < -EDGE_EPSILON || position > extent + EDGE_EPSILON) continue;
-    out.push({index: i, value, position, label: format(value, i)});
+    out.push({ index: i, value, position, label: format(value, i) });
   }
   return out;
 }

@@ -1,8 +1,8 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
-import {compose, debounce, identity, throttle, uid, uid8} from '../src/helpers/function';
-import {quickselect} from '../src/helpers/quick-select';
-import {nice, niceForce, tickIncrement, tickSpec, tickStep, ticks} from '../src/helpers/ticks';
-import {Bisector} from '../src/helpers/bisector';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { compose, debounce, identity, throttle, uid, uid8 } from '../src/helpers/function';
+import { quickselect } from '../src/helpers/quick-select';
+import { nice, niceForce, tickIncrement, tickSpec, tickStep, ticks } from '../src/helpers/ticks';
+import { Bisector } from '../src/helpers/bisector';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -28,7 +28,7 @@ describe('uid', () => {
 describe('identity / compose', () => {
   it('identity 原样返回', () => {
     expect(identity(3)).toBe(3);
-    const obj = {a: 1};
+    const obj = { a: 1 };
     expect(identity(obj)).toBe(obj);
   });
 
@@ -147,7 +147,7 @@ describe('quickselect', () => {
   });
 
   it('长数组会走抽样分支（跨度大于 600）', () => {
-    const arr = Array.from({length: 1500}, (_, i) => (i * 7919) % 1500);
+    const arr = Array.from({ length: 1500 }, (_, i) => (i * 7919) % 1500);
     quickselect(arr, 700);
 
     expect(arr[700]).toBe(700);
@@ -253,8 +253,8 @@ describe('Bisector', () => {
   });
 
   it('fromField 按字段取值', () => {
-    const b = Bisector.fromField((d: unknown) => (d as {v: number}).v);
-    const list = [{v: 1}, {v: 4}, {v: 8}];
+    const b = Bisector.fromField((d: unknown) => (d as { v: number }).v);
+    const list = [{ v: 1 }, { v: 4 }, { v: 8 }];
 
     expect(b.left(list, 4)).toBe(1);
   });

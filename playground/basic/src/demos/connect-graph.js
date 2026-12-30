@@ -1,11 +1,11 @@
-import {App, Node, Group} from '@weiliang0121/rendx-engine';
-import {createNode, createEdge, graphPlugin} from '@weiliang0121/rendx-graph-plugin';
-import {connectPlugin} from '@weiliang0121/rendx-connect-plugin';
-import {dragPlugin} from '@weiliang0121/rendx-drag-plugin';
-import {Path} from '@weiliang0121/rendx-path';
-import {bumpX} from '@weiliang0121/rendx-curve';
+import { App, Node, Group } from '@weiliang0121/rendx-engine';
+import { createNode, createEdge, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
+import { Path } from '@weiliang0121/rendx-path';
+import { bumpX } from '@weiliang0121/rendx-curve';
 
-const app = new App({width: 800, height: 600});
+const app = new App({ width: 800, height: 600 });
 app.mount(container);
 
 // ── 1. 定义 Node 类型 ── 带 connectable 端口
@@ -17,7 +17,7 @@ const CardNode = createNode({
     const themeColor = data.color ?? '#6e8efb';
 
     // 背景
-    const bg = Node.create('round', {fill: '#ffffff', stroke: themeColor, strokeWidth: 2});
+    const bg = Node.create('round', { fill: '#ffffff', stroke: themeColor, strokeWidth: 2 });
     bg.shape.from(0, 0, w, h);
     bg.shape.options(8, 8);
     ctx.group.add(bg);
@@ -37,20 +37,20 @@ const CardNode = createNode({
 
     // 左侧端口
     const portSize = 10;
-    const leftPort = Node.create('circle', {fill: '#fff', stroke: themeColor, strokeWidth: 2});
+    const leftPort = Node.create('circle', { fill: '#fff', stroke: themeColor, strokeWidth: 2 });
     leftPort.shape.from(0, h / 2, portSize / 2);
-    leftPort.data = {role: 'port', side: 'left'};
+    leftPort.data = { role: 'port', side: 'left' };
     ctx.group.add(leftPort);
 
     // 右侧端口
-    const rightPort = Node.create('circle', {fill: '#fff', stroke: themeColor, strokeWidth: 2});
+    const rightPort = Node.create('circle', { fill: '#fff', stroke: themeColor, strokeWidth: 2 });
     rightPort.shape.from(w, h / 2, portSize / 2);
-    rightPort.data = {role: 'port', side: 'right'};
+    rightPort.data = { role: 'port', side: 'right' };
     ctx.group.add(rightPort);
   },
   // PortResolver — 通过 data.role 识别端口
   traits: {
-    connectable: group => group.children.filter(c => c.data?.role === 'port'),
+    connectable: (group) => group.children.filter((c) => c.data?.role === 'port'),
   },
 });
 
@@ -98,7 +98,7 @@ graph.register('edge', BezierEdge);
 // drag — hitDelegate 向上找 element group
 // 不再需要手动排除 edge（Edge.traits.draggable=false 自动跳过）
 const drag = dragPlugin({
-  hitDelegate: target => {
+  hitDelegate: (target) => {
     // 端口不作为拖拽目标
     if (target.data?.role === 'port') return null;
     let current = target;
@@ -174,8 +174,8 @@ graph.add('edge', {
   id: 'e-init',
   source: 'input',
   target: 'process',
-  sourcePort: {side: 'right'},
-  targetPort: {side: 'left'},
+  sourcePort: { side: 'right' },
+  targetPort: { side: 'left' },
   edgeColor: '#6e8efb',
 });
 
@@ -183,7 +183,7 @@ app.render();
 
 // ── 5. 事件监听 ──
 
-app.bus.on('connect:complete', e => {
+app.bus.on('connect:complete', (e) => {
   console.log(`✅ 连线: ${e.source.parent?.name} → ${e.target.parent?.name}`);
   console.log(`当前边数: ${graph.getEdges().length}`);
 });
@@ -192,8 +192,8 @@ app.bus.on('connect:cancel', () => {
   console.log('❌ 连线取消');
 });
 
-app.bus.on('drag:end', e => {
-  console.log(`📦 拖拽结束: ${e.targets.map(t => t.name).join(', ')}`);
+app.bus.on('drag:end', (e) => {
+  console.log(`📦 拖拽结束: ${e.targets.map((t) => t.name).join(', ')}`);
 });
 
 console.log('Connect + Graph + Drag 集成 Demo');

@@ -1,4 +1,4 @@
-import {getPalette} from './palettes';
+import { getPalette } from './palettes';
 
 /**
  * 默认系列色：色卡 `mono.radix-gray-dark` 的七档。
@@ -60,7 +60,7 @@ export const DEFAULT_OUTLINE_COLOR = pick('7');
  */
 export function defaultSeries(theme: 'dark' | 'light' = 'dark'): readonly string[] {
   const def = getPalette(SERIES_PALETTE);
-  return PICKS[theme].map(label => {
+  return PICKS[theme].map((label) => {
     const at = def.labels?.indexOf(label) ?? -1;
     if (at < 0) throw new Error(`色卡 ${SERIES_PALETTE} 里没有第 ${label} 档`);
     return def.steps[at];

@@ -1,18 +1,18 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Node.data — attach custom business data to nodes
 const products = [
-  {name: 'Product A', sales: 320, growth: 0.12},
-  {name: 'Product B', sales: 280, growth: -0.05},
-  {name: 'Product C', sales: 450, growth: 0.25},
-  {name: 'Product D', sales: 180, growth: 0.08},
-  {name: 'Product E', sales: 390, growth: 0.18},
+  { name: 'Product A', sales: 320, growth: 0.12 },
+  { name: 'Product B', sales: 280, growth: -0.05 },
+  { name: 'Product C', sales: 450, growth: 0.25 },
+  { name: 'Product D', sales: 180, growth: 0.08 },
+  { name: 'Product E', sales: 390, growth: 0.18 },
 ];
 
-const maxSales = Math.max(...products.map(p => p.sales));
+const maxSales = Math.max(...products.map((p) => p.sales));
 const barWidth = 70;
 const barGap = 20;
 const maxHeight = 250;
@@ -24,7 +24,7 @@ products.forEach((product, i) => {
 
   const color = product.growth >= 0 ? '#51cf66' : '#ff6b6b';
 
-  const bar = Node.create('round', {fill: color, stroke: '#333', strokeWidth: 1});
+  const bar = Node.create('round', { fill: color, stroke: '#333', strokeWidth: 1 });
   bar.shape.from(x, y, barWidth, height);
   bar.shape.options(4);
 
@@ -52,12 +52,12 @@ products.forEach((product, i) => {
   app.scene.add(bar);
 
   // Name label
-  const nameLabel = Node.create('text', {fill: '#333', fontSize: 11, fontFamily: 'sans-serif'});
+  const nameLabel = Node.create('text', { fill: '#333', fontSize: 11, fontFamily: 'sans-serif' });
   nameLabel.shape.from(product.name, x + 5, 340);
   app.scene.add(nameLabel);
 
   // Value label
-  const valLabel = Node.create('text', {fill: '#fff', fontSize: 12, fontFamily: 'sans-serif'});
+  const valLabel = Node.create('text', { fill: '#fff', fontSize: 12, fontFamily: 'sans-serif' });
   valLabel.shape.from(String(product.sales), x + 20, y + 20);
   app.scene.add(valLabel);
 
@@ -73,7 +73,7 @@ products.forEach((product, i) => {
 });
 
 // Title
-const title = Node.create('text', {fill: '#333', fontSize: 16, fontFamily: 'sans-serif'});
+const title = Node.create('text', { fill: '#333', fontSize: 16, fontFamily: 'sans-serif' });
 title.shape.from('Sales Dashboard (click bars for data)', 130, 25);
 app.scene.add(title);
 

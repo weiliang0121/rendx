@@ -1,4 +1,4 @@
-import type {GuideContext, GuideNodeSpec} from './types';
+import type { GuideContext, GuideNodeSpec } from './types';
 
 export interface LegendItem {
   readonly label: string;
@@ -9,13 +9,9 @@ export interface LegendItem {
 }
 
 /**
- * 图例。
- *
- * 布局完全由给定尺寸决定：`itemWidth` × `itemHeight` 是**每一格**的大小，
- * 色块与文字都按它摆。没有一项来自文本测量——文字太长会溢出这一格，
- * 这是“不测量”的已知代价（要么把 `itemWidth` 调大，要么自己截断标签）。
- *
- * 位置也是给定的：`x` / `y` 是整块的左上角，不做“自动贴边”。
+ * 图例按屏幕坐标 x、y 定位，先沿列向下排列，再换列。
+ * fitChartSpec() 可估算缺省单元格尺寸，空间不足时减少列数或移动图例。
+ * 显式给定 itemWidth 时，请为最长标签和色块留足宽度。
  */
 export interface LegendGuideOptions {
   readonly type: 'legend';
@@ -53,20 +49,7 @@ const LABEL_COLOR = '#56606d';
 const TITLE_COLOR = '#364152';
 
 export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, prefix: string): GuideNodeSpec[] {
-  const {
-    items,
-    x,
-    y,
-    itemWidth = DEFAULT_ITEM_WIDTH,
-    itemHeight = DEFAULT_ITEM_HEIGHT,
-    columns = 1,
-    swatchWidth = DEFAULT_SWATCH,
-    swatchHeight = DEFAULT_SWATCH,
-    swatchGap = DEFAULT_SWATCH_GAP,
-    fontSize = DEFAULT_FONT_SIZE,
-    fontFamily,
-    fill = LABEL_COLOR,
-  } = options;
+  const { items, x, y, itemWidth = DEFAULT_ITEM_WIDTH, itemHeight = DEFAULT_ITEM_HEIGHT, columns = 1, swatchWidth = DEFAULT_SWATCH, swatchHeight = DEFAULT_SWATCH, swatchGap = DEFAULT_SWATCH_GAP, fontSize = DEFAULT_FONT_SIZE, fontFamily, fill = LABEL_COLOR } = options;
 
   const out: GuideNodeSpec[] = [];
   const cols = Math.max(1, Math.floor(columns));
@@ -78,8 +61,8 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
     out.push({
       id: `${prefix}:title`,
       layer: 'labels',
-      attrs: {fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily, textAnchor: 'start', dominantBaseline: 'hanging'},
-      geometry: {kind: 'text', text: options.title.text, x, y},
+      attrs: { fill: options.title.fill ?? TITLE_COLOR, fontSize: titleSize, fontFamily, textAnchor: 'start', dominantBaseline: 'hanging' },
+      geometry: { kind: 'text', text: options.title.text, x, y },
     });
   }
 
@@ -95,22 +78,22 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {stroke: item.color, strokeWidth: 2},
-          geometry: {kind: 'line', x1: cellX, y1: centerY, x2: cellX + swatchWidth, y2: centerY},
+          attrs: { stroke: item.color, strokeWidth: 2 },
+          geometry: { kind: 'line', x1: cellX, y1: centerY, x2: cellX + swatchWidth, y2: centerY },
         });
       } else if (item.shape === 'circle') {
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {fill: item.color},
-          geometry: {kind: 'path', path: circlePath(cellX + swatchWidth / 2, centerY, Math.min(swatchWidth, swatchHeight) / 2)},
+          attrs: { fill: item.color },
+          geometry: { kind: 'path', path: circlePath(cellX + swatchWidth / 2, centerY, Math.min(swatchWidth, swatchHeight) / 2) },
         });
       } else {
         out.push({
           id: `${prefix}:item:${i}:swatch`,
           layer: 'guides',
-          attrs: {fill: item.color},
-          geometry: {kind: 'rect', x: cellX, y: centerY - swatchHeight / 2, width: swatchWidth, height: swatchHeight},
+          attrs: { fill: item.color },
+          geometry: { kind: 'rect', x: cellX, y: centerY - swatchHeight / 2, width: swatchWidth, height: swatchHeight },
         });
       }
     }
@@ -118,8 +101,8 @@ export function buildLegend(options: LegendGuideOptions, _ctx: GuideContext, pre
     out.push({
       id: `${prefix}:item:${i}:label`,
       layer: 'labels',
-      attrs: {fill, fontSize, fontFamily, textAnchor: 'start', dominantBaseline: 'middle'},
-      geometry: {kind: 'text', text: item.label, x: cellX + (item.color ? swatchWidth + swatchGap : 0), y: centerY},
+      attrs: { fill, fontSize, fontFamily, textAnchor: 'start', dominantBaseline: 'middle' },
+      geometry: { kind: 'text', text: item.label, x: cellX + (item.color ? swatchWidth + swatchGap : 0), y: centerY },
     });
   });
 

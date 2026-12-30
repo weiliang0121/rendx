@@ -1,6 +1,6 @@
-import {continuousScale} from './continuous';
+import { continuousScale } from './continuous';
 
-import type {Scale} from '../types';
+import type { Scale } from '../types';
 
 export interface PowScaleOptions {
   domain: readonly [number, number];
@@ -22,7 +22,7 @@ const powTransform = (exponent: number) => ({
  * 面积正比于数值（exponent=0.5）或数值正比于面积（exponent=2）时用，
  * 刻度仍按未变换的 domain 生成——d3 也是这个选择，变换后的刻度在轴上没法读。
  */
-export function powScale({domain, range, exponent = 2, clamp = false}: PowScaleOptions): Scale {
+export function powScale({ domain, range, exponent = 2, clamp = false }: PowScaleOptions): Scale {
   return continuousScale({
     domain,
     range,
@@ -32,6 +32,6 @@ export function powScale({domain, range, exponent = 2, clamp = false}: PowScaleO
 }
 
 /** 开方标度：`powScale` 的 exponent=0.5 快捷方式，气泡图按面积编码时用。 */
-export function sqrtScale({domain, range, clamp = false}: Omit<PowScaleOptions, 'exponent'>): Scale {
-  return powScale({domain, range, clamp, exponent: 0.5});
+export function sqrtScale({ domain, range, clamp = false }: Omit<PowScaleOptions, 'exponent'>): Scale {
+  return powScale({ domain, range, clamp, exponent: 0.5 });
 }

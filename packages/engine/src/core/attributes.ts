@@ -1,9 +1,10 @@
-import {uid8, isNil} from '@weiliang0121/rendx-core';
+import { uid8, isNil } from '@weiliang0121/rendx-core';
 
-import {AttributeTransform, ClipBoxTransform} from '../transforms';
+import { AttributeTransform, ClipBoxTransform } from '../transforms';
+import type { AnimationFrameState } from '../transforms';
 
-import type {BoundingBox} from '@weiliang0121/rendx-bounding';
-import type {ClipPath, GradientOptions, AO} from '@weiliang0121/rendx-core';
+import type { BoundingBox } from '@weiliang0121/rendx-bounding';
+import type { ClipPath, GradientOptions, AO } from '@weiliang0121/rendx-core';
 
 /**
  * 视觉属性容器，管理 fill/stroke/opacity/fontSize 等渲染属性。
@@ -23,6 +24,7 @@ export class Attributes {
   clipBoxTransform: ClipBoxTransform | null = null;
 
   #boundingBox: BoundingBox | null = null;
+  #autoRegion: GradientOptions['region'];
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   set(key: string, value: any) {
@@ -35,9 +37,10 @@ export class Attributes {
     return this.values[key];
   }
 
-  /** 从对象批量设置属性（替换全部） */
+  /** 浅拷贝并替换全部属性，避免共享初始样式的节点互相改写。 */
   from(attrs: AO) {
-    this.values = attrs;
+    this.values = { ...attrs };
+    if (this.transform) this.transform.V = this.values;
     if (this.autoNeedUpdate) this.needUpdate = true;
     return this;
   }
@@ -51,8 +54,9 @@ export class Attributes {
 
   /** 关联渐变配置 */
   gradient(gradientOptions: GradientOptions) {
-    this.gradientOptions = gradientOptions;
-    if (isNil(this.gradientOptions.id)) this.gradientOptions.id = this.uid;
+    // 派生区域属于当前节点，不能写回可能被其他节点复用的输入对象。
+    this.gradientOptions = { ...gradientOptions, id: gradientOptions.id ?? this.uid };
+    this.#autoRegion = undefined;
     this.values.fill = `url(#${this.gradientOptions.id})`;
     if (this.autoNeedUpdate) this.needUpdate = true;
     return this;
@@ -89,56 +93,67 @@ export class Attributes {
   /** 启用属性动画（可对 opacity/fill/stroke 等做插值动画） */
   useTransform() {
     if (this.transform) return this;
-    this.transform = new AttributeTransform(this.values);
+    this.transform = new AttributeTransform(this.values, () => {
+      this.needUpdate = true;
+    });
     return this;
   }
 
   /** 启用裁剪框动画（lr/rl/tb/bt 方向的揭露动效） */
   useClipBoxTransform() {
     if (this.clipBoxTransform) return this;
-    this.clip({id: this.uid, path: ''});
-    this.set('clipPath', `url(#${this.uid})`);
-    this.clipBoxTransform = new ClipBoxTransform(this.clipPath!);
+    this.clip({ id: this.uid, path: '' });
+    this.clipBoxTransform = new ClipBoxTransform(this.clipPath!, (clip) => {
+      if (clip) {
+        if (this.clipPath !== clip) this.clip(clip);
+      } else if (this.clipPath === this.clipBoxTransform?.clipPath) {
+        this.unclip();
+      }
+      this.needUpdate = true;
+    });
     return this;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
-      this.transform.interpolate(time);
-      if (this.transform.status === 'running' || this.transform.status === 'last') this.needUpdate = true;
+      this.transform.interpolate(time, frame);
+      if (frame && this.transform.active) frame.pending = true;
     }
 
     if (this.clipBoxTransform) {
-      this.clipBoxTransform.interpolate(time);
-      const {status} = this.clipBoxTransform;
-      if (status === 'init' || status === 'running') this.needUpdate = true;
-      if (status === 'clear') {
-        this.clipPath = undefined;
-        delete this.values.clipPath;
-        this.needUpdate = true;
-      }
+      this.clipBoxTransform.interpolate(time, frame);
+      if (frame && this.clipBoxTransform.active) frame.pending = true;
     }
 
     return this;
   }
 
+  /** 快照只保存显式指定的区域，自动区域在恢复后的首次绘制时重算。 */
+  get hasAutoGradientRegion() {
+    return this.#autoRegion !== undefined && this.gradientOptions?.region === this.#autoRegion;
+  }
+
   #updateBoundingBoxForGradient() {
-    if (!this.#boundingBox) return;
-    if (!this.gradientOptions) return;
-    if (this.gradientOptions.region) return;
-    const {x, y, width, height} = this.#boundingBox;
-    this.gradientOptions.region = [x, y, width, height];
+    if (!this.#boundingBox || !this.gradientOptions) return;
+    const { region } = this.gradientOptions;
+    if (region && !this.hasAutoGradientRegion) return;
+    const { x, y, width, height } = this.#boundingBox;
+    if (region && region[0] === x && region[1] === y && region[2] === width && region[3] === height) return;
+    this.#autoRegion = [x, y, width, height];
+    this.gradientOptions.region = this.#autoRegion;
   }
 
   update() {
+    // shape.from() 只标记几何变化，不会置脏 attrs。
+    if (this.gradientOptions) this.#updateBoundingBoxForGradient();
     if (!this.needUpdate) return;
-    this.#updateBoundingBoxForGradient();
     this.needUpdate = false;
   }
 
   clear() {
     this.values = {};
     this.gradientOptions = undefined;
+    this.#autoRegion = undefined;
     this.clipPath = undefined;
     return this;
   }

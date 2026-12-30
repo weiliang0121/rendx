@@ -1,4 +1,6 @@
-import type {App, Plugin} from '@weiliang0121/rendx-engine';
+import { bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
+
+import type { App, Plugin } from '@weiliang0121/rendx-engine';
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -9,7 +11,7 @@ export interface ZoomPluginOptions {
   maxZoom?: number;
   /** 每次滚轮缩放的步进（默认 0.1） */
   zoomStep?: number;
-  /** 是否启用滚轮缩放（默认 true） */
+  /** 是否监听滚轮（含平移，默认 true） */
   enableWheelZoom?: boolean;
   /** 是否启用 Ctrl/Meta + 滚轮缩放模式（默认 true）。
    *  - true: 需按住 Ctrl/Meta 才缩放（或触控板 pinch），普通滚轮为平移
@@ -34,7 +36,7 @@ export interface ZoomChangeEvent {
 
 // ── Defaults ──────────────────────────────────────────────
 
-const DEFAULTS: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & {onZoomChange: null} = {
+const DEFAULTS: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & { onZoomChange: null } = {
   minZoom: 0.1,
   maxZoom: 5,
   zoomStep: 0.1,
@@ -52,14 +54,14 @@ class ZoomPlugin implements Plugin {
   readonly name = 'zoom';
 
   #app: App | null = null;
-  #opts: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & {onZoomChange: ((e: ZoomChangeEvent) => void) | null};
+  #opts: Required<Omit<ZoomPluginOptions, 'onZoomChange'>> & { onZoomChange: ((e: ZoomChangeEvent) => void) | null };
   #zoom = 1;
 
   // Pan state
-  #isPanning = false;
+  #panMode: 'space' | 'middle' | null = null;
   #spaceDown = false;
   #panStart: [number, number] = [0, 0];
-  #middleButtonPanning = false;
+  #panPointer?: number;
 
   // Cleanup
   #cleanups: (() => void)[] = [];
@@ -82,6 +84,10 @@ class ZoomPlugin implements Plugin {
     if (!container) {
       throw new Error('[rendx-zoom-plugin] App must be mounted before calling use(). ' + 'Call app.mount(el) first, then app.use(zoomPlugin(...)).');
     }
+    // 卸载保留场景变换，重新安装时从当前场景读取统一缩放。
+    const [sx, sy] = app.scene.scaling;
+    this.#zoom = sx === sy && Number.isFinite(sx) && sx > 0 ? sx : 1;
+    app.interaction.register(this.name, { channels: ['pointer-exclusive'], priority: 0 });
     this.#bindEvents(container);
   }
 
@@ -89,16 +95,24 @@ class ZoomPlugin implements Plugin {
     // no-op — zoom state is independent of canvas size
   }
 
+  /** 仅结束手势，保留当前视口。空闲时不改其他插件的光标。 */
+  clear() {
+    if (this.#spaceDown || this.isPanning()) this.#app?.resetCursor();
+    this.#spaceDown = false;
+    this.#panMode = null;
+    this.#panPointer = undefined;
+    this.#app?.interaction.release('pointer-exclusive', this.name);
+  }
+
+  beforeRestore() {
+    this.clear();
+  }
+
   dispose() {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
-    // 手势状态属于指针流：监听器拆掉之后不会再有 pointerup 来收尾。
-    // 不在这里归位，isPanning() 会永远停在 true，光标也停在 grabbing。
-    const container = this.#app?.container;
-    if (container) container.style.cursor = '';
-    this.#spaceDown = false;
-    this.#isPanning = false;
-    this.#middleButtonPanning = false;
+    this.clear();
+    this.#app?.interaction.unregister(this.name);
     this.#app = null;
   }
 
@@ -123,13 +137,13 @@ class ZoomPlugin implements Plugin {
    *
    * 这里的位移与焦点全部按屏幕像素表达，但写进 scene 的是场景单位，
    * 不除回去的话 `viewport` 一改，同样的 `panBy(10)` 在画面上走的是 10 × 缩放。
-   * viewport 默认时三个值是 1 / 1 / 0 / 0。
+   * viewport 默认时四个值是 1 / 1 / 0 / 0。
    */
-  #view(): {sx: number; sy: number; ox: number; oy: number} {
+  #view(): { sx: number; sy: number; ox: number; oy: number } {
     const m = this.#app?.scene.viewMatrix;
-    if (!m) return {sx: 1, sy: 1, ox: 0, oy: 0};
+    if (!m) return { sx: 1, sy: 1, ox: 0, oy: 0 };
     // 视口矩阵由 App 按 renderer.viewport 写入，不含旋转/错切，取对角线即可
-    return {sx: m[0] || 1, sy: m[3] || 1, ox: m[4], oy: m[5]};
+    return { sx: m[0] || 1, sy: m[3] || 1, ox: m[4], oy: m[5] };
   }
 
   /**
@@ -142,7 +156,7 @@ class ZoomPlugin implements Plugin {
     if (!this.#app) return;
     // NaN 会穿过 Math.min/max 原样写进 scene.scale，之后整张画布的矩阵都是 NaN。
     if (!Number.isFinite(zoom)) return;
-    const {minZoom, maxZoom} = this.#opts;
+    const { minZoom, maxZoom } = this.#opts;
     zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
     const oldZoom = this.#zoom;
     if (Math.abs(zoom - oldZoom) < 0.001) return;
@@ -157,7 +171,7 @@ class ZoomPlugin implements Plugin {
     // 焦点不动：屏幕位置 c 对应的场景点是 (c - 偏移) / 视口缩放，
     //   屏幕 = 视口缩放 × (zoom × world + translate) + 偏移
     // 解出 translate 就是下面几行；viewport 默认时与旧写法完全一致。
-    const {sx, sy, ox, oy} = this.#view();
+    const { sx, sy, ox, oy } = this.#view();
     const focalX = (centerX - ox) / sx;
     const focalY = (centerY - oy) / sy;
     const worldCX = (focalX - stx) / oldZoom;
@@ -202,7 +216,7 @@ class ZoomPlugin implements Plugin {
   panBy(dx: number, dy: number) {
     if (!this.#app) return;
     // dx / dy 是屏幕像素：走多远是在屏幕上量的，写进 scene 前要除回场景单位
-    const {sx, sy} = this.#view();
+    const { sx, sy } = this.#view();
     this.#app.scene.translateXY(dx / sx, dy / sy);
     this.#markLayersDirty();
     this.#app.render();
@@ -224,7 +238,7 @@ class ZoomPlugin implements Plugin {
   }
 
   /**
-   * 适应视口：将内容居中并缩放到合适大小
+   * 适应视口：将默认层的可见内容居中并缩放到合适大小
    * @param padding  内边距（像素），默认 40
    */
   fitView(padding = 40) {
@@ -246,6 +260,7 @@ class ZoomPlugin implements Plugin {
       maxY = -Infinity;
 
     for (const node of queue) {
+      if (!node.renderable()) continue;
       const bb = node.getWorldBBox();
       if (!bb || bb.empty) continue;
       if (bb.x < minX) minX = bb.x;
@@ -272,7 +287,7 @@ class ZoomPlugin implements Plugin {
     const centerY = (minY + maxY) / 2;
     // centerX / centerY 是屏幕像素（worldBBox 含视口缩放），translate 是场景单位：
     // 两边先统一到「场景点 × zoom」再解，viewport 默认时与旧写法等价
-    const {sx, sy, ox, oy} = this.#view();
+    const { sx, sy, ox, oy } = this.#view();
     const targetTx = (rect.width / 2 - ox) / sx - (zoom * (centerX - ox)) / sx;
     const targetTy = (rect.height / 2 - oy) / sy - (zoom * (centerY - oy)) / sy;
 
@@ -286,7 +301,7 @@ class ZoomPlugin implements Plugin {
 
   /** 判断是否正在平移 */
   isPanning(): boolean {
-    return this.#isPanning || this.#middleButtonPanning;
+    return this.#panMode !== null;
   }
 
   /**
@@ -313,7 +328,7 @@ class ZoomPlugin implements Plugin {
     // Wheel
     if (this.#opts.enableWheelZoom) {
       const onWheel = (e: WheelEvent) => this.#onWheel(e);
-      container.addEventListener('wheel', onWheel, {passive: false});
+      container.addEventListener('wheel', onWheel, { passive: false });
       this.#cleanups.push(() => container.removeEventListener('wheel', onWheel));
     }
 
@@ -332,15 +347,13 @@ class ZoomPlugin implements Plugin {
     // Pointer events for panning
     const onPointerDown = (e: PointerEvent) => this.#onPointerDown(e, container);
     const onPointerMove = (e: PointerEvent) => this.#onPointerMove(e);
-    const onPointerUp = () => this.#onPointerUp(container);
-
-    container.addEventListener('pointerdown', onPointerDown);
+    // 捕获阶段先识别平移，避免同一次按下又被图层解释为拖动节点。
+    container.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    this.#cleanups.push(bindPointerEnd(this.#app!.interaction, this.name, { pointerId: () => this.#panPointer, end: () => this.#onPointerUp(container), cancel: () => this.clear() }));
     this.#cleanups.push(() => {
-      container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
     });
   }
 
@@ -378,7 +391,7 @@ class ZoomPlugin implements Plugin {
   }
 
   #onKeyDown(e: KeyboardEvent, container: HTMLElement) {
-    if (e.code === 'Space' && !e.repeat && !this.#isEditing()) {
+    if (e.code === 'Space' && !e.repeat && !this.#isEditing() && !this.#app?.interaction.isLockedByOther('pointer-exclusive', this.name)) {
       e.preventDefault();
       this.#spaceDown = true;
       container.style.cursor = 'grab';
@@ -386,35 +399,28 @@ class ZoomPlugin implements Plugin {
   }
 
   #onKeyUp(e: KeyboardEvent, container: HTMLElement) {
-    if (e.code === 'Space') {
-      this.#spaceDown = false;
-      this.#isPanning = false;
-      container.style.cursor = '';
-    }
+    if (e.code !== 'Space' || !this.#spaceDown) return;
+    this.#spaceDown = false;
+    if (this.#panMode === 'middle') return;
+    if (this.isPanning()) this.#onPointerUp(container);
+    else container.style.cursor = '';
   }
 
   #onPointerDown(e: PointerEvent, container: HTMLElement) {
-    // Space + click → start panning
-    if (this.#spaceDown) {
-      this.#isPanning = true;
-      this.#panStart = [e.clientX, e.clientY];
-      container.style.cursor = 'grabbing';
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-
-    // Middle button → start panning
-    if (this.#opts.enableMiddleButtonPan && e.button === 1) {
-      this.#middleButtonPanning = true;
-      this.#panStart = [e.clientX, e.clientY];
-      container.style.cursor = 'grabbing';
-      e.preventDefault();
-    }
+    if (isSecondaryTouch(e) || this.isPanning() || (!this.#spaceDown && !(this.#opts.enableMiddleButtonPan && e.button === 1))) return;
+    const interaction = this.#app!.interaction;
+    if (interaction.isLockedByOther('pointer-exclusive', this.name)) return;
+    if (!interaction.acquire('pointer-exclusive', this.name)) return;
+    this.#panMode = this.#spaceDown ? 'space' : 'middle';
+    this.#panPointer = e.pointerId;
+    this.#panStart = [e.clientX, e.clientY];
+    container.style.cursor = 'grabbing';
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   #onPointerMove(e: PointerEvent) {
-    if (!this.#isPanning && !this.#middleButtonPanning) return;
+    if (!this.isPanning() || !matchesPointer(this.#panPointer, e)) return;
     const dx = e.clientX - this.#panStart[0];
     const dy = e.clientY - this.#panStart[1];
     this.#panStart = [e.clientX, e.clientY];
@@ -422,14 +428,11 @@ class ZoomPlugin implements Plugin {
   }
 
   #onPointerUp(container: HTMLElement) {
-    if (this.#isPanning) {
-      this.#isPanning = false;
-      container.style.cursor = this.#spaceDown ? 'grab' : '';
-    }
-    if (this.#middleButtonPanning) {
-      this.#middleButtonPanning = false;
-      container.style.cursor = '';
-    }
+    if (!this.isPanning()) return;
+    this.#panMode = null;
+    this.#panPointer = undefined;
+    container.style.cursor = this.#spaceDown ? 'grab' : '';
+    this.#app?.interaction.release('pointer-exclusive', this.name);
   }
 
   #isEditing(): boolean {

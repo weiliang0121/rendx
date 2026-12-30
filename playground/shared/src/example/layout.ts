@@ -1,6 +1,6 @@
-import {mountThemeToggle} from '../theme';
+import { mountThemeToggle } from '../theme';
 
-import type {SectionKey} from './types';
+import type { SectionKey } from './types';
 
 /**
  * 页面外壳：顶栏 + 一个空的 main。
@@ -19,24 +19,24 @@ interface SectionNav {
 }
 
 const NAV: readonly SectionNav[] = [
-  {key: 'basic', name: '基础示例', dir: 'basic'},
-  {key: 'chart', name: '图表示例', dir: 'chart'},
-  {key: 'palette', name: '色卡', dir: 'palette'},
+  { key: 'basic', name: '基础示例', dir: 'basic' },
+  { key: 'chart', name: '图表示例', dir: 'chart' },
+  { key: 'palette', name: '色卡', dir: 'palette' },
 ];
 
-function navOf(section: SectionKey): {links: {key: SectionKey; href: string}[]; editor: string} {
+function navOf(section: SectionKey): { links: { key: SectionKey; href: string }[]; editor: string } {
   return {
-    links: NAV.map(item => ({key: item.key, href: item.key === section ? './' : `../${item.dir}/`})),
+    links: NAV.map((item) => ({ key: item.key, href: item.key === section ? './' : `../${item.dir}/` })),
     editor: section === 'basic' ? './editor.html' : '../basic/editor.html',
   };
 }
 
 function topbarHtml(section: SectionKey): string {
-  const {links, editor} = navOf(section);
+  const { links, editor } = navOf(section);
   const items = links
-    .map(link => {
+    .map((link) => {
       const current = link.key === section ? ' aria-current="page"' : '';
-      const name = NAV.find(item => item.key === link.key)!.name;
+      const name = NAV.find((item) => item.key === link.key)!.name;
       return `<a href="${link.href}"${current}>${name}</a>`;
     })
     .join('\n        ');

@@ -1,4 +1,4 @@
-import type {Coord, PlotRect} from '../types';
+import type { Coord, PlotRect } from '../types';
 
 export interface PolarCoordOptions {
   /** 极坐标占据的矩形，圆心取它的中心 */
@@ -23,7 +23,7 @@ const TAU = Math.PI * 2;
  *
  * 屏幕坐标 y 向下，所以角度按 `-sin` 投影：0 在正右，π/2 在正上，和数学约定一致。
  */
-export function polar({plot, startAngle = 0, endAngle = TAU}: PolarCoordOptions): Coord {
+export function polar({ plot, startAngle = 0, endAngle = TAU }: PolarCoordOptions): Coord {
   const cx = plot.x + plot.width / 2;
   const cy = plot.y + plot.height / 2;
   const sweep = endAngle - startAngle;
@@ -60,6 +60,6 @@ export interface PolarRadiusOptions {
  * 单独拿出来是因为它属于“布局”而不是“映射”：半径标度的 range 应当是
  * `polarRadiusRange(...)` 的返回值，角度标度用 `[startAngle, endAngle]`。
  */
-export function polarRadiusRange({plot, innerRadius = 0, outerRadius}: PolarRadiusOptions): readonly [number, number] {
+export function polarRadiusRange({ plot, innerRadius = 0, outerRadius }: PolarRadiusOptions): readonly [number, number] {
   return [innerRadius, outerRadius ?? Math.min(plot.width, plot.height) / 2];
 }

@@ -1,6 +1,6 @@
-import {mountShell} from './layout';
+import { mountShell } from './layout';
 
-import type {Example, SectionKey} from './types';
+import type { Example, SectionKey } from './types';
 
 /**
  * 目录页：两节共用。
@@ -34,7 +34,7 @@ export function mountCatalog(options: CatalogOptions): void {
   const sections = [...groups]
     .map(([name, items]) => {
       const cards = items
-        .map(entry => {
+        .map((entry) => {
           serial += 1;
           const kicker = entry.subtitle ? `${String(serial).padStart(2, '0')} · ${entry.subtitle}` : String(serial).padStart(2, '0');
           return `

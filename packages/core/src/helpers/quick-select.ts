@@ -1,7 +1,7 @@
 // based on https://github.com/mourner/quickselect
 // https://zh.wikipedia.org/wiki/%E5%BF%AB%E9%80%9F%E9%80%89%E6%8B%A9
 
-import {ascending} from './array';
+import { ascending } from './array';
 
 const swap = <T>(arr: T[], i: number, j: number) => {
   const t = arr[i];

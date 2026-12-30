@@ -25,13 +25,12 @@ type Ease = (t: number) => number;
 | elastic | `inElastic` | `outElastic` | `inOutElastic` |
 | bounce  | `inBounce`  | `outBounce`  | `inOutBounce`  |
 
-另外 `linear` 本身就是一个 key（也是查不到时的回退）；`polyIn(n)` / `polyOut(n)` / `polyInOut(n)`
-是返回 `Ease` 的工厂，**不**注册进 `easeMap`——`ease('polyIn')` 查不到，会回退 `linear`。
+`polyIn(n)`、`polyOut(n)` 和 `polyInOut(n)` 按指数创建缓动函数。直接调用这些工厂即可。`easeMap` 只包含上表列出的名称和 `linear`。弹性和回弹类曲线中，`back` 与 `elastic` 允许进度暂时超出 0 到 1。
 
 ## 注册表
 
 ```typescript
-import {ease} from '@weiliang0121/rendx-ease';
+import { ease } from '@weiliang0121/rendx-ease';
 
 const fn = ease('inOutCubic'); // (t: number) => number
 ```

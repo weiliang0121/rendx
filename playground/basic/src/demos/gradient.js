@@ -1,10 +1,10 @@
-import {App, Node} from '@weiliang0121/rendx-engine';
+import { App, Node } from '@weiliang0121/rendx-engine';
 
-const app = new App({width: 600, height: 400});
+const app = new App({ width: 600, height: 400 });
 app.mount(container);
 
 // Linear gradient rectangle
-const rect1 = Node.create('rect', {fill: '#000'});
+const rect1 = Node.create('rect', { fill: '#000' });
 rect1.shape.from(50, 50, 220, 140);
 rect1.attrs.gradient({
   type: 'linear',
@@ -18,7 +18,7 @@ rect1.attrs.gradient({
 app.scene.add(rect1);
 
 // Another linear gradient (vertical)
-const rect2 = Node.create('rect', {fill: '#000'});
+const rect2 = Node.create('rect', { fill: '#000' });
 rect2.shape.from(330, 50, 220, 140);
 rect2.attrs.gradient({
   type: 'linear',
@@ -31,7 +31,7 @@ rect2.attrs.gradient({
 app.scene.add(rect2);
 
 // Radial gradient circle
-const circle = Node.create('circle', {fill: '#000'});
+const circle = Node.create('circle', { fill: '#000' });
 circle.shape.from(170, 300, 70);
 circle.attrs.gradient({
   type: 'radial',
@@ -45,15 +45,15 @@ circle.attrs.gradient({
 app.scene.add(circle);
 
 // Labels
-const label1 = Node.create('text', {fill: '#333', fontSize: 12, fontFamily: 'sans-serif'});
+const label1 = Node.create('text', { fill: '#333', fontSize: 12, fontFamily: 'sans-serif' });
 label1.shape.from('Linear (horizontal)', 80, 35);
 app.scene.add(label1);
 
-const label2 = Node.create('text', {fill: '#333', fontSize: 12, fontFamily: 'sans-serif'});
+const label2 = Node.create('text', { fill: '#333', fontSize: 12, fontFamily: 'sans-serif' });
 label2.shape.from('Linear (vertical)', 380, 35);
 app.scene.add(label2);
 
-const label3 = Node.create('text', {fill: '#333', fontSize: 12, fontFamily: 'sans-serif'});
+const label3 = Node.create('text', { fill: '#333', fontSize: 12, fontFamily: 'sans-serif' });
 label3.shape.from('Radial gradient', 120, 385);
 app.scene.add(label3);
 

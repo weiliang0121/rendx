@@ -1,4 +1,4 @@
-import type {Coord, PlotRect} from '../types';
+import type { Coord, PlotRect } from '../types';
 
 /**
  * 直角坐标系。

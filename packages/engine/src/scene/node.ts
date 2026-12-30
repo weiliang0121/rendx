@@ -1,14 +1,14 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
+import { Graphics, Shape, Attributes } from '../core';
+import { createShape } from '../shapes';
 
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
-import {Graphics, Shape, Attributes} from '../core';
-import {createShape} from '../shapes';
+import type { ShapeMap, ShapeType } from '../shapes';
+import type { Layer } from './layer';
+import type { AnimationFrameState } from '../transforms';
 
-import type {ShapeMap, ShapeType} from '../shapes';
+import { isHit, isInClip } from '../core/canvas-hit';
 
-import {isHit} from '../core/canvas-hit';
-
-import type {AO, Point} from '@weiliang0121/rendx-core';
+import type { AO, Point } from '@weiliang0121/rendx-core';
 
 /**
  * 叶子节点（type=3），场景图中的可渲染单元。
@@ -30,8 +30,6 @@ export class Node<S extends Shape = Shape> extends Graphics {
 
   shape: S;
   attrs: Attributes;
-
-  #invertWorldMatrix: mat2d | null = null;
 
   /**
    * 世界空间的保守包围盒（min / max 四个数）：本地包围盒按描边留出余量后，
@@ -81,22 +79,22 @@ export class Node<S extends Shape = Shape> extends Graphics {
     this.attrs = attrs;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (!this.ownDisplay) return;
-    this.shape.tick(time);
-    this.attrs.tick(time);
-    super.tick(time);
+    this.shape.tick(time, frame);
+    this.attrs.tick(time, frame);
+    super.tick(time, frame);
   }
 
   update() {
+    if (!this.ownDisplay) return;
     super.update();
-    this.shape.setAttrs(this.attrs.values);
+    this.shape.setAttrs(this.attrs.values, this.attrs.needUpdate);
     // 形状或属性（描边宽度）这一帧变过，世界包围盒就得重算——标记在 build / update 里会被清掉，先记下来
     const changed = this.shape.needUpdate || this.attrs.needUpdate;
     this.shape.build();
     this.attrs.setBox(this.shape.boundingBox);
     this.attrs.update();
-    this.#invertWorldMatrix = null;
     this._refreshBounds(changed);
   }
 
@@ -105,11 +103,11 @@ export class Node<S extends Shape = Shape> extends Graphics {
    * 圆角 / 斜角连接与方头线帽不超过 √2 × 半宽；路径的斜接尖角最多到 miterLimit × 半宽。
    */
   private _strokePad(): number {
-    const {stroke, strokeWidth, strokeLinejoin, strokeMiterlimit} = this.attrs.values;
+    const { stroke, strokeWidth, strokeLinejoin, strokeMiterlimit } = this.attrs.values;
     if (!stroke || stroke === 'none') return 0;
-    const half = (typeof strokeWidth === 'number' ? strokeWidth : 1) / 2;
+    const half = (typeof strokeWidth === 'number' && strokeWidth > 0 && Number.isFinite(strokeWidth) ? strokeWidth : 1) / 2;
     const mitered = this.shape.command === 'path' && strokeLinejoin !== 'round' && strokeLinejoin !== 'bevel';
-    const limit = typeof strokeMiterlimit === 'number' ? strokeMiterlimit : 10;
+    const limit = typeof strokeMiterlimit === 'number' && strokeMiterlimit > 0 && Number.isFinite(strokeMiterlimit) ? strokeMiterlimit : 10;
     return half * (mitered ? Math.max(Math.SQRT2, limit) : Math.SQRT2);
   }
 
@@ -117,6 +115,11 @@ export class Node<S extends Shape = Shape> extends Graphics {
     const bb = this.shape.boundingBox;
     // 快路径：形状、属性、矩阵都没变，上一次算的还作数（绝大多数节点、绝大多数帧走这里）
     if (!changed && bb === this._boundsBox && this._boundsVersion === this.worldMatrixVersion) return;
+
+    // 更新前仍有上一帧的描边范围。手动 node.update() 也要通知图层。
+    let layer = this.parent;
+    while (layer && layer.type !== 4) layer = layer.parent;
+    if (layer) (layer as Layer).invalidateBounds(this);
 
     this._boundsVersion = this.worldMatrixVersion;
     this._boundsBox = bb;
@@ -145,7 +148,17 @@ export class Node<S extends Shape = Shape> extends Graphics {
     this._minY = Math.min(ay, by) + Math.min(cy, dy) + m[5];
     this._maxX = Math.max(ax, bx) + Math.max(cx, dx) + m[4];
     this._maxY = Math.max(ay, by) + Math.max(cy, dy) + m[5];
-    this._boundsValid = true;
+    this._boundsValid = Number.isFinite(this._minX + this._minY + this._maxX + this._maxY);
+  }
+
+  /** @internal 写出与 hit / inViewport 一致的保守范围，避免为每次查询分配包围盒。 */
+  writeRenderBounds(out: Float64Array, offset: number): boolean {
+    if (!this._boundsValid) return false;
+    out[offset] = this._minX;
+    out[offset + 1] = this._minY;
+    out[offset + 2] = this._maxX;
+    out[offset + 3] = this._maxY;
+    return true;
   }
 
   /**
@@ -158,7 +171,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
   }
 
   sign() {
-    return super.sign() || this.shape.needUpdate || this.attrs.needUpdate;
+    return super.sign() || (this.ownDisplay && (this.shape.needUpdate || this.attrs.needUpdate));
   }
 
   /**
@@ -215,7 +228,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
    * 不可见的节点不参与命中——`visible=false` 的语义是「没画出来」，
    * 能点到一个看不见的东西只会让调用方困惑（`display` 与 `pointerEvents` 原本就拦了）。
    *
-   * @param point - 场景坐标 [x, y]
+   * @param point - 画布像素坐标 [x, y]
    * @returns 命中时返回自身，否则 undefined
    */
   hit(point: Point) {
@@ -226,12 +239,14 @@ export class Node<S extends Shape = Shape> extends Graphics {
       const y = point[1];
       if (x < this._minX || x > this._maxX || y < this._minY || y > this._maxY) return;
     }
-    if (!this.#invertWorldMatrix) this.#invertWorldMatrix = mat2d.invert(mat2d.create(), this.worldMatrix)!;
-    const local = vec2.transformMat2d(vec2.create(), vec2.fromValues(...point), this.#invertWorldMatrix!) as Point;
+    const local = this.worldToLocal(point);
+    if (!local) return;
+    const clip = this.attrs.clipPath;
+    if (clip && this.attrs.values.clipPath === `url(#${clip.id})` && !isInClip(clip, local)) return;
     let flag = this.shape.hit(local);
-    const {type, command} = this.shape;
+    const { type, command } = this.shape;
     if (type === 0 && (command === 'path' || command === 'line')) {
-      const {fill, stroke} = this.attrs.values;
+      const { fill, stroke } = this.attrs.values;
       flag = isHit(this.shape.path2d(), local, fill, stroke, this.attrs.values);
     }
     return flag ? this : undefined;

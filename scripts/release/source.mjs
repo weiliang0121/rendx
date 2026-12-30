@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {appendFile} from 'node:fs/promises';
-import {pathToFileURL} from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { appendFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 
 function id(input, label) {
   assert.equal(typeof input, 'string', `Expected ${label}`);
@@ -11,19 +11,11 @@ function id(input, label) {
 }
 
 function readCommand(file, args) {
-  return execFileSync(file, args, {stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024}).trim();
+  return execFileSync(file, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).trim();
 }
 
 function versionMerge(pr, repository, dispatch) {
-  return (
-    pr.state === 'closed' &&
-    Boolean(pr.merged_at) &&
-    pr.merge_commit_sha === dispatch &&
-    pr.base?.repo?.full_name === repository &&
-    pr.base.ref === 'main' &&
-    pr.head?.repo?.full_name === repository &&
-    pr.head.ref === 'changeset-release/main'
-  );
+  return pr.state === 'closed' && Boolean(pr.merged_at) && pr.merge_commit_sha === dispatch && pr.base?.repo?.full_name === repository && pr.base.ref === 'main' && pr.head?.repo?.full_name === repository && pr.head.ref === 'changeset-release/main';
 }
 
 function findVersionPR(api, path, repository, dispatch) {
@@ -41,7 +33,7 @@ function findVersionPR(api, path, repository, dispatch) {
   }
 }
 
-export function resolveSource(env, api = route => JSON.parse(readCommand('gh', ['api', route])), git = (...args) => readCommand('git', args)) {
+export function resolveSource(env, api = (route) => JSON.parse(readCommand('gh', ['api', route])), git = (...args) => readCommand('git', args)) {
   const repository = env.GITHUB_REPOSITORY;
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/, 'Invalid GitHub repository');
   const dispatch = env.GITHUB_SHA;
@@ -63,21 +55,21 @@ export function resolveSource(env, api = route => JSON.parse(readCommand('gh', [
     source = run.head_sha;
     assert.match(source, sha, 'Expected the original release commit');
     git('merge-base', '--is-ancestor', source, dispatch);
-    const {jobs} = api(`${path}/actions/runs/${runId}/jobs?filter=all&per_page=100`);
+    const { jobs } = api(`${path}/actions/runs/${runId}/jobs?filter=all&per_page=100`);
     assert.ok(
-      jobs.some(job => job.name === 'prepare' && job.conclusion === 'success'),
+      jobs.some((job) => job.name === 'prepare' && job.conclusion === 'success'),
       'The original batch did not pass preparation',
     );
   }
   const manual = env.VERSION_PR || env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   const prNumber = manual ? id(env.VERSION_PR, 'version PR number') : findVersionPR(api, path, repository, source);
-  if (prNumber === undefined) return {eligible: false};
+  if (prNumber === undefined) return { eligible: false };
   const pr = api(`${path}/pulls/${prNumber}`);
   assert.equal(pr.number, prNumber, 'Unexpected version PR number');
   assert.ok(pr.merged === true && versionMerge(pr, repository, source), 'Expected a merged same-repository version PR at the release SHA');
   const base = git('show', '-s', '--format=%P', source);
   assert.match(base, sha, 'Expected a squash merge with one parent');
-  return {eligible: true, pr: prNumber, source, base, artifact: `release-pr-${prNumber}-${source}`, ...(runId ? {run_id: runId} : {})};
+  return { eligible: true, pr: prNumber, source, base, artifact: `release-pr-${prNumber}-${source}`, ...(runId ? { run_id: runId } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

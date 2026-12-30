@@ -1,4 +1,4 @@
-import {App, Node, Group} from '@weiliang0121/rendx-engine';
+import { App, Node, Group } from '@weiliang0121/rendx-engine';
 
 // ── 太阳-地球-月亮 轨道运动 ──
 // 演示场景图层级变换（hierarchical transform）的威力：
@@ -30,7 +30,7 @@ const EARTH_PERIOD = 15000; // 地球公转周期 (ms)
 const MOON_PERIOD = 1900; // 月球公转周期 (ms)，约 8 倍速
 const TRAIL_MAX = 800; // 轨迹最大采样点数
 
-const app = new App({width: W, height: H});
+const app = new App({ width: W, height: H });
 app.mount(container);
 
 // ═══════════════════════════════════════════════
@@ -42,7 +42,7 @@ solarSystem.setName('solar-system');
 solarSystem.translate(CX, CY);
 
 // ── 深色背景 ──
-const bg = Node.create('rect', {fill: '#0d1117'});
+const bg = Node.create('rect', { fill: '#0d1117' });
 bg.shape.from(-CX, -CY, W, H);
 bg.z = -100;
 solarSystem.add(bg);
@@ -53,7 +53,7 @@ for (let i = 0; i < 200; i++) {
   const y = (Math.random() - 0.5) * H;
   const r = 0.3 + Math.random() * 1.2;
   const alpha = 0.3 + Math.random() * 0.5;
-  const star = Node.create('circle', {fill: `rgba(255,255,255,${alpha})`});
+  const star = Node.create('circle', { fill: `rgba(255,255,255,${alpha})` });
   star.shape.from(x, y, r);
   star.z = -10;
   solarSystem.add(star);
@@ -71,17 +71,17 @@ earthOrbitRing.z = -1;
 solarSystem.add(earthOrbitRing);
 
 // ── 太阳 ──
-const sunGlow2 = Node.create('circle', {fill: 'rgba(255, 200, 50, 0.06)'});
+const sunGlow2 = Node.create('circle', { fill: 'rgba(255, 200, 50, 0.06)' });
 sunGlow2.shape.from(0, 0, 60);
 sunGlow2.z = 1;
 solarSystem.add(sunGlow2);
 
-const sunGlow = Node.create('circle', {fill: 'rgba(255, 215, 0, 0.12)'});
+const sunGlow = Node.create('circle', { fill: 'rgba(255, 215, 0, 0.12)' });
 sunGlow.shape.from(0, 0, 42);
 sunGlow.z = 2;
 solarSystem.add(sunGlow);
 
-const sun = Node.create('circle', {fill: '#FFD700', stroke: '#FFA500', strokeWidth: 2});
+const sun = Node.create('circle', { fill: '#FFD700', stroke: '#FFA500', strokeWidth: 2 });
 sun.shape.from(0, 0, 28);
 sun.z = 3;
 solarSystem.add(sun);
@@ -118,7 +118,7 @@ moonOrbitRing.shape.from(0, 0, MOON_R);
 earthArm.add(moonOrbitRing);
 
 // 地球
-const earth = Node.create('circle', {fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2});
+const earth = Node.create('circle', { fill: '#4dabf7', stroke: '#1c7ed6', strokeWidth: 2 });
 earth.shape.from(0, 0, 13);
 earth.z = 5;
 earthArm.add(earth);
@@ -135,7 +135,7 @@ moonArm.translate(MOON_R, 0);
 moonOrbit.add(moonArm);
 
 // 月球
-const moon = Node.create('circle', {fill: '#e9ecef', stroke: '#adb5bd', strokeWidth: 1.5});
+const moon = Node.create('circle', { fill: '#e9ecef', stroke: '#adb5bd', strokeWidth: 1.5 });
 moon.shape.from(0, 0, 5);
 moon.z = 5;
 moonArm.add(moon);
@@ -152,18 +152,18 @@ infoGroup.setName('info-panel');
 infoGroup.translate(-CX + 16, -CY + 16);
 infoGroup.z = 100;
 
-const infoBg = Node.create('round', {fill: 'rgba(0,0,0,0.5)', stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1});
+const infoBg = Node.create('round', { fill: 'rgba(0,0,0,0.5)', stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1 });
 infoBg.shape.from(0, 0, 220, 118);
 infoBg.shape.options(6, 6);
 infoGroup.add(infoBg);
 
-const titleText = Node.create('text', {fill: '#fff', fontSize: 13, fontWeight: 'bold', fontFamily: 'sans-serif'});
+const titleText = Node.create('text', { fill: '#fff', fontSize: 13, fontWeight: 'bold', fontFamily: 'sans-serif' });
 titleText.shape.from('🪐 Solar System — Scene Graph', 12, 22);
 infoGroup.add(titleText);
 
 const descLines = ['earthOrbit.rotate(θ)  → 地球公转', 'moonOrbit.rotate(φ)   → 月球公转', 'worldMatrix 自动传播全局位置', '月球轨迹: 通过 worldMatrix 采样'];
 descLines.forEach((line, i) => {
-  const t = Node.create('text', {fill: 'rgba(255,255,255,0.7)', fontSize: 10, fontFamily: 'monospace'});
+  const t = Node.create('text', { fill: 'rgba(255,255,255,0.7)', fontSize: 10, fontFamily: 'monospace' });
   t.shape.from(line, 12, 44 + i * 18);
   infoGroup.add(t);
 });
@@ -179,25 +179,16 @@ treeGroup.setName('tree-panel');
 treeGroup.translate(CX - 276, CY - 148);
 treeGroup.z = 100;
 
-const treeBg = Node.create('round', {fill: 'rgba(0,0,0,0.55)', stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1});
+const treeBg = Node.create('round', { fill: 'rgba(0,0,0,0.55)', stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1 });
 treeBg.shape.from(0, 0, 260, 132);
 treeBg.shape.options(6, 6);
 treeGroup.add(treeBg);
 
-const treeTitle = Node.create('text', {fill: '#fff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif'});
+const treeTitle = Node.create('text', { fill: '#fff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' });
 treeTitle.shape.from('Scene Graph Tree', 12, 18);
 treeGroup.add(treeTitle);
 
-const treeLines = [
-  '└─ solarSystem (translate)',
-  '    ├─ ☀ Sun',
-  '    ├─ earthOrbit (rotate θ)',
-  '    │   └─ earthArm (translate R)',
-  '    │       ├─ 🌍 Earth',
-  '    │       └─ moonOrbit (rotate φ)',
-  '    │           └─ moonArm (translate r)',
-  '    │               └─ 🌙 Moon',
-];
+const treeLines = ['└─ solarSystem (translate)', '    ├─ ☀ Sun', '    ├─ earthOrbit (rotate θ)', '    │   └─ earthArm (translate R)', '    │       ├─ 🌍 Earth', '    │       └─ moonOrbit (rotate φ)', '    │           └─ moonArm (translate r)', '    │               └─ 🌙 Moon'];
 treeLines.forEach((line, i) => {
   const t = Node.create('text', {
     fill: i === 2 ? '#ffd43b' : i === 5 ? '#69db7c' : 'rgba(255,255,255,0.6)',

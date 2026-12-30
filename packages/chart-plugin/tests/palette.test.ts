@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR, defaultSeries, getPalette, paletteIds, palettes, sampleRamp, SERIES_PALETTE} from '../src/main';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_MARK_COLOR, DEFAULT_OUTLINE_COLOR, defaultSeries, getPalette, paletteIds, palettes, sampleRamp, SERIES_PALETTE } from '../src/main';
 
 /**
  * 色卡是**抄来的数据**，所以这里不测「好不好看」，只测三件事：
@@ -9,7 +9,7 @@ const HEX = /^#[0-9a-f]{6}$/;
 
 /** WCAG 相对亮度：只用来算「两档分不分得开」，不是画图用的颜色空间 */
 const relative = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map(i => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
     const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
@@ -139,7 +139,7 @@ describe('defaultSeries：默认系列色', () => {
   it('每一档离纸色 ≥ 1.25、相邻两档 ≥ 1.2', () => {
     // 这两条是这套默认色能用的**下限**：低于它就分不出两片（或干脆看不见）。
     // 想要更多档位不是把这个数调小，而是换一张分类色卡。
-    const papers = {dark: '#171717', light: '#ffffff'} as const;
+    const papers = { dark: '#171717', light: '#ffffff' } as const;
     for (const theme of ['dark', 'light'] as const) {
       const series = defaultSeries(theme);
       for (const hex of series) expect(contrast(hex, papers[theme]), `${theme} ${hex} 贴纸色`).toBeGreaterThanOrEqual(1.25);

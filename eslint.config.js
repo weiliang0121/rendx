@@ -14,7 +14,7 @@ export default tseslint.config(
     // 「no-undef 关掉」的豁免（eslint-recommended 只对 .ts 生效），所以浏览器全局得显式给出。
     files: ['playground/public/**/*.js'],
     languageOptions: {
-      globals: {window: 'readonly', document: 'readonly'},
+      globals: { window: 'readonly', document: 'readonly' },
     },
   },
 );

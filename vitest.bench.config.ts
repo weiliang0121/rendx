@@ -1,6 +1,6 @@
-import {defineConfig} from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 
-import {workspaceAliases} from './scripts/vite-aliases.ts';
+import { workspaceAliases } from './scripts/vite-aliases.ts';
 
 /**
  * 基准专用配置：`pnpm bench`（= `vitest bench --config vitest.bench.config.ts`）。
@@ -10,9 +10,11 @@ import {workspaceAliases} from './scripts/vite-aliases.ts';
  */
 export default defineConfig({
   // 与 vitest.config.ts 同一条规矩：基准量的是源码，不是上一次构建的产物
-  resolve: {alias: workspaceAliases(import.meta.dirname)},
+  resolve: { alias: workspaceAliases(import.meta.dirname) },
   test: {
     environment: 'happy-dom',
+    // 终端和自动化环境均输出基准表。
+    reporters: ['default'],
     include: ['bench/**/*.bench.ts'],
     benchmark: {
       enabled: true,

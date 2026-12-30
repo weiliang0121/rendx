@@ -5,12 +5,15 @@
 ## 构建 BoundingBox
 
 ```typescript
-import {BoundingBox} from '@weiliang0121/rendx-bounding';
+import { BoundingBox } from '@weiliang0121/rendx-bounding';
 
-// 创建
 const box = BoundingBox.fromRect(10, 20, 100, 80);
-const box2 = BoundingBox.fromPoints(10, 20, 110, 100);
+const same = BoundingBox.fromPoints(110, 100, 10, 20);
+const larger = box.expandPoint(140, 110);
+larger.toArray(); // [10, 20, 130, 90]
 ```
+
+`fromRect()` 接收左上角和宽高，`fromPoints()` 接收两个对角点，点的顺序不影响结果。`set()` 会改写原对象，`expandPoint()`、`intersection()`、`union()` 和 `pad()` 返回新对象。
 
 ## 坐标与尺寸
 
@@ -39,4 +42,4 @@ const box2 = BoundingBox.fromPoints(10, 20, 110, 100);
 | `pad(padding, outward = false)` | 内边距       |
 | `vertices()`                    | 四个顶点     |
 
-`containsPoint()` 包含边界。宽度或高度小于等于 0 时，`empty` 为 true。
+`containsPoint()` 包含边界。两个正面积矩形仅接触边或角时，`intersects()` 返回 `false`。宽或高小于等于 0 时，`empty` 为 `true`。读取交集尺寸前先检查它，完全分离的矩形可能得到负的交集宽高。

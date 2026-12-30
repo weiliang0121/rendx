@@ -1,12 +1,12 @@
-import {setAttrs, setStyles, createCanvasEl} from '@weiliang0121/rendx-dom';
+import { setAttrs, setStyles, createCanvasEl } from '@weiliang0121/rendx-dom';
 
-import {fillAndStrokeTarget, clip} from './attributes';
+import { fillAndStrokeTarget, clip } from './attributes';
 
-import type {IGraphicsRenderer, ClipPath, GradientOptions, PathSource, AO, GF, Size} from '@weiliang0121/rendx-core';
+import type { IGraphicsRenderer, ClipPath, GradientOptions, PathSource, AO, GF, Size } from '@weiliang0121/rendx-core';
 
-import type {Gradients, ClipPaths} from './attributes';
+import type { Gradients, ClipPaths } from './attributes';
 
-const DEFAULT_SIZE: Size = {width: 300, height: 150};
+const DEFAULT_SIZE: Size = { width: 300, height: 150 };
 
 export class CanvasRenderer implements IGraphicsRenderer {
   #size: Size;
@@ -29,14 +29,14 @@ export class CanvasRenderer implements IGraphicsRenderer {
   #gradientSeen = new Map<string, number>();
 
   constructor(size: Size = DEFAULT_SIZE) {
-    const {width, height} = size;
+    const { width, height } = size;
     this.#size = size;
     this.#ratio = window.devicePixelRatio || 1;
-    this.#actualSize = {width: width * this.#ratio, height: height * this.#ratio};
+    this.#actualSize = { width: width * this.#ratio, height: height * this.#ratio };
 
     this.#element = createCanvasEl();
     setAttrs(this.#element, this.#actualSize);
-    setStyles(this.#element, {width: `${width}px`, height: `${height}px`});
+    setStyles(this.#element, { width: `${width}px`, height: `${height}px` });
 
     const ctx = this.#element.getContext('2d');
     if (!ctx) throw new Error('CanvasRenderingContext2D is not defined');
@@ -49,16 +49,20 @@ export class CanvasRenderer implements IGraphicsRenderer {
     return this.#element;
   }
 
+  get pixelRatio(): number {
+    return this.#ratio;
+  }
+
   getSize(): Size {
     return this.#size;
   }
 
   resize(size: Size) {
-    const {width, height} = size;
+    const { width, height } = size;
     this.#size = size;
-    this.#actualSize = {width: width * this.#ratio, height: height * this.#ratio};
+    this.#actualSize = { width: width * this.#ratio, height: height * this.#ratio };
     setAttrs(this.#element, this.#actualSize);
-    setStyles(this.#element, {width: `${width}px`, height: `${height}px`});
+    setStyles(this.#element, { width: `${width}px`, height: `${height}px` });
     this.#ctx.restore();
     this.#ctx.save();
     this.#ctx.scale(this.#ratio, this.#ratio);
@@ -69,11 +73,38 @@ export class CanvasRenderer implements IGraphicsRenderer {
   }
 
   clear(): void {
-    const {width, height} = this.#actualSize;
-    this.#ctx.clearRect(0, 0, width, height);
+    // 位图尺寸已包含 DPR，清屏时不能再应用当前的缩放矩阵。
+    const ctx = this.#ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.#element.width, this.#element.height);
+    ctx.restore();
     this.#frame += 1;
     this.#prune(this.#clipSeen, this.#clipPaths);
     this.#prune(this.#gradientSeen, this.#gradients);
+  }
+
+  /** 以设备像素对齐边界并为抗锯齿留出一像素。回调获得实际裁剪范围（逻辑像素）。 */
+  drawRegion(left: number, top: number, right: number, bottom: number, paint: (left: number, top: number, right: number, bottom: number) => void): void {
+    const ratio = this.#ratio;
+    const x = Math.max(0, Math.floor(left * ratio) - 1);
+    const y = Math.max(0, Math.floor(top * ratio) - 1);
+    const x1 = Math.min(this.#element.width, Math.ceil(right * ratio) + 1);
+    const y1 = Math.min(this.#element.height, Math.ceil(bottom * ratio) + 1);
+    if (x1 <= x || y1 <= y) return;
+    const ctx = this.#ctx;
+    ctx.save();
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.rect(x, y, x1 - x, y1 - y);
+      ctx.clip();
+      ctx.clearRect(x, y, x1 - x, y1 - y);
+      ctx.scale(ratio, ratio);
+      paint(x / ratio, y / ratio, x1 / ratio, y1 / ratio);
+    } finally {
+      ctx.restore();
+    }
   }
 
   #prune(seen: Map<string, number>, table: Map<string, unknown>) {
@@ -143,13 +174,13 @@ export class CanvasRenderer implements IGraphicsRenderer {
 
   text(text: string, x: number, y: number): void {
     clip(this.#ctx, this.#clipPaths, this.#attributes);
-    fillAndStrokeTarget(this.#ctx, {text, x, y}, this.#gradients, this.#attributes);
+    fillAndStrokeTarget(this.#ctx, { text, x, y }, this.#gradients, this.#attributes);
   }
 
   path(path: string, source?: PathSource): void {
     clip(this.#ctx, this.#clipPaths, this.#attributes);
     // 有来源就用它缓存的 Path2D：同一条路径不必每帧重新解析
-    fillAndStrokeTarget(this.#ctx, {path: source ? source.path2d() : new Path2D(path)}, this.#gradients, this.#attributes);
+    fillAndStrokeTarget(this.#ctx, { path: source ? source.path2d() : new Path2D(path) }, this.#gradients, this.#attributes);
   }
 
   image(source: CanvasImageSource | string, x: number, y: number, width: number, height: number): void {
@@ -161,11 +192,11 @@ export class CanvasRenderer implements IGraphicsRenderer {
   }
 
   clipPath(clipPath: ClipPath): void {
-    const {id, path} = clipPath;
+    const { id, path } = clipPath;
     this.#clipSeen.set(id, this.#frame);
     const entry = this.#clipPaths.get(id);
     // 路径没变就留着已经解析好的 Path2D；同一个 id 换了路径（图表改了绘图区）才重建
-    if (!entry || entry.path !== path) this.#clipPaths.set(id, {path, path2d: null});
+    if (!entry || entry.path !== path) this.#clipPaths.set(id, { path, path2d: null });
   }
 
   gradient(options: GradientOptions): void {

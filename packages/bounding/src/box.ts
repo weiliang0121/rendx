@@ -131,7 +131,7 @@ export class BoundingBox {
     return BoundingBox.fromRect(x0, y0, x1 - x0, y1 - y0);
   }
 
-  /** 扩展到包含点 (px, py) */
+  /** 返回包含原区域和点 (px, py) 的新包围盒，原实例保持不变。 */
   expandPoint(px: number, py: number) {
     const x0 = Math.min(this.x, px);
     const y0 = Math.min(this.y, py);
@@ -175,7 +175,7 @@ export class BoundingBox {
    * @param scale - 含 scale() 和 bandwidth 的序数比例尺
    * @param index - 分割索引
    */
-  divideXByScale(scale: {scale: (i: number) => number; bandwidth: number}, index: number) {
+  divideXByScale(scale: { scale: (i: number) => number; bandwidth: number }, index: number) {
     const x0 = scale.scale(index);
     return BoundingBox.fromRect(x0, this.y, scale.bandwidth, this.height);
   }
@@ -185,7 +185,7 @@ export class BoundingBox {
    * @param scale - 含 scale() 和 bandwidth 的序数比例尺
    * @param index - 分割索引
    */
-  divideYByScale(scale: {scale: (i: number) => number; bandwidth: number}, index: number) {
+  divideYByScale(scale: { scale: (i: number) => number; bandwidth: number }, index: number) {
     const y0 = scale.scale(index);
     return BoundingBox.fromRect(this.x, y0, this.width, scale.bandwidth);
   }

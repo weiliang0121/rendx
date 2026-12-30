@@ -1,9 +1,9 @@
-import {describe, it, expect} from 'vitest';
-import {Scene, Node, Group} from '../src/scene';
+import { describe, it, expect } from 'vitest';
+import { Scene, Node, Group } from '../src/scene';
 
 describe('Scene - 场景管理', () => {
   function createNode(name: string, z = 0) {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.setName(name);
     node.z = z;
     return node;
@@ -43,7 +43,7 @@ describe('Scene - 场景管理', () => {
       scene.add(n3);
       scene.update();
       const queue = scene.getQueue();
-      expect(queue.map(n => n.name)).toEqual(['n2', 'n1', 'n3']);
+      expect(queue.map((n) => n.name)).toEqual(['n2', 'n1', 'n3']);
     });
 
     it('缓存队列直到 dirty', () => {
@@ -66,9 +66,27 @@ describe('Scene - 场景管理', () => {
   });
 
   describe('pick() 拾取', () => {
+    it('无图层时首次拾取和移除后拾取都使用最新队列', () => {
+      const scene = new Scene();
+      const bottom = createNode('bottom');
+      const top = createNode('top');
+      for (const node of [bottom, top]) {
+        node.shape.from(0, 0, 20, 20);
+        scene.add(node);
+      }
+      scene.update();
+      expect(scene.pick([5, 5])).toBe(top);
+      const previous = scene.getQueue();
+      scene.remove(top);
+      expect(scene.pick([5, 5])).toBe(bottom);
+      expect(previous).toEqual([bottom, top]);
+      scene.clear();
+      expect(scene.pick([5, 5])).toBeUndefined();
+    });
+
     it('命中矩形节点', () => {
       const scene = new Scene();
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 100, 100);
       scene.add(node);
       scene.update();
@@ -79,7 +97,7 @@ describe('Scene - 场景管理', () => {
 
     it('未命中返回 undefined', () => {
       const scene = new Scene();
-      const node = Node.create('rect', {fill: 'red'});
+      const node = Node.create('rect', { fill: 'red' });
       node.shape.from(0, 0, 100, 100);
       scene.add(node);
       scene.update();
@@ -90,10 +108,10 @@ describe('Scene - 场景管理', () => {
 
     it('返回 z-index 最高的节点', () => {
       const scene = new Scene();
-      const n1 = Node.create('rect', {fill: 'red'});
+      const n1 = Node.create('rect', { fill: 'red' });
       n1.setName('back').setZ(1);
       n1.shape.from(0, 0, 100, 100);
-      const n2 = Node.create('rect', {fill: 'blue'});
+      const n2 = Node.create('rect', { fill: 'blue' });
       n2.setName('front').setZ(10);
       n2.shape.from(0, 0, 100, 100);
       scene.add(n1);
@@ -109,8 +127,7 @@ describe('Scene - 场景管理', () => {
     it('默认无变换时原样返回', () => {
       const scene = new Scene();
       const pos = scene.position([100, 200]);
-      expect(pos[0]).toBeCloseTo(100);
-      expect(pos[1]).toBeCloseTo(200);
+      expect(pos).toEqual([100, 200]);
     });
 
     it('带缩放矩阵时逆变换', () => {
@@ -119,13 +136,12 @@ describe('Scene - 场景管理', () => {
       scene.scale(2, 2);
       scene.update();
       const pos = scene.position([200, 100]);
-      expect(pos[0]).toBeCloseTo(100);
-      expect(pos[1]).toBeCloseTo(50);
+      expect(pos).toEqual([100, 50]);
     });
   });
 
   describe('setMatrix() 缓存失效', () => {
-    it('setMatrix 后 invertWorldMatrix 失效', () => {
+    it('按实际绘制的矩阵映射，更新前后分别使用对应帧的逆矩阵', () => {
       const scene = new Scene();
       scene.scale(1, 1);
       scene.update();
@@ -134,24 +150,41 @@ describe('Scene - 场景管理', () => {
       // 修改缩放
       scene.scale(2, 2);
       scene.update();
-      // setMatrix 内部被 Scene 重写，会清除 invertWorldMatrix 缓存
-      scene.setMatrix([...scene.matrix] as [number, number, number, number, number, number]);
-      const pos = scene.position([20, 20]);
-      expect(pos[0]).toBeCloseTo(10);
-      expect(pos[1]).toBeCloseTo(10);
+      scene.setMatrix([3, 0, 0, 3, 0, 0]);
+      expect(scene.position([12, 12])).toEqual([6, 6]);
+      scene.updateMatrix();
+      expect(scene.position([12, 12])).toEqual([expect.closeTo(2, 5), expect.closeTo(2, 5)]);
+    });
+
+    it('节点零缩放时跳过命中，恢复后重新计算逆矩阵', () => {
+      const n = createNode('a');
+      n.shape.from(0, 0, 50, 50);
+      n.translate(50, 50);
+      n.update();
+      expect(n.hit([60, 65])).toBe(n);
+      n.scale(0, 1);
+      n.update();
+      expect(n.hit([50, 65])).toBeUndefined();
+      expect(n.worldToLocal([50, 65])).toBeNull();
+      n.scale(1, 1);
+      n.update();
+      expect(n.hit([60, 65])).toBe(n);
+      n.setWorldMatrix([2, 0, 0, 2, 10, 30], false);
+      expect(n.worldToLocal([18, 42])).toEqual([4, 6]);
+      expect(n.localToWorld([4, 6])).toEqual([18, 42]);
     });
   });
 });
 
 describe('Node - 场景节点', () => {
   it('Node.create() 工厂方法', () => {
-    const node = Node.create('circle', {fill: 'red'});
+    const node = Node.create('circle', { fill: 'red' });
     expect(node.shape.command).toBe('circle');
     expect(node.attrs.values.fill).toBe('red');
   });
 
   it('sign() 包含 shape 和 attrs 的变化', () => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.update();
     node.setDirty(false);
     node.needUpdate = false;
@@ -163,7 +196,7 @@ describe('Node - 场景节点', () => {
   });
 
   it('update() 构建 shape 并同步 boundingBox', () => {
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     node.shape.from(10, 20, 100, 50);
     node.update();
     expect(node.shape.boundingBox.width).toBeCloseTo(100);
@@ -179,7 +212,7 @@ describe('Group', () => {
 
   it('可以嵌套 Node', () => {
     const group = new Group();
-    const node = Node.create('rect', {fill: 'red'});
+    const node = Node.create('rect', { fill: 'red' });
     group.add(node);
     expect(group.children[0]).toBe(node);
   });

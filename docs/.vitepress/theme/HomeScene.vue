@@ -1,27 +1,27 @@
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, ref, watch} from 'vue';
-import {useData} from 'vitepress';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useData } from 'vitepress';
 
-const {isDark} = useData();
+const { isDark } = useData();
 const surface = ref<HTMLCanvasElement | null>(null);
 const ready = ref(false);
 
 type Side = 'left' | 'right' | 'top' | 'bottom';
-type NodeSpec = {id: string; x: number; y: number; w: number; h: number; title: string; kind: string};
-type EdgeSpec = {from: string; to: string; fromSide: Side; toSide: Side};
+type NodeSpec = { id: string; x: number; y: number; w: number; h: number; title: string; kind: string };
+type EdgeSpec = { from: string; to: string; fromSide: Side; toSide: Side };
 
 // 四个卡片沿用图编辑器里的元素形态：圆角矩形、标题、类型行。左右端口走横向连接，上下端口走纵向连接。
 const NODES: NodeSpec[] = [
-  {id: 'n1', x: 28, y: 30, w: 176, h: 80, title: '读取材料', kind: 'start'},
-  {id: 'n2', x: 316, y: 30, w: 176, h: 80, title: '判断条件', kind: 'condition'},
-  {id: 'n3', x: 316, y: 230, w: 176, h: 80, title: '写入结果', kind: 'process'},
-  {id: 'n4', x: 28, y: 230, w: 176, h: 80, title: '交付', kind: 'end'},
+  { id: 'n1', x: 28, y: 30, w: 176, h: 80, title: '读取材料', kind: 'start' },
+  { id: 'n2', x: 316, y: 30, w: 176, h: 80, title: '判断条件', kind: 'condition' },
+  { id: 'n3', x: 316, y: 230, w: 176, h: 80, title: '写入结果', kind: 'process' },
+  { id: 'n4', x: 28, y: 230, w: 176, h: 80, title: '交付', kind: 'end' },
 ];
 
 const EDGES: EdgeSpec[] = [
-  {from: 'n1', to: 'n2', fromSide: 'right', toSide: 'left'},
-  {from: 'n2', to: 'n3', fromSide: 'bottom', toSide: 'top'},
-  {from: 'n3', to: 'n4', fromSide: 'left', toSide: 'right'},
+  { from: 'n1', to: 'n2', fromSide: 'right', toSide: 'left' },
+  { from: 'n2', to: 'n3', fromSide: 'bottom', toSide: 'top' },
+  { from: 'n3', to: 'n4', fromSide: 'left', toSide: 'right' },
 ];
 
 const SELECTED = 'n2';
@@ -31,7 +31,7 @@ const WIDTH = 520;
 const HEIGHT = 340;
 
 // 每个节点至少有左右端口，被连线用到的其他方向再补上。
-const PORT_SIDES = new Map<string, Side[]>(NODES.map(node => [node.id, ['left', 'right'] as Side[]] as [string, Side[]]));
+const PORT_SIDES = new Map<string, Side[]>(NODES.map((node) => [node.id, ['left', 'right'] as Side[]] as [string, Side[]]));
 for (const edge of EDGES) {
   for (const [id, side] of [
     [edge.from, edge.fromSide],
@@ -89,21 +89,21 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 function portPoint(node: NodeSpec, side: Side) {
-  if (side === 'top') return {x: node.x + node.w / 2, y: node.y};
-  if (side === 'bottom') return {x: node.x + node.w / 2, y: node.y + node.h};
-  return {x: side === 'left' ? node.x : node.x + node.w, y: node.y + node.h / 2};
+  if (side === 'top') return { x: node.x + node.w / 2, y: node.y };
+  if (side === 'bottom') return { x: node.x + node.w / 2, y: node.y + node.h };
+  return { x: side === 'left' ? node.x : node.x + node.w, y: node.y + node.h / 2 };
 }
 
 // 三次贝塞尔的把手：横向距离大就沿 x 弯，纵向距离大就沿 y 弯，方向取两端点的相对位置。
-function curve(a: {x: number; y: number}, b: {x: number; y: number}) {
+function curve(a: { x: number; y: number }, b: { x: number; y: number }) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   if (Math.abs(dx) >= Math.abs(dy)) {
     const d = Math.max(36, Math.abs(dx) * 0.5) * Math.sign(dx || 1);
-    return {c1: {x: a.x + d, y: a.y}, c2: {x: b.x - d, y: b.y}};
+    return { c1: { x: a.x + d, y: a.y }, c2: { x: b.x - d, y: b.y } };
   }
   const d = Math.max(30, Math.abs(dy) * 0.5) * Math.sign(dy || 1);
-  return {c1: {x: a.x, y: a.y + d}, c2: {x: b.x, y: b.y - d}};
+  return { c1: { x: a.x, y: a.y + d }, c2: { x: b.x, y: b.y - d } };
 }
 
 function draw(time: number) {
@@ -121,7 +121,7 @@ function draw(time: number) {
 
   const scale = cssWidth / WIDTH;
   const c = palette(isDark.value);
-  const map = new Map(NODES.map(n => [n.id, n]));
+  const map = new Map(NODES.map((n) => [n.id, n]));
 
   ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -139,7 +139,7 @@ function draw(time: number) {
   // 选中框：贴在需要说明的节点外面，四角带控制点。
   const focus = map.get(SELECTED)!;
   const pad = 9;
-  const box = {x: focus.x - pad, y: focus.y - pad, w: focus.w + pad * 2, h: focus.h + pad * 2};
+  const box = { x: focus.x - pad, y: focus.y - pad, w: focus.w + pad * 2, h: focus.h + pad * 2 };
   ctx.save();
   ctx.setLineDash([5, 4]);
   ctx.strokeStyle = c.select;
@@ -156,7 +156,7 @@ function draw(time: number) {
   for (const edge of EDGES) {
     const a = portPoint(map.get(edge.from)!, edge.fromSide);
     const b = portPoint(map.get(edge.to)!, edge.toSide);
-    const {c1, c2} = curve(a, b);
+    const { c1, c2 } = curve(a, b);
 
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -276,12 +276,12 @@ onMounted(() => {
     // 示意图滚出视口就停掉循环，回到可见范围再继续。
     if ('IntersectionObserver' in window && surface.value) {
       intersection = new IntersectionObserver(
-        entries => {
-          visible = entries.some(entry => entry.isIntersecting);
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting);
           if (visible) play();
           else pause();
         },
-        {rootMargin: '120px'},
+        { rootMargin: '120px' },
       );
       intersection.observe(surface.value);
     } else {
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
 
 <template>
   <figure class="home-scene">
-    <canvas ref="surface" :class="{'is-ready': ready}" role="img" aria-label="流程图示意：读取材料 → 判断条件 → 写入结果 → 交付，判断条件处于选中状态"></canvas>
+    <canvas ref="surface" :class="{ 'is-ready': ready }" role="img" aria-label="流程图示意：读取材料 → 判断条件 → 写入结果 → 交付，判断条件处于选中状态"></canvas>
     <figcaption>示意图：卡片与连线取自图编辑器的形态，由本页用 Canvas 2D 绘制。</figcaption>
   </figure>
 </template>

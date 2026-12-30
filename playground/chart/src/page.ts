@@ -1,5 +1,5 @@
-import {mountExamplePage} from '../../shared/src/example/page';
-import {chartExamples} from './registry';
+import { mountExamplePage } from '../../shared/src/example/page';
+import { chartExamples } from './registry';
 
 /**
  * chart 的用例页：`example.html?id=<id>`。

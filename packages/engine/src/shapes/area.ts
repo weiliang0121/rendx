@@ -1,10 +1,10 @@
-import {createShape} from '@weiliang0121/rendx-shape';
-import {Path} from '@weiliang0121/rendx-path';
+import { createShape } from '@weiliang0121/rendx-shape';
+import { Path } from '@weiliang0121/rendx-path';
 
-import {Shape} from '../core';
-import {boxOfCurve} from './extent';
+import { Shape } from '../core';
+import { boxOfCurve } from './extent';
 
-import type {Point} from '@weiliang0121/rendx-core';
+import type { Point } from '@weiliang0121/rendx-core';
 
 export class AreaShape extends Shape {
   command = 'path' as const;
@@ -28,8 +28,8 @@ export class AreaShape extends Shape {
     if (!this.needUpdate) return;
     if (!this.creator) this.creator = new Path();
     else this.creator.clear();
-    const {upperSegments, lowerSegments, curve} = this;
-    createShape(this.creator, 'segmentArea', {upperSegments, lowerSegments, curve});
+    const { upperSegments, lowerSegments, curve } = this;
+    createShape(this.creator, 'segmentArea', { upperSegments, lowerSegments, curve });
     this.d = this.creator.toString();
     this.p = null;
     this.box();

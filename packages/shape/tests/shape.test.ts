@@ -1,13 +1,13 @@
-import {describe, it, expect} from 'vitest';
-import {Path} from '@weiliang0121/rendx-path';
-import {createCircle, createRect, createRectNormal, createRectRounded, createArc, createSectorNormal, createLine, createShape} from '../src/main';
+import { describe, it, expect } from 'vitest';
+import { Path } from '@weiliang0121/rendx-path';
+import { createCircle, createRect, createRectNormal, createRectRounded, createArc, createSectorNormal, createLine, createShape } from '../src/main';
 
 const mkPath = () => new Path();
 
 describe('createCircle', () => {
   it('generates a circle path with two arcs', () => {
     const p = mkPath();
-    createCircle(p, {cx: 50, cy: 50, r: 25});
+    createCircle(p, { cx: 50, cy: 50, r: 25 });
     const d = p.toString();
     expect(d).toContain('M50 25'); // top of circle
     expect(d).toContain('A25 25');
@@ -16,7 +16,7 @@ describe('createCircle', () => {
 
   it('handles zero radius', () => {
     const p = mkPath();
-    createCircle(p, {cx: 0, cy: 0, r: 0});
+    createCircle(p, { cx: 0, cy: 0, r: 0 });
     expect(p.toString()).toContain('A0 0');
   });
 });
@@ -25,7 +25,7 @@ describe('createRect', () => {
   describe('createRectNormal', () => {
     it('generates a rectangle path', () => {
       const p = mkPath();
-      createRectNormal(p, {x: 10, y: 20, width: 100, height: 50});
+      createRectNormal(p, { x: 10, y: 20, width: 100, height: 50 });
       const d = p.toString();
       expect(d).toContain('M10 20');
       expect(d).toContain('L110 20');
@@ -38,7 +38,7 @@ describe('createRect', () => {
   describe('createRectRounded', () => {
     it('generates a rounded rectangle with uniform radius', () => {
       const p = mkPath();
-      createRectRounded(p, {x: 0, y: 0, width: 100, height: 50, rx: 5, ry: 5});
+      createRectRounded(p, { x: 0, y: 0, width: 100, height: 50, rx: 5, ry: 5 });
       const d = p.toString();
       expect(d).toContain('M5 0'); // starts offset by rx
       expect(d).toContain('A'); // has arc commands
@@ -64,14 +64,14 @@ describe('createRect', () => {
   describe('createRect dispatcher', () => {
     it('uses normal rect when no radius', () => {
       const p = mkPath();
-      createRect(p, {x: 0, y: 0, width: 50, height: 50});
+      createRect(p, { x: 0, y: 0, width: 50, height: 50 });
       const d = p.toString();
       expect(d).not.toContain('A'); // no arcs
     });
 
     it('uses rounded rect when rx and ry are set', () => {
       const p = mkPath();
-      createRect(p, {x: 0, y: 0, width: 50, height: 50, rx: 5, ry: 5});
+      createRect(p, { x: 0, y: 0, width: 50, height: 50, rx: 5, ry: 5 });
       const d = p.toString();
       expect(d).toContain('A'); // has arcs
     });
@@ -166,13 +166,13 @@ describe('createLine', () => {
 describe('createShape factory', () => {
   it('dispatches circle', () => {
     const p = mkPath();
-    createShape(p, 'circle', {cx: 50, cy: 50, r: 25});
+    createShape(p, 'circle', { cx: 50, cy: 50, r: 25 });
     expect(p.toString()).toContain('A25 25');
   });
 
   it('dispatches rect', () => {
     const p = mkPath();
-    createShape(p, 'rect', {x: 0, y: 0, width: 100, height: 50});
+    createShape(p, 'rect', { x: 0, y: 0, width: 100, height: 50 });
     expect(p.toString()).toContain('M0 0');
     expect(p.toString()).toContain('Z');
   });

@@ -1,8 +1,8 @@
-import {describe, it, expect} from 'vitest';
-import {GraphicsTransform} from '../src/transforms/graphics';
-import {AttributeTransform} from '../src/transforms/attributes';
-import {BaseTransform} from '../src/transforms/base';
-import {Attributes} from '../src/core/attributes';
+import { describe, it, expect } from 'vitest';
+import { GraphicsTransform } from '../src/transforms/graphics';
+import { AttributeTransform } from '../src/transforms/attributes';
+import { BaseTransform } from '../src/transforms/base';
+import { Attributes } from '../src/core/attributes';
 
 // 辅助：简单具体 Transform 用于测试基类逻辑
 class TestTransform extends BaseTransform {
@@ -119,7 +119,7 @@ describe('BaseTransform - 动画状态机', () => {
 
 describe('GraphicsTransform - 几何动画', () => {
   it('translate 插值', () => {
-    const gt = new GraphicsTransform({tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0});
+    const gt = new GraphicsTransform({ tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0 });
     gt.translate(100, 200).duration(100);
 
     gt.interpolate(0);
@@ -136,7 +136,7 @@ describe('GraphicsTransform - 几何动画', () => {
   });
 
   it('scale 插值', () => {
-    const gt = new GraphicsTransform({tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0});
+    const gt = new GraphicsTransform({ tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0 });
     gt.scale(2, 3).duration(100);
 
     gt.interpolate(0);
@@ -146,7 +146,7 @@ describe('GraphicsTransform - 几何动画', () => {
   });
 
   it('rotate 插值', () => {
-    const gt = new GraphicsTransform({tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0});
+    const gt = new GraphicsTransform({ tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0 });
     gt.rotate(Math.PI).duration(100);
 
     gt.interpolate(0);
@@ -155,7 +155,7 @@ describe('GraphicsTransform - 几何动画', () => {
   });
 
   it('连续动画使用上一次终点作为起点', () => {
-    const gt = new GraphicsTransform({tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0});
+    const gt = new GraphicsTransform({ tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0 });
     gt.translate(100, 0).duration(100);
 
     gt.interpolate(0);
@@ -177,7 +177,7 @@ describe('GraphicsTransform - 几何动画', () => {
   });
 
   it('onEnd() 清理 attrs', () => {
-    const gt = new GraphicsTransform({tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0});
+    const gt = new GraphicsTransform({ tx: 0, ty: 0, sx: 1, sy: 1, rotate: 0 });
     gt.translate(100, 0).duration(0);
     gt.interpolate(0); // running (duration=0, raw=1)
     gt.interpolate(1); // last (elapsed > duration)
@@ -188,7 +188,7 @@ describe('GraphicsTransform - 几何动画', () => {
 
 describe('AttributeTransform - 属性动画', () => {
   it('数值属性插值', () => {
-    const values = {opacity: 1, fill: 'red'};
+    const values = { opacity: 1, fill: 'red' };
     const at = new AttributeTransform(values);
     at.attr('opacity', 0).duration(100);
 

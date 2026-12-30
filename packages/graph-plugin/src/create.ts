@@ -1,4 +1,4 @@
-import type {NodeBase, EdgeBase, NodeDef, EdgeDef, NodeRenderFn, EdgeRenderFn, GraphElementTraits} from './types';
+import type { NodeBase, EdgeBase, NodeDef, EdgeDef, NodeRenderFn, EdgeRenderFn, GraphElementTraits } from './types';
 
 /** createNode 的选项 */
 export interface CreateNodeOptions<T extends NodeBase = NodeBase> {

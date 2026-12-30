@@ -1,4 +1,4 @@
-import type {Path} from '@weiliang0121/rendx-path';
+import type { Path } from '@weiliang0121/rendx-path';
 
 export interface SymbolOptions {
   cx: number;

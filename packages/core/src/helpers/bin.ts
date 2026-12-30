@@ -1,10 +1,10 @@
-import {ascending, extent} from './array';
-import {nice, tickIncrement, ticks} from './ticks';
-import {isArr, isNum, isUndef} from '../guards';
-import {Bisector} from './bisector';
-import {identity} from './function';
+import { ascending, extent } from './array';
+import { nice, tickIncrement, ticks } from './ticks';
+import { isArr, isNum, isUndef } from '../guards';
+import { Bisector } from './bisector';
+import { identity } from './function';
 
-import type {GF} from '../types';
+import type { GF } from '../types';
 
 /** 分箱结果项：一个数组附带 x0/x1/total 元数据 */
 export interface BinItem<T = unknown> extends Array<T> {
@@ -61,8 +61,8 @@ export class Bin {
     } else {
       T = this.thresholds;
     }
-    T = T.filter(t => t >= x0 && t <= x1);
-    const bins = Array.from({length: T.length + 1}, (_, i) => {
+    T = T.filter((t) => t >= x0 && t <= x1);
+    const bins = Array.from({ length: T.length + 1 }, (_, i) => {
       const bin = [] as unknown as BinItem<T>;
       bin.x0 = i > 0 ? T[i - 1] : x0;
       bin.x1 = i < T.length ? T[i] : x1;

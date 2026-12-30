@@ -1,11 +1,11 @@
-import {Graphics} from './core/graphics';
-import {Node} from './scene/node';
-import {Group} from './scene/group';
-import {Layer} from './scene/layer';
+import { Graphics } from './core/graphics';
+import { Node } from './scene/node';
+import { Group } from './scene/group';
+import { Layer } from './scene/layer';
 
-import type {AO, GradientOptions, ClipPath} from '@weiliang0121/rendx-core';
-import type {RendererConfig} from './renderers/renderer';
-import type {ShapeType} from './shapes';
+import type { AO, GradientOptions, ClipPath, Mat2d } from '@weiliang0121/rendx-core';
+import type { LayerConfig } from './scene/layer';
+import type { ShapeType } from './shapes';
 
 // ========================
 // JSON Schema Types
@@ -24,12 +24,25 @@ export interface LayerJSON {
   name: string;
   index: number;
   culling?: boolean;
+  spatialIndex?: boolean;
+  dirtyRect?: boolean;
+  /** 旧版快照没有此字段，就地恢复时保留图层现有变换。 */
+  transform?: TransformJSON;
   children: ChildJSON[];
 }
 
 export type ChildJSON = NodeJSON | GroupJSON;
 
-export interface GraphicsJSON {
+export interface TransformJSON {
+  independentTransform?: boolean;
+  /** 显式设置的基准矩阵。旧快照省略此项，默认单位阵。 */
+  baseMatrix?: Mat2d;
+  translate?: [number, number];
+  rotate?: number;
+  scale?: [number, number];
+}
+
+export interface GraphicsJSON extends TransformJSON {
   name?: string;
   className?: string;
   z?: number;
@@ -38,9 +51,6 @@ export interface GraphicsJSON {
   display?: boolean;
   /** 显式设置过的 pointerEvents；缺省 = 跟随父级 */
   pointerEvents?: boolean;
-  translate?: [number, number];
-  rotate?: number;
-  scale?: [number, number];
   data?: AO;
 }
 
@@ -83,6 +93,7 @@ const SHAPE_FROM_KEYS: Record<string, string[]> = {
 
 /** 每种 shape 的 options() 参数对应的实例属性名（仅有 options 的 shape） */
 const SHAPE_OPTIONS_KEYS: Record<string, string[]> = {
+  text: ['layoutOptions'],
   curve: ['curve', 'closed'],
   area: ['curve'],
   polygon: ['curve', 'closed'],
@@ -103,7 +114,7 @@ export const RENDX_JSON_VERSION = 1;
  */
 function cloneValue<T>(value: T): T {
   if (Array.isArray(value)) return value.map(cloneValue) as T;
-  if (ArrayBuffer.isView(value)) return (value as unknown as {slice(): unknown}).slice() as T;
+  if (ArrayBuffer.isView(value)) return (value as unknown as { slice(): unknown }).slice() as T;
   if (value !== null && typeof value === 'object') {
     const proto = Object.getPrototypeOf(value);
     if (proto === Object.prototype || proto === null) {
@@ -128,8 +139,22 @@ function warnOnce(key: string, message: string) {
 // Serialization
 // ========================
 
+function serializeTransform(g: Graphics): TransformJSON {
+  const json: TransformJSON = {};
+  if (g.independentTransform) json.independentTransform = true;
+  const base = g.baseMatrix;
+  if (base) json.baseMatrix = base;
+  const [tx, ty] = g._translate;
+  if (tx !== 0 || ty !== 0) json.translate = [tx, ty];
+  if (g._rotate !== 0) json.rotate = g._rotate;
+  const [sx, sy] = g._scale;
+  if (sx !== 1 || sy !== 1) json.scale = [sx, sy];
+
+  return json;
+}
+
 function serializeGraphicsProps(g: Graphics): GraphicsJSON {
-  const json: GraphicsJSON = {};
+  const json: GraphicsJSON = serializeTransform(g);
   if (g.name) json.name = g.name;
   if (g.className) json.className = g.className;
   if (g.z !== 0) json.z = g.z;
@@ -138,12 +163,6 @@ function serializeGraphicsProps(g: Graphics): GraphicsJSON {
   if (g.ownVisible !== null) json.visible = g.ownVisible;
   if (!g.ownDisplay) json.display = false;
   if (g.ownPointerEvents !== null) json.pointerEvents = g.ownPointerEvents;
-
-  const [tx, ty] = g._translate;
-  if (tx !== 0 || ty !== 0) json.translate = [tx, ty];
-  if (g._rotate !== 0) json.rotate = g._rotate;
-  const [sx, sy] = g._scale;
-  if (sx !== 1 || sy !== 1) json.scale = [sx, sy];
 
   if (Object.keys(g.data).length > 0) json.data = cloneValue(g.data);
   return json;
@@ -160,7 +179,7 @@ function serializeNode(node: Node): NodeJSON | null {
   }
 
   // 类型化数组进 JSON 会变成 {"0":…,"1":…}：存成普通数组，恢复时再转回去
-  const args = node.shape.getProps(fromKeys).map(v => (ArrayBuffer.isView(v) ? Array.from(v as unknown as ArrayLike<number>) : cloneValue(v)));
+  const args = node.shape.getProps(fromKeys).map((v) => (ArrayBuffer.isView(v) ? Array.from(v as unknown as ArrayLike<number>) : cloneValue(v)));
 
   const json: NodeJSON = {
     type: 'node',
@@ -173,7 +192,7 @@ function serializeNode(node: Node): NodeJSON | null {
   const optKeys = SHAPE_OPTIONS_KEYS[shapeType];
   if (optKeys) {
     const opts = node.shape.getProps(optKeys);
-    if (opts.some(v => v !== undefined)) {
+    if (opts.some((v) => v !== undefined)) {
       json.options = cloneValue(opts);
     }
   }
@@ -187,15 +206,16 @@ function serializeNode(node: Node): NodeJSON | null {
   // Gradient
   if (node.attrs.gradientOptions) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const {id, ...rest} = node.attrs.gradientOptions;
+    const { id, ...rest } = node.attrs.gradientOptions;
+    if (node.attrs.hasAutoGradientRegion) delete rest.region;
     json.gradient = cloneValue(rest) as GradientOptions;
   }
 
   // ClipPath
   if (node.attrs.clipPath) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const {id, ...rest} = node.attrs.clipPath;
-    json.clipPath = {...rest} as ClipPath;
+    const { id, ...rest } = node.attrs.clipPath;
+    json.clipPath = { ...rest } as ClipPath;
   }
 
   return json;
@@ -225,10 +245,13 @@ export function serializeLayer(layer: Layer): LayerJSON {
   const json: LayerJSON = {
     name: layer.layerName,
     index: layer.layerIndex,
+    transform: serializeTransform(layer),
     children: [],
   };
 
   if (!layer.culling) json.culling = false;
+  if (layer.spatialIndex) json.spatialIndex = true;
+  if (layer.dirtyRect) json.dirtyRect = true;
 
   for (const child of layer.children) {
     const c = serializeChild(child);
@@ -258,6 +281,15 @@ export function serialize(layers: Layer[], width: number, height: number): Rendx
 // Deserialization
 // ========================
 
+// 恢复已有图层时还要清掉快照中省略的变换。新建的节点和组已经具有默认值。
+function deserializeTransform(g: Graphics, json: TransformJSON, reset = false) {
+  g.independentTransform = json.independentTransform ?? false;
+  if (reset || json.translate) g.translate(...(json.translate ?? [0, 0]));
+  if (reset || json.rotate !== undefined) g.rotate(json.rotate ?? 0);
+  if (reset || json.scale) g.scale(...(json.scale ?? [1, 1]));
+  if (reset || json.baseMatrix) g.setMatrix(json.baseMatrix ?? null);
+}
+
 function deserializeGraphicsProps(g: Graphics, json: GraphicsJSON) {
   if (json.name) g.setName(json.name);
   if (json.className) g.setClassName(json.className);
@@ -265,9 +297,7 @@ function deserializeGraphicsProps(g: Graphics, json: GraphicsJSON) {
   if (json.visible !== undefined) g.setVisible(json.visible);
   if (json.display === false) g.setDisplay(false);
   if (json.pointerEvents !== undefined) g.setPointerEvents(json.pointerEvents);
-  if (json.translate) g.translate(json.translate[0], json.translate[1]);
-  if (json.rotate !== undefined) g.rotate(json.rotate);
-  if (json.scale) g.scale(json.scale[0], json.scale[1]);
+  deserializeTransform(g, json);
   if (json.data) g.data = cloneValue(json.data);
 }
 
@@ -279,7 +309,7 @@ function deserializeNode(json: NodeJSON): Node {
   else node.shape.from(...args);
   if (json.options) node.shape.options(...cloneValue(json.options));
   if (json.gradient) node.attrs.gradient(cloneValue(json.gradient));
-  if (json.clipPath) node.attrs.clip({...json.clipPath});
+  if (json.clipPath) node.attrs.clip({ ...json.clipPath });
   deserializeGraphicsProps(node, json);
   return node;
 }
@@ -314,13 +344,16 @@ export function assertJSONVersion(json: RendxJSON) {
 export function deserializeLayerInto(layer: Layer, json: LayerJSON) {
   layer.removeChildren();
   layer.culling = json.culling !== false;
+  layer.spatialIndex = json.spatialIndex === true;
+  layer.dirtyRect = json.dirtyRect === true;
+  if (json.transform) deserializeTransform(layer, json.transform, true);
   for (const child of json.children) {
     layer.add(deserializeChild(child));
   }
 }
 
 /** 从 JSON 反序列化，创建层和节点（不包含 App 实例） */
-export function deserialize(json: RendxJSON, cfg: Partial<RendererConfig>): Layer[] {
+export function deserialize(json: RendxJSON, cfg: Partial<LayerConfig>): Layer[] {
   assertJSONVersion(json);
   const layers: Layer[] = [];
   for (const layerJSON of json.layers) {

@@ -1,4 +1,4 @@
-import type {Graphics} from '../core';
+import type { Graphics } from '../core';
 
 export class SimulatedEvent {
   type: string;
@@ -13,6 +13,7 @@ export class SimulatedEvent {
   worldX: number = 0;
   worldY: number = 0;
 
+  /** 对应原生事件时为 true，从指针移动派生的悬停事件为 false。 */
   truth: boolean = true;
 
   #path: Graphics[] | null = null;
@@ -22,7 +23,7 @@ export class SimulatedEvent {
    * 所以这个状态必须是副本之间**共享**的对象——写在副本自己的字段上，
    * 监听器里的 `stopPropagation()` 停掉的只是它手里那一份，父级照样收到事件。
    */
-  #flow = {stopped: false};
+  #flow = { stopped: false };
 
   constructor(type: string, target: Graphics, nativeEvent: Event) {
     this.type = type;
@@ -59,6 +60,7 @@ export class SimulatedEvent {
     event.currentTarget = this.currentTarget;
     event.eventPhase = this.eventPhase;
     event.bubbles = this.bubbles;
+    event.truth = this.truth;
     event.timestamp = this.timestamp;
     event.offsetX = this.offsetX;
     event.offsetY = this.offsetY;

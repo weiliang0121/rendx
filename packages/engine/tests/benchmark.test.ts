@@ -1,7 +1,7 @@
-import {describe, it, expect} from 'vitest';
-import {Graphics} from '../src/core/graphics';
-import {Scene, Node, Group} from '../src/scene';
-import {SimulatedEvent} from '../src/events/event';
+import { describe, it, expect } from 'vitest';
+import { Graphics } from '../src/core/graphics';
+import { Scene, Node, Group } from '../src/scene';
+import { SimulatedEvent } from '../src/events/event';
 
 /**
  * 性能基准测试
@@ -22,7 +22,7 @@ describe('性能基准', () => {
       const elapsed = measure('构建 5000 Node', () => {
         const scene = new Scene();
         for (let i = 0; i < 5000; i++) {
-          const node = Node.create('rect', {fill: 'red', opacity: 1});
+          const node = Node.create('rect', { fill: 'red', opacity: 1 });
           node.shape.from(i, i, 10, 10);
           scene.add(node);
         }
@@ -37,7 +37,7 @@ describe('性能基准', () => {
           if (depth === 0) return;
           for (let i = 0; i < 10; i++) {
             if (depth === 1) {
-              const node = Node.create('rect', {fill: 'red'});
+              const node = Node.create('rect', { fill: 'red' });
               parent.add(node);
             } else {
               const group = new Group();
@@ -56,7 +56,7 @@ describe('性能基准', () => {
     it('5000 节点 getQueue', () => {
       const scene = new Scene();
       for (let i = 0; i < 5000; i++) {
-        const node = Node.create('rect', {fill: 'red'});
+        const node = Node.create('rect', { fill: 'red' });
         node.z = Math.random() * 1000;
         scene.add(node);
       }
@@ -76,7 +76,7 @@ describe('性能基准', () => {
     it('getQueue 缓存命中', () => {
       const scene = new Scene();
       for (let i = 0; i < 5000; i++) {
-        scene.add(Node.create('rect', {fill: 'red'}));
+        scene.add(Node.create('rect', { fill: 'red' }));
       }
       scene.getQueue();
 
@@ -95,7 +95,7 @@ describe('性能基准', () => {
     it('5000 节点 update', () => {
       const scene = new Scene();
       for (let i = 0; i < 5000; i++) {
-        const node = Node.create('rect', {fill: 'red'});
+        const node = Node.create('rect', { fill: 'red' });
         node.shape.from(i, i, 10, 10);
         node.translate(i, i);
         scene.add(node);
@@ -114,7 +114,7 @@ describe('性能基准', () => {
     it('5000 节点 sign（全干净）', () => {
       const scene = new Scene();
       for (let i = 0; i < 5000; i++) {
-        scene.add(Node.create('rect', {fill: 'red'}));
+        scene.add(Node.create('rect', { fill: 'red' }));
       }
       scene.update();
       scene.setDirty(false);
@@ -134,7 +134,7 @@ describe('性能基准', () => {
     it('500 个动画 tick', () => {
       const scene = new Scene();
       for (let i = 0; i < 500; i++) {
-        const node = Node.create('rect', {fill: 'red'});
+        const node = Node.create('rect', { fill: 'red' });
         node.useTransform();
         node.transform!.translate(100, 100).duration(1000);
         scene.add(node);
@@ -188,7 +188,7 @@ describe('性能基准', () => {
     it('500 节点: tick → sign → update → getQueue', () => {
       const scene = new Scene();
       for (let i = 0; i < 500; i++) {
-        const node = Node.create('rect', {fill: 'red', opacity: 1});
+        const node = Node.create('rect', { fill: 'red', opacity: 1 });
         node.shape.from(i * 12, 0, 10, 10);
         node.useTransform();
         node.transform!.translate(100, 0).duration(1000);

@@ -8,7 +8,7 @@ export interface FontOptions {
 }
 
 export const convertFontOptionsToCSS = (fontOptions: Partial<FontOptions> = {}) => {
-  const {fontSize = 10, fontFamily = 'sans-serif', fontWeight, fontStyle, fontVariant, lineHeight} = fontOptions;
+  const { fontSize = 10, fontFamily = 'sans-serif', fontWeight, fontStyle, fontVariant, lineHeight } = fontOptions;
   let cssFont = '';
   if (fontStyle) cssFont += `${fontStyle} `;
   if (fontVariant) cssFont += `${fontVariant} `;

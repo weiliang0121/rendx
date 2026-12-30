@@ -1,11 +1,16 @@
-import {mat2d, vec2} from 'gl-matrix';
+import { mat2d, vec2 } from 'gl-matrix';
 
-import {uid8, uniqueArray, isNil} from '@weiliang0121/rendx-core';
+import { uid8, uniqueArray, isNil } from '@weiliang0121/rendx-core';
 
-import {GraphicsTransform} from '../transforms';
-import {EventTarget} from '../events/target';
+import { GraphicsTransform } from '../transforms';
+import type { AnimationFrameState } from '../transforms';
+import { EventTarget } from '../events/target';
 
-import type {AO, GF, Mat2d} from '@weiliang0121/rendx-core';
+import type { AO, GF, Mat2d, Point } from '@weiliang0121/rendx-core';
+
+function transformPoint(matrix: mat2d, [x, y]: Point): Point {
+  return [matrix[0] * x + matrix[2] * y + matrix[4], matrix[1] * x + matrix[3] * y + matrix[5]];
+}
 
 /**
  * 场景图所有节点的基类。提供树操作、变换、脏标记、动画驱动等核心能力。
@@ -148,6 +153,29 @@ export class Graphics extends EventTarget {
    * 用途：视口映射这类「不是靠 translate/rotate/scale 表达」的变换。
    */
   #baseMatrix: mat2d | null = null;
+  #inverseVersion = -1;
+  #inverse: mat2d | null = null;
+
+  /** 显式设置的本地基准矩阵副本，尚未叠加平移、旋转和缩放。 */
+  get baseMatrix(): Mat2d | null {
+    const m = this.#baseMatrix;
+    return m ? [m[0], m[1], m[2], m[3], m[4], m[5]] : null;
+  }
+
+  /** 按最近一次更新的世界矩阵将本地坐标转换为画布像素坐标。 */
+  localToWorld(point: Point): Point {
+    return transformPoint(this.worldMatrix, point);
+  }
+
+  /** 画布像素坐标转本地坐标。零缩放等不可逆变换返回 null。 */
+  worldToLocal(point: Point): Point | null {
+    // 成功和失败都按世界矩阵版本缓存，父级变换、直接设置世界矩阵也会使缓存失效。
+    if (this.#inverseVersion !== this.worldMatrixVersion) {
+      this.#inverse = mat2d.invert(this.#inverse ?? mat2d.create(), this.worldMatrix);
+      this.#inverseVersion = this.worldMatrixVersion;
+    }
+    return this.#inverse && transformPoint(this.#inverse, point);
+  }
 
   transform: GraphicsTransform | null = null;
 
@@ -211,7 +239,7 @@ export class Graphics extends EventTarget {
   setDirty(dirty: boolean) {
     this.dirty = dirty;
     if (this.parent && this.dirty) this.parent.setDirty(this.dirty);
-    if (!this.dirty) this.children.forEach(child => child.setDirty(this.dirty));
+    if (!this.dirty) this.children.forEach((child) => child.setDirty(this.dirty));
     return this;
   }
 
@@ -223,9 +251,7 @@ export class Graphics extends EventTarget {
   /**
    * 添加子节点。若 child 已有 parent 会先移除。
    *
-   * `index` 给「同一条层里还要维持分组顺序」的调用方用：绘制顺序就是 `children` 的顺序，
-   * 晚到的节点必须插回自己那一段，一律追加到末尾会让它压到本该在它上面的东西之上。
-   * 越界或负数按追加处理（不抛错：算错位置时画错顺序比抛错更难查，所以越界是明确的“放最上层”）。
+   * 同一图层中，有效 z 值相同的节点按树的遍历顺序绘制。负数或越界索引按追加处理。
    *
    * @param child - 要添加的场景图节点
    * @param index - 插入位置，缺省追加到末尾
@@ -277,7 +303,7 @@ export class Graphics extends EventTarget {
   }
 
   removeChildren() {
-    this.children.forEach(child => (child.parent = null));
+    this.children.forEach((child) => (child.parent = null));
     this.children = [];
     this.#nameMap.clear();
     this.setDirty(true);
@@ -367,19 +393,15 @@ export class Graphics extends EventTarget {
   }
 
   /**
-   * 设置本地矩阵，作为 TRS 的基准（之后的 translate/scale 在它之上叠加）。
+   * 设置本地基准矩阵。替换基准（如视口尺寸变化）时保留已有的 TRS。
    *
-   * 这里刻意不动 `needUpdate`：它表示「local matrix 需要由 TRS 重算」，而传进来的矩阵
-   * 已经算好了。写成 `this.needUpdate = needUpdate` 会让下一次 `update()` 把矩阵按
-   * TRS（默认全零/单位）重算一遍，等于丢掉这次设置——之前 viewport 映射就是这样静默失效的。
-   *
-   * @param matrix - [a, b, c, d, e, f] 2x3 仿射矩阵
+   * @param matrix - [a, b, c, d, e, f] 2x3 仿射矩阵，传 null 清除基准矩阵
    * @param needUpdate - 是否触发世界矩阵更新（默认 true）
    */
-  setMatrix(matrix: Mat2d, needUpdate: boolean = true) {
-    this.#baseMatrix = mat2d.fromValues(...matrix);
-    this.matrix = mat2d.fromValues(...matrix);
-    this.needUpdate = false;
+  setMatrix(matrix: Mat2d | null, needUpdate: boolean = true) {
+    this.#baseMatrix = matrix ? mat2d.fromValues(...matrix) : null;
+    this.needUpdate = true;
+    this.#updateMat2d();
     this.worldMatrixNeedUpdate = needUpdate;
     return this;
   }
@@ -393,8 +415,8 @@ export class Graphics extends EventTarget {
 
   /**
    * 设置平移
-   * @param tx - X 方向平移量（像素）
-   * @param ty - Y 方向平移量（像素）
+   * @param tx - X 方向平移量，使用基准矩阵映射前的单位
+   * @param ty - Y 方向平移量，使用基准矩阵映射前的单位
    */
   translate(tx: number, ty: number) {
     this._translate = vec2.fromValues(tx, ty);
@@ -434,13 +456,17 @@ export class Graphics extends EventTarget {
     return this;
   }
 
-  /** 启用几何变换动画（GraphicsTransform），可链式配置 duration/delay/easing */
+  /** 返回当前节点，使用其 transform 字段配置几何变换动画。 */
   useTransform() {
     if (this.transform) return this;
     const [tx, ty] = this._translate;
     const [sx, sy] = this._scale;
     const rotate = this._rotate;
-    this.transform = new GraphicsTransform({tx, ty, sx, sy, rotate});
+    this.transform = new GraphicsTransform({ tx, ty, sx, sy, rotate }, ({ tx, ty, sx, sy, rotate }) => {
+      if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
+      if (!isNil(rotate)) this.rotate(rotate);
+      if (!isNil(sx) && !isNil(sy)) this.scale(sx, sy);
+    });
     return this;
   }
 
@@ -507,20 +533,15 @@ export class Graphics extends EventTarget {
     this.ez = this.parent ? this.parent.ez + this.z : this.z;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (!this._display) return;
     if (this.transform) {
-      this.transform.interpolate(time);
-      if (this.transform.status === 'running' || this.transform.status === 'last') {
-        const {tx, ty, sx, sy, rotate} = this.transform.values;
-        if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
-        if (!isNil(rotate)) this.rotate(rotate);
-        if (!isNil(sx) && !isNil(sy)) this.scale(sx, sy);
-      }
+      this.transform.interpolate(time, frame);
+      if (frame && this.transform.active) frame.pending = true;
     }
 
     for (let i = 0; i < this.children.length; i++) {
-      this.children[i].tick(time);
+      this.children[i].tick(time, frame);
     }
   }
 
