@@ -73,8 +73,12 @@ export class CanvasRenderer implements IGraphicsRenderer {
   }
 
   clear(): void {
-    const { width, height } = this.#actualSize;
-    this.#ctx.clearRect(0, 0, width, height);
+    // 位图尺寸已包含 DPR，清屏时不能再应用当前的缩放矩阵。
+    const ctx = this.#ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.#element.width, this.#element.height);
+    ctx.restore();
     this.#frame += 1;
     this.#prune(this.#clipSeen, this.#clipPaths);
     this.#prune(this.#gradientSeen, this.#gradients);

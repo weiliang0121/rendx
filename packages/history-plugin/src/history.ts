@@ -5,6 +5,14 @@ export interface HistoryPluginOptions {
   maxSteps?: number;
 }
 
+/** 一次可取消的操作。只有当前暂存的操作能成功提交或取消。 */
+export interface HistoryStep {
+  /** 将操作开始前的快照入栈，清空重做栈。 */
+  commit(): boolean;
+  /** 丢弃暂存快照，不改变场景或历史栈。 */
+  cancel(): boolean;
+}
+
 const DEFAULTS: Required<HistoryPluginOptions> = {
   maxSteps: 50,
 };
@@ -15,6 +23,7 @@ class HistoryPlugin implements Plugin {
   #app: App | null = null;
   #undoStack: RendxJSON[] = [];
   #redoStack: RendxJSON[] = [];
+  #pending: { step: HistoryStep; snapshot: RendxJSON } | null = null;
   #options: Required<HistoryPluginOptions>;
 
   constructor(options: HistoryPluginOptions = {}) {
@@ -25,15 +34,37 @@ class HistoryPlugin implements Plugin {
     this.#app = app;
   }
 
-  /**
-   * 保存当前场景快照到撤销栈。
-   * 在每次用户操作完成后调用（如拖拽结束、属性修改等）。
-   */
+  /** 在确定执行的修改前调用，立即保存当前场景并清空重做栈。可取消的操作使用 begin()。 */
   push() {
     const app = this.#app;
     if (!app) return;
+    this.#record(app.toJSON());
+  }
 
-    this.#undoStack.push(app.toJSON());
+  /** 暂存操作前的快照，替换之前的暂存。未安装时返回 undefined。 */
+  begin(): HistoryStep | undefined {
+    const app = this.#app;
+    if (!app) return;
+
+    const step: HistoryStep = {
+      commit: () => {
+        if (this.#pending?.step !== step) return false;
+        this.#record(this.#pending.snapshot);
+        return true;
+      },
+      cancel: () => {
+        if (this.#pending?.step !== step) return false;
+        this.#pending = null;
+        return true;
+      },
+    };
+    this.#pending = { step, snapshot: app.toJSON() };
+    return step;
+  }
+
+  #record(snapshot: RendxJSON) {
+    this.#pending = null;
+    this.#undoStack.push(snapshot);
     // 新操作清空重做栈
     this.#redoStack = [];
 
@@ -51,8 +82,8 @@ class HistoryPlugin implements Plugin {
     const app = this.#app;
     if (!app || this.#undoStack.length === 0) return false;
 
-    // 当前状态存入重做栈
-    this.#redoStack.push(app.toJSON());
+    // 手势中撤销时，留给重做的是手势开始前的状态。
+    this.#redoStack.push(this.#pending?.snapshot ?? app.toJSON());
 
     // 恢复上一步
     const snapshot = this.#undoStack.pop()!;
@@ -69,8 +100,7 @@ class HistoryPlugin implements Plugin {
     const app = this.#app;
     if (!app || this.#redoStack.length === 0) return false;
 
-    // 当前状态存入撤销栈
-    this.#undoStack.push(app.toJSON());
+    this.#undoStack.push(this.#pending?.snapshot ?? app.toJSON());
 
     // 恢复重做状态
     const snapshot = this.#redoStack.pop()!;
@@ -99,8 +129,18 @@ class HistoryPlugin implements Plugin {
     return this.#redoStack.length;
   }
 
-  /** 清空所有历史记录 */
+  /** 清场和恢复都会结束旧手势，保留已提交的历史。 */
+  clear() {
+    this.#pending = null;
+  }
+
+  beforeRestore() {
+    this.#pending = null;
+  }
+
+  /** 清空所有历史记录与暂存快照 */
   reset() {
+    this.#pending = null;
     this.#undoStack = [];
     this.#redoStack = [];
   }

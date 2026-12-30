@@ -2,9 +2,29 @@ import { Group } from '@weiliang0121/rendx-engine';
 
 import { ElementImpl } from './element';
 
-import type { App } from '@weiliang0121/rendx-engine';
+import type { App, Plugin } from '@weiliang0121/rendx-engine';
 import type { Element, AnyElementDef, NodeBase, EdgeBase, GraphQuery, GraphElementTraits } from './types';
-import type { Plugin } from '@weiliang0121/rendx-engine';
+
+interface SavedElement {
+  typeName: string;
+  data: Record<string, unknown> & (NodeBase | EdgeBase);
+  layer: string;
+  deps: string[];
+}
+
+/** 按可枚举字段复制普通业务数据，兼容响应式代理。函数与类实例仍由宿主管理。 */
+function cloneData<T>(value: T, copies: Map<object, unknown>): T {
+  if (value === null || typeof value !== 'object') return value;
+  const cached = copies.get(value);
+  if (cached) return cached as T;
+  const proto = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return value;
+
+  const copy = (Array.isArray(value) ? value.slice() : { ...value }) as typeof value;
+  copies.set(value, copy);
+  for (const key of Object.keys(copy) as (keyof T)[]) copy[key] = cloneData(copy[key], copies);
+  return copy;
+}
 
 /**
  * GraphPlugin — 元素生命周期管理器。
@@ -34,6 +54,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
 
   /** node → 依赖它的元素 id 列表 */
   #dependents = new Map<string, Set<string>>();
+  #updates?: Set<string>;
 
   /** 批量操作标志 */
   #batching = false;
@@ -43,6 +64,7 @@ export class GraphPlugin implements Plugin, GraphQuery {
   /** 场景分组 */
   #edgesGroup!: Group;
   #nodesGroup!: Group;
+  #restoringScene = false;
 
   get edgesGroup(): Group {
     return this.#edgesGroup;
@@ -62,142 +84,109 @@ export class GraphPlugin implements Plugin, GraphQuery {
       return this.#resolveTraits(target);
     });
 
-    // edges 在下方，nodes 在上方（先添加 edges）
-    this.#edgesGroup = new Group();
-    this.#edgesGroup.setName('__graph_edges__');
-    app.scene.add(this.#edgesGroup);
-
-    this.#nodesGroup = new Group();
-    this.#nodesGroup.setName('__graph_nodes__');
-    app.scene.add(this.#nodesGroup);
+    this.#mountGroups(false);
   }
 
   dispose(): void {
-    // 清理所有元素
-    for (const el of this.#elements.values()) {
-      el.dispose();
-    }
-    this.#elements.clear();
-    this.#dependents.clear();
+    // 安装第二个分组失败时也会回滚，只摘掉本实例已经挂上的组。
+    this.#edgesGroup?.parent?.remove(this.#edgesGroup);
+    this.#nodesGroup?.parent?.remove(this.#nodesGroup);
+    this.#disposeElements();
     this.#types.clear();
   }
 
-  /**
-   * `app.clear()` 之后调用：丢掉所有元素，并把两个分组重新挂回场景。
-   *
-   * 分组本身也是 `default` 层里的节点，层被清空时会跟着离层。不重建的话，之后
-   * `add()` 会往一个不在画上的分组里塞节点：不报错，也永远画不出来（`find()` 同样
-   * 查不到）。类型注册属于应用层（render fn 无法序列化），这里保留。
-   *
-   * 事件：与 `batch()` 收尾一致——清掉内容发一次不带参的 `graph:removed`；
-   * 本来就是空图、分组也都在场上时什么都不做。
-   */
+  #disposeElements(): void {
+    for (const el of this.#elements.values()) el.dispose();
+    this.#elements.clear();
+    this.#dependents.clear();
+    this.#edgesGroup?.removeChildren();
+    this.#nodesGroup?.removeChildren();
+  }
+
+  /** 清空图，保留注册表。app.clear() 已摘掉默认层的所有子节点，需重新挂组。 */
   clear(): void {
     const attached = !!this.#edgesGroup.parent && !!this.#nodesGroup.parent;
     if (this.#elements.size === 0 && attached) return;
 
-    for (const el of this.#elements.values()) {
-      el.dispose();
-    }
-    this.#elements.clear();
-    this.#dependents.clear();
-
-    this.#resetGroups();
+    this.#disposeElements();
+    this.#mountGroups(false);
     this.#syncState();
     this.#app.bus.emit('graph:removed');
   }
 
-  /**
-   * 重建 edges / nodes 分组并挂回场景。
-   *
-   * 先按名字摘掉场上已有的同名分组：`restoreFromJSON()` 会把它们当成普通节点
-   * 反序列化出来（那些副本没有 ElementImpl 记账），`clear()` 之后它们也可能已经离层。
-   * 两条路都走这里，免得两边各写一份、慢慢漂移。
-   */
-  #resetGroups(): void {
-    const scene = this.#app.scene;
-    for (const layer of scene.layers) {
-      if (layer.isEventLayer) continue;
-      const stale: Group[] = [];
-      for (const child of layer.children) {
-        if (child.name === '__graph_edges__' || child.name === '__graph_nodes__') {
-          stale.push(child as Group);
-        }
+  #mountGroups(restore: boolean): void {
+    const layer = this.#app.acquireLayer('default', 0);
+    const mount = (name: string, previous?: Group) => {
+      // 只接管默认层中的插件分组。保留快照中的位置、变换与可见性，清掉静态子树。
+      const saved = restore && layer.find(name);
+      if (saved instanceof Group) return saved.removeChildren();
+      // 直接调用 graph.clear() 时旧组仍在层上，原位换新。
+      let index: number | undefined;
+      if (previous?.parent === layer) {
+        index = layer.children.indexOf(previous);
+        layer.remove(previous);
       }
-      for (const g of stale) {
-        layer.remove(g);
-      }
+      const group = new Group().setName(name);
+      layer.add(group, index);
+      return group;
+    };
+    this.#edgesGroup = mount('__graph_edges__', this.#edgesGroup);
+    this.#nodesGroup = mount('__graph_nodes__', this.#nodesGroup);
+
+    // 单独导入插件数据时保持边在节点下方，完整场景快照则以保存的顺序为准。
+    if (restore && !this.#restoringScene) {
+      const nodesIndex = layer.children.indexOf(this.#nodesGroup);
+      if (layer.children.indexOf(this.#edgesGroup) > nodesIndex) layer.add(this.#edgesGroup, nodesIndex);
     }
-
-    this.#edgesGroup = new Group();
-    this.#edgesGroup.setName('__graph_edges__');
-    scene.add(this.#edgesGroup);
-
-    this.#nodesGroup = new Group();
-    this.#nodesGroup.setName('__graph_nodes__');
-    scene.add(this.#nodesGroup);
   }
 
   // ── 序列化 / 反序列化 ──
 
-  /**
-   * 序列化所有元素实例的数据（供 history-plugin 等消费）。
-   * 类型定义（render fn）无法序列化，需要应用层在恢复时保证 register 已调用。
-   */
+  /** 在其他插件按 id 重绑前先丢弃旧元素。缺少 graph 数据时引擎不会调用 deserialize。 */
+  beforeRestore(): void {
+    this.#restoringScene = true;
+    this.#disposeElements();
+    this.#syncState();
+  }
+
+  afterRestore(): void {
+    if (!this.#edgesGroup.parent || !this.#nodesGroup.parent) this.#mountGroups(true);
+    this.#restoringScene = false;
+  }
+
+  /** 数据和依赖在快照写入和读出时都复制，类型定义由应用注册。 */
   serialize(): Record<string, unknown> {
-    const elements: { typeName: string; data: Record<string, unknown>; layer: string; deps: string[] }[] = [];
+    const elements: SavedElement[] = [];
+    const copies = new Map<object, unknown>();
     for (const el of this.#elements.values()) {
-      elements.push({
-        typeName: el.typeName,
-        data: { ...el.data },
-        layer: el.layer,
-        deps: [...el.deps],
-      });
+      elements.push({ typeName: el.typeName, data: cloneData(el.data, copies), layer: el.layer, deps: [...el.deps] });
     }
     return { elements };
   }
 
-  /**
-   * 从序列化数据恢复所有元素。
-   *
-   * 流程：
-   * 1. 清理当前所有元素和依赖追踪
-   * 2. 从恢复后的场景中移除 restoreFromJSON 反序列化出的静态 Group（它们缺少 ElementImpl 追踪）
-   * 3. 重建 edges/nodes 分组
-   * 4. 使用已注册的类型定义重新创建所有元素（会重新执行 render fn）
-   */
+  /** 先按类型分组，批量重建时保证边能查到已恢复的端点。 */
   deserialize(data: Record<string, unknown>): void {
-    const saved = data as { elements: { typeName: string; data: Record<string, unknown>; layer: string; deps: string[] }[] };
-    if (!saved.elements || !Array.isArray(saved.elements)) return;
-
-    // 1. 清理当前元素（cleanup 回调、内部状态）
-    for (const el of this.#elements.values()) {
-      el.dispose();
+    if (!Array.isArray(data.elements)) return;
+    const nodes: SavedElement[] = [];
+    const edges: SavedElement[] = [];
+    const missing = new Set<string>();
+    for (const elem of data.elements as SavedElement[]) {
+      const def = this.#types.get(elem.typeName);
+      if (!def) missing.add(elem.typeName);
+      else if (def.role === 'node') nodes.push(elem);
+      else edges.push(elem);
     }
-    this.#elements.clear();
-    this.#dependents.clear();
+    for (const type of missing) {
+      console.warn(`[rendx-graph-plugin] Cannot restore elements: type "${type}" not registered`);
+    }
 
-    // 2. 重建分组（顺带摘掉 restoreFromJSON 反序列化出的同名静态副本）
-    this.#resetGroups();
-
-    // 4. 批量重建元素（先 node 后 edge，保证 edge 的 source/target 已存在）
-    const nodes = saved.elements.filter((e) => {
-      const def = this.#types.get(e.typeName);
-      return def?.role === 'node';
-    });
-    const edges = saved.elements.filter((e) => {
-      const def = this.#types.get(e.typeName);
-      return def?.role === 'edge';
-    });
-
+    // 也支持独立调用 deserialize()，此时没有 beforeRestore()。
+    if (this.#elements.size) this.#disposeElements();
+    this.#mountGroups(true);
     this.batch(() => {
+      const copies = new Map<object, unknown>();
       for (const elem of [...nodes, ...edges]) {
-        const def = this.#types.get(elem.typeName);
-        if (!def) {
-          console.warn(`[rendx-graph-plugin] Cannot restore element: type "${elem.typeName}" not registered`);
-          continue;
-        }
-        this.add(elem.typeName, elem.data as never, { layer: elem.layer, deps: elem.deps });
+        this.add(elem.typeName, cloneData(elem.data, copies), { layer: elem.layer, deps: elem.deps?.slice() });
       }
     });
   }
@@ -295,22 +284,43 @@ export class GraphPlugin implements Plugin, GraphQuery {
     return true;
   }
 
-  /**
-   * 更新元素并触发依赖链。
-   * 当外部调用 el.update() 时，GraphPlugin 监听不到，所以通过此内部路由。
-   * 但当前设计中 el.update() 直接在 ElementImpl 中执行。
-   * 依赖触发通过 add() 时注册的追踪机制实现。
-   */
-  #triggerDependents(id: string): void {
-    const deps = this.#dependents.get(id);
-    if (!deps) return;
-    for (const depId of deps) {
-      const depEl = this.#elements.get(depId);
-      if (depEl) {
-        // 强制重渲染依赖元素（重建子树）
-        depEl.update({} as never);
-      }
+  /** 每轮只重绘一次。源节点已更新，依赖方在 update() 末尾发出的通知也不再启动新一轮。 */
+  notifyUpdate(id: string): void {
+    const direct = this.#dependents.get(id);
+    if (!direct || this.#updates?.has(id)) return;
+
+    const outer = this.#updates;
+    const seen = outer ?? new Set<string>();
+    seen.add(id);
+    const order = this.#updateOrder(direct, seen);
+    this.#updates = seen;
+    try {
+      for (const target of order) this.#elements.get(target)?.update({});
+    } finally {
+      this.#updates = outer;
     }
+  }
+
+  /** 迭代深度优先遍历，逆后序让上游先重绘。遇到环时跳过已经访问的元素。 */
+  #updateOrder(direct: Set<string>, seen: Set<string>): string[] {
+    // id 表示首次进入，实例表示其下游已处理完毕。用显式栈支持长依赖链。
+    const stack: (string | ElementImpl)[] = [...direct];
+    const order: string[] = [];
+    while (stack.length) {
+      const next = stack.pop()!;
+      if (typeof next !== 'string') {
+        order.push(next.id);
+        continue;
+      }
+      if (seen.has(next)) continue;
+      seen.add(next);
+      const el = this.#elements.get(next);
+      if (!el) continue;
+      stack.push(el);
+      const children = this.#dependents.get(next);
+      if (children) for (const child of children) stack.push(child);
+    }
+    return order.reverse();
   }
 
   // ── GraphQuery 实现 ──
@@ -383,14 +393,10 @@ export class GraphPlugin implements Plugin, GraphQuery {
    * 通过 Graphics 节点查找对应 element 的特征。
    * 作为 TraitProvider 注册到 InteractionManager。
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  #resolveTraits(target: any): GraphElementTraits | null {
-    if (!target || typeof target !== 'object') return null;
-    const name = target.name as string | undefined;
-    if (!name) return null;
-    const el = this.#elements.get(name);
-    if (!el) return null;
-    return { ...el.traits };
+  #resolveTraits(target: unknown): GraphElementTraits | null {
+    if (!(target instanceof Group)) return null;
+    const el = this.#elements.get(target.name);
+    return el?.group === target ? { ...el.traits } : null;
   }
 
   /**
@@ -401,14 +407,6 @@ export class GraphPlugin implements Plugin, GraphQuery {
   getTraits(id: string): Readonly<GraphElementTraits> | null {
     const el = this.#elements.get(id);
     return el ? el.traits : null;
-  }
-
-  /**
-   * 通知 graph 某个元素已被更新（由 ElementImpl.update 调用的外部入口）。
-   * 这通过在 add 时对 ElementImpl 进行 monkey-patch 来实现。
-   */
-  notifyUpdate(id: string): void {
-    this.#triggerDependents(id);
   }
 }
 

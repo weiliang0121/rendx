@@ -1,4 +1,4 @@
-import { uid } from '@weiliang0121/rendx-core';
+import { svgPaintAttributes, uid } from '@weiliang0121/rendx-core';
 
 import type { AO, ClipPath, IGraphicsRenderer, Size } from '@weiliang0121/rendx-core';
 
@@ -69,7 +69,8 @@ export class ChartSvgLayer implements IGraphicsRenderer {
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number) {
     this.#matrix = a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0 ? '' : ` transform="matrix(${a} ${b} ${c} ${d} ${e} ${f})"`;
   }
-  setAttributes(attrs: AO) {
+  setAttributes(values: AO) {
+    const attrs = svgPaintAttributes(values);
     for (const key of Object.keys(attrs)) {
       if (attrs[key] != null && Object.prototype.hasOwnProperty.call(ATTRS, key)) this.#attrs += attr(ATTRS[key as keyof typeof ATTRS], attrs[key]);
     }
@@ -129,7 +130,7 @@ export function svgDocument(layers: readonly ChartSvgLayer[], { width, height }:
     for (const [path, id] of layer.clips) defs.push(`<clipPath id="${id}"><path${attr('d', path)}/></clipPath>`);
   }
   if (defs.length) out.push('<defs>', defs.join(''), '</defs>');
-  for (const layer of layers) if (layer.commands.length) out.push('<g>', layer.commands.join(''), '</g>');
+  for (const layer of layers) if (layer.commands.length) out.push('<g fill="none">', layer.commands.join(''), '</g>');
   out.push('</svg>');
   return out.join('');
 }

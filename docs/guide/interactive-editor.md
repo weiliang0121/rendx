@@ -106,16 +106,29 @@ app.use(connectPlugin({ edgeType: 'edge' }));
 ## 撤销与重做
 
 ```ts
-import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
+import { historyPlugin, type HistoryStep } from '@weiliang0121/rendx-history-plugin';
 
 const history = historyPlugin({ maxSteps: 50 });
 app.use(history);
 
-app.bus.on('drag:start', () => history.push());
-app.bus.on('connect:start', () => history.push());
+let dragStep: HistoryStep | undefined;
+app.bus.on('drag:start', () => {
+  dragStep = history.begin();
+});
+app.bus.on('drag:end', () => dragStep?.commit());
+app.bus.on('drag:cancel', () => dragStep?.cancel());
+
+let connectStep: HistoryStep | undefined;
+app.bus.on('connect:start', () => {
+  connectStep = history.begin();
+});
+app.bus.on('connect:complete', () => connectStep?.commit());
+app.bus.on('connect:cancel', () => connectStep?.cancel());
 ```
 
-`push()` 保存调用时的快照。将 `history.undo()` 和 `history.redo()` 绑定到宿主的按钮，再用 `canUndo` 和 `canRedo` 控制按钮状态。恢复前需要注册元素类型，因为图插件会按类型定义重建节点和边。
+手势开始时暂存操作前的快照，完成后才入栈。可以先拖动卡片并撤销，再开始连线并按 Escape 取消，这时仍能重做刚才的移动。删除等确定执行的修改可在操作前直接调用 `history.push()`，详见 [History 指南](./plugins/history)。
+
+将 `history.undo()` 和 `history.redo()` 绑定到宿主的按钮，再用 `canUndo` 和 `canRedo` 控制按钮状态。恢复前需要注册元素类型，因为图插件会按类型定义重建节点和边。
 
 ## 继续阅读
 

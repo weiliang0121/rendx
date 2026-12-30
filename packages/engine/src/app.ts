@@ -438,7 +438,7 @@ export class App {
   /**
    * 同步推进一帧：tick → 帧回调 → 绘制脏层。
    *
-   * 返回「是否还需要下一帧」：有脏层、帧回调要求继续、或者这一帧里又有人调了
+   * 返回「是否还需要下一帧」：有活跃动画、脏层、帧回调要求继续、或者这一帧里又有人调了
    * `requestRender()`。rAF 链（`#frame`）就是循环调用它；测试也能直接调它，
    * 用给定时间戳把动画推到确定的位置，不必等真实帧、也不必 mock rAF。
    */
@@ -446,11 +446,11 @@ export class App {
     // 先清标记，推进期间如果又有新请求会重新标脏
     this.#renderDirty = false;
 
-    this.scene.tick(time);
+    const frame = { pending: false };
+    this.scene.tick(time, frame);
 
-    let pending = false;
     for (const hook of this.#frameHooks.keys()) {
-      if (hook(time)) pending = true;
+      if (hook(time)) frame.pending = true;
     }
 
     const sceneChanged = this.scene.updateMatrix();
@@ -464,11 +464,7 @@ export class App {
       }
     }
 
-    // 继续下一帧的三个理由：
-    // 1. 有脏层（动画还在跑）
-    // 2. 帧回调说还没完（在延迟里、或这一帧恰好没有属性变化）
-    // 3. 这一帧里又有新的 requestRender 调用
-    return anyDirty || pending || this.#renderDirty;
+    return anyDirty || frame.pending || this.#renderDirty;
   }
 
   #frame(time: number) {

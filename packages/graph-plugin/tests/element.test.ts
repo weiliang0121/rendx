@@ -602,6 +602,93 @@ describe('Element 实例', () => {
   // 依赖追踪
   // ========================
   describe('依赖追踪', () => {
+    it('显式依赖允许自环、互相依赖和多条路径，每次更新只重绘各依赖方一次', () => {
+      const draws: string[] = [];
+      graph.register(
+        'probe',
+        createNode<NodeBase>((_ctx, data) => draws.push(data.id)),
+      );
+      const add = (id: string, deps: string[]) => graph.add('probe', { id, x: 0, y: 0 }, { deps });
+      const a = add('a', ['a', 'b']);
+      add('b', ['a']);
+      add('c', ['a']);
+      add('d', ['b', 'c']);
+      draws.length = 0;
+
+      a.update({ x: 1 });
+      expect(draws).toEqual(['b', 'c', 'd']);
+      graph.notifyUpdate('a');
+      expect(draws).toEqual(['b', 'c', 'd', 'b', 'c', 'd']);
+    });
+
+    it('有向环中的普通边仍可跟随端点移动', () => {
+      const draw = vi.fn();
+      graph.register(
+        'link',
+        createEdge<EdgeBase>((_ctx, data) => draw(data.id)),
+      );
+      const a = graph.add('card', { id: 'a', x: 0, y: 0, title: 'A' });
+      graph.add('card', { id: 'b', x: 30, y: 0, title: 'B' });
+      graph.add('link', { id: 'ab', source: 'a', target: 'b' });
+      graph.add('link', { id: 'ba', source: 'b', target: 'a' });
+      draw.mockClear();
+
+      a.update({ x: 2 });
+      expect(draw.mock.calls).toEqual([['ab'], ['ba']]);
+    });
+
+    it('同一元素同时依赖源节点和多级派生结果时读取本次重绘的结果', () => {
+      const source = graph.add('card', { id: 'a', x: 0, y: 0, title: 'A' });
+      const derive = (id: string, from: string, deps: string[]) => {
+        graph.register(
+          id,
+          createNode(({ group }, _data, query) => {
+            const input = query.get(from)!.group;
+            group.data.value = input.data.value ?? input.translation[0];
+          }),
+        );
+        return graph.add(id, { id, x: 0, y: 0 }, { deps });
+      };
+      derive('b', 'a', ['a']);
+      derive('c', 'b', ['b']);
+      const result = derive('d', 'c', ['a', 'c']);
+
+      source.update({ x: 12 });
+      expect(result.group.data.value).toBe(12);
+    });
+
+    it('依赖重绘中断后允许下一次更新正常传播', () => {
+      const draw = vi.fn();
+      graph.register(
+        'probe',
+        createNode(() => draw()),
+      );
+      graph.add('probe', { id: 'b', x: 0, y: 0 }, { deps: ['a'] });
+      draw.mockImplementationOnce(() => {
+        throw new Error('render failed');
+      });
+      expect(() => graph.notifyUpdate('a')).toThrow('render failed');
+      draw.mockClear();
+      graph.notifyUpdate('a');
+      expect(draw).toHaveBeenCalledOnce();
+    });
+
+    it('长依赖链更新不消耗递归栈', () => {
+      const draw = vi.fn();
+      graph.register(
+        'probe',
+        createNode(() => draw()),
+      );
+      graph.batch(() => {
+        for (let i = 0; i < 3000; i++) {
+          graph.add('probe', { id: String(i), x: 0, y: 0 }, { deps: [String(i - 1)] });
+        }
+      });
+      draw.mockClear();
+      graph.notifyUpdate('0');
+      expect(draw).toHaveBeenCalledTimes(2999);
+    });
+
     it('edge 自动从 source/target 派生 deps', () => {
       graph.add('card', { id: 'n1', x: 0, y: 0, width: 100, height: 60, title: 'A' });
       graph.add('card', { id: 'n2', x: 200, y: 0, width: 100, height: 60, title: 'B' });

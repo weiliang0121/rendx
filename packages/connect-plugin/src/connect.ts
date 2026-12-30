@@ -497,8 +497,7 @@ export class ConnectPlugin implements Plugin {
     // ── 重复边检查 ──
     // 如果 graph-plugin 中已存在连接相同 source → target 的边，跳过创建
     if (this.#hasDuplicateEdge(source, target)) {
-      this.#hidePreview();
-      this.#cleanupState();
+      this.#cancelConnect();
       return;
     }
 

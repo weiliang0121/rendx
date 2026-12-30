@@ -15,7 +15,7 @@ import type { AnyMarkDefinition, ChannelSpec, Coord, Key, PlotRect, Scale, Scale
 export interface ChartWindowOptions {
   /** 两侧各多留几行；会画到 plot 之外，等裁剪就位才有意义，默认 0 */
   readonly overscan?: number;
-  /** 折线 / 面积在窗口边界多带的邻点，默认 0 */
+  /** 连续窗口两侧额外保留的行数。折线和面积按面板内的每个系列分别补齐，默认 0。 */
   readonly pad?: number;
 }
 

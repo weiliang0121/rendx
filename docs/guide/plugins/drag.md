@@ -23,6 +23,6 @@ app.use(
 
 ## 写入位置
 
-通过 `applyPosition` 可提供自定义写入。默认情况下，属于 Graph 的目标更新元素数据，因此依赖边一起重绘；普通 Graphics 则调用 `translate()`。要接入撤销，应用可在 `drag:start` 时保存快照。
+通过 `applyPosition` 可提供自定义写入。默认情况下，属于 Graph 的目标更新元素数据，因此依赖边一起重绘，普通 Graphics 则调用 `translate()`。接入 [History](./history) 时，在 `drag:start` 暂存快照，在 `drag:end` 提交，在 `drag:cancel` 丢弃暂存。
 
 [Drag 包参考](/packages/drag-plugin)列出具体选项、位置工具和事件负载。[编辑器教程](/guide/interactive-editor#选择并拖拽卡片)提供 Graph 委托示例。

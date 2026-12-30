@@ -22,7 +22,7 @@
 
 - **指针锁**协调同一手势。Chart 刷选、Connect、Drag 和 Selection 的优先级依次为 25、15、10、5。插件生命周期应负责释放锁。详见 [InteractionManager](/api/interaction)。
 - **元素特征**描述节点是否可选、可拖或可连。Graph 注册 trait 提供者，交互插件通过 `app.interaction.queryTraits()` 查询。
-- **事件和状态**通过 `app.bus` 与 `app.getState()` 暴露给宿主。插件事件的签名在对应包参考中。撤销边界由宿主用 `history.push()` 确定，例如在 `drag:start` 与 `connect:start` 中保存。
+- **事件和状态**通过 `app.bus` 与 `app.getState()` 暴露给宿主。插件事件的签名在对应包参考中。接入 [History](./history) 时，宿主在 `drag:start` 与 `connect:start` 中调用 `history.begin()` 暂存快照，手势成功后提交，取消时丢弃。
 
 ## 清空与释放
 

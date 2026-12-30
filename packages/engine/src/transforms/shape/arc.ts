@@ -41,9 +41,11 @@ export class ArcTransform extends BaseTransform {
     const { startAngle, endAngle } = this.attrs;
     if (startAngle) this.values.startAngle = startAngle[0] + (startAngle[1] - startAngle[0]) * t;
     if (endAngle) this.values.endAngle = endAngle[0] + (endAngle[1] - endAngle[0]) * t;
+    if (this.status === 'last') Object.assign(this.V, this.values);
   }
 
   protected onEnd() {
     this.attrs = {};
+    this.values = {};
   }
 }

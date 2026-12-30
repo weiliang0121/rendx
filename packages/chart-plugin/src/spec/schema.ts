@@ -1,3 +1,4 @@
+import { TIME_TICK_PATTERNS } from '../guide/time';
 import { CHART_ID_PATTERN } from '../internal/id';
 
 import type { ChartScaleSpec } from './scale';
@@ -95,7 +96,7 @@ const markOptions = {
 
 const optionsByType = Object.entries(markOptions).map(([type, options]) => ({ type, options: define(type + 'Options', object(options)) }));
 const marks = (extra: Fields) => optionsByType.map(({ type, options }) => tagged(type, { ...extra, options }));
-const tick = object({ count: tickCount, interval: positive, maxLabels: count, minGap: size, values: keys });
+const tick = object({ count: tickCount, interval: positive, maxLabels: count, minGap: size, values: keys, format: { ...choice(...Object.keys(TIME_TICK_PATTERNS)), description: 'UTC tick label format for time scales.' } });
 const axisLine = object({ color, strokeWidth: size, hidden: flag });
 const font = { fontSize: positive, fill: color, fontFamily: nonBlank };
 const guideAxis = { id: name, axis, child: name, tick };
@@ -109,7 +110,7 @@ const step = { duration: size, easing: name };
 const properties = {
   id: { type: 'string', pattern: CHART_ID_PATTERN.source },
   theme: anyOf(themeBase, object({ base: themeBase, background: color, foreground: color, muted: color, grid: color, axis: color, palette, fontFamily: nonBlank })),
-  data: { ...array({ type: 'object', propertyNames: propertyName }), description: 'JSON rows. Use null for missing values and Unix milliseconds for timestamps.' },
+  data: { ...array({ type: 'object', propertyNames: propertyName }), description: 'JSON rows. Use null for missing values, Unix milliseconds for timestamps and scalar values for series and facet fields.' },
   key: { ...name, description: 'Field containing a unique string or number in each row. Defaults to the row index.' },
   plot: { ...object({ x: numeric, y: numeric, width: positive, height: positive }, 'width', 'height'), description: 'Plot rectangle in pixels, excluding axes.' },
   coord: anyOf(choice('cartesian', 'polar'), tagged('polar', { startAngle: numeric, endAngle: numeric, innerRadius: size, outerRadius: positive })),

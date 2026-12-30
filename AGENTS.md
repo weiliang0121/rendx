@@ -46,7 +46,7 @@ Rendx 是 TypeScript 2D 场景图引擎，支持 Canvas 2D 和 SVG。使用 pnpm
 
 - 根 README 提供安装、最小示例和阅读入口。包 README 由 `scripts/package-readmes.mjs` 生成，编辑模板后运行 `pnpm build && pnpm readmes`。
 - `docs/guide/` 按学习顺序组织，`docs/api/`、`docs/packages/` 用于按名称查阅。包级 `AGENTS.md` 记录实现入口、维护约束和验证点。
-- 对齐当前可执行行为。编辑公开示例时使用完整包名。把版本变动保留在对应包的 `CHANGELOG.md`，把待讨论事项放在路线图。
+- 对齐当前可执行行为。编辑公开示例时使用完整包名。把版本变动保留在对应包的 `CHANGELOG.md`。继续阶段任务前先读[路线图](./docs/roadmap.md)，按其中的验收目标核对进度。
 
 ## 子 agent 的模型与推理强度
 

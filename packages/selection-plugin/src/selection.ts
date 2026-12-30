@@ -166,14 +166,13 @@ export class SelectionPlugin implements Plugin {
     for (const fn of this.#cleanups) fn();
     this.#cleanups = [];
 
-    this.#boxGroup?.removeChildren();
-    this.#hoverGroup?.removeChildren();
-    this.#boxPool = [];
-    this.#hoverPool = [];
     this.#endMarquee();
+    // 共享层在卸载后仍会保留，下一帧清掉已绘制的覆盖层。
+    if (this.#boxGroup?.parent) this.#app?.requestRender();
+    this.#dropOverlay();
 
     this.#app?.interaction.unregister('selection');
-    this.#app?.resetCursor();
+    if (this.#hovering && !this.#app?.interaction.isLocked('pointer-exclusive')) this.#app?.resetCursor();
     this.#selected = [];
     this.#hovering = null;
     this.#app = null;
@@ -213,6 +212,8 @@ export class SelectionPlugin implements Plugin {
   /** 摘掉自己建的三个覆盖层节点并清空池（不动同层里别人的节点） */
   #dropOverlay() {
     const layer = this.#app?.getLayer('selection');
+    this.#boxGroup?.removeChildren();
+    this.#hoverGroup?.removeChildren();
     for (const node of [this.#boxGroup, this.#hoverGroup, this.#marqueeNode]) {
       if (node && layer && node.parent === layer) layer.remove(node);
     }

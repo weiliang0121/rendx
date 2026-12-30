@@ -68,20 +68,24 @@ img.shape.from('/path/to/image.png', 0, 0, 200, 150);
 
 `hit(point)` 接收本地坐标 `[x, y]`，14 个形状都不收 `attrs`。
 
+文本可以通过 `node.shape.measure` 或 `TextShape.defaultMeasure` 注入测量函数。文字或节点属性改变后，下一次绘制会重新测量并更新拾取范围。空文本、缺少测量函数或测量返回 `null` 时，节点没有可命中的文字范围。
+
 `useTransform()` 在形状基类是空实现（返回 `this`）；只有 `sector` 与 `arc` 覆写了它，用来创建 `SectorTransform` / `ArcTransform`，动画实例落在 `shape.transform`。
 
 ## Attributes
 
 视觉属性容器，常用属性：
 
-| 属性          | 类型     | 说明     |
-| ------------- | -------- | -------- |
-| `fill`        | `string` | 填充颜色 |
-| `stroke`      | `string` | 描边颜色 |
-| `opacity`     | `number` | 不透明度 |
-| `strokeWidth` | `number` | 描边宽度 |
-| `fontSize`    | `number` | 字号     |
-| `fontFamily`  | `string` | 字体     |
+| 属性            | 类型     | 说明                         |
+| --------------- | -------- | ---------------------------- |
+| `fill`          | `string` | 填充颜色                     |
+| `stroke`        | `string` | 描边颜色                     |
+| `opacity`       | `number` | 填充与描边共用的不透明度系数 |
+| `fillOpacity`   | `number` | 填充不透明度                 |
+| `strokeOpacity` | `number` | 描边不透明度                 |
+| `strokeWidth`   | `number` | 描边宽度                     |
+| `fontSize`      | `number` | 字号                         |
+| `fontFamily`    | `string` | 字体                         |
 
 ```typescript
 // 设置方式
@@ -90,3 +94,7 @@ node.attrs.set('fill', '#00ff00'); // 单独设置
 node.attrs.from({ fill: '#ff0000', opacity: 0.5 }); // 批量设置
 node.attrs.merge({ stroke: '#000' }); // 合并
 ```
+
+`Node.create()` 与 `attrs.from()` 对传入的属性对象做浅拷贝。多个节点可以复用同一份初始样式。使用 `set()`、`merge()` 或 `from()` 更新指定节点，嵌套数组等值仍共享引用，修改时请传入新值。
+
+Canvas、SVG 与图表静态 SVG 都按先填充、后描边的顺序绘制。省略 `fill` 或设为 `'none'` 会留空，需要黑色填充时请显式设置 `fill: '#000'`。三个不透明度参数的取值范围都是 0 到 1，默认值为 1。填充使用 `opacity × fillOpacity`，描边使用 `opacity × strokeOpacity`。两者颜色都不透明、`opacity` 为 0.5 时，透明背景上重叠区域的不透明度约为 0.75。

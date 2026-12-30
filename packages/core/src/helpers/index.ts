@@ -9,3 +9,4 @@ export * from './bisector';
 export * from './bin';
 export * from './quick-select';
 export * from './sort';
+export * from './paint';

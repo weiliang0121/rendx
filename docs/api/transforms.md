@@ -2,6 +2,8 @@
 
 Transform 将几何或属性从当前值插值到目标值，由 App 的帧循环推进。
 
+场景静止后，配置动画并调用一次 `app.requestRender()` 即可。动画在 `delay` 期间继续计时，未变化的图层不会因此重绘。自定义形状可以在 `tick(time, frame)` 中将 `frame.pending` 设为 `true` 来请求下一帧。手动调用 `tick(time)` 时省略的 `frame` 为 `undefined`。
+
 ## 状态机
 
 几何、属性、弧线和扇形动画共用 `BaseTransform` 的状态机。达到 `delay` 后进入 `running`，超过 `delay + duration` 时写入最终值并进入 `last`。
@@ -18,9 +20,7 @@ accDescr: 有延迟时先等待，达到延迟后进入运行。超过延迟与�
 
 `repeat(true)` 时 `last` 直接回 `start`（同一帧就开下一轮，rAF 链不会断），否则进 `end`，之后 `interpolate()` 直接返回。
 
-`ClipBoxTransform` 覆写了自己的 `interpolate()`，多两档：先 `init`（把 0 进度写一次路径，
-保证动画开始前裁剪框就是闭合的），结束后经 `clear` 再到 `end`，并留 16ms 余量
-（`elapsed - 16 > delay + duration`）让最后一帧一定画到。
+`ClipBoxTransform` 需要先调用 `box()`。有延迟时，首帧进入 `init` 并写入进度为 0 的裁剪路径。超过 `delay + duration + 16` 毫秒后进入 `clear` 并移除裁剪，下一帧进入 `end`。即使浏览器切到后台，恢复时直接跳过了整个运行区间，也会执行清理。
 
 ## BaseTransform
 

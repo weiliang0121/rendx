@@ -1,14 +1,23 @@
-import { channelValue, toKey, toNumber } from '../channel/channel';
-import { indexByValue, windowIndices } from '../channel/window';
+import { channelValue, groupKey, toKey, toNumber } from '../channel/channel';
+import { indexByValue, lowerBound, windowIndices } from '../channel/window';
 
 import type { SortedIndex, WindowRange } from '../channel/window';
 import type { ChartPluginOptions, ChartWindowOptions } from '../options';
 import type { ChannelSpec, Key, MarkRow, Scale } from '../types';
+import type { MarkCell, MarkSpecEntry } from './state';
 
 /** 没有系列通道时，整张图算一个系列 */
 const ALL_SERIES = '__all__';
 
 type Field<T> = ChannelSpec<T>['field'];
+
+interface SeriesIndex<T> {
+  readonly sorted: SortedIndex;
+  readonly field: Field<T> | undefined;
+  readonly panels: ReadonlyMap<Key, string> | null;
+  /** 面板 → 系列 → 该系列各行在全图 x 升序索引中的位置。 */
+  readonly positions: Map<string | null, Map<Key, number[]>>;
+}
 
 interface SeriesChannels<T> {
   readonly merged: Record<string, ChannelSpec<T>>;
@@ -39,6 +48,8 @@ export class ChartRows<T> {
   window: ChartWindowOptions | null;
   windowRange: WindowRange | null = null;
   #sorted: { dataVersion: number; field: Field<T>; index: SortedIndex } | null = null;
+  #padding: { sorted: SortedIndex; inner: WindowRange; pad: number } | null = null;
+  #seriesIndices: WeakMap<MarkSpecEntry<T>, SeriesIndex<T>> | null = null;
   #categories: { dataVersion: number; field: Field<T>; rows: Map<Key, Key[]> } | null = null;
   readonly #categoryRanks = new WeakMap<Scale, Map<Key, number>>();
 
@@ -74,6 +85,7 @@ export class ChartRows<T> {
   /** 数据 → 有序 key、下标、行。重复 key 保留首次出现（与 join 的策略一致）。 */
   sync() {
     if (this.#rowVersion === this.#version) return;
+    this.#seriesIndices = null;
     this.order.length = 0;
     this.indexOf.clear();
     this.byKey.clear();
@@ -91,6 +103,7 @@ export class ChartRows<T> {
   /** 第二遍的前半：把窗口换算成要画哪些 key。 */
   visibleKeys(x: Scale | undefined, channel: ChannelSpec<T> | undefined): readonly Key[] {
     const config = this.window;
+    this.#padding = null;
     // 恒等标度的 [0, 1] 是接口占位值，不能用来筛选像素坐标。
     if (!config || !x || x.kind === 'identity') {
       this.windowRange = null;
@@ -117,11 +130,65 @@ export class ChartRows<T> {
     }
 
     const sorted = this.#sortedByX(field);
-    const range = windowIndices(sorted.values, [Number(domain[0]), Number(domain[1])], config);
+    const bounds = [Number(domain[0]), Number(domain[1])] as const;
+    const range = windowIndices(sorted.values, bounds, config);
     this.windowRange = range;
+    if (config.pad && config.pad > 0 && (range.start > 0 || range.end < sorted.order.length)) {
+      const inner = windowIndices(sorted.values, bounds, { overscan: config.overscan });
+      this.#padding = { sorted, inner, pad: config.pad };
+    }
     const keys: Key[] = [];
     for (let i = range.start; i < range.end; i += 1) keys.push(this.order[sorted.order[i]]);
     return keys;
+  }
+
+  /** 只扩展系列的候选行。overscan 和逐行 mark 仍用图级窗口，补边从 overscan 的两端算起。 */
+  padSeries(visible: readonly Key[], cell: MarkCell<T>, spec: ChannelSpec<T> | undefined, panels: ReadonlyMap<Key, string> | null) {
+    const range = this.windowRange;
+    if (!this.#padding || !range || (!spec && !panels)) return visible;
+    const { sorted, inner, pad } = this.#padding;
+    const groups = this.#seriesPositions(cell.decl, spec, sorted, panels).get(cell.panel);
+    if (!groups) return visible;
+
+    const left: number[] = [];
+    const right: number[] = [];
+    for (const positions of groups.values()) {
+      // 窗内没有行但两侧都有点时，这个系列仍有跨窗线段。不能跳过 y 缺值的邻行。
+      if (positions[0] >= inner.end || positions[positions.length - 1] < inner.start) continue;
+      const start = lowerBound(positions, inner.start);
+      const end = lowerBound(positions, inner.end);
+      for (let i = Math.max(0, start - pad); i < start; i++) if (positions[i] < range.start) left.push(positions[i]);
+      for (let i = end; i < Math.min(end + pad, positions.length); i++) if (positions[i] >= range.end) right.push(positions[i]);
+    }
+    if (!left.length && !right.length) return visible;
+    // 只排序额外的邻行。相同 x 的输入次序与不设窗口时一致。
+    const keys = (positions: number[]) => positions.sort((a, b) => a - b).map((i) => this.order[sorted.order[i]]);
+    return [...keys(left), ...visible, ...keys(right)];
+  }
+
+  #seriesPositions(decl: MarkSpecEntry<T>, spec: ChannelSpec<T> | undefined, sorted: SortedIndex, panels: ReadonlyMap<Key, string> | null) {
+    this.#seriesIndices ??= new WeakMap();
+    const cached = this.#seriesIndices.get(decl);
+    const field = spec?.field;
+    if (cached && cached.sorted === sorted && cached.field === field && cached.panels === panels) return cached.positions;
+    const positions: SeriesIndex<T>['positions'] = new Map();
+    for (let i = 0; i < sorted.order.length; i++) {
+      const key = this.order[sorted.order[i]];
+      const panel = panels ? panels.get(key) : null;
+      if (panel === undefined) continue;
+      let groups = positions.get(panel);
+      if (!groups) {
+        groups = new Map();
+        positions.set(panel, groups);
+      }
+      const index = this.indexOf.get(key)!;
+      const series = spec ? groupKey(channelValue(spec, this.#data[index], index), index, field) : ALL_SERIES;
+      const group = groups.get(series);
+      if (group) group.push(i);
+      else groups.set(series, [i]);
+    }
+    this.#seriesIndices.set(decl, { sorted, field, panels, positions });
+    return positions;
   }
 
   /** 窗口与系列共用同一个类别顺序。重复类别按 bandScale.map 的最后一次位置取一次。 */
@@ -187,13 +254,14 @@ export class ChartRows<T> {
       const datum = this.byKey.get(key);
       if (datum === undefined) continue;
       const index = this.indexOf.get(key) ?? 0;
-      const seriesKey = spec ? toKey(channelValue(spec, datum, index)) : ALL_SERIES;
+      const values = channelValues(datum, index, merged);
+      const seriesKey = spec ? groupKey(values[series], index, spec.field) : ALL_SERIES;
       let bucket = groups.get(seriesKey);
       if (!bucket) {
         bucket = [];
         groups.set(seriesKey, bucket);
       }
-      bucket.push({ key, datum, index, values: channelValues(datum, index, merged) });
+      bucket.push({ key, datum, index, values });
     }
 
     // 图级类别窗口已按域顺序取行。未开窗口或子层另有横轴时，按实际域排序。
@@ -247,5 +315,7 @@ export class ChartRows<T> {
     this.order.length = 0;
     this.#categories = null;
     this.#sorted = null;
+    this.#padding = null;
+    this.#seriesIndices = null;
   }
 }

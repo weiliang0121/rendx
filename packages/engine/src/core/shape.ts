@@ -3,6 +3,7 @@ import { uid8 } from '@weiliang0121/rendx-core';
 
 import type { AO, Point } from '@weiliang0121/rendx-core';
 import type { Path } from '@weiliang0121/rendx-path';
+import type { AnimationFrameState } from '../transforms';
 
 export type ShapeCommand = 'text' | 'circle' | 'rect' | 'line' | 'path' | 'image' | '';
 
@@ -41,7 +42,7 @@ export class Shape {
 
   /** 接收节点属性（子类按需 override，如 TextShape 用于文本测量） */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  setAttrs(_attrs: AO) {}
+  setAttrs(_attrs: AO, _changed?: boolean) {}
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
   options(..._args: any[]) {}
@@ -77,7 +78,7 @@ export class Shape {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  tick(_time: number) {}
+  tick(_time: number, _frame?: AnimationFrameState) {}
 
   /**
    * 点命中检测（默认使用包围盒，子类可覆写用 path2d 精确检测）

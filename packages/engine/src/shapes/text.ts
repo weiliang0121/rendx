@@ -39,8 +39,9 @@ export class TextShape extends Shape {
   /** 当前绑定的属性（Node.update → shape.setAttrs 注入，供测量函数读取字体信息） */
   #attrs: AO = {};
 
-  override setAttrs(attrs: AO) {
+  override setAttrs(attrs: AO, changed = true) {
     this.#attrs = attrs;
+    if (changed) this.needUpdate = true;
   }
 
   from(text: string, x: number, y: number) {
@@ -67,6 +68,7 @@ export class TextShape extends Shape {
       }
     }
     // 无测量函数或测量失败 → 空包围盒
+    this.boundingBox = new BoundingBox();
     return this.boundingBox;
   }
 

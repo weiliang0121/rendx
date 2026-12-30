@@ -1,4 +1,4 @@
-import { channelValue, toKey } from '../channel/channel';
+import { channelValue, groupKey } from '../channel/channel';
 import { cartesian } from '../coord';
 
 import type { ChartPluginOptions, FacetOptions } from '../options';
@@ -94,7 +94,7 @@ export class FacetLayout<T> {
       for (let i = 0; i < data.length; i += 1) {
         const raw = channelValue({ field: facet.field }, data[i], i);
         if (raw === null || raw === undefined) continue;
-        const key = toKey(raw);
+        const key = groupKey(raw, i, facet.field);
         let id = idOf.get(key);
         if (id === undefined) {
           id = String(key);
@@ -172,5 +172,10 @@ export class FacetLayout<T> {
   /** 命中行缓存与绘制使用同一份面板归属。 */
   panelOf(key: Key) {
     return this.#layout?.ofKey.get(key);
+  }
+
+  /** 同一份面板归属可复用系列索引，切换分面时一起失效。 */
+  get panelByKey(): ReadonlyMap<Key, string> | null {
+    return this.#facet ? this.#target().ofKey : null;
   }
 }

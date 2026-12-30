@@ -173,19 +173,14 @@ export class ElementImpl<T = Record<string, unknown>> implements Element<T> {
 
 // ── helpers ──
 
-function isPositionOnlyChange(oldData: NodeBase, newData: NodeBase, patch: Record<string, unknown>): boolean {
-  const keys = Object.keys(patch);
-  if (keys.length === 0) return false;
+function isPositionOnlyChange<T extends NodeBase>(oldData: T, newData: T, patch: Record<string, unknown>): boolean {
+  if (oldData.x === newData.x && oldData.y === newData.y) return false;
 
-  for (const key of keys) {
+  for (const key of Object.keys(patch) as (keyof T)[]) {
     if (key === 'x' || key === 'y') continue;
-    // 有非 x/y 的 key 且值变了
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((oldData as any)[key] !== (newData as any)[key]) {
-      return false;
-    }
+    // 调用方可能原地修改后传回同一个对象，只比较引用会漏掉这次重绘。
+    const value = newData[key];
+    if (value !== oldData[key] || (value !== null && typeof value === 'object')) return false;
   }
-
-  // 至少 x 或 y 变了
-  return oldData.x !== newData.x || oldData.y !== newData.y;
+  return true;
 }

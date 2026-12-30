@@ -37,6 +37,15 @@ export function toKey(value: unknown): Key {
   return String(value);
 }
 
+/** 分组键不能将不同的对象都收成 "[object Object]"。函数式通道仍可返回 Date。 */
+export function groupKey(value: unknown, index: number, field: unknown): Key {
+  if ((typeof value === 'object' && value !== null && !(value instanceof Date)) || typeof value === 'function') {
+    const path = typeof field === 'string' ? `data[${index}].${field}` : `data[${index}]`;
+    throw new TypeError(`${path} must be a scalar grouping value`);
+  }
+  return toKey(value);
+}
+
 /**
  * 判断域的形态。
  *

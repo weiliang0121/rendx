@@ -1388,7 +1388,13 @@ describe('ConnectPlugin — 重复边', () => {
     expect(graph.getEdges()).toHaveLength(1);
 
     // 同样的两端再连一次：端口 data 一致，视为重复
+    const cancel = vi.fn();
+    const complete = vi.fn();
+    app.bus.on('connect:cancel', cancel);
+    app.bus.on('connect:complete', complete);
     dragConnect(app, portA, 50, 25, 200, 225);
+    expect(cancel).toHaveBeenCalledExactlyOnceWith({ source: portA });
+    expect(complete).not.toHaveBeenCalled();
     expect(graph.getEdges()).toHaveLength(1);
     expect(plugin.isConnecting()).toBe(false);
     expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();

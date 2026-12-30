@@ -1,4 +1,5 @@
 import type { AxisGuideOptions, GridGuideOptions, LegendGuideOptions, TickOptions } from '../guide';
+import type { TimeTickFormat } from '../guide/time';
 import type { BrushOptions, TooltipOptions } from '../interaction';
 import type { ArcMarkOptions, AreaMarkOptions, BarMarkOptions, BoxMarkOptions, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinMarkOptions } from '../mark';
 import type { ChartPluginOptions, FacetOptions } from '../options';
@@ -36,7 +37,7 @@ export type ChartLayerSpec = ChartMarkSpec & {
   readonly series?: string;
 };
 
-type Ticks = { readonly tick?: Omit<TickOptions, 'format'> };
+type Ticks = { readonly tick?: Omit<TickOptions, 'format'> & { readonly format?: TimeTickFormat } };
 export type ChartGuideSpec = (Omit<AxisGuideOptions, 'tick'> & Ticks) | (Omit<GridGuideOptions, 'tick'> & Ticks) | LegendGuideOptions;
 
 /** 一张图的声明。绘图区使用画布像素，数据和配置可与调用方的函数式扩展分开维护。 */

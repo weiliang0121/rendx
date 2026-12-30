@@ -1,4 +1,5 @@
 import { scaleResolution } from '../scale/resolution';
+import { timeTickLabel } from './time';
 
 import type { Scale } from '../types';
 import type { GuideTick, TickOptions } from './types';
@@ -35,6 +36,8 @@ export function defaultMaxLabels(scale: Scale, extent: number, options: { dpr?: 
 
 /** 数字去噪：0.1 累加三次得到 0.30000000000000004，刻度标签不该把这个印出来 */
 function tidy(value: number): number {
+  // 现代时间戳已有 13 位有效数字，截成 12 位会把相邻毫秒合并。
+  if (Number.isSafeInteger(value)) return value;
   return Number(value.toPrecision(12));
 }
 
@@ -106,9 +109,9 @@ function tickValues(scale: Scale, extent: number, options: TickOptions): readonl
  * 下标用的是过滤**之前**的位置，所以越界不会让别的刻度改名。
  */
 export function guideTicks(scale: Scale, extent: number, options: TickOptions = {}, dpr = 1): GuideTick[] {
-  const format = options.format ?? defaultTickLabel;
   const limit = Math.max(1, options.maxLabels ?? defaultMaxLabels(scale, extent, { dpr, minGap: options.minGap }));
   const values = clampTicks(tickValues(scale, extent, options), limit);
+  const format = typeof options.format === 'function' ? options.format : scale.kind === 'time' || options.format !== undefined ? timeTickLabel(scale, values, options.format) : defaultTickLabel;
 
   const out: GuideTick[] = [];
   for (let i = 0; i < values.length; i += 1) {

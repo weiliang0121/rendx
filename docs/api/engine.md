@@ -61,7 +61,7 @@ const customApp = new App({ width: 800, height: 600, renderer: (size) => new MyR
 帧循环另有两个入口：
 
 - `onFrame(hook: (time: number) => boolean | void): () => void` — 注册逐帧回调，返回取消函数。hook 返回 `true` 表示「还有事没做完」，rAF 链会继续。
-- `advance(time: number): boolean` — 同步推进一帧（tick、帧回调、绘制脏层），返回是否还需要下一帧：有脏层，或帧回调要求继续，或这一帧里又有人调了 `requestRender()`。测试可以用它把动画推到确定的时间点。
+- `advance(time: number): boolean` — 依次推进动画、执行帧回调、绘制脏层。动画仍在等待或运行、本帧绘制了脏层、帧回调要求继续，或帧内再次调用 `requestRender()` 时返回 `true`。测试可传入时间戳逐帧验证。
 
 ## 层管理
 

@@ -42,6 +42,8 @@ type GF = (...args: any[]) => any;
 
 ## 渲染器接口
 
+`svgPaintAttributes(attrs)` 供 SVG 后端使用。图形同时启用填充和描边时，它将数值型 `opacity` 分别乘进 `fillOpacity` 和 `strokeOpacity`。无需换算时返回原对象。调用方应将结果视为只读。
+
 `IGraphicsRenderer` 是所有后端的共同接口：`el`、`getSize()`、`resize()`、`clear()`、`save()` / `restore()`、`translate` / `rotate` / `scale`、`setTransform`、`setAttributes`、`rect` / `line` / `circle` / `text` / `path` / `image`、`clipPath`、`gradient`、`dispose`。`path(d, source?)` 的第二个参数是可选的 `PathSource`（能给出缓存好的 `Path2D`），可选的 `flush()` 在一帧画完时调用。
 
 引擎只通过这个接口绘制，所以自定义后端不需要改引擎：实现该接口后，将构造工厂传给 `new App({renderer: size => new MyRenderer(size)})`。`rendx-canvas` 与 `rendx-svg` 是两个现成实现。

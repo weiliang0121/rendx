@@ -1,6 +1,7 @@
 import { uid8, isNil } from '@weiliang0121/rendx-core';
 
 import { AttributeTransform, ClipBoxTransform } from '../transforms';
+import type { AnimationFrameState } from '../transforms';
 
 import type { BoundingBox } from '@weiliang0121/rendx-bounding';
 import type { ClipPath, GradientOptions, AO } from '@weiliang0121/rendx-core';
@@ -36,9 +37,10 @@ export class Attributes {
     return this.values[key];
   }
 
-  /** 从对象批量设置属性（替换全部） */
+  /** 浅拷贝并替换全部属性，避免共享初始样式的节点互相改写。 */
   from(attrs: AO) {
-    this.values = attrs;
+    this.values = { ...attrs };
+    if (this.transform) this.transform.V = this.values;
     if (this.autoNeedUpdate) this.needUpdate = true;
     return this;
   }
@@ -104,14 +106,16 @@ export class Attributes {
     return this;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
       this.transform.interpolate(time);
+      if (frame && this.transform.active) frame.pending = true;
       if (this.transform.status === 'running' || this.transform.status === 'last') this.needUpdate = true;
     }
 
     if (this.clipBoxTransform) {
       this.clipBoxTransform.interpolate(time);
+      if (frame && this.clipBoxTransform.boundingBox && this.clipBoxTransform.active) frame.pending = true;
       const { status } = this.clipBoxTransform;
       if (status === 'init' || status === 'running') this.needUpdate = true;
       if (status === 'clear') {

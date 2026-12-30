@@ -2,6 +2,11 @@ import { easeMap } from '@weiliang0121/rendx-ease';
 
 export type TransformStatus = 'start' | 'init' | 'waiting' | 'running' | 'last' | 'clear' | 'end';
 
+/** 整棵场景树共享一次 tick 的调度结果。等待中的动画需要后续帧，但不必重绘。 */
+export interface AnimationFrameState {
+  pending: boolean;
+}
+
 /**
  * 动画变换基类
  * 统一管理 duration / delay / easing / repeat 和时间状态机

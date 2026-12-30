@@ -67,9 +67,11 @@ export class SectorTransform extends BaseTransform {
     if (endAngle) this.values.endAngle = endAngle[0] + (endAngle[1] - endAngle[0]) * t;
     if (innerRadius) this.values.innerRadius = innerRadius[0] + (innerRadius[1] - innerRadius[0]) * t;
     if (outerRadius) this.values.outerRadius = outerRadius[0] + (outerRadius[1] - outerRadius[0]) * t;
+    if (this.status === 'last') Object.assign(this.V, this.values);
   }
 
   protected onEnd() {
     this.attrs = {};
+    this.values = {};
   }
 }

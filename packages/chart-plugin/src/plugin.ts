@@ -338,7 +338,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   #updateClip() {
     const { coord, panels } = this.#layout;
     if (!coord) return;
-    this.#marks.updateClip(panels.length === 0 ? [coord.plot] : panels.map((panel) => this.#plotOf(panel)), this.#specs);
+    this.#marks.updateClip(panels.length === 0 ? [coord.plot] : panels.map((panel) => this.#plotOf(panel)), this.#specs, panels);
   }
 
   #renderBackground({ x, y, width, height }: PlotRect) {
@@ -421,7 +421,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this.#cell(id, panel)?.series.nodes ?? NO_NODES;
   }
 
-  /** 本次的窗口区间；没开窗口时为 `null` */
+  /** 图级窗口区间，不包含各系列额外补入的邻点。没开窗口时为 `null`。 */
   get windowRange(): WindowRange | null {
     return this.#rows.windowRange;
   }
@@ -731,7 +731,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     const plot = this.#plotOf(panel);
     const cache = this.#hitRowsOf(cell);
     // 与 render 共用图级窗口，按子层自己的标度反解命中位置。
-    const visible = this.#rows.visibleKeys(this.#channels.resolve().scales.x, this.#channels.merged.x);
+    const candidates = this.#rows.visibleKeys(this.#channels.resolve().scales.x, this.#channels.merged.x);
+    const visible = cell.kind === 'series' ? this.#channels.seriesKeys(cell, candidates) : candidates;
     // 缓存只含本面板的行。全量时直接使用，开窗口时按图级可见顺序取交集。
     let rows: readonly HitRow[];
     if (visible === this.#rows.order) {

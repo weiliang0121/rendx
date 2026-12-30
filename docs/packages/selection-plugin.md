@@ -41,6 +41,8 @@ interface SelectionPluginOptions {
 | `clearSelection()` | 清空所有选中             |
 | `refreshOverlay()` | 按当前目标重新计算覆盖层 |
 
+调用 `app.unuse(sel)` 会结束框选，移除选框组、悬停组和框选矩形。共享图层中的 Connect 预览线和用户节点会保留，可再次调用 `app.use(sel)`。
+
 ## 事件
 
 ```typescript

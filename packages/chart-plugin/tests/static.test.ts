@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseChartSpec, renderChartCanvas, renderChartPNG, renderChartSVG } from '../src/main';
 
-import type { ChartSpec } from '../src/main';
+import type { ChartGuideSpec, ChartSpec } from '../src/main';
 
 const data = [
   { name: '一月', sales: 12 },
@@ -12,6 +12,33 @@ const data = [
 const spec = { data, key: 'name', plot: { width: 160, height: 80 }, channels: { x: 'name', y: 'sales' } };
 
 describe('无 DOM 的静态图表', () => {
+  it('气泡按数值标度映射数字和数字字符串，缺值仍用固定半径', () => {
+    const bubbles = (sizes: readonly unknown[]) => {
+      const data = sizes.map((s, i) => ({ x: i, y: i, s }));
+      const size = { field: 's', scale: { type: 'sqrt', range: [2, 10] } };
+      const chart = parseChartSpec(JSON.stringify({ plot: spec.plot, data, channels: { x: 'x', y: 'y', size }, mark: 'point' }));
+      return [...renderChartSVG(chart).matchAll(/ r="([^"]+)"/g)].map((match) => Number(match[1]));
+    };
+    expect(bubbles([1, 4, 9])).toEqual([2, 6, 10]);
+    expect(bubbles(['1', '4', '9', '', null, undefined])).toEqual([2, 6, 10, 3, 3, 3]);
+    expect(() => bubbles(['1', 'oops'])).toThrow('data[1].s');
+  });
+
+  it('日内时间轴在自动刻度、毫秒步长和 JSON 格式下都能辨认时刻', () => {
+    const data = Array.from({ length: 7 }, (_, h) => ({ t: Date.UTC(2026, 2, 8, h), v: h + 1 }));
+    const time = { data, plot: { width: 480, height: 180 }, mark: 'line', channels: { x: { field: 't', scale: 'time' }, y: 'v' } } as const;
+    const labels = (tick: Extract<ChartGuideSpec, { type: 'axis' }>['tick']) => {
+      const chart = { ...time, guides: [{ type: 'axis', tick }] } satisfies ChartSpec;
+      const svg = renderChartSVG(parseChartSpec(JSON.stringify(chart)));
+      return [...svg.matchAll(/>([^<]*)<\/text>/g)].map((match) => match[1]);
+    };
+    const hours = ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00'];
+    expect(labels({})).toEqual(hours);
+    expect(labels({ interval: 3_600_000 })).toEqual(hours);
+    expect(labels({ format: 'HH:mm' })).toEqual(hours);
+    expect(labels({ format: 'YYYY-MM-DD HH:mm', values: [data[1].t] })).toEqual(['2026-03-08 01:00']);
+  });
+
   it('在 Node.js 合并图层，输出独立 SVG 和最终帧', () => {
     expect(typeof document).toBe('undefined');
     const input = parseChartSpec(JSON.stringify({ ...spec, theme: { base: 'dark', palette: ['#4488aa', '#ffcc55'] }, id: 'sales', children: [{ type: 'bar' }, { type: 'line' }], transition: { enter: { duration: 400 } }, tooltip: { width: 80, lineHeight: 20 }, brush: {}, guides: [{ type: 'grid', dash: [3, 2] }, { type: 'axis' }, { type: 'axis', axis: 'y' }] }));

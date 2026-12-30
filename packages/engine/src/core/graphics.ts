@@ -3,6 +3,7 @@ import { mat2d, vec2 } from 'gl-matrix';
 import { uid8, uniqueArray, isNil } from '@weiliang0121/rendx-core';
 
 import { GraphicsTransform } from '../transforms';
+import type { AnimationFrameState } from '../transforms';
 import { EventTarget } from '../events/target';
 
 import type { AO, GF, Mat2d, Point } from '@weiliang0121/rendx-core';
@@ -530,10 +531,11 @@ export class Graphics extends EventTarget {
     this.ez = this.parent ? this.parent.ez + this.z : this.z;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (!this._display) return;
     if (this.transform) {
       this.transform.interpolate(time);
+      if (frame && this.transform.active) frame.pending = true;
       if (this.transform.status === 'running' || this.transform.status === 'last') {
         const { tx, ty, sx, sy, rotate } = this.transform.values;
         if (!isNil(tx) && !isNil(ty)) this.translate(tx, ty);
@@ -543,7 +545,7 @@ export class Graphics extends EventTarget {
     }
 
     for (let i = 0; i < this.children.length; i++) {
-      this.children[i].tick(time);
+      this.children[i].tick(time, frame);
     }
   }
 

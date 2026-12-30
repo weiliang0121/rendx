@@ -205,6 +205,18 @@ describe('guide / 刻度的边缘输入', () => {
     expect(ticks.map((tick) => tick.label)).toEqual(['2024-03-05']);
   });
 
+  it('时间轴按实际刻度自动区分秒、毫秒、跨日和逆序的 UTC 标签', () => {
+    const start = Date.UTC(2026, 2, 8);
+    const scale = (delta: number) => timeScale({ domain: [start, start + delta], range: [0, 480] });
+    expect(guideTicks(scale(2_000), 480, { interval: 1_000 }).map((t) => t.label)).toEqual(['00:00:00', '00:00:01', '00:00:02']);
+    expect(guideTicks(scale(2), 480, { interval: 1 }).map((t) => t.label)).toEqual(['00:00:00.000', '00:00:00.001', '00:00:00.002']);
+    expect(guideTicks(scale(-7_200_000), 480, { interval: 3_600_000 }).map((t) => t.label)).toEqual(['2026-03-08 00:00', '2026-03-07 23:00', '2026-03-07 22:00']);
+    expect(guideTicks(scale(86_400_000), 480, { interval: 86_400_000 }).map((t) => t.label)).toEqual(['2026-03-08', '2026-03-09']);
+    expect(guideTicks(scale(60_000), 480, { values: [start, start + 60_000], format: 'HH:mm:ss' }).map((t) => t.label)).toEqual(['00:00:00', '00:01:00']);
+    const custom = guideTicks(scale(2), 480, { values: [start + 1], format: (value, i) => `${i}/${value}` });
+    expect(custom[0]).toMatchObject({ value: start + 1, label: `0/${start + 1}` });
+  });
+
   it('显式步长遇到域端点不是数字时铺不出刻度：空表，也不抛错', () => {
     const categorical: Scale = { domain: ['a', 'b'], range: [0, 100], map: () => 50, invert: () => 0 };
     expect(guideTicks(categorical, 100, { interval: 10 })).toEqual([]);

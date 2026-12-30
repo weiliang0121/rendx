@@ -1,4 +1,5 @@
 import type { Coord, PlotRect, Scale } from '../types';
+import type { TimeTickFormat } from './time';
 
 /**
  * guide 节点落在哪一层。
@@ -109,8 +110,8 @@ export interface TickOptions {
   readonly maxLabels?: number;
   /** 相邻标签的最小间距（CSS px），只用于推 `maxLabels`，默认 24 */
   readonly minGap?: number;
-  /** 值 → 文本；缺省数字去掉多余的 0、字符串原样 */
-  readonly format?: (value: unknown, index: number) => string;
+  /** 时间标度可选 UTC 格式。所有标度均可传格式化函数，接收原始刻度值与下标。 */
+  readonly format?: TimeTickFormat | ((value: unknown, index: number) => string);
   /** 直接给定刻度值，绕过标度自己生成的列表 */
   readonly values?: readonly unknown[];
 }

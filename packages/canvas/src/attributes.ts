@@ -61,8 +61,7 @@ const setStyle = (ctx: CanvasRenderingContext2D, style: string, gradients: Gradi
 /**
  * 设置全局透明度：`opacity` 与 `fillOpacity` / `strokeOpacity` **相乘**。
  *
- * 这是 SVG 的语义（元素的 opacity 作用在整体上，fill-opacity 只作用在填充上，两者叠加）。
- * 之前写成「有 fillOpacity 就用它、否则用 opacity」，同一份属性在两个后端上画出来深浅不一样。
+ * 先填充再描边，两次绘制在重叠区域分别参与合成。SVG 后端也按这条规则换算。
  *
  * @param ctx CanvasRenderingContext2D 上下文
  * @param fillOrStrokeOpacity 填充或描边透明度

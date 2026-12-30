@@ -4,6 +4,7 @@ import { createShape } from '../shapes';
 
 import type { ShapeMap, ShapeType } from '../shapes';
 import type { Layer } from './layer';
+import type { AnimationFrameState } from '../transforms';
 
 import { isHit, isInClip } from '../core/canvas-hit';
 
@@ -78,16 +79,16 @@ export class Node<S extends Shape = Shape> extends Graphics {
     this.attrs = attrs;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (!this.ownDisplay) return;
-    this.shape.tick(time);
-    this.attrs.tick(time);
-    super.tick(time);
+    this.shape.tick(time, frame);
+    this.attrs.tick(time, frame);
+    super.tick(time, frame);
   }
 
   update() {
     super.update();
-    this.shape.setAttrs(this.attrs.values);
+    this.shape.setAttrs(this.attrs.values, this.attrs.needUpdate);
     // 形状或属性（描边宽度）这一帧变过，世界包围盒就得重算——标记在 build / update 里会被清掉，先记下来
     const changed = this.shape.needUpdate || this.attrs.needUpdate;
     this.shape.build();

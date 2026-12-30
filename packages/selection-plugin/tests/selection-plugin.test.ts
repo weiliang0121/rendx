@@ -63,6 +63,8 @@ beforeEach(() => {
 });
 
 import { selectionPlugin, SelectionPlugin, getWorldBBox } from '../src/main';
+import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
+import { createNode, graphPlugin } from '@weiliang0121/rendx-graph-plugin';
 import { App, Node, Group, SimulatedEvent, Graphics, type RectShape } from '@weiliang0121/rendx-engine';
 
 // ── 测试工具 ──
@@ -883,6 +885,42 @@ describe('SelectionPlugin', () => {
   // ── Dispose ──────────────────────────────────────────
 
   describe('dispose', () => {
+    it('与 Connect 共用图层时可反复卸载和重装，保留预览线和用户节点', ({ onTestFinished }) => {
+      const { app } = createApp();
+      onTestFinished(() => app.dispose());
+      const selection = selectionPlugin({ enableHover: true, enableMarquee: true });
+      const connect = connectPlugin();
+      const graph = graphPlugin();
+      app.use(graph).use(selection).use(connect);
+      graph.register('port', createNode({ render: () => {}, traits: { connectable: true } }));
+      const port = graph.add('port', { id: 'source', x: 0, y: 0 }).group;
+      const layer = app.getLayer('selection')!;
+      const preview = layer.find('connect-preview-line')!;
+      const custom = new Group();
+      layer.add(custom);
+      const target = addRect(app, 10, 10, 30, 30);
+      for (const current of [selection, selection, selectionPlugin()]) {
+        if (!app.getPlugin('selection')) app.use(current);
+        app.render();
+        app.scene.emit('click', createSimEvent('click', target));
+        expect(current.getSelected()).toEqual([target]);
+        expect(layer.find('__sel_boxes__')!.children).toHaveLength(1);
+        app.scene.emit('pointerdown', createSimEvent('pointerdown', port));
+        expect(connect.isConnecting()).toBe(true);
+        app.render();
+        app.unuse(current);
+        app.render();
+        expect(layer.children).toEqual([preview, custom]);
+        expect(layer.getQueue()).toEqual([preview]);
+        expect(preview.display).toBe(true);
+        expect(app.interaction.getOwner('pointer-exclusive')).toBe('connect');
+        expect(app.container!.style.cursor).toBe('crosshair');
+        connect.cancel();
+        expect(preview.display).toBe(false);
+        expect(app.getState('selection:selected')).toBeUndefined();
+      }
+    });
+
     it('dispose 清理选中和 overlay', () => {
       const { app } = createApp();
       const plugin = selectionPlugin();
@@ -1450,9 +1488,11 @@ describe('SelectionPlugin — 框选中断', () => {
     app.interaction.release('pointer-exclusive', 'drag');
     start();
     move();
+    const active = marquee();
     plugin.dispose();
     expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
-    expect(marquee().display).toBe(false);
+    expect(active.display).toBe(false);
+    expect(active.parent).toBeNull();
   });
 });
 

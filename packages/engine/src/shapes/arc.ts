@@ -5,6 +5,7 @@ import { Shape } from '../core';
 import { ArcTransform } from '../transforms';
 import { arcExtremes, boxOfPoints } from './extent';
 
+import type { AnimationFrameState } from '../transforms';
 import type { Point } from '@weiliang0121/rendx-core';
 
 export class ArcShape extends Shape {
@@ -59,14 +60,15 @@ export class ArcShape extends Shape {
     return this;
   }
 
-  tick(time: number) {
+  tick(time: number, frame?: AnimationFrameState) {
     if (this.transform) {
       this.transform.interpolate(time);
+      if (frame && this.transform.active) frame.pending = true;
       if (this.transform.status === 'running' || this.transform.status === 'last') {
         const { startAngle, endAngle } = this.transform.values;
-        if (startAngle) this.startAngle = startAngle;
-        if (endAngle) this.endAngle = endAngle;
-        if (startAngle || endAngle) this.needUpdate = true;
+        if (startAngle !== undefined) this.startAngle = startAngle;
+        if (endAngle !== undefined) this.endAngle = endAngle;
+        this.needUpdate = true;
       }
     }
     return this;

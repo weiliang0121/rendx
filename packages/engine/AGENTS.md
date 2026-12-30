@@ -13,7 +13,7 @@
 
 ## 修改约束
 
-- App.render() 同步绘制脏层，App.advance(time) 依次 tick、执行帧钩子并绘制。帧钩子返回 true 可以保持循环。
+- App.render() 同步绘制脏层，App.advance(time) 依次 tick、执行帧钩子并绘制。等待中的动画通过 `frame.pending` 保持调度，帧钩子返回 true 也能请求下一帧。修改后运行 `frame-contract.test.ts` 和 `pixel/render-contract.pixel.test.ts`。
 - 视口矩阵写入 Scene 一次，调整尺寸时保留已有平移、旋转与缩放。独立变换层按自己的坐标工作。图元变更通过 shape.from() / options() 刷新包围盒与路径缓存。
 - 坐标转换使用 `localToWorld()` 和 `worldToLocal()`。矩阵不可逆时，`worldToLocal()` 与 `Scene.position()` 返回 `null`，命中与事件派发应跳过此次输入。
 - visible、pointerEvents 允许子级覆盖，display=false 剪掉整个子树。渲染和命中修改同时验证相同几何与坐标。

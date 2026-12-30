@@ -56,14 +56,8 @@ export function createPointMark<T = Record<string, unknown>>(options: PointMarkO
  * 隐藏会让“少了一个点”和“值为空”分不清，而半径是次要编码，退回默认值仍读得出 x / y。
  */
 function radiusOf(values: Readonly<Record<string, unknown>>, ctx: MarkContext, channel: string, fallback: number): number {
-  const scale = ctx.scales[channel];
-  if (!scale) return fallback;
-  const raw = values[channel];
-  // 只认有限数值：`Number(null)` 是 0，照那样算会把“缺值”画成最小的一颗点
-  const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : Number.NaN;
-  if (Number.isNaN(value)) return fallback;
-  const mapped = Number(scale.map(value));
-  return Number.isFinite(mapped) ? Math.max(0, mapped) : fallback;
+  const mapped = project(ctx.scales[channel], values[channel]);
+  return mapped === undefined ? fallback : Math.max(0, mapped);
 }
 
 /** 默认散点 mark */

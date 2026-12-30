@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { App } from '@weiliang0121/rendx-engine';
 
-import { chartFromSpec, chartSpecSchema, parseChartSpec, safeParseChartSpec } from '../src/main';
+import { chartFromSpec, chartSpecSchema, compileChartSpec, parseChartSpec, safeParseChartSpec } from '../src/main';
 import { installMockCanvas } from './helpers/canvas';
 
 const plot = { width: 240, height: 120 };
@@ -79,6 +79,43 @@ describe('结构化图表输入', () => {
     rejects({ ...chart, data: [data[0], { ...data[1], sales: -10 }] }, 'data[1].sales');
     rejects({ ...chart, data: [{ ...data[0], sales: 0 }] }, 'data[0].sales');
     rejects({ ...chart, channels: { ...channels, y: { field: 'sales', baseline: -1, scale: { type: 'log', domain: [10, 200] } } } }, 'channels.y.baseline');
+  });
+
+  it.each([[{ id: 'B' }], [['B']]])('系列和分面的每个分组值都要检查，拒绝 %j', (group) => {
+    const input = {
+      ...spec,
+      data: [
+        { ...data[0], group: 'A' },
+        { ...data[1], group },
+      ],
+    };
+    const line = { ...input, mark: 'line', channels: { ...channels, series: 'group' } } as const;
+    rejects(line, 'data[1].group');
+    rejects({ ...input, mark: 'area', series: 'team', channels: { ...channels, team: 'group' } }, 'data[1].group');
+    rejects({ ...input, children: [{ type: 'area', series: 'team', channels: { team: { field: 'group' } } }] }, 'data[1].group');
+    rejects({ ...input, series: 'team', children: [{ type: 'line', channels: { team: 'group' } }] }, 'data[1].group');
+    const facet = { ...input, facet: { field: 'group', columns: 2 } };
+    rejects(JSON.stringify(facet), 'data[1].group');
+    expect(() => compileChartSpec(line)).toThrow('data[1].group');
+    expect(() => compileChartSpec(facet)).toThrow('data[1].group');
+
+    // 子层覆盖后，未用于分组的原字段仍可携带结构化数据。
+    const overridden = { ...input, channels: line.channels, children: [{ type: 'line', channels: { series: 'month' } }] };
+    expect(parseChartSpec(overridden)).toEqual(overridden);
+  });
+
+  it('只允许时间标度使用声明式时间格式，按 guide 引用的子层和轴校验', () => {
+    const input = { ...spec, children: [{ type: 'line', id: 'trend', channels: { x: { field: 'id', scale: 'time' } } }] };
+    const axis = { type: 'axis', child: 'trend', tick: { format: 'HH:mm' } };
+    const chart = { ...input, guides: [axis] };
+    expect(parseChartSpec(JSON.stringify(chart))).toEqual(chart);
+    const implicit = { ...input, guides: [{ type: 'axis', tick: axis.tick }] };
+    expect(parseChartSpec(implicit)).toEqual(implicit);
+    for (const format of ['%H:%M', 'unknown', () => '12:00']) {
+      rejects({ ...input, guides: [{ ...axis, tick: { format } }] }, 'guides[0].tick.format');
+    }
+    rejects({ ...input, guides: [{ ...axis, axis: 'y' }] }, 'guides[0].tick.format');
+    rejects({ ...spec, guides: [{ type: 'axis', tick: axis.tick }] }, 'guides[0].tick.format');
   });
 
   it.each([

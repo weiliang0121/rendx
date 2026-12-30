@@ -1,6 +1,6 @@
 # rendx-canvas
 
-Canvas 2D 渲染器实现，实现 `IGraphicsRenderer` 接口。
+`CanvasRenderer` 用 Canvas 2D 实现 `IGraphicsRenderer` 接口。
 
 ## CanvasRenderer
 
@@ -12,6 +12,8 @@ document.body.appendChild(renderer.el);
 ```
 
 ### 生命周期
+
+绘制时使用逻辑像素，`clear()` 按实际位图尺寸清屏。像素比小于 1 或调整尺寸后也能清除画布边缘。填充和描边的不透明度分别计算，详见[节点属性](/api/shapes#attributes)。
 
 | 方法           | 说明                         |
 | -------------- | ---------------------------- |

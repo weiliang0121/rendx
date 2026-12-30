@@ -1,7 +1,7 @@
 import { channelDomain, channelValue } from '../channel/channel';
 
 import type { ChartPluginOptions } from '../options';
-import type { ChannelDomain, ChannelSpec, PlotRect, Scale } from '../types';
+import type { ChannelDomain, ChannelSpec, Key, PlotRect, Scale } from '../types';
 import type { FacetLayout } from './facets';
 import type { ChartRows } from './rows';
 import type { MarkCell, MarkSpecEntry, ResolvedChannels } from './state';
@@ -98,6 +98,12 @@ export class ChannelResolver<T> {
   encodingOf(decl: MarkSpecEntry<T>): Readonly<Record<string, string>> {
     const encoding = this.#options.encoding ?? {};
     return decl.spec.encoding ? { ...encoding, ...decl.spec.encoding } : encoding;
+  }
+
+  /** 绘制和命中按子层实际使用的系列字段补边。 */
+  seriesKeys(cell: MarkCell<T>, visible: readonly Key[]) {
+    const spec = this.mergedFor(cell.decl)[cell.decl.spec.series ?? this.#series];
+    return this.#rows.padSeries(visible, cell, spec, this.#layout.panelByKey);
   }
 
   #current(cache: ResolvedChannels | null | undefined): cache is ResolvedChannels {

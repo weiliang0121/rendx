@@ -70,7 +70,7 @@ export function indexByValue<T>(data: readonly T[], valueOf: (datum: T, index: n
 }
 
 /** 第一个 `values[i] >= x` 的下标 */
-function lowerBound(values: readonly number[], x: number): number {
+export function lowerBound(values: readonly number[], x: number): number {
   let lo = 0;
   let hi = values.length;
   while (lo < hi) {

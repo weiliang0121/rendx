@@ -8,7 +8,7 @@ import type { TransitionEngine } from '../transition/engine';
 import type { AnyMarkDefinition, Coord, Key, MarkContext, MarkDefinition, MarkRow, PlotRect, Scale, SeriesMarkDefinition } from '../types';
 import type { ChannelResolver } from './channels';
 import type { ChartRows } from './rows';
-import type { MarkCell, MarkSpecEntry } from './state';
+import type { FacetPanel, MarkCell, MarkSpecEntry } from './state';
 
 /** 超过这个数量就走 `removeChildren` 批量摘，否则逐个删（省一次全层扫描） */
 const BATCH_REMOVE = 32;
@@ -20,6 +20,12 @@ const BATCH_REMOVE = 32;
  * 一个页面挂两张图时，第二张图的 marks 会引用到第一张图的裁剪框，按别人的 plot 矩形裁。
  */
 let clipSeq = 0;
+
+function updateClipPath(clip: ClipPath | undefined | null, path: string): ClipPath {
+  if (!clip) return { id: `rendx-chart-clip-${(clipSeq += 1)}`, path };
+  if (clip.path !== path) clip.path = path;
+  return clip;
+}
 
 /** 维护 marks 层上的节点。每个子层与面板各自 join，最终按声明和数据顺序绘制。 */
 export class MarkRenderer<T> {
@@ -33,6 +39,7 @@ export class MarkRenderer<T> {
   readonly #rank = new Map<Node, number>();
   #clip: boolean;
   #clipPath: ClipPath | null = null;
+  #panelClips: Map<string | null, ClipPath> | null = null;
 
   constructor(engine: TransitionEngine<T>, rows: ChartRows<T>, channels: ChannelResolver<T>, options: Pick<ChartPluginOptions<T>, 'clip' | 'transition'>) {
     this.#engine = engine;
@@ -44,6 +51,11 @@ export class MarkRenderer<T> {
 
   get clipPath() {
     return this.#clipPath;
+  }
+
+  #definition(decl: MarkSpecEntry<T>) {
+    const local = decl.spec.definition;
+    return local?.type === decl.type ? local : this.registry.get(decl.type);
   }
 
   setClip(enabled: boolean, cells: readonly MarkCell<T>[]) {
@@ -67,19 +79,24 @@ export class MarkRenderer<T> {
    * `setTransform` 之后才 `ctx.clip`，SVG 是 `userSpaceOnUse`），而内置 mark 全是单位矩阵，
    * 所以 plot 矩形可以直接当本地矩形用。
    */
-  updateClip(plots: readonly PlotRect[], declarations: readonly MarkSpecEntry<T>[]) {
+  updateClip(plots: readonly PlotRect[], declarations: readonly MarkSpecEntry<T>[], panels: readonly FacetPanel[]) {
     if (!this.#clip && !declarations.some((decl) => decl.spec.clip)) {
       this.#clipPath = null;
+      this.#panelClips = null;
       return;
     }
-    const path = plots.map(({ x, y, width, height }) => `M${x} ${y} L${x + width} ${y} L${x + width} ${y + height} L${x} ${y + height} Z`).join(' ');
-    if (!this.#clipPath) this.#clipPath = { id: `rendx-chart-clip-${(clipSeq += 1)}`, path };
-    else if (this.#clipPath.path !== path) this.#clipPath.path = path;
+    const paths = plots.map(({ x, y, width, height }) => `M${x} ${y} L${x + width} ${y} L${x + width} ${y + height} L${x} ${y + height} Z`);
+    this.#clipPath = updateClipPath(this.#clipPath, paths.join(' '));
+    // 全量系列、补边和预取都可能带入域外数据。使用所有面板的并集会让线段穿入相邻格。
+    const window = this.#rows.window;
+    if (panels.length > 1 && (window?.pad || window?.overscan || declarations.some((decl) => this.#definition(decl)?.series))) {
+      this.#panelClips = new Map(panels.map(({ id }, i) => [id, updateClipPath(this.#panelClips?.get(id), paths[i])]));
+    } else this.#panelClips = null;
   }
 
   /** 把本帧的裁剪挂到节点上；已经挂过同一个对象就什么也不做 */
-  #attachClip(node: Node, override?: boolean) {
-    const clip = (override ?? this.#clip) ? this.#clipPath : null;
+  #attachClip(node: Node, child: MarkCell<T>) {
+    const clip = (child.decl.spec.clip ?? this.#clip) ? (this.#panelClips?.get(child.panel) ?? this.#clipPath) : null;
     if (!clip) {
       // 子层自己关掉时要把旧引用清掉：裁剪是节点上的属性，不是渲染器开关
       if (node.attrs.clipPath) node.attrs.unclip();
@@ -103,8 +120,7 @@ export class MarkRenderer<T> {
       else suffix.push(node);
     };
     for (const cell of cells) {
-      const local = cell.decl.spec.definition;
-      const def = local?.type === cell.decl.type ? local : this.registry.get(cell.decl.type);
+      const def = this.#definition(cell.decl);
       if (!def) continue;
       const resolved = channels.resolveOf(cell);
       // 重排记录按 cell 算一次：marks 与读这一格的 guides 共用它，进度自然一致
@@ -228,7 +244,7 @@ export class MarkRenderer<T> {
       // 新节点没有「上一次的值」：直接画目标值，出现这件事交给 enter 淡入
       const next = this.#engine.startUpdate(child, key, node, target, ctx, def, datum, index, created, plotMoved);
       def.update(node, { key, datum, index, values: next.values }, next.ctx);
-      this.#attachClip(node, child.decl.spec.clip);
+      this.#attachClip(node, child);
       recordOrder(node);
     }
     // 指纹在整轮画完之后才落账：重排插值要拿「上一次」当起点
@@ -248,7 +264,7 @@ export class MarkRenderer<T> {
     const plotMoved = child.lastPlot !== null && child.plot !== null && !samePlot(child.lastPlot, child.plot);
 
     const channels = this.#channels;
-    const groups = this.#rows.groupRows(visible, {
+    const groups = this.#rows.groupRows(channels.seriesKeys(child, visible), {
       merged: channels.mergedFor(child.decl),
       series: child.decl.spec.series ?? channels.series,
       x: ctx.scales.x,
@@ -285,7 +301,7 @@ export class MarkRenderer<T> {
       if (!node.parent) this.#attach(layer, node, at++);
       const next = this.#engine.startSeriesUpdate(child, key, node, groups.get(key) as MarkRow<T>[], ctx, def, created, plotMoved);
       def.update(node, next.rows, next.ctx);
-      this.#attachClip(node, child.decl.spec.clip);
+      this.#attachClip(node, child);
       recordOrder(node);
     }
     child.lastScales = ctx.scales;
@@ -376,6 +392,7 @@ export class MarkRenderer<T> {
 
   dispose() {
     this.#rank.clear();
+    this.#panelClips = null;
     this.layer = null;
   }
 }

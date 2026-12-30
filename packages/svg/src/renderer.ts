@@ -1,7 +1,7 @@
 import { createSvgEl, getSvgElByTag, setSVGAttrs, setStyles, convertSVGAttrs } from '@weiliang0121/rendx-dom';
 import { createSVGGradient } from '@weiliang0121/rendx-gradient';
 
-import { r2d, uid } from '@weiliang0121/rendx-core';
+import { r2d, svgPaintAttributes, uid } from '@weiliang0121/rendx-core';
 
 import type { IGraphicsRenderer, ClipPath, GradientOptions, AO, Size } from '@weiliang0121/rendx-core';
 
@@ -88,6 +88,7 @@ export class SvgRenderer implements IGraphicsRenderer {
     setSVGAttrs(this.#element, this.#size);
     setStyles(this.#element, { width: `${this.#size.width}px`, height: `${this.#size.height}px`, userSelect: 'none' });
     setStyles(this.#group, { pointerEvents: 'none' });
+    this.#group.setAttribute('fill', 'none');
     this.#group.appendChild(this.#g);
     this.#stack.push(this.#g);
   }
@@ -262,7 +263,7 @@ export class SvgRenderer implements IGraphicsRenderer {
 
   #draw<T extends SVGElement>(tag: string, attributes: AO): T {
     const el = this.#acquire<T>(this.#g, tag);
-    this.#apply(el, this.#attributes, attributes);
+    this.#apply(el, tag === 'image' ? this.#attributes : svgPaintAttributes(this.#attributes), attributes);
     return el;
   }
 

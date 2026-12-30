@@ -25,6 +25,6 @@ Connect 在 Graph 元素之间处理连线手势。先注册图的节点类型�
 
 ## 与其他插件协作
 
-Connect 使用 `pointer-exclusive`，优先级为 15。Selection 和 Drag 共用这个通道，端口按下开始连线时，锁可避免同一手势触发框选或拖拽。业务侧可订阅 `connect:start` 保存快照，用 `connect:complete` 接收成功的连接。
+Connect 使用 `pointer-exclusive`，优先级为 15。Selection 和 Drag 共用这个通道，端口按下开始连线时，锁可避免同一手势触发框选或拖拽。接入 [History](./history) 时，在 `connect:start` 暂存快照，在 `connect:complete` 提交。取消或跳过重复边时，收到 `connect:cancel` 后丢弃暂存。
 
 完整选项、事件负载与连接记录见 [Connect 包参考](/packages/connect-plugin)。

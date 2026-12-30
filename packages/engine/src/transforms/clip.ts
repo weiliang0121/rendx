@@ -96,13 +96,13 @@ export class ClipBoxTransform extends BaseTransform {
       return;
     }
     if (elapsed - 16 > this._delay + this._duration) {
-      if (this.status === 'running') this.status = 'clear';
-      else if (this.status === 'clear') this.status = 'end';
+      // 后台页恢复时，时间戳可能从延迟期直接跳过整个动画。
+      this.status = this.status === 'clear' ? 'end' : 'clear';
       return;
     }
     this.status = 'running';
     const ease = easeMap[this._easing] ?? easeMap['linear'];
-    const t = ease(Math.max(0, Math.min(1, (elapsed - this._delay) / this._duration)));
+    const t = this._duration > 0 ? ease(Math.max(0, Math.min(1, (elapsed - this._delay) / this._duration))) : 1;
     this.#generatePath(t);
     this.clipPath.path = this.#path!.toString();
   }

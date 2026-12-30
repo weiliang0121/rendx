@@ -5,11 +5,11 @@
 import { App, Node, type Graphics } from '@weiliang0121/rendx-engine';
 import { graphPlugin } from '@weiliang0121/rendx-graph-plugin';
 import { selectionPlugin } from '@weiliang0121/rendx-selection-plugin';
-import { dragPlugin } from '@weiliang0121/rendx-drag-plugin';
+import { dragPlugin, type DragEndEvent } from '@weiliang0121/rendx-drag-plugin';
 import { connectPlugin } from '@weiliang0121/rendx-connect-plugin';
 import { gridPlugin } from '@weiliang0121/rendx-grid-plugin';
 import { minimapPlugin } from '@weiliang0121/rendx-minimap-plugin';
-import { historyPlugin } from '@weiliang0121/rendx-history-plugin';
+import { historyPlugin, type HistoryStep } from '@weiliang0121/rendx-history-plugin';
 import { zoomPlugin } from '@weiliang0121/rendx-zoom-plugin';
 import { Path } from '@weiliang0121/rendx-path';
 import { bumpX } from '@weiliang0121/rendx-curve';
@@ -184,9 +184,10 @@ btnFit.addEventListener('click', () => {
 
 btnDelete.addEventListener('click', deleteSelected);
 btnClear.addEventListener('click', () => {
-  history.push();
-  selection.clearSelection();
   const ids = graph.getIds();
+  if (ids.length === 0) return;
+  saveBeforeEdit();
+  selection.clearSelection();
   for (const id of ids) graph.remove(id);
   app.render();
   minimap.draw();
@@ -262,10 +263,17 @@ window.addEventListener('keydown', (e: KeyboardEvent) => {
   }
 });
 
+// A keyboard edit can interrupt a pointer gesture. Roll back the gesture first.
+function saveBeforeEdit() {
+  drag.cancel();
+  connect.cancel();
+  history.push();
+}
+
 function deleteSelected() {
   const selected = selection.getSelected();
   if (selected.length === 0) return;
-  history.push();
+  saveBeforeEdit();
   for (const g of selected) {
     if (g.name && graph.has(g.name)) {
       // Also remove connected edges
@@ -319,7 +327,7 @@ container.addEventListener('drop', (e: DragEvent) => {
   const [sx, sy] = position;
 
   const id = `${nodeType}_${++nodeCounter}`;
-  history.push();
+  saveBeforeEdit();
 
   graph.add(nodeType, {
     id,
@@ -337,30 +345,37 @@ container.addEventListener('drop', (e: DragEvent) => {
 });
 
 /* ══════════════════════════════════════════════
-   Event tracking — auto push history
+   Gesture history
    ══════════════════════════════════════════════ */
 
-// Before drag starts, save history snapshot (pre-drag state)
+let dragStep: HistoryStep | undefined;
+let connectStep: HistoryStep | undefined;
+
 app.bus.on('drag:start', () => {
-  history.push();
+  dragStep = history.begin();
 });
 
-// After drag ends, update minimap and status
-app.bus.on('drag:end', () => {
+app.bus.on('drag:end', ({ startPositions, endPositions }: DragEndEvent) => {
+  const moved = endPositions.some(({ x, y }, i) => x !== startPositions[i].x || y !== startPositions[i].y);
+  if (moved) dragStep?.commit();
+  else dragStep?.cancel();
   minimap.draw();
   updateStatus();
 });
 
-// Before connect creates edge, save history snapshot (pre-connect state)
+app.bus.on('drag:cancel', () => dragStep?.cancel());
+
 app.bus.on('connect:start', () => {
-  history.push();
+  connectStep = history.begin();
 });
 
-// After connect completes, update minimap and status
 app.bus.on('connect:complete', () => {
+  connectStep?.commit();
   minimap.draw();
   updateStatus();
 });
+
+app.bus.on('connect:cancel', () => connectStep?.cancel());
 
 /* ══════════════════════════════════════════════
    Status bar + info panel updates

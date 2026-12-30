@@ -13,7 +13,7 @@
 
 - 以 hitDelegate 解析逻辑目标，再按 selectable trait 过滤。框选优先级为 5，保留对拖拽与连线状态的兼容读取。
 - selection 层在画布坐标中绘制。默认选框按需扩池，使用 display 控制显隐；自定义覆盖层由返回节点集合决定。
-- 视图变化与拖拽会刷新 overlay。clear() 和 dispose() 须处理状态、锁、监听和临时节点。
+- 视图变化与拖拽会刷新 overlay。clear() 和 dispose() 须处理状态、锁、监听和临时节点。卸载时只摘除自己创建的组与框选矩形，保留共享层上的 Connect 预览线。
 
 ## 验证
 

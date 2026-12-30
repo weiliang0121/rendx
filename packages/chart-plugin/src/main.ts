@@ -33,6 +33,7 @@ export type { BandScaleOptions, ContinuousScaleConfig, LinearScaleOptions, LogSc
 export type { PolarCoordOptions } from './coord';
 export type { NumberFormatOptions } from './format';
 export type { TimeInterval, TimeUnit } from './time';
+export type { TimeTickFormat } from './guide/time';
 export type { DeclaredTextSize, TextSize } from './text';
 export type { ArcMarkOptions, AreaMarkOptions, BarMarkOptions, BoxChannelNames, BoxMarkOptions, BoxValueChannelsOptions, ErrorChannelNames, ErrorMarkOptions, LineMarkOptions, PointMarkOptions, ViolinChannelNames, ViolinMarkOptions } from './mark';
 export type { AnyMarkDefinition, MarkTraits, SeriesMarkDefinition } from './types';
