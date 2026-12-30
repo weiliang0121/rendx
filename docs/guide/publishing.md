@@ -25,3 +25,11 @@ GitHub 仓库允许 Actions 创建版本 PR。普通 CI 保持只读，版本、
 一个批次可能只成功上传部分包。先用原 artifact 逐个查询准确版本的 `dist.integrity`。确认缺项后在原运行选择 **Re-run failed jobs**，沿用已验收产物。仅 GitHub Release 公告失败时可以单独重跑公告。出现版本摘要冲突或 tag 指向不同 SHA 时，先核实公开记录和原批次。
 
 原运行会沿用触发时的工作流代码。若需要用修复后的上传步骤恢复，选择 `main` 手动运行 **Publish release**，填入 `version_pr` 和原运行 ID `restore_from_run`。新运行核对旧运行的准备结果、PR、源码提交和产物清单，随后使用原 tarball 等待 npm 审批。GitHub Release 的清单保留原构建提交。
+
+### 公告重跑
+
+公告任务先核对 `release/pr-编号` 指向的提交，再检查 Release 标题、说明和 `release-manifest.json` 的内容。匹配的草稿可继续上传缺失的清单或转为正式发布。匹配的已发布批次只做核验。遇到标签指向变化、清单冲突或已发布批次缺少清单时，任务会停止。
+
+写入成功后，查询结果可能暂时看不到新标签、草稿、附件或发布状态。每一步先立即读取，再按 1、2、4、8 秒的间隔重读，等待时间合计最多 15 秒。等待期间不会重复写入。超时后先核对 GitHub 上的实际状态，再重跑公告任务。
+
+恢复旧批次时，建草稿仍传入原提交的 SHA。按 [GitHub 创建 Release 的接口说明](https://docs.github.com/en/rest/releases/releases#create-a-release)，已有标签时 GitHub 忽略 `target_commitish`。若标签在核验后消失，这个参数能让重新创建的标签指向原提交。

@@ -109,16 +109,14 @@ function github(repository, tag, run) {
   };
 }
 
-async function confirmCreatedRelease(remote, id, sleep) {
-  assert.ok(Number.isSafeInteger(id) && id > 0, 'Unexpected GitHub Release ID');
+// Only a stale read after our own write can return undefined. Conflicts and API errors propagate.
+async function waitForVisibility(read, sleep, message) {
   for (const interval of [0, 1000, 2000, 4000, 8000]) {
     if (interval) await sleep(interval);
-    const release = remote.findRelease();
-    if (release === undefined) continue;
-    assert.equal(release.id, id, 'GitHub Release changed after draft creation');
-    return release;
+    const result = read();
+    if (result !== undefined) return result;
   }
-  throw new Error('Created GitHub Release is not yet listed; check the draft before retrying');
+  throw new Error(message);
 }
 
 function checkRelease(release, title, notes, manifestBytes, remote) {
@@ -144,13 +142,19 @@ export async function githubRelease(directory, repository, run = runGh, sleep = 
   const remote = github(repository, tag, run);
 
   const target = remote.tagTarget();
-  const existing = remote.findRelease();
-  if (target || existing) assert.equal(target, source, `GitHub tag ${tag} differs from the prepared source commit`);
+  let release = remote.findRelease();
+  if (target || release) assert.equal(target, source, `GitHub tag ${tag} differs from the prepared source commit`);
   else {
     remote.createTag(source);
-    assert.equal(remote.tagTarget(), source, `GitHub tag ${tag} could not be verified`);
+    const message = `GitHub tag ${tag} could not be verified`;
+    assert.equal(await waitForVisibility(remote.tagTarget, sleep, message), source, message);
   }
-  const release = existing ?? (await confirmCreatedRelease(remote, remote.createDraft(source, title, notes)?.id, sleep));
+  if (!release) {
+    const id = remote.createDraft(source, title, notes)?.id;
+    assert.ok(Number.isSafeInteger(id) && id > 0, 'Unexpected GitHub Release ID');
+    release = await waitForVisibility(remote.findRelease, sleep, 'Created GitHub Release is not yet listed; check the draft before retrying');
+    assert.equal(release.id, id, 'GitHub Release changed after draft creation');
+  }
   const hasManifest = checkRelease(release, title, notes, manifestBytes, remote);
   if (!release.draft) {
     assert.ok(hasManifest, 'Published GitHub Release is missing its manifest');
@@ -159,16 +163,31 @@ export async function githubRelease(directory, repository, run = runGh, sleep = 
   }
 
   if (!hasManifest) await remote.uploadManifest(manifestBytes);
-  const ready = remote.findRelease();
-  assert.equal(ready?.id, release.id, 'GitHub Release changed during verification');
-  assert.ok(checkRelease(ready, title, notes, manifestBytes, remote), 'GitHub Release manifest upload could not be verified');
+  const ready = await waitForVisibility(
+    () => {
+      const current = remote.findRelease();
+      assert.equal(current?.id, release.id, 'GitHub Release changed during verification');
+      if (checkRelease(current, title, notes, manifestBytes, remote)) return current;
+      assert.ok(current.draft, 'Published GitHub Release is missing its manifest');
+      assert.ok(!hasManifest, 'GitHub Release manifest disappeared during verification');
+      return undefined;
+    },
+    sleep,
+    'GitHub Release manifest upload could not be verified',
+  );
   assert.equal(remote.tagTarget(), source, `GitHub tag ${tag} changed during verification`);
   if (!ready.draft) return { tag, published: false };
   remote.publish(ready.id);
-  const published = remote.findRelease();
-  assert.equal(published?.id, release.id, 'GitHub Release changed during publication');
-  assert.equal(published.draft, false, 'GitHub Release is still a draft');
-  assert.ok(checkRelease(published, title, notes, manifestBytes, remote), 'Published GitHub Release is missing its manifest');
+  await waitForVisibility(
+    () => {
+      const current = remote.findRelease();
+      assert.equal(current?.id, release.id, 'GitHub Release changed during publication');
+      assert.ok(checkRelease(current, title, notes, manifestBytes, remote), 'Published GitHub Release is missing its manifest');
+      return current.draft ? undefined : current;
+    },
+    sleep,
+    'GitHub Release is still a draft',
+  );
   assert.equal(remote.tagTarget(), source, `GitHub tag ${tag} changed during publication`);
   return { tag, published: true };
 }
