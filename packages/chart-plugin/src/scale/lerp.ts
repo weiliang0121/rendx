@@ -50,12 +50,13 @@ export function lerpScale(from: Scale, to: Scale, t: number): Scale {
 }
 
 /**
- * 一组标度的插值，通道名以任一侧为准。
+ * 一组标度的插值。过渡期间保留两侧通道，结束时只保留目标标度。
  *
  * 两侧都有同名标度才插值；只有一侧有（新增通道）就直接用那一侧——
  * 凭空插一条「从无到有」的映射没有中间态可言。
  */
 export function lerpScales(from: Readonly<Record<string, Scale>>, to: Readonly<Record<string, Scale>>, t: number): Record<string, Scale> {
+  if (t >= 1) return { ...to };
   const out: Record<string, Scale> = {};
   for (const name of new Set([...Object.keys(from), ...Object.keys(to)])) {
     const a = from[name];

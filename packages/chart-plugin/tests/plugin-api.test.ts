@@ -42,6 +42,24 @@ function makeChart(data: readonly Row[], options: ChartPluginOptions<Row> = {}) 
 }
 
 describe('数据与配置的替换入口', () => {
+  it('默认行键只匹配有效数字下标，换数组后才替换同步时的行引用', () => {
+    const data = rows([10, 20]);
+    const { app, chart } = makeChart(data, { key: undefined });
+    const first = data[0];
+    for (const key of ['0', 'length', -1, 0.5, 2, NaN, Infinity]) expect(chart.rowOf(key)).toBeUndefined();
+    expect(chart.rowOf(-0)).toBe(first);
+    data[0] = { m: 'A', v: 30 };
+    data.pop();
+    chart.setData(data).render();
+    expect(chart.rowOf(0)).toBe(first);
+    expect(chart.keys).toEqual([0, 1]);
+    chart.setData([...data]).render();
+    expect(chart.rowOf(0)).toBe(data[0]);
+    expect(chart.rowOf(1)).toBeUndefined();
+    expect(chart.nodes.has(1)).toBe(false);
+    app.dispose();
+  });
+
   it('setData 传同一个数组是空操作：节点不重建', () => {
     const data = rows([10, 20]);
     const { chart } = makeChart(data);

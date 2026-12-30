@@ -5,7 +5,7 @@ import { SNAP_SCALE } from '../transition/layout';
 
 import { baselineOf, project, toScreen } from './base';
 
-import type { MarkDefinition } from '../types';
+import type { MarkDefinition, Scale } from '../types';
 import type { RectShape } from '@weiliang0121/rendx-engine';
 
 export interface BarMarkOptions {
@@ -25,6 +25,13 @@ export interface BarMarkOptions {
   readonly fill?: string;
   readonly stroke?: string;
   readonly strokeWidth?: number;
+}
+
+/** 绘制与交互共用槽位判断，色域以外的类别没有槽位。 */
+export function groupOffset(color: Scale | undefined, value: unknown, slot = color?.bandwidth?.() ?? 0) {
+  if (!color || !(slot > 0 && slot <= 1) || color.range[0] !== 0 || color.range[1] !== 1) return undefined;
+  const offset = project(color, value);
+  return offset !== undefined && offset >= 0 && offset <= 1 ? offset : undefined;
 }
 
 /**
@@ -65,9 +72,8 @@ export function createBarMark<T = Record<string, unknown>>(options: BarMarkOptio
         // 组内位置由共享色域决定，某个主类别缺少一行时仍为它留空。
         const color = ctx.scales.color;
         const slot = color?.bandwidth?.() ?? 0;
-        const normalized = slot > 0 && slot <= 1 && color.range[0] === 0 && color.range[1] === 1;
-        const offset = normalized ? project(color, row.values.color) : undefined;
-        if (band <= 0 || offset === undefined || offset < 0 || offset > 1) {
+        const offset = groupOffset(color, row.values.color, slot);
+        if (band <= 0 || offset === undefined) {
           node.setVisible(false);
           return;
         }

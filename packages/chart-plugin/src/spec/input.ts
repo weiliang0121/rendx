@@ -212,8 +212,13 @@ export function parseInput<T>(input: unknown, schema: Schema, resolve: (value: u
       fail('$', 'must be valid JSON');
     }
   }
+  return withInputErrors(() => resolve(read(input, schema, '', new Set())));
+}
+
+// 补丁的字段在合并后才可验证，沿用完整请求的错误路径。
+export function withInputErrors<T>(check: () => T): T {
   try {
-    return resolve(read(input, schema, '', new Set()));
+    return check();
   } catch (error) {
     if (error instanceof InputError) throw error;
     const message = error instanceof Error ? error.message : 'Invalid chart specification';

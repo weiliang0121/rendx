@@ -39,11 +39,11 @@ app.use(chart);
 app.render();
 ```
 
-在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。同一请求需要多种尺寸时，用 `prepareChartRequest()` 处理一次数据，再调用 `layout(size)` 分别排版。结果可交给 `chartFromSpec()` 或 `renderChartSVG()`。
+在宿主中接收 JSON 绘图请求时，用 `safeParseChartRequest()` 校验数据集、字段和尺寸。同一请求需要多种尺寸时，用 `prepareChartRequest()` 处理一次数据，再调用 `layout(size)` 分别排版。结果可交给 `chartFromSpec()` 或 `renderChartSVG()`。要在同一张图上改数据、图形或主题，用 `createChartSession()` 创建会话，调用 `session.safeUpdate()` 校验并应用更改。用 `createChartStream()` 接收分块到达的 NDJSON，按行创建和更新图表。
 
 ## 参考
 
-`chartFromSpec`、`chartPlugin`、`safeParseChartRequest`、`prepareChartDataset`、`prepareChartRequest`、`applyChartTransforms`、`renderChartSVG`、`renderChartPNG`
+`chartFromSpec`、`chartPlugin`、`safeParseChartRequest`、`prepareChartDataset`、`prepareChartRequest`、`createChartSession`、`chartPatchSchema`、`createChartStream`、`chartStreamEventSchema`、`applyChartTransforms`、`renderChartSVG`、`renderChartPNG`
 
 - [使用文档](https://weiliang0121.github.io/rendx/chart/getting-started.html)
 - [配置与组合](https://weiliang0121.github.io/rendx/chart/configuration.html)

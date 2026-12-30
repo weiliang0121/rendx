@@ -72,7 +72,7 @@ export function prepareChartDataset(rows: readonly object[]): ChartSpec['data'] 
   return snapshot;
 }
 
-function resolveRows(data: ChartRequest['data'], datasets: ChartRequestOptions['datasets']) {
+export function resolveRows(data: ChartRequest['data'], datasets: ChartRequestOptions['datasets']) {
   if (!('dataset' in data)) return data;
   const rows = datasets?.get(data.dataset);
   if (rows === undefined) fail('data.dataset', 'references an unknown dataset');
@@ -102,14 +102,17 @@ function stackChannels(spec: Declaration, last: ChartTransform | undefined) {
 }
 
 function resolveDeclaration(value: ChartRequest, datasets: ChartRequestOptions['datasets']) {
-  const { data, transform, plot = 'auto', ...rest } = value;
-  const rows = resolveRows(data, datasets);
-  const declaration = { ...rest, data: transform?.length ? applyChartTransforms(rows, transform) : rows };
+  return chartDeclaration(value, resolveRows(value.data, datasets));
+}
+
+export function chartDeclaration(value: ChartRequest, rows: ChartSpec['data'], cached?: ChartSpec['data']) {
+  const { transform, plot = 'auto', ...rest } = value;
+  const declaration = { ...rest, data: cached ?? (transform?.length ? applyChartTransforms(rows, transform) : rows) };
   if (transform?.length) declaration.channels = stackChannels(declaration, transform[transform.length - 1]);
   return { declaration, plot };
 }
 
-function layoutRequest({ declaration, plot }: ReturnType<typeof resolveDeclaration>, requested?: Size): ResolvedChartRequest {
+export function layoutRequest({ declaration, plot }: ReturnType<typeof resolveDeclaration>, requested?: Size): ResolvedChartRequest {
   const size = requested === undefined ? undefined : canvasSize(requested);
   if (plot === 'auto') {
     const canvas = size ?? { width: 800, height: 600 };

@@ -7,9 +7,13 @@
     "chartPlugin": 34816,
     "chartFromSpec": 43008,
     "parseChartRequest": 38912,
+    "createChartSession": 58880,
+    "createChartStream": 58880,
     "renderChartSVG": 45056
   },
   "bundle": {
-    "parseChartRequest, renderChartSVG": 94208
+    "parseChartRequest, renderChartSVG": 94208,
+    "createChartSession, renderChartSVG": 95232,
+    "createChartStream, renderChartSVG": 95232
   }
 }

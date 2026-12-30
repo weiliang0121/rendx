@@ -7,6 +7,8 @@ import boxCode from './charts/box.js?raw';
 import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import channelSalesCode from './charts/channel-sales.js?raw';
+import chartSessionCode from './charts/chart-session.js?raw';
+import chartStreamCode from './charts/chart-stream.js?raw';
 import clipCode from './charts/clip.js?raw';
 import composeCode from './charts/compose.js?raw';
 import customCode from './charts/custom.js?raw';
@@ -195,6 +197,24 @@ export const chartExamples: readonly Example[] = [
     summary: '从销售额逐项扣除成本、人工和店租，对照预算与实际利润，找出利润下降的原因。',
     notes: ['金额单位为万元。waterfall 按数据顺序累计变动，用 start 和 end 记录每一步的起点与终点。', '毛利和利润是合计行，从零画到当前余额。人工从毛利开始扣减，合计行不会重复计入。', '销售额比预算高 12 万元，成本和人工却分别多出 14 万元和 3 万元。最终利润从预算的 14 万元降至 9 万元。'],
     code: waterfallCode,
+  },
+  {
+    id: 'chart-session',
+    title: '更新已有图表',
+    subtitle: 'Chart session',
+    group: '请求更新',
+    summary: '更正周三订单、补录或移除周六，再把柱图切成折线。试一次错误更新，核对图表和合计是否保留。',
+    notes: ['以星期为行键。点击「周三 +40 单」会对已有记录写入新值，点击「补录周六」则用同一个 upsert 操作追加一行。', '切换图形只提交 mark。拖动分栏只传入新的画布尺寸。两种操作都保留之前更正的订单数。', '「无效更新」把纵轴指向不存在的金额列。safeUpdate() 返回错误路径，图表和导出的 SVG 仍使用上一次成功的结果。'],
+    code: chartSessionCode,
+  },
+  {
+    id: 'chart-stream',
+    title: 'Agent 流式绘图',
+    subtitle: 'Chart stream',
+    group: '请求更新',
+    summary: '模拟 Agent 分批返回一周的订单。暂停后点击「下一条」，对照每条 NDJSON 消息和图中的变化。',
+    notes: ['create 先画出周一和周二。后续 patch 按星期追加订单，或更正已有柱子的高度。', '示例在汉字的 UTF-8 字节之间拆包。createChartStream() 收到完整的一行后才更新图表，最后一行由 end() 提交。', '第 4 行缺少星期，图表保留前三条消息的结果。下一条补齐周五，再把周三从 54 单更正为 94 单。点击「重播」可从头观察。'],
+    code: chartStreamCode,
   },
   {
     id: 'compose',

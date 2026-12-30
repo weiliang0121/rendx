@@ -1,3 +1,9 @@
+export { createChartStream, chartStreamEventSchema } from './spec/stream';
+export type { ChartStream, ChartStreamEvent, ChartStreamError, ChartStreamOptions } from './spec/stream';
+export { createChartSession } from './spec/session';
+export type { ChartSession } from './spec/session';
+export { chartPatchSchema } from './spec/patch';
+export type { ChartPatch } from './spec/patch';
 export { chartRequestSchema, parseChartRequest, prepareChartDataset, prepareChartRequest, safeParseChartRequest } from './spec/request';
 export type { ChartRequest, ChartRequestOptions, ChartRequestParseResult, PreparedChartRequest, ResolvedChartRequest } from './spec/request';
 export { fitChartSpec } from './spec/fit';

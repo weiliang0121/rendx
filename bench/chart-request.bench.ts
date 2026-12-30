@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest';
 
-import { parseChartRequest, prepareChartDataset, prepareChartRequest, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
+import { createChartSession, parseChartRequest, prepareChartDataset, prepareChartRequest, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
 
 import type { ChartRequest, ChartRequestOptions } from '@weiliang0121/rendx-chart-plugin';
 
@@ -67,10 +67,14 @@ test('绘图请求 · 50k 笔订单，聚合和堆叠后适配三种宽度', asy
   const sizes = [320, 800, 1920].map((width) => ({ width, height: 320 }));
   const prepared = prepareChartRequest(input, { datasets });
   const charts = sizes.map((size) => prepared.layout(size));
+  const session = createChartSession(input, { datasets });
+  const initial = session.current.spec.data;
   expect(charts[0].spec.data).toHaveLength(24);
   for (const [i, size] of sizes.entries()) {
     expect(charts[i].spec.data).toBe(charts[0].spec.data);
     expect(charts[i]).toEqual(parseChartRequest(input, { datasets, size }));
+    expect(session.update({}, { size })).toEqual(charts[i]);
+    expect(session.current.spec.data).toBe(initial);
   }
   await bench('分别解析并排版三次', () => {
     for (const size of sizes) parseChartRequest(input, { datasets, size });
@@ -81,5 +85,8 @@ test('绘图请求 · 50k 笔订单，聚合和堆叠后适配三种宽度', asy
   }).run();
   await bench('只复用已有结果排版三次', () => {
     for (const size of sizes) prepared.layout(size);
+  }).run();
+  await bench('对已有图表会话调整三次尺寸（未挂载）', () => {
+    for (const size of sizes) session.update({}, { size });
   }).run();
 });

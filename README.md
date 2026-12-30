@@ -6,15 +6,15 @@ Rendx 是一个 2D 场景图引擎。你可以在浏览器里用 Canvas 2D 或 S
 
 ## 先选绘制入口
 
-| 要完成的任务                                | 直接使用的包                                  | 从这里开始                                                |
-| ------------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| 绘制自定义图形，处理动画、命中和事件        | `@weiliang0121/rendx-engine`                  | [画一个可点击的圆](#画一个可点击的圆)                     |
-| 为节点建立连接，支持拖拽、选择与撤销        | `@weiliang0121/rendx-graph-plugin` 和交互插件 | [图编辑器教程](./docs/guide/interactive-editor.md)        |
-| 绘制带坐标轴、图例、提示和刷选的图表        | `@weiliang0121/rendx-chart-plugin`            | [图表快速开始](./docs/chart/getting-started.md)           |
-| 比较多组数据、查看二维分布或追踪累计收支    | `@weiliang0121/rendx-chart-plugin`            | [分组柱图、热力图与瀑布图](./docs/playground.md#报表图形) |
-| 让 Agent 用 JSON 请求绘图，导出 SVG 或 PNG  | `@weiliang0121/rendx-chart-plugin`            | [绘图请求与导出](./docs/chart/agent-harness.md)           |
-| 在表格里嵌入趋势、进度或分布                | `@weiliang0121/rendx-mini-chart`              | [复用行内 SVG](./docs/packages/mini-chart.md)             |
-| 将 Mermaid 源码绘制为架构图、流程图或时序图 | `@weiliang0121/rendx-diagram`                 | [文档配图](./docs/guide/mermaid.md)                       |
+| 要完成的任务                                     | 直接使用的包                                  | 从这里开始                                                |
+| ------------------------------------------------ | --------------------------------------------- | --------------------------------------------------------- |
+| 绘制自定义图形，处理动画、命中和事件             | `@weiliang0121/rendx-engine`                  | [画一个可点击的圆](#画一个可点击的圆)                     |
+| 为节点建立连接，支持拖拽、选择与撤销             | `@weiliang0121/rendx-graph-plugin` 和交互插件 | [图编辑器教程](./docs/guide/interactive-editor.md)        |
+| 绘制带坐标轴、图例、提示和刷选的图表             | `@weiliang0121/rendx-chart-plugin`            | [图表快速开始](./docs/chart/getting-started.md)           |
+| 比较多组数据、查看二维分布或追踪累计收支         | `@weiliang0121/rendx-chart-plugin`            | [分组柱图、热力图与瀑布图](./docs/playground.md#报表图形) |
+| 让 Agent 用 JSON 绘图、更新数据，导出 SVG 或 PNG | `@weiliang0121/rendx-chart-plugin`            | [绘图请求与导出](./docs/chart/agent-harness.md)           |
+| 在表格里嵌入趋势、进度或分布                     | `@weiliang0121/rendx-mini-chart`              | [复用行内 SVG](./docs/packages/mini-chart.md)             |
+| 将 Mermaid 源码绘制为架构图、流程图或时序图      | `@weiliang0121/rendx-diagram`                 | [文档配图](./docs/guide/mermaid.md)                       |
 
 ## 画一个可点击的圆
 
@@ -81,7 +81,7 @@ const svg = renderChartSVG(spec, { ...size, title: '月度销量' });
 
 - **引擎**　[快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md) → [形状](./docs/api/shapes.md)、[动画](./docs/api/transforms.md)与[事件](./docs/api/events.md)。
 - **编辑器**　[插件协作](./docs/guide/plugins/index.md) → [从两张卡片开始](./docs/guide/interactive-editor.md) → [完整编辑器](./docs/graph-editor.md)。
-- **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [数据变换](./docs/chart/transforms.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md)或[自定义图形](./docs/chart/custom.md)。
+- **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [数据变换](./docs/chart/transforms.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md) → [更新已有图表](./docs/chart/agent-harness.md#更新已有图表) → [流式绘图](./docs/chart/streaming.md)或[自定义图形](./docs/chart/custom.md)。
 - **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。[性能基准](./docs/benchmarks.md)说明如何评估按需渲染、空间索引与局部重绘。
 
 文档对应当前分支。使用 npm 上的已发布版本时，请核对相应包的 README、类型声明与 CHANGELOG。各包提供 ESM 和 CommonJS 入口。

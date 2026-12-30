@@ -5,7 +5,7 @@ import type { DemoOptions, PrepareDemo } from './chart-demo';
 
 /**
  * 将白名单中的包导入映射到运行时模块，再执行示例源码。
- * 宿主提供 container、chartTheme()、chartDemo() 及 ./data/ 下的数据集。
+ * 宿主提供 container、chartTheme()、chartDemo()、可选的 reportSize() 及 ./data/ 下的数据集。
  * 复制到独立项目时，需要自行准备这些依赖并管理 App 生命周期。
  */
 
@@ -146,8 +146,8 @@ export async function runExample(code: string, container: HTMLElement, onSize?: 
   }
 
   try {
-    const fn = new Function('__modules', '__data', 'container', 'chartTheme', 'chartDemo', `"use strict";\n${body}\n`);
-    const result: unknown = fn(modules, data, container, chartTheme, chartDemo);
+    const fn = new Function('__modules', '__data', 'container', 'chartTheme', 'chartDemo', 'reportSize', `"use strict";\n${body}\n`);
+    const result: unknown = fn(modules, data, container, chartTheme, chartDemo, onSize);
     if (isDisposable(result) && !created.includes(result)) created.push(result);
   } catch (error) {
     dispose();

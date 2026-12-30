@@ -1,4 +1,5 @@
 import { Graphics } from '../core/graphics';
+import { orderedLayers } from './layer-order';
 
 import type { Mat2d, Point } from '@weiliang0121/rendx-core';
 
@@ -20,8 +21,11 @@ export class Scene extends Graphics {
   /** 注册一个 Layer（由 App 调用） */
   registerLayer(layer: Layer) {
     this.#layerMap.set(layer.layerName, layer);
-    this.layers.push(layer);
-    this.layers.sort((a, b) => a.layerIndex - b.layerIndex);
+    // 插件通常在事件层之前依次加层。从末尾找插入点，同索引保持注册顺序。
+    const layers = orderedLayers(this.layers);
+    let index = layers.length;
+    while (index > 0 && layers[index - 1].layerIndex > layer.layerIndex) index--;
+    layers.splice(index, 0, layer);
     // Layer 作为 Scene 子节点，继承 worldMatrix
     super.add(layer);
   }

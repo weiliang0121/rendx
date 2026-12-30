@@ -14,6 +14,42 @@ const channels = { x: { field: 'x', scale: { type: 'linear', domain: [0.5, 1.5] 
 const data = [0, 1, 2].flatMap((x) => ['A', 'B'].map((s, i) => ({ x, y: i + 1, s })));
 
 describe('连续窗口的系列补边', () => {
+  it('改用自定义键后按首行去重，排序、命中和取值函数保留原下标', () => {
+    const rows = [
+      { x: 3, id: 0 },
+      { x: 2, id: 0 },
+      { x: 1, id: '0' },
+      { x: 5, id: 9 },
+    ];
+    const chart = chartPlugin({
+      data: rows,
+      markType: 'line',
+      coord: cartesian({ ...plot, x: 0, y: 0 }),
+      window: {},
+      channels: {
+        x: { field: 'x', scale: linearScale({ domain: [0, 4], range: [0, 100] }) },
+        y: { field: (_row, index) => 10 + index, scale: identityScale() },
+      },
+    });
+    const app = new App(plot);
+    app.use(chart);
+    expect(chart.hitTest(25, 12)?.key).toBe(2);
+    chart.setKey((row) => row.id).render();
+    expect(chart.rowOf(0)).toBe(rows[0]);
+    expect(chart.rowOf('0')).toBe(rows[2]);
+    expect(chart.rowOf(2)).toBeUndefined();
+    expect(chart.rowOf(9)).toBe(rows[3]);
+    const line = [...chart.seriesNodes.values()][0].shape as CurveShape;
+    expect(line.segments).toEqual([
+      [
+        [25, 12],
+        [75, 10],
+      ],
+    ]);
+    expect(chart.hitTest(25, 12)).toMatchObject({ key: '0', datum: rows[2] });
+    app.dispose();
+  });
+
   it('交错系列按各自的邻点补齐两侧，逐行标记和 windowRange 仍按全图行数计算', () => {
     const chart = chartFromSpec({
       plot,

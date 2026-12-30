@@ -95,6 +95,7 @@ const chartGroup = {
     { text: '图表配置', link: '/chart/configuration' },
     { text: '数据变换', link: '/chart/transforms' },
     { text: 'Agent 接入与导出', link: '/chart/agent-harness' },
+    { text: 'Agent 流式绘图', link: '/chart/streaming' },
     { text: '表格行内图', link: '/packages/mini-chart' },
     { text: '自定义 mark 与 guide', link: '/chart/custom' },
     { text: '图表架构', link: '/chart/architecture' },

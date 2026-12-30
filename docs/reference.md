@@ -4,13 +4,13 @@
 
 ## 数据与配图
 
-| 任务                       | 入口                                                                                                                                                                          |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 从表格数据绘制图表         | [第一张柱状图](/chart/getting-started) · [数据变换](/chart/transforms) · [组合、分面与窗口](/chart/configuration)                                                             |
-| 按报表问题选择图形         | [分组比较](/chart/configuration#分组柱图) · [二维分布](/chart/configuration#热力图) · [收支与余额](/chart/transforms#用瀑布图拆解门店利润) · [运行示例](/playground#报表图形) |
-| 将 JSON 请求接入宿主       | [请求、数据集与静态导出](/chart/agent-harness) · [键盘浏览和图表摘要](/chart/agent-harness#键盘浏览和图表摘要)                                                                |
-| 在单元格里展示小图         | [Mini Chart](/packages/mini-chart)                                                                                                                                            |
-| 绘制架构图、时序图或流程图 | [Mermaid 语法与示例](/guide/mermaid) · [Diagram 主题和布局](/packages/diagram)                                                                                                |
+| 任务                       | 入口                                                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 从表格数据绘制图表         | [第一张柱状图](/chart/getting-started) · [数据变换](/chart/transforms) · [组合、分面与窗口](/chart/configuration)                                                                                 |
+| 按报表问题选择图形         | [分组比较](/chart/configuration#分组柱图) · [二维分布](/chart/configuration#热力图) · [收支与余额](/chart/transforms#用瀑布图拆解门店利润) · [运行示例](/playground#报表图形)                     |
+| 将 JSON 请求接入宿主       | [请求、数据集与静态导出](/chart/agent-harness) · [更新已有图表](/chart/agent-harness#更新已有图表) · [流式绘图](/chart/streaming) · [键盘浏览和图表摘要](/chart/agent-harness#键盘浏览和图表摘要) |
+| 在单元格里展示小图         | [Mini Chart](/packages/mini-chart)                                                                                                                                                                |
+| 绘制架构图、时序图或流程图 | [Mermaid 语法与示例](/guide/mermaid) · [Diagram 主题和布局](/packages/diagram)                                                                                                                    |
 
 ## 引擎 API
 
