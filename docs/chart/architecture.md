@@ -2,24 +2,32 @@
 
 `ChartPlugin` 将结构化数据转换为 Rendx 节点。它管理数据、标度、坐标系与节点生命周期，绘制由引擎的 Canvas 2D 或 SVG 后端完成。首次配置见[图表快速开始](./getting-started)。
 
+## 从配置到图表实例
+
+`chartFromSpec(spec)` 依次调用 `compileChartSpec(spec)` 和 `chartPlugin(options)`。编译阶段选择图形、创建标度工厂，并把字段名转换为取值规则。此时无需挂载画布。传给 `app.use()` 后，实例负责数据更新、交互和帧调度。
+
 ## 数据管线
 
 ```mermaid
 flowchart TB
 accTitle: 图表的数据管线
 accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可选的 x 窗口筛选行，mark 将可见行转换为场景节点，guide 根据标度和绘图区生成。
-  Data[全量数据] --> Scale[按通道聚合域并建立标度]
+  Data[全量数据] --> Panels[按需分面]
+  Panels --> Scale[按通道聚合域并建立标度]
+  Plot[绘图区] --> Scale
   Scale -->|可选的 x 窗口| Rows[选择可见行及行 key]
   Rows --> Mark[mark 生成场景节点]
   Scale --> Guide[guide 生成坐标轴和图例]
-  Plot[绘图区] --> Guide
+  Plot --> Guide
 ```
 
-标度工厂接收聚合后的 `ChannelDomain` 和当前绘图区 `PlotRect`。标度实例保留调用方给定的域。窗口在域聚合之后筛选可见行，因此改变 x 窗口时不必重新按屏内数据缩小其他轴的域。
+标度工厂接收 `ChannelDomain` 和当前绘图区 `PlotRect`。通道显式指定 `domain` 时使用该域，否则从数据聚合。分面默认共用全量数据域，每个面板按自身尺寸计算映射范围。`facet.scales: 'free'` 时，图级通道和子层自己的通道都会按当前面板的行聚合。
+
+标度实例保留调用方给定的域。窗口在域聚合之后筛选可见行，因此改变 x 窗口时不必重新按屏内数据缩小其他轴的域。
 
 | 契约             | 输入与输出                            | 关键语义                                                           |
 | ---------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| `ChannelSpec<T>` | 字段名或取值函数 → 原始通道值         | 可声明连续或类别类型、基线和标度                                   |
+| `ChannelSpec<T>` | 字段名或取值函数 → 原始通道值         | 可声明连续或类别类型、显式域、基线和标度                           |
 | `Scale`          | 域中的值 ↔ 标度空间中的位置           | `map()` / `invert()`；类别标度可提供带宽，连续与时间标度可提供刻度 |
 | `Coord`          | 一对标度位置 ↔ 画布局部坐标           | 直角坐标接收绘图区内的像素，极坐标接收弧度和像素半径               |
 | `MarkDefinition` | 一行或一组行、标度与坐标系 → 视觉节点 | `create()` 分配节点，`update()` 更新几何、属性与可见性             |
@@ -69,19 +77,21 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 
 ## 成本与限制
 
-- `App.use()` 按插件名去重，每个 App 可装一个 `chart`。多张图分别创建 App。
-- 默认 Canvas 后端下，独立图表拥有五个图表渲染层，加引擎默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，仅按 RGBA 位图估算约 51.3 MiB。
+- 每个 App 可安装一个默认图表和多个[具名图表](./agent-harness)。各实例独立维护图层和指针交互。卸载一个实例使用 `app.unuse(chart)`。
+- 默认 Canvas 后端下，独立图表拥有五个图表渲染层，加引擎默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，仅按 RGBA 位图估算约 51.3 MiB。每增加一个独立图表还会增加五个全尺寸层。相同结构的小图可优先使用分面。
 - `performance.maxParked` 限制停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
 - Guide 使用显式布局尺寸。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
 - 图表数据、标度与运行状态由宿主持有。场景快照跳过图表声明层，持久化方式见[插件协作与持久化](./boundaries)。
 
 ## 实现与验证
 
-| 契约                 | 源码                              | 测试入口                                                               |
-| -------------------- | --------------------------------- | ---------------------------------------------------------------------- |
-| 通道、域与窗口       | `channel/`、`scale/`、`plugin.ts` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                   |
-| 节点复用、组合与分面 | `plugin.ts`、`mark/`              | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`               |
-| 布局与过渡           | `transition/`、`guide/`           | `transition.test.ts`、`reflow-guides.test.ts`                          |
-| 交互与后端           | `interaction/`、`guide/`          | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts` |
+| 契约                 | 源码                                                 | 测试入口                                                                                                       |
+| -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 工具输入与主题       | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`   | `spec-input.test.ts`、`theme.test.ts`                                                                          |
+| 静态导出与多图       | `static/`、`plugin.ts`                               | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts` |
+| 通道、域与窗口       | `internal/rows.ts`、`internal/channels.ts`、`scale/` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                           |
+| 节点复用、组合与分面 | `internal/marks.ts`、`internal/facets.ts`、`mark/`   | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                       |
+| 布局与过渡           | `transition/`、`guide/`                              | `transition.test.ts`、`reflow-guides.test.ts`                                                                  |
+| 交互与后端           | `interaction/`、`guide/`                             | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                         |
 
 包级路径分别以 `packages/chart-plugin/src/` 与 `packages/chart-plugin/tests/` 为根。

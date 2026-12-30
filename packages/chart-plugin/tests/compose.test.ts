@@ -216,6 +216,38 @@ describe('chart-plugin / mark 组合', () => {
     expect(queue.indexOf(chart.nodesOf('bar').get('k1') as Node)).toBeLessThan(queue.indexOf(chart.nodesOf('point').get('k1') as Node));
   });
 
+  it('只交换尾部两行时保留前缀、外部节点和节点身份', () => {
+    const data = rows(4);
+    const { app, chart, layer } = composeChart(data, { children: [{ type: 'bar' }] });
+    const [a, b, c, d] = layer.getQueue();
+    const other = Node.create('rect');
+    layer.add(other, 3);
+    layer.getQueue();
+    chart.setData([data[0], data[1], data[3], data[2]]).render();
+    expect(layer.getQueue().map((n) => n.uid)).toEqual([a, b, d, other, c].map((n) => n.uid));
+    app.dispose();
+  });
+
+  it('重排时按当前行和系列顺序复用节点，保留淡出节点和外部节点的位置', () => {
+    const data = rows(3);
+    const { app, chart, layer } = composeChart(data, {
+      children: [{ type: 'bar' }, { type: 'line', encoding: { series: 'm' } }],
+      transition: { exit: { duration: 100 } },
+    });
+    const [a, b, c, lineA, lineB, lineC] = layer.getQueue();
+    const other = Node.create('rect');
+    layer.add(other, 1);
+    const order = () => layer.getQueue().map((node) => node.uid);
+
+    chart.setData([data[2], data[0]]).render();
+    expect(order()).toEqual([c, other, b, a, lineC, lineB, lineA].map((node) => node.uid));
+
+    // 淡出尚未结束就回到图中，恢复节点也要排到这一帧指定的位置。
+    chart.setData([data[1], data[2], data[0]]).render();
+    expect(order()).toEqual([b, other, c, a, lineB, lineC, lineA].map((node) => node.uid));
+    app.dispose();
+  });
+
   it('数据增删后仍然按声明顺序分组：晚进的柱不会盖到点上面', () => {
     const { chart, layer } = composeChart(rows(3), {
       children: [

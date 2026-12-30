@@ -23,6 +23,7 @@ pnpm install --frozen-lockfile
 | 修改后端、包围盒、命中或可见性 | `pnpm test:pixel`                                        | Chromium 中 Canvas 2D 与 SVG 的位图与命中   |
 | 修改文档                       | `pnpm format:check`、`pnpm --filter rendx-docs build`    | Markdown 排版、VitePress 解析和内部页面链接 |
 | 修改分发或 Playground 类型     | `pnpm build`、`pnpm --filter rendx-playground typecheck` | 产物和引用公开声明的消费方                  |
+| 修改发布流程                   | `node --test scripts/release/*.test.mjs`                 | 离线验证批次准备、续发、公告校验和重跑      |
 | 修改发布包                     | `pnpm release:check`                                     | tarball 入口、依赖、隔离安装、ESM 和 CJS    |
 
 首次运行像素测试，安装浏览器。

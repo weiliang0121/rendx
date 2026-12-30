@@ -52,6 +52,9 @@ export interface Plugin {
   /** 声明需要使用的渲染层 */
   layers?: PluginLayerDeclaration[];
 
+  /** 去重与资源分配前检查安装条件。应只读，抛错时 App 尚未开始安装。 */
+  validateInstall?(app: App): void;
+
   /** 安装插件。安装抛错时 App 会尝试调用 dispose，插件应能释放已完成的那部分初始化。 */
   install(app: App): void;
 
@@ -82,6 +85,6 @@ export interface Plugin {
    */
   clear?(): void;
 
-  /** 卸载插件，在 `app.dispose()` 时自动调用 */
+  /** 卸载插件，在 `app.unuse(plugin)` 或 `app.dispose()` 时自动调用 */
   dispose?(): void;
 }

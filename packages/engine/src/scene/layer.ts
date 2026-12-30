@@ -28,14 +28,9 @@ export class Layer extends Group {
   /** 是否启用视口裁剪（默认 true，Text 层等可关闭） */
   culling: boolean;
 
-  #queue: Node[] = [];
-  #culledQueue: Node[] = [];
-  /**
-   * 渲染队列缓存是否过期。它和 `dirty` 是两件事：`dirty` 问的是「这一层要不要重画」，
-   * 这个问的是「队列要不要重新收集」。两者以前共用 `dirty`，`pick()` 取队列时顺手把它清了，
-   * 结果是「摘掉节点 → 一次 pointermove → 这一帧不重画」，画面上留着已经不存在的节点。
-   */
-  #queueStale = true;
+  /** 队列独立于重绘标记，提前调用 pick() 不会取消下一次绘制。 */
+  #queue?: Node[];
+  #culledQueue?: Node[];
 
   constructor(name: string, index: number, cfg: Partial<RendererConfig>, isEventLayer = false) {
     super();
@@ -63,7 +58,10 @@ export class Layer extends Group {
 
   /** 子树里任何结构 / 层级 / 可见性变化都会冒泡到这里：队列缓存跟着过期 */
   override setDirty(dirty: boolean) {
-    if (dirty) this.#queueStale = true;
+    if (dirty) {
+      this.#queue = undefined;
+      this.#culledQueue = undefined;
+    }
     return super.setDirty(dirty);
   }
 
@@ -72,13 +70,12 @@ export class Layer extends Group {
    * 只读缓存、不碰 `dirty`：命中检测、小地图、缩放适配都会来取，它们不该影响重画。
    */
   getQueue(): Node[] {
-    if (this.#queueStale) {
+    if (!this.#queue) {
       const queue: Node[] = [];
       this.traverse((node: Graphics) => {
         if (node.type === 3) queue.push(node as Node);
       });
       queue.sort((a, b) => a.ez - b.ez);
-      this.#queueStale = false;
       this.#queue = queue;
     }
     return this.#queue;
@@ -105,7 +102,7 @@ export class Layer extends Group {
    */
   #cullViewport(queue: Node[]): Node[] {
     const { width, height } = this.renderer.cfg;
-    const culled = this.#culledQueue;
+    const culled = (this.#culledQueue ??= []);
     culled.length = 0;
     for (let i = 0; i < queue.length; i++) {
       const node = queue[i];
@@ -120,14 +117,11 @@ export class Layer extends Group {
 
   override clear() {
     super.clear();
-    this.#queue = [];
-    this.#queueStale = true;
     this.renderer.clear();
   }
 
   override dispose() {
     super.dispose();
-    this.#queue = [];
     this.renderer.dispose();
   }
 }

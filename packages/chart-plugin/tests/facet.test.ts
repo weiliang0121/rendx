@@ -87,6 +87,7 @@ describe('chart-plugin / facet 矩形网格', () => {
         { q: 'b', m: '1月', v: 20 },
       ],
       {
+        facet: { field: 'q', columns: 2, scales: 'free' },
         children: ['foo', 'foo@a'].map((id) => ({ id, type: 'bar', channels: { y: { field: 'v' } } })),
       },
     );

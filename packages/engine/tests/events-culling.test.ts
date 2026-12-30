@@ -47,6 +47,29 @@ const makePointer = (type: string, x: number, y: number) => {
 };
 
 describe('EventObserver：绑定与转发', () => {
+  it.each(['clear', 'restore', 'clear-in-handler'])('%s 后指针不再向已移除的旧节点发送离开事件', (action) => {
+    const app = new App({ width: 100, height: 100 });
+    app.mount(document.createElement('div'));
+    const rect = Node.create('rect', { fill: 'red' });
+    rect.shape.from(0, 0, 30, 30);
+    app.scene.add(rect);
+    app.scene.update();
+    const surface = app.scene.layers.find((l) => l.isEventLayer)!.renderer.el;
+    const leave = vi.fn();
+    const move = vi.fn();
+    rect.on('pointerleave', leave);
+    rect.on('pointermove', move);
+    if (action === 'clear-in-handler') rect.on('pointermove', () => app.clear());
+    surface.dispatchEvent(makePointer('pointermove', 10, 10));
+    expect(move).toHaveBeenCalledOnce();
+    if (action === 'clear') app.clear();
+    if (action === 'restore') app.restoreFromJSON(app.toJSON());
+    expect(app.observer.dispatcher.last).toBeNull();
+    surface.dispatchEvent(makePointer('pointermove', 50, 50));
+    expect(leave).not.toHaveBeenCalled();
+    app.dispose();
+  });
+
   it('不可逆的场景不派发错误坐标，恢复矩阵后继续派发', () => {
     const app = new App({ width: 100, height: 100 });
     app.mount(document.createElement('div'));

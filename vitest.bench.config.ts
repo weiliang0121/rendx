@@ -13,6 +13,8 @@ export default defineConfig({
   resolve: { alias: workspaceAliases(import.meta.dirname) },
   test: {
     environment: 'happy-dom',
+    // 终端和自动化环境均输出基准表。
+    reporters: ['default'],
     include: ['bench/**/*.bench.ts'],
     benchmark: {
       enabled: true,

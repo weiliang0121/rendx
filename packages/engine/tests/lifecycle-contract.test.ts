@@ -48,6 +48,102 @@ const rect = () => {
 describe('插件安装和快照恢复', () => {
   const state = (key: string) => ({ key, description: key, initial: 1 });
 
+  it('安装条件校验先于去重和资源申请，失败不触发 dispose', () => {
+    const app = track(makeApp());
+    const dispose = vi.fn();
+    const plugin = {
+      name: 'probe',
+      layers: [{ name: 'owned' }],
+      state: [state('temp')],
+      validateInstall() {
+        throw new Error('unavailable');
+      },
+      install: vi.fn(),
+      dispose,
+    };
+    expect(() => app.use(plugin)).toThrow('unavailable');
+    expect(app.getLayer('owned')).toBeUndefined();
+    expect(app.getState('temp')).toBeUndefined();
+    expect(plugin.install).not.toHaveBeenCalled();
+    expect(dispose).not.toHaveBeenCalled();
+    app.use({ name: plugin.name, install() {} });
+    expect(() => app.use(plugin)).toThrow('unavailable');
+  });
+
+  it('按实例卸载，释放状态、帧钩子与交互，保留用户层和其他插件声明的层', async () => {
+    const app = track(makeApp());
+    const user = app.addLayer('user', 1);
+    const frame = vi.fn();
+    const notified = vi.fn();
+    app.bus.on('state:temp', notified);
+    const first = {
+      name: 'first',
+      state: [state('temp')],
+      layers: [{ name: 'owned' }, { name: 'user' }, { name: 'shared' }],
+      install() {
+        app.setState('temp', 3);
+        app.onFrame(frame);
+        app.interaction.register('first', { priority: 15 });
+        app.interaction.acquire('pointer-exclusive', 'first');
+      },
+      dispose: vi.fn(() => {
+        expect(app.getState('temp')).toBe(3);
+        expect(app.getLayer('owned')).toBeDefined();
+      }),
+    };
+    const other = {
+      name: 'other',
+      layers: [{ name: 'shared' }],
+      install() {
+        app.onFrame(frame);
+      },
+    };
+    app.use(first).use(other);
+    const shared = app.getLayer('shared');
+    expect(app.unuse(first).unuse(first)).toBe(app);
+    expect(first.dispose).toHaveBeenCalledOnce();
+    expect(app.getPlugin('first')).toBeUndefined();
+    expect(app.getState('temp')).toBeUndefined();
+    expect(app.interaction.getPriority('first')).toBe(0);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(app.getLayer('owned')).toBeUndefined();
+    expect(app.getLayer('shared')).toBe(shared);
+    expect(app.getLayer('user')).toBe(user);
+    expect(app.toJSON().layers.map((l) => l.name)).toEqual(['default', 'user']);
+    await Promise.resolve();
+    expect(notified).not.toHaveBeenCalled();
+    app.advance(0);
+    expect(frame).toHaveBeenCalledOnce();
+    app.unuse(other);
+    expect(app.getLayer('shared')).toBeUndefined();
+    app.advance(1);
+    expect(frame).toHaveBeenCalledOnce();
+    const replacement = { name: 'first', install() {} };
+    app.use(replacement).unuse(first);
+    expect(app.getPlugin('first')).toBe(replacement);
+  });
+
+  it('卸载回调异常时仍完成资源释放，保留用户替换的同名层', () => {
+    const app = track(makeApp());
+    const plugin = {
+      name: 'throws',
+      layers: [{ name: 'owned' }, { name: 'replaced' }],
+      state: [state('temp')],
+      install() {},
+      dispose() {
+        throw new Error('dispose failed');
+      },
+    };
+    app.use(plugin);
+    app.scene.removeLayer('replaced');
+    const replaced = app.addLayer('replaced', 12);
+    expect(() => app.unuse(plugin)).toThrow('dispose failed');
+    expect(app.getLayer('owned')).toBeUndefined();
+    expect(app.getLayer('replaced')).toBe(replaced);
+    expect(app.getState('temp')).toBeUndefined();
+    expect(app.getPlugin('throws')).toBeUndefined();
+  });
+
   it('先验证全部声明，冲突不留下半份状态', () => {
     const app = track(makeApp());
     app.use({ name: 'a', state: [state('shared')], install() {} });

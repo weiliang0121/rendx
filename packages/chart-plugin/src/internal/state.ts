@@ -53,6 +53,15 @@ export interface MarkSpecEntry<T> {
   merged: { version: number; channels: Record<string, ChannelSpec<T>> } | null;
 }
 
+/** 图级、面板和子层共用一套解析结果。 */
+export interface ResolvedChannels {
+  readonly dataVersion: number;
+  readonly configVersion: number;
+  readonly scales: Record<string, Scale>;
+  readonly domains: Record<string, ChannelDomain>;
+  readonly baselines: Record<string, number>;
+}
+
 /**
  * 一个（子层 × 面板）的运行态。
  *
@@ -106,13 +115,7 @@ export interface MarkCell<T> {
   coord: Coord | null;
   /** 上一帧的 plot：格 rect 变没变靠它判断 */
   lastPlot: PlotRect | null;
-  resolved: {
-    dataVersion: number;
-    configVersion: number;
-    scales: Record<string, Scale>;
-    domains: Record<string, ChannelDomain>;
-    baselines: Record<string, number>;
-  } | null;
+  resolved: ResolvedChannels | null;
   /**
    * 命中用的行表（key / index / values），按版本号失效。
    *

@@ -1,6 +1,6 @@
 # @weiliang0121/rendx-chart-plugin
 
-将结构化数据映射为 Rendx 图表，支持标度、坐标系、标记、轴、分面与交互。
+用数据和字段声明图表，支持 JSON 校验、主题、分面与多图交互。可在 Node.js 导出 SVG，在浏览器导出 SVG 或 PNG。
 
 ## 安装
 
@@ -14,19 +14,25 @@ npm install @weiliang0121/rendx-chart-plugin @weiliang0121/rendx-engine
 
 ```ts
 import { App } from '@weiliang0121/rendx-engine';
-import { bandScale, cartesian, chartPlugin, linearScale } from '@weiliang0121/rendx-chart-plugin';
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
 
-const app = new App({ width: 480, height: 320 });
+const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('container')!);
 
-const chart = chartPlugin({
-  data: [{ month: '一月', value: 12 }],
-  channels: {
-    x: { field: 'month', scale: bandScale({ domain: ['一月'], range: [0, 300] }) },
-    y: { field: 'value', scale: linearScale({ domain: [0, 20], range: [100, 0] }) },
-  },
-  coord: cartesian({ x: 20, y: 10, width: 300, height: 100 }),
-  markType: 'bar',
+const chart = chartFromSpec({
+  data: [
+    { month: '一月', sales: 12 },
+    { month: '二月', sales: 18 },
+    { month: '三月', sales: 15 },
+  ],
+  plot: { x: 52, y: 20, width: 400, height: 220 },
+  key: 'month',
+  mark: 'bar',
+  channels: { x: 'month', y: 'sales' },
+  guides: [
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
+  ],
 });
 
 app.use(chart);
@@ -35,7 +41,7 @@ app.render();
 
 ## 参考
 
-常用入口为 `chartPlugin`、`bandScale`、`linearScale`、`cartesian`、`polar`。
+常用入口为 `chartFromSpec`、`compileChartSpec`、`chartPlugin`、`parseChartSpec`、`safeParseChartSpec`、`chartSpecSchema`、`resolveChartTheme`、`renderChartSVG`、`renderChartCanvas`、`renderChartPNG`。
 
 - [使用文档](https://weiliang0121.github.io/rendx/chart/getting-started.html)
 - [源码与维护指南](https://github.com/weiliang0121/rendx/tree/main/packages/chart-plugin)

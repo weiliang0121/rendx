@@ -66,6 +66,24 @@ describe('Scene - 场景管理', () => {
   });
 
   describe('pick() 拾取', () => {
+    it('无图层时首次拾取和移除后拾取都使用最新队列', () => {
+      const scene = new Scene();
+      const bottom = createNode('bottom');
+      const top = createNode('top');
+      for (const node of [bottom, top]) {
+        node.shape.from(0, 0, 20, 20);
+        scene.add(node);
+      }
+      scene.update();
+      expect(scene.pick([5, 5])).toBe(top);
+      const previous = scene.getQueue();
+      scene.remove(top);
+      expect(scene.pick([5, 5])).toBe(bottom);
+      expect(previous).toEqual([bottom, top]);
+      scene.clear();
+      expect(scene.pick([5, 5])).toBeUndefined();
+    });
+
     it('命中矩形节点', () => {
       const scene = new Scene();
       const node = Node.create('rect', { fill: 'red' });

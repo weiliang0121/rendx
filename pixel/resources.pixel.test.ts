@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { Node } from '@weiliang0121/rendx-engine';
 
-import { BLUE, RED, cleanup, mountApp, snapshot } from './helpers';
+import { BLUE, EMPTY, RED, cleanup, mountApp, snapshot } from './helpers';
 
 import type { GradientOptions } from '@weiliang0121/rendx-core';
 
@@ -25,6 +25,35 @@ const gradient = (left = 'red', right = 'blue'): GradientOptions => ({
 });
 
 describe.each(['canvas', 'svg'] as const)('%s 裁剪与渐变', (renderer) => {
+  it('清空层或应用立即移除画面和定义，重绘可以复用同名资源', async () => {
+    const app = mountApp({ renderer });
+    const layer = app.getLayer('default')!;
+    const el = layer.renderer.el;
+    const draw = (color: string, path: string) => {
+      const node = rect();
+      node.attrs.gradient(gradient(color, color)).clip({ id: 'half', path });
+      layer.add(node);
+      app.render();
+    };
+    const expectEmpty = async () => {
+      // 在 SVG 的微任务兜底之前检查，不能靠下一次 render() 才清场。
+      expect(el.querySelector('rect, defs > *')).toBeNull();
+      expect((await snapshot(app)).at(25, 50)).toEqual(EMPTY);
+    };
+
+    draw('red', 'M0 0H50V100H0Z');
+    expect((await snapshot(app)).at(25, 50)).toEqual(RED);
+    layer.clear();
+    await expectEmpty();
+
+    draw('blue', 'M0 0H100V100H0Z');
+    const shot = await snapshot(app);
+    expect(shot.at(25, 50)).toEqual(BLUE);
+    expect(shot.at(75, 50)).toEqual(BLUE);
+    app.clear();
+    await expectEmpty();
+  });
+
   it('局部裁剪、原地更新路径和解除裁剪后，渲染与命中一致', async () => {
     const app = mountApp({ renderer });
     const bottom = rect('blue');

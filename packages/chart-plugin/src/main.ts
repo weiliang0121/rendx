@@ -1,3 +1,12 @@
+export { chartSpecSchema, parseChartSpec, safeParseChartSpec } from './spec/input';
+export type { ChartSpecParseResult } from './spec/input';
+export { renderChartSVG, renderChartCanvas, renderChartPNG } from './static';
+export type { ChartExportOptions, ChartSVGOptions } from './static';
+export { chartFromSpec, compileChartSpec } from './spec';
+export { resolveChartTheme } from './spec/theme';
+export type { ChartTheme, ChartThemeSpec } from './spec/theme';
+export type { ChartChannelSpec, ChartCoordSpec, ChartGuideSpec, ChartLayerSpec, ChartMarkSpec, ChartSpec } from './spec/types';
+export type { ChartScaleSpec } from './spec/scale';
 export { ChartPlugin, chartPlugin, CHART_LAYERS } from './plugin';
 export { arcMark, areaMark, barMark, boxDomain, boxMark, boxValueChannels, builtinMarks, createArcMark, createAreaMark, createBarMark, createBoxMark, createErrorMark, createLineMark, createPointMark, createViolinMark, DEFAULT_BOX_CHANNELS, DEFAULT_ERROR_CHANNELS, DEFAULT_VIOLIN_CHANNELS, errorMark, lineMark, pointMark, violinMark } from './mark';
 export { areaSegments, baselineOf, pointSegments, project, toScreen } from './mark';

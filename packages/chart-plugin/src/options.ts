@@ -20,17 +20,19 @@ export interface ChartWindowOptions {
 }
 
 /**
- * 组合里的一个 mark 子层。
+ * 组合图中的一个 mark 子层。
  *
- * 图级持有 `coord`、窗口、三个图层与 x 轴；子层只持有「用哪个 mark 类型、读哪些通道」。
+ * 所有子层共享图级坐标系、窗口和图层。每个子层选择自己的 mark 和通道。
  * 子层写的 `encoding` / `channels` / `scales` 覆盖图级同名项，这是做双轴的唯一入口：
  * 柱看左轴、线看右轴，就是让两个子层各自声明 `y` 的标度。
  */
 export interface MarkSpec<T = Record<string, unknown>> {
   /** 子层标识，缺省用类型名；重名会自动加序号。节点名与公开 API 都用它定位 */
   readonly id?: string;
-  /** mark 类型，需已注册（内置 bar / point / line / area） */
+  /** 内置或已注册的 mark 类型。 */
   readonly type: string;
+  /** 仅对这个子层生效，类型必须与 type 一致。省略时查找公共注册表。 */
+  readonly definition?: AnyMarkDefinition<T>;
   /** 只覆盖字段：通道名 → 字段名 */
   readonly encoding?: Record<string, string>;
   /** 覆盖通道：字段 / 类型 / 基线 / 标度 */
@@ -126,6 +128,8 @@ export interface FacetOptions<T = Record<string, unknown>> {
   readonly titleHeight?: number;
   /** 标题文本，缺省用面板值本身 */
   readonly title?: (value: unknown, index: number) => string;
+  /** 分面标题颜色与字体。 */
+  readonly titleStyle?: { readonly fill?: string; readonly fontFamily?: string };
   /** 每格的坐标系，缺省 `cartesian(plot)`；极坐标网格就写 `plot => polar({...})` */
   readonly coord?: (plot: PlotRect) => Coord;
   /**
@@ -143,6 +147,10 @@ export interface FacetOptions<T = Record<string, unknown>> {
 }
 
 export interface ChartPluginOptions<T = Record<string, unknown>> {
+  /** 同一 App 内唯一的图表标识。非空，不含空白或冒号。省略时保留默认的 chart 插件与图层名。 */
+  id?: string;
+  /** 只填充当前图表的 plot 矩形，绘制在网格下方。 */
+  background?: string;
   /** 初始数据 */
   data?: readonly T[];
   /** 行身份，默认按数组下标；内容相同的新对象应得到同一个 key */

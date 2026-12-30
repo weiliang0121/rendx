@@ -20,6 +20,7 @@ import type { PlotRect } from '../types';
  * 两边只通过这一个接口来往，所以“怎么算命中”改了不会动到“怎么画提示”。
  */
 export interface InteractionHost<T> {
+  readonly name: string;
   app(): App | null;
   /** 覆盖层；没装就是 `null`（那时不画任何东西） */
   overlay(): Layer | null;
@@ -32,6 +33,10 @@ export interface InteractionHost<T> {
   panels(): readonly FacetPanel[];
   kick(): void;
 }
+
+/** 一个 App 共用指针流，plot 重叠时由最上方的交互图表处理。 */
+type InteractionRegion = Pick<InteractionHost<unknown>, 'overlay' | 'panelAt'>;
+const regions = new WeakMap<App, Set<InteractionRegion>>();
 
 /**
  * 交互的三件事：悬停提示、刷选、以及它们共用的指针状态。
@@ -94,18 +99,40 @@ export class InteractionController<T = Record<string, unknown>> {
   /** 挂在某个 App 上：指针事件只负责把坐标喂进状态机 */
   bind(app: App) {
     if (!this.#host.tooltip() && !this.#host.brush()) return;
+    const charts = regions.get(app) ?? new Set<InteractionRegion>();
+    charts.add(this.#host);
+    regions.set(app, charts);
+    this.#cleanup.push(() => charts.delete(this.#host));
+    const accepts = ({ offsetX, offsetY }: SimulatedEvent) => {
+      if (app.interaction.isLockedByOther('pointer-exclusive', this.#host.name)) return false;
+      if (charts.size === 1) return true;
+      const layer = this.#host.overlay();
+      if (!layer || !this.#host.panelAt(offsetX, offsetY)) return false;
+      for (const chart of charts) {
+        const other = chart.overlay();
+        if (other && other.layerIndex > layer.layerIndex && chart.panelAt(offsetX, offsetY)) return false;
+      }
+      return true;
+    };
     const scene = app.scene;
     const onMove = (event: SimulatedEvent) => {
-      if (matchesPointer(this.#brush?.pointerId, event.nativeEvent)) this.handleMove(event.offsetX, event.offsetY);
+      if (!matchesPointer(this.#brush?.pointerId, event.nativeEvent)) return;
+      // 正在刷选时，即使指针移出本图，预览仍跟随发起手势的指针。
+      if (!this.#brush && !accepts(event)) return this.reset();
+      this.handleMove(event.offsetX, event.offsetY);
     };
-    const onDown = (event: SimulatedEvent) => this.handleDown(event);
+    const onDown = (event: SimulatedEvent) => {
+      if (!accepts(event)) return this.reset();
+      this.handleDown(event);
+    };
     scene.on('pointermove', onMove);
     scene.on('pointerdown', onDown);
     this.#cleanup.push(() => scene.off('pointermove', onMove));
     this.#cleanup.push(() => scene.off('pointerdown', onDown));
-    this.#cleanup.push(bindPointerEnd(app.interaction, 'chart', { pointerId: () => this.#brush?.pointerId, end: () => this.handleUp(), cancel: () => this.interrupt() }));
-    const host = app.container;
-    if (host) {
+    this.#cleanup.push(bindPointerEnd(app.interaction, this.#host.name, { pointerId: () => this.#brush?.pointerId, end: () => this.handleUp(), cancel: () => this.interrupt() }));
+    // 允许先 use() 再 mount()。此时容器尚未创建，事件层已经存在。
+    const host = app.container ?? app.observer.renderer.el;
+    if (typeof host?.addEventListener === 'function') {
       // 指针离开画布时不会再收到 pointermove，提示会一直挂在上面，所以额外听一次
       const onLeave = () => this.reset();
       host.addEventListener('pointerleave', onLeave);
@@ -151,11 +178,11 @@ export class InteractionController<T = Record<string, unknown>> {
     const options = this.#host.brush();
     const app = this.#host.app();
     if (!options || !app || this.#brush) return false;
-    if (app.interaction.isLockedByOther('pointer-exclusive', 'chart')) return false;
+    if (app.interaction.isLockedByOther('pointer-exclusive', this.#host.name)) return false;
     const panel = this.#host.panelAt(px, py);
     if (!panel) return false;
     // 拿不到锁就不画：另一只手（拖拽 / 框选）已经在用这条通道了
-    if (!app.interaction.acquire('pointer-exclusive', 'chart')) return false;
+    if (!app.interaction.acquire('pointer-exclusive', this.#host.name)) return false;
     this.#brush = { pointerId, panel: panel.id, from: [px, py], last: [px, py], moved: false };
     // 拖的时候先收起提示：盒子会挡住框
     this.#pointer = null;
@@ -183,7 +210,7 @@ export class InteractionController<T = Record<string, unknown>> {
   #releaseBrush() {
     const brush = this.#brush;
     this.#brush = null;
-    if (brush) this.#host.app()?.interaction.release('pointer-exclusive', 'chart');
+    if (brush) this.#host.app()?.interaction.release('pointer-exclusive', this.#host.name);
     return brush;
   }
 
@@ -329,7 +356,7 @@ export class InteractionController<T = Record<string, unknown>> {
         continue;
       }
       node.setDisplay(true);
-      node.attrs.from({ fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto' });
+      node.attrs.from({ fill: i === 0 ? (options.color ?? '#1f2933') : (options.color ?? '#475467'), fontSize: options.fontSize ?? 11, fontFamily: options.fontFamily ?? 'inherit', textAnchor: 'start', dominantBaseline: 'auto' });
       (node.shape as TextShape).from(line.text, line.x, line.y);
     }
 
@@ -350,7 +377,7 @@ export class InteractionController<T = Record<string, unknown>> {
     let tip = this.#tip;
     if (!tip) {
       const box = Node.create('rect', {});
-      box.setName('chart:tooltip');
+      box.setName(`${this.#host.name}:tooltip`);
       box.setPointerEvents(false);
       // 同层里的顺序靠 z：刷选框在下、准线在中、文本在上
       box.z = 2;
@@ -360,7 +387,7 @@ export class InteractionController<T = Record<string, unknown>> {
     }
     if (withCrosshair && !tip.crosshair) {
       const crosshair = Node.create('line', {});
-      crosshair.setName('chart:crosshair');
+      crosshair.setName(`${this.#host.name}:crosshair`);
       crosshair.setPointerEvents(false);
       crosshair.z = 1;
       layer.add(crosshair);
@@ -368,7 +395,7 @@ export class InteractionController<T = Record<string, unknown>> {
     }
     while (tip.lines.length < count) {
       const line = Node.create('text', {});
-      line.setName(`chart:tooltip:${tip.lines.length}`);
+      line.setName(`${this.#host.name}:tooltip:${tip.lines.length}`);
       line.setPointerEvents(false);
       line.z = 3;
       layer.add(line);
@@ -395,7 +422,7 @@ export class InteractionController<T = Record<string, unknown>> {
     let node = this.#brushRect;
     if (!node) {
       node = Node.create('rect', {});
-      node.setName('chart:brush');
+      node.setName(`${this.#host.name}:brush`);
       node.setPointerEvents(false);
       node.z = 0;
       this.#brushRect = node;

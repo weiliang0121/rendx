@@ -197,6 +197,18 @@ describe('Scene - 多层管理', () => {
   });
 
   describe('getQueue() 多层收集', () => {
+    it('合并大图层不依赖运行时的函数参数个数上限', () => {
+      const scene = new Scene();
+      const layer = new Layer('dense', 0, {});
+      scene.registerLayer(layer);
+      // 重复引用同一节点，只测队列拼接，避免构造二十万个图元。
+      const node = createNode('item');
+      vi.spyOn(layer, 'getQueue').mockReturnValue(Array(200000).fill(node));
+      const queue = scene.getQueue();
+      expect(queue).toHaveLength(200000);
+      expect(queue[199999]).toBe(node);
+    });
+
     it('合并各渲染层的队列', () => {
       const scene = new Scene();
       const l1 = new Layer('bg', 0, {});

@@ -39,7 +39,7 @@ interface GradientDef {
  * SVG 后端——**保留模式**。
  *
  * 接口是立即模式的（每帧 `clear()` 之后把场景从头画一遍），但 DOM 不跟着每帧推倒重建：
- * `clear()` 只是把「下一个可复用的元素」的游标拨回开头，之后每次绘制按顺序认领上一帧的元素，
+ * `clear()` 重置样式并把复用游标拨回开头，之后每次绘制按顺序认领上一帧的元素，
  * 标签对得上就复用、只写变了的属性；画完由 `flush()` 把这一帧没用到的元素摘掉。
  * 场景没变的一帧因此不产生任何 DOM 写入。
  *
@@ -111,7 +111,7 @@ export class SvgRenderer implements IGraphicsRenderer {
   }
 
   /**
-   * 开始新的一帧。不清 DOM：只把复用游标拨回开头，上一帧的元素留着等这一帧认领。
+   * 开始新的一帧。重置绘制属性和复用游标，上一帧的 DOM 元素留着等这一帧认领。
    * 想立刻看到「空的」，接着调 `flush()`。
    */
   clear(): void {
@@ -121,6 +121,7 @@ export class SvgRenderer implements IGraphicsRenderer {
     this.#cursor.set(this.#group, this.#group.firstElementChild);
     this.#g = this.#acquireGroup(this.#group);
     this.#stack = [this.#g];
+    this.#attributes = {};
     this.#clipIds.clear();
     this.#gradientIds.clear();
     this.#usedDefs.clear();

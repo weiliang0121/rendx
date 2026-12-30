@@ -9,6 +9,7 @@ const POINTEROUT = ['capture-pointerout', 'pointerout'];
 
 export class EventDispatcher {
   last: SimulatedEvent | null = null;
+  #generation = 0;
   eventMap: Record<string, (event: SimulatedEvent) => void> = {};
 
   constructor() {
@@ -60,12 +61,14 @@ export class EventDispatcher {
   }
 
   process(event: SimulatedEvent) {
+    const generation = this.#generation;
     this.simulateOut(event);
     this.simulateLeave(event);
     this.simulateOver(event);
     this.simulateEnter(event);
     this.flow(event);
-    this.last = event;
+    // 监听器可能正在清场或恢复快照，不把旧节点再写回去。
+    if (generation === this.#generation) this.last = event;
   }
 
   simulateEnter(event: SimulatedEvent) {
@@ -165,6 +168,7 @@ export class EventDispatcher {
   }
 
   clear() {
+    this.#generation++;
     this.last = null;
   }
 

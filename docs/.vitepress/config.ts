@@ -91,6 +91,7 @@ const chartGroup = {
   items: [
     { text: '快速开始', link: '/chart/getting-started' },
     { text: '图表配置', link: '/chart/configuration' },
+    { text: 'Agent 接入与导出', link: '/chart/agent-harness' },
     { text: '自定义 mark 与 guide', link: '/chart/custom' },
     { text: '图表架构', link: '/chart/architecture' },
     { text: '插件协作与持久化', link: '/chart/boundaries' },

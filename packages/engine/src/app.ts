@@ -84,10 +84,12 @@ export class App {
   #plugins: Plugin[] = [];
   /** 同一函数每帧执行一次，订阅可分别撤回。 */
   #frameHooks = new Map<FrameHook, number>();
-  /** 只在同步安装期间记录撤销操作，嵌套安装各自管理自己的资源。 */
+  /** 同步安装期间记录撤销操作，嵌套安装各自管理自己的资源。 */
   #installUndo?: (() => void)[];
-  /** 插件声明过的层名：这些层的内容由插件自己重建，不进快照 */
-  #pluginLayerNames = new Set<string>();
+  /** 安装成功后保留撤销操作，按插件实例卸载，避免旧引用误删同名新插件。 */
+  #pluginUndo = new Map<Plugin, (() => void)[]>();
+  /** 声明层不进快照。最后一个插件卸载时只移除安装期间创建的层。 */
+  #pluginLayers = new Map<string, { refs: number; created?: Layer }>();
 
   // ========================
   // State Management
@@ -250,7 +252,7 @@ export class App {
 
   /**
    * 注册插件。流程：
-   * 1. 去重检查（同名跳过）
+   * 1. 检查安装条件并按名去重
    * 2. 注册 state 声明（key 冲突则抛错）
    * 3. 自动 acquireLayer（声明的图层）
    * 4. 调用 plugin.install(app)
@@ -258,6 +260,7 @@ export class App {
    * @param plugin - 实现 Plugin 接口的插件实例
    */
   use(plugin: Plugin) {
+    plugin.validateInstall?.(this);
     if (this.#plugins.some((p) => p.name === plugin.name)) {
       console.warn(`Plugin "${plugin.name}" is already registered.`);
       return this;
@@ -289,36 +292,58 @@ export class App {
         this.#state.set(key, decl.initial);
       }
       for (const { name, zIndex } of layers) {
-        const created = this.getLayer(name) ? undefined : this.acquireLayer(name, zIndex);
-        this.#pluginLayerNames.add(name);
+        const entry = this.#pluginLayers.get(name) ?? { refs: 0 };
+        if (!this.getLayer(name)) entry.created = this.acquireLayer(name, zIndex);
+        entry.refs++;
+        this.#pluginLayers.set(name, entry);
         undo.push(() => {
-          if (this.#plugins.some((p) => p.layers?.some((l) => l.name === name))) return;
-          this.#pluginLayerNames.delete(name);
-          if (created && this.getLayer(name) === created) this.scene.removeLayer(name);
+          if (--entry.refs > 0) return;
+          this.#pluginLayers.delete(name);
+          if (entry.created && this.getLayer(name) === entry.created) this.scene.removeLayer(name);
         });
       }
-      const index = this.#plugins.push(plugin) - 1;
+      this.#plugins.push(plugin);
       undo.push(() => {
-        if (this.#plugins[index] === plugin) this.#plugins.splice(index, 1);
+        const index = this.#plugins.indexOf(plugin);
+        if (index !== -1) this.#plugins.splice(index, 1);
         this.interaction.unregister(plugin.name);
       });
       plugin.install(this);
+      this.#pluginUndo.set(plugin, undo);
       return this;
     } catch (error) {
-      // dispose 仍可访问声明的层与状态。每个清理步骤独立失败，始终抛出原始安装异常。
-      if (this.#plugins.includes(plugin)) undo.push(() => plugin.dispose?.());
-      while (undo.length) {
-        const rollback = undo.pop()!;
-        try {
-          rollback();
-        } catch (cleanupError) {
-          console.warn(`Plugin "${plugin.name}" cleanup failed during installation rollback.`, cleanupError);
-        }
-      }
+      this.#releasePlugin(plugin, undo, true);
       throw error;
     } finally {
       this.#installUndo = parent;
     }
+  }
+
+  /** 卸载指定实例，保留用户创建的层和仍由其他插件声明的层。 */
+  unuse(plugin: Plugin) {
+    const undo = this.#pluginUndo.get(plugin);
+    if (!undo) return this;
+    this.#pluginUndo.delete(plugin);
+    this.#releasePlugin(plugin, undo, false);
+    return this;
+  }
+
+  #releasePlugin(plugin: Plugin, undo: (() => void)[], rollback: boolean) {
+    // dispose 仍可访问声明的层与状态。某一步出错也应继续清理，回滚时保留原始安装异常。
+    if (this.#plugins.includes(plugin)) undo.push(() => plugin.dispose?.());
+    const errors: unknown[] = [];
+    while (undo.length) {
+      const release = undo.pop()!;
+      try {
+        release();
+      } catch (error) {
+        if (rollback) console.warn(`Plugin "${plugin.name}" cleanup failed during installation rollback.`, error);
+        else errors.push(error);
+      }
+    }
+    const dispatcher = this.observer.dispatcher;
+    if (dispatcher.last && !dispatcher.last.target.source(this.scene)) dispatcher.clear();
+    if (errors.length) throw errors[0];
   }
 
   /** 获取已注册的插件 */
@@ -521,6 +546,7 @@ export class App {
    * 之后往那个已离层的组里加东西既不报错、也画不出来（`layer.find()` 更是找不到）。
    */
   clear() {
+    this.observer.dispatcher.clear();
     if (this.#rafId !== null) {
       cancelAnimationFrame(this.#rafId);
       this.#rafId = null;
@@ -545,10 +571,12 @@ export class App {
     }
 
     // 卸载所有插件
+    this.#pluginUndo.clear();
     for (const plugin of this.#plugins) {
       plugin.dispose?.();
     }
     this.#plugins = [];
+    this.#pluginLayers.clear();
 
     // 清理事件总线、帧回调、状态和交互管理器
     this.bus.removeAllListeners();
@@ -614,7 +642,7 @@ export class App {
   toJSON(): RendxJSON {
     // 插件自己的层不进快照：这些层的内容是插件状态的投影，由插件的 serialize() 负责重建。
     // 把它们当普通节点存下来，恢复时既会和插件重建的东西重叠，又会把插件持有的层换掉。
-    const layers = this.scene.layers.filter((l) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName));
+    const layers = this.scene.layers.filter((l) => !l.isEventLayer && !this.#pluginLayers.has(l.layerName));
     const json = serialize(layers, this.cfg.width ?? 800, this.cfg.height ?? 600);
 
     // 收集插件状态
@@ -666,11 +694,12 @@ export class App {
   restoreFromJSON(json: RendxJSON) {
     assertJSONVersion(json);
     for (const plugin of this.#plugins) plugin.beforeRestore?.();
+    this.observer.dispatcher.clear();
 
     // 就地恢复：名字与层级都对得上的层留着（层对象、画布元素都不换），只换内容。
     // 整层删了重建的话，外面拿着的 `getLayer()` 引用全部指向一张已经不在页面上的画布。
     const incoming = new Map(json.layers.map((l) => [l.name, l]));
-    const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayerNames.has(l.layerName);
+    const isUserLayer = (l: Layer) => !l.isEventLayer && !this.#pluginLayers.has(l.layerName);
 
     for (const layer of this.scene.layers.filter(isUserLayer)) {
       const target = incoming.get(layer.layerName);
@@ -680,7 +709,7 @@ export class App {
 
     for (const layerJSON of json.layers) {
       // 插件声明的层由插件自己重建（`toJSON()` 本来也不会写出它们）
-      if (this.#pluginLayerNames.has(layerJSON.name)) continue;
+      if (this.#pluginLayers.has(layerJSON.name)) continue;
       const existing = this.scene.getLayer(layerJSON.name);
       if (existing) {
         deserializeLayerInto(existing, layerJSON);

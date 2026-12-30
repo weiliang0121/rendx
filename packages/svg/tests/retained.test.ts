@@ -240,4 +240,24 @@ describe('SvgRenderer — 定义跨帧保留', () => {
 
     expect(renderer.el.querySelector('defs')!.children).toHaveLength(0);
   });
+
+  it('清空后直接绘制新图形，不再引用上一帧的渐变和裁剪', () => {
+    renderer.clear();
+    renderer.gradient(gradient('#000'));
+    renderer.clipPath({ id: 'c', path: 'M0 0H10V10Z' });
+    renderer.setAttributes({ fill: 'url(#g)', clipPath: 'url(#c)' });
+    renderer.rect(0, 0, 10, 10);
+    renderer.flush();
+    const rect = renderer.el.querySelector('rect')!;
+    expect(rect.hasAttribute('fill')).toBe(true);
+    expect(rect.hasAttribute('clip-path')).toBe(true);
+
+    renderer.clear();
+    renderer.rect(0, 0, 10, 10);
+    renderer.flush();
+    expect(renderer.el.querySelector('rect')).toBe(rect);
+    expect(renderer.el.querySelector('defs > *')).toBeNull();
+    expect(rect.hasAttribute('fill')).toBe(false);
+    expect(rect.hasAttribute('clip-path')).toBe(false);
+  });
 });

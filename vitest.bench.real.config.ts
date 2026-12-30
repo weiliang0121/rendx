@@ -15,6 +15,8 @@ export default defineConfig({
   ...browserConfig,
   test: {
     ...browserConfig.test,
+    // 堆采样会主动触发 GC，避免干扰整帧计时。
+    fileParallelism: false,
     include: ['bench/real/**/*.real.ts'],
   },
 });

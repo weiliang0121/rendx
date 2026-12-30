@@ -10,7 +10,7 @@ import type { Layer } from '@weiliang0121/rendx-engine';
 import type { GuideLayerName, GuideNodeSpec, GuideSpec } from './index';
 import type { OpacityRestore } from '../internal/node';
 import type { FacetPanel, GuideEntry, GuideFade } from '../internal/state';
-import type { ChartTransitionOptions } from '../options';
+import type { ChartTransitionOptions, FacetOptions } from '../options';
 import type { Coord, PlotRect, Scale } from '../types';
 import type { LineShape, PathShape, RectShape, TextShape } from '@weiliang0121/rendx-engine';
 
@@ -45,6 +45,7 @@ export interface GuideRenderHost {
   edge(): boolean;
   /** `facet.columns`；没开 facet 时按 1 */
   columns(): number;
+  titleStyle?(): FacetOptions['titleStyle'];
 }
 
 /**
@@ -198,8 +199,9 @@ export class GuideRenderer {
    * 画面上什么都没有，也不报错。`app.clear()` 之后正是这种状态。
    */
   clear() {
+    // 单独卸载图表时层仍在场景中，只移除本实例持有的节点。
+    for (const id of this.#nodes.keys()) this.#drop(id);
     this.#fades.clear();
-    this.#nodes.clear();
     this.#misses.clear();
     this.#scalesCache.clear();
   }
@@ -245,10 +247,11 @@ export class GuideRenderer {
 
   /** 面板标题：贴在画图区正上方，水平居中；标题带高度是调用方给的，所以位置不用量 */
   #title(panel: FacetPanel, plot: PlotRect): GuideNodeSpec {
+    const style = this.#host.titleStyle?.();
     return {
       id: panel.id === null ? 'facet:title' : `${panel.id}/facet:title`,
       layer: 'labels',
-      attrs: { fill: '#475467', fontSize: 11, fontFamily: 'inherit', textAnchor: 'middle', dominantBaseline: 'auto' },
+      attrs: { fill: style?.fill ?? '#475467', fontSize: 11, fontFamily: style?.fontFamily ?? 'inherit', textAnchor: 'middle', dominantBaseline: 'auto' },
       geometry: { kind: 'text', text: panel.title as string, x: plot.x + plot.width / 2, y: plot.y - 6 },
     };
   }

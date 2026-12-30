@@ -77,6 +77,9 @@ importers:
 
   docs:
     dependencies:
+      '@weiliang0121/rendx-chart-plugin':
+        specifier: workspace:^
+        version: link:../packages/chart-plugin
       '@weiliang0121/rendx-diagram':
         specifier: workspace:^
         version: link:../packages/diagram

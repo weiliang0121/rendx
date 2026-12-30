@@ -44,6 +44,7 @@ export interface TooltipOptions<T = Record<string, unknown>> {
   readonly offset?: readonly [number, number];
   /** 字号，默认 11。文本基线按行顶 + 字号算（SVG 没有 `dominant-baseline` 映射，两边同口径） */
   readonly fontSize?: number;
+  readonly fontFamily?: string;
   readonly fill?: string;
   readonly stroke?: string;
   readonly color?: string;

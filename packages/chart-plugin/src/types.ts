@@ -110,6 +110,8 @@ export interface ChannelSpec<T = Record<string, unknown>> {
   readonly field: string | ((datum: T, index: number) => unknown);
   /** 域类型；不给时先看已有标度，再看数据里是否全是有限数字 */
   readonly type?: 'continuous' | 'ordinal';
+  /** 为标度工厂显式指定域。省略时聚合数据，传入时即使数据为空也会按当前绘图区创建标度。 */
+  readonly domain?: ChannelDomain;
   readonly scale?: Scale | ScaleFactory;
   /**
    * 连续通道的基线。

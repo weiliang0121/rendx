@@ -86,9 +86,7 @@ export function createViolinMark<T = Record<string, unknown>>(options: ViolinMar
       const centerAt = project(categoryScale, row.values[categoryAxis]);
 
       const raw = row.values[names.points];
-      const shared = options.maxDensity ?? toNumber(row.values[names.maxDensity]);
-
-      if (centerAt === undefined || !Array.isArray(raw) || raw.length === 0 || shared === undefined || !(shared > 0)) {
+      if (centerAt === undefined || !Array.isArray(raw) || raw.length === 0) {
         node.setVisible(false);
         return;
       }
@@ -107,9 +105,9 @@ export function createViolinMark<T = Record<string, unknown>>(options: ViolinMar
       }
 
       // `own` 直接用自己的采样点算峰高：多声明一个通道就多一个能写错的地方
-      const maxDensity = options.normalize === 'own' ? ownPeak : shared;
+      const maxDensity = options.normalize === 'own' ? ownPeak : (options.maxDensity ?? toNumber(row.values[names.maxDensity]));
 
-      if (spine.length < 2 || !(maxDensity > 0)) {
+      if (spine.length < 2 || maxDensity === undefined || !(maxDensity > 0)) {
         node.setVisible(false);
         return;
       }

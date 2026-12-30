@@ -16,7 +16,7 @@ import { bandScale, cartesian, channelDomain, chartPlugin, domainKeys, domainRan
 import { formatNumber } from '../packages/chart-plugin/src/format';
 import { declareTextWidth } from '../packages/chart-plugin/src/text';
 
-import type { Layer } from '@weiliang0121/rendx-engine';
+import type { Layer, Node } from '@weiliang0121/rendx-engine';
 import type { HitQuery } from '../packages/chart-plugin/src/main';
 
 // ── happy-dom 没有 Canvas2D，App 建层时会拿上下文，这里给个空实现 ──
@@ -191,6 +191,16 @@ function setup(count: number) {
   return { app, chart, layer, rows };
 }
 
+// 先更新矩阵和包围盒，避免把尚未布局或落在柱间隙的情况计入命中耗时。
+function barCenter(app: App, target: Node | undefined) {
+  if (!target) throw new Error('未找到基准柱子');
+  app.scene.update();
+  const { cx, cy } = target.shape.boundingBox;
+  const point = target.localToWorld([cx, cy]);
+  if (app.scene.pick(point) !== target) throw new Error('柱心没有命中目标节点');
+  return point;
+}
+
 test('整帧 join', async ({ bench }) => {
   const { app, chart, layer, rows } = setup(10000);
 
@@ -214,14 +224,32 @@ test('整帧 join', async ({ bench }) => {
     chart.setData(rows).render();
   }).run();
 
+  const point = barCenter(app, chart.nodes.get('c5001'));
   await bench('命中一个柱子（scene.pick）', () => {
-    sink += app.scene.pick([PLOT.x + 100, PLOT.y + 100]) ? 1 : 0;
+    sink += app.scene.pick(point) ? 1 : 0;
   }).run();
 
   // 跑完后层里应当恰好是 10k 个节点，避免基准测的是空循环
   chart.setData(rows).render();
   if (layer.getQueue().length !== 10000) throw new Error(`队列节点数异常: ${layer.getQueue().length}`);
   if (!Number.isFinite(sink)) throw new Error('sink 异常');
+  app.dispose();
+});
+
+test('复用与重排', async ({ bench }) => {
+  const { app, chart, layer, rows } = setup(10000);
+  const reverse = rows.slice().reverse();
+  chart.render();
+  const first = chart.nodes.get(rows[0].cat);
+  const last = chart.nodes.get(reverse[0].cat);
+  chart.setData(reverse).render();
+  if (!first || !last || layer.children[0] !== last || layer.children[rows.length - 1] !== first) throw new Error('重排后的节点顺序或身份错误');
+  let reversed = true;
+  await bench('10k 柱，反转行序并复用全部节点', () => {
+    reversed = !reversed;
+    chart.setData(reversed ? reverse : rows).render();
+  }).run();
+  app.dispose();
 });
 
 // ── P2：channel 派发与 join ──
@@ -473,9 +501,10 @@ test('命中端到端（插件层：建行表 + values + 吸附）', async ({ be
     sink += ten.chart.hitTest(midX, midY)?.keys.length ?? 1;
   }).run();
 
-  // 对照组：同一个坐标、同一张图，走节点命中（scene.pick）
+  // 类别吸附可以命中柱间隙。节点拾取则必须精确落在几何内部。
+  const point = barCenter(ten.app, ten.chart.nodes.get('r0/c5001'));
   await bench('scene.pick，10k 节点（对照）', () => {
-    sink += ten.app.scene.pick([midX, midY]) ? 1 : 0;
+    sink += ten.app.scene.pick(point) ? 1 : 0;
   }).run();
   ten.app.dispose();
 

@@ -1,10 +1,81 @@
 # 图表配置
 
-本页从[柱状图示例](./getting-started)继续，介绍通道、图形组合、绘图区、数据窗口和交互。公开选项类型为 `ChartPluginOptions<T>`。
+[快速开始](./getting-started)用 `chartFromSpec(spec)` 画了一张柱状图。下面继续用 `ChartSpec<T>` 配置双轴、分面和标度。需要取值函数、自定义标记或格式化器时，可以先编译声明，再扩展 `ChartPluginOptions<T>`。两种方式返回相同的 `ChartPlugin<T>`。
 
-## 通道与标度
+需要让 Agent 生成配置、切换主题、导出图片或在同一页面安装多张图时，见[在 Agent Harness 中绘图](./agent-harness)。
 
-用 `channels` 声明字段、类型、基线和标度。字段可写成名称或 `(datum, index) => value`；也支持通过 `encoding` 和 `scales` 分别设置字段与标度。当数据的类型有歧义时，显式声明 `type`，例如把数字年份用作类别。
+## 用一张图比较销量与转化率
+
+柱形按左轴读销量，折线按右轴读转化率。月份只有一份，两个子层共用它的位置。将下面的图表传给快速开始中的 `app.use(chart)`。
+
+```ts
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
+
+const chart = chartFromSpec({
+  data: [
+    { month: '一月', sales: 120, rate: 0.35 },
+    { month: '二月', sales: 180, rate: 0.28 },
+    { month: '三月', sales: 150, rate: 0.42 },
+  ],
+  key: 'month',
+  plot: { x: 48, y: 20, width: 380, height: 220 },
+  channels: { x: 'month', y: 'sales' },
+  children: [
+    { type: 'bar', options: { fill: '#83b9ed' } },
+    { type: 'line', id: 'rate', channels: { y: { field: 'rate', scale: { type: 'linear', domain: [0, 1] } } }, options: { stroke: '#ad5027' } },
+  ],
+  guides: [
+    { type: 'axis', axis: 'x' },
+    { type: 'axis', axis: 'y' },
+    { type: 'axis', axis: 'y', side: 'right', child: 'rate' },
+  ],
+});
+```
+
+单个图形使用 `mark: 'bar'` 或 `mark: { type: 'bar', options: { width: 0.8 } }`。组合图使用 `children`，两者互斥。每个子层只替换自己声明的通道，包括该通道的域、标度和基线。未替换的通道沿用图级配置。子层按声明顺序绘制，后画的位于上方。
+
+子层的 `options` 只影响当前图形。同类子层默认依次命名为 `bar`、`bar#2` 等。需要在轴或查询中引用子层时，建议给它明确的 `id`。例如 `chart.scalesOf('rate').y.domain` 返回 `[0, 1]`。
+
+## 字段与默认标度
+
+`data`、`plot` 和 `channels` 是必填项。`plot.x`、`plot.y` 默认是 0，宽高必须大于 0。省略 `key` 时以数组下标识别行。指定字段时，字段值应为唯一的字符串或有限数字。重复键只保留第一行参与节点匹配。
+
+| 配置                                                                 | 求值方式                                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `x: 'month'`                                                         | 等同于 `x: { field: 'month' }`。柱形按类别分配带宽，数字年份也按类别排列               |
+| `mark: { type: 'bar', options: { valueAxis: 'x' } }`                 | 横向柱用 x 表示数值，用 y 分配类别带宽                                                 |
+| `line`、`area`、`point`                                              | x 能全部转成数字时用线性标度，其余按类别分配点位。数字编码可显式选 `point`。y 默认线性 |
+| `y: { field: 'sales', baseline: 0 }`                                 | 自动聚合的数值域包含零。柱形的值轴和面积图的 y 轴默认带零基线                          |
+| `series: 'store'` 写在 `channels` 中                                 | 用门店字段将行分组，每个系列生成一条线或一个面积节点                                   |
+| `size: { field: 'visits', scale: { type: 'sqrt', range: [2, 12] } }` | 用访问量控制散点半径。非位置通道默认传递原值，指定映射时需提供范围                     |
+
+标度可用名称或带 `type` 的对象声明。可选 `band`、`point`、`linear`、`sqrt`、`pow`、`log`、`time` 和 `identity`。时间值用 `Date` 或毫秒时间戳。对数域不能跨过零，需要基线的图形应给出同号的非零基线。
+
+省略 `domain` 时换数据会重新聚合。指定 `domain` 后，空数据也可以绘制固定域的坐标轴。位置标度省略 `range` 时跟随绘图区或面板的尺寸。显式 `range` 固定映射范围，`identity` 直接使用已有坐标。
+
+## 在声明上添加函数
+
+`compileChartSpec()` 将声明转换为 `chartPlugin()` 的选项。下面为纵轴添加百分比格式化器。
+
+```ts
+import { chartPlugin, compileChartSpec } from '@weiliang0121/rendx-chart-plugin';
+
+const options = compileChartSpec({
+  data: [
+    { month: '一月', rate: 0.35 },
+    { month: '二月', rate: 0.28 },
+  ],
+  plot: { x: 52, y: 20, width: 400, height: 220 },
+  mark: 'line',
+  channels: { x: 'month', y: { field: 'rate', baseline: 0 } },
+});
+options.guides = [{ type: 'axis', axis: 'y', tick: { format: (value) => Math.round(Number(value) * 100) + '%' } }];
+const chart = chartPlugin(options);
+```
+
+### 直接配置标度工厂
+
+使用 `chartPlugin(options)` 时，`channels` 中的 `field` 可写成名称或 `(datum, index) => value`。也支持通过 `encoding` 和 `scales` 分别设置字段与标度。当数据的类型有歧义时，显式声明 `type`，例如把数字年份用作类别。
 
 | 需求           | 标度                                                            |
 | -------------- | --------------------------------------------------------------- |
@@ -26,11 +97,15 @@
 | `arc`                       | 极坐标扇区                                                                |
 | `box`、`violin`、`errorbar` | 使用统计结果绘制分布、区间和误差                                          |
 
-通过 `markType` 选择单个 mark，默认是 `bar`。通过 `children` 叠加多个 mark，后声明的绘制在上面。子层可按通道覆盖图级字段或标度。双轴图给第二个子层指定独立的 y 标度，再用 `{type: 'axis', axis: 'y', side: 'right', child: 'rate'}` 绘制读取 `rate` 子层标度的右轴。
+在 `chartPlugin(options)` 中，单个图形用 `markType` 选择，默认是 `bar`。子层可通过 `definition` 使用独立的 mark 工厂结果，定义的 `type` 必须与子层一致。
 
-堆叠柱或堆叠面积可提供 `y` 与 `y0` 作为每段上界和下界。箱线图、小提琴图和误差棒可先用统计工具计算数据，再交给 mark。自定义 mark 与 guide 的入口见[扩展图表](./custom)。
+堆叠柱或堆叠面积可提供 `y` 与 `y0` 作为每段上界和下界。箱线图、小提琴图和误差棒应先计算统计量，再声明相应通道。值轴的域要覆盖整个区间，例如用箱须两端和异常值确定范围。小提琴图使用 `normalize: 'own'` 时，从各组采样点计算峰值。自定义 mark 与 guide 的入口见[扩展图表](./custom)。
 
 ## 绘图区、轴与分面
+
+声明式配置默认使用直角坐标。画圆环时指定 `mark: { type: 'arc', options: { gap: 4 } }` 和 `coord: { type: 'polar', innerRadius: 36 }`。用 `channels: { x0: 'start', x: 'end' }` 传入每段累计起止值。等半径扇区的外半径默认是绘图区短边的一半。按数值改变外半径时，设置 `options.radius: 'value'` 并提供 y 通道。内置轴和网格用于直角坐标。
+
+使用 `chartPlugin(options)` 可直接指定坐标系和扩展函数。
 
 - `cartesian(plot)` 将标度空间平移到绘图区。轴带和图例留白由调用方留出。
 - `polar({plot, ...})` 将 x 作为弧度，y 作为半径像素。饼图的角度区间可来自 `x0` 和 `x`，雷达图可用闭合折线。极轴和极坐标网格由宿主绘制。
@@ -42,6 +117,8 @@
 ## 窗口、过渡与交互
 
 类别窗口按图级 x 通道取值筛选。假设每行代表一家店在某月的销售额，行键为 `门店/月`，横轴取月份。窗口保留一月时，所有门店的一月记录都会保留，`windowRange.end` 统计实际行数。折线与面积图按各自横轴的类别顺序连线。
+
+更换数据顺序时，同一 mark 内的相同业务键会复用节点。相同层级的图元按当前行或系列的顺序绘制，后绘制的图元覆盖先绘制的图元。两根柱子重叠时，`scene.pick()` 返回指针下最上面的可交互图元，`chart.hitTest()` 仍可返回该类别的多行数据。
 
 切换分面字段、通道类型或基线后，调用 `chart.render()` 重新计算相应的数据域。空字符串可以独立成组，`null` 和 `undefined` 分面值会被跳过。
 

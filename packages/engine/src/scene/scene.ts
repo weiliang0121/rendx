@@ -8,9 +8,8 @@ import type { Layer } from './layer';
 /** 场景根节点（type=1），管理所有渲染层、提供命中检测和坐标映射 */
 export class Scene extends Graphics {
   type: number = 1;
-  #queue: Node[] = [];
-  /** 队列缓存是否过期（与 `dirty` 分开，理由见 `Layer`） */
-  #queueStale = true;
+  /** 失效时直接丢弃旧队列，跨层查询之前也能回收已移除的节点。 */
+  #queue?: Node[];
 
   /** 有序层列表（按 layerIndex 排序） */
   layers: Layer[] = [];
@@ -57,19 +56,21 @@ export class Scene extends Graphics {
   }
 
   override setDirty(dirty: boolean) {
-    if (dirty) this.#queueStale = true;
+    if (dirty) this.#queue = undefined;
     return super.setDirty(dirty);
   }
 
   /** 收集所有可渲染节点（type=3），按 ez 排序，带缓存 */
   getQueue(): Node[] {
-    if (this.#queueStale) {
+    if (!this.#queue) {
       const queue: Node[] = [];
       // 如果有分层，从各层收集
       if (this.layers.length > 0) {
         for (const layer of this.layers) {
           if (!layer.isEventLayer) {
-            queue.push(...layer.getQueue());
+            // 大图层不能把每个节点展开成一个函数实参。
+            const nodes = layer.getQueue();
+            for (let i = 0; i < nodes.length; i++) queue.push(nodes[i]);
           }
         }
       } else {
@@ -78,7 +79,6 @@ export class Scene extends Graphics {
         });
       }
       queue.sort((a, b) => a.ez - b.ez);
-      this.#queueStale = false;
       this.#queue = queue;
     }
     return this.#queue;
@@ -99,9 +99,9 @@ export class Scene extends Graphics {
       }
       return undefined;
     }
-    // 无分层退回原行为
-    for (let i = this.#queue.length - 1; i >= 0; i--) {
-      const node = this.#queue[i];
+    const queue = this.getQueue();
+    for (let i = queue.length - 1; i >= 0; i--) {
+      const node = queue[i];
       if (node.hit(point)) return node;
     }
     return undefined;

@@ -14,11 +14,13 @@ next:
 npm install @weiliang0121/rendx-engine @weiliang0121/rendx-chart-plugin
 ```
 
-在页面中添加 `<div id="chart"></div>`，然后在入口模块中运行：
+## 绘制柱状图
+
+在页面中添加 `<div id="chart"></div>`。在入口模块中，用 `chartFromSpec()` 指定数据、绘图区和字段。
 
 ```ts
 import { App } from '@weiliang0121/rendx-engine';
-import { bandScale, cartesian, chartPlugin, domainKeys, domainRange, linearScale } from '@weiliang0121/rendx-chart-plugin';
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
 
 const data = [
   { month: '一月', sales: 12 },
@@ -29,15 +31,12 @@ const plot = { x: 52, y: 20, width: 400, height: 220 };
 const app = new App({ width: 480, height: 280 });
 app.mount(document.getElementById('chart')!);
 
-const chart = chartPlugin({
+const chart = chartFromSpec({
   data,
-  key: (row) => row.month,
-  channels: {
-    x: { field: 'month', type: 'ordinal', scale: (domain, plot) => bandScale({ domain: domainKeys(domain), range: [0, plot.width], paddingInner: 0.2 }) },
-    y: { field: 'sales', type: 'continuous', baseline: 0, scale: (domain, plot) => linearScale({ domain: domainRange(domain), range: [plot.height, 0] }) },
-  },
-  coord: cartesian(plot),
-  markType: 'bar',
+  plot,
+  key: 'month',
+  mark: 'bar',
+  channels: { x: 'month', y: 'sales' },
   guides: [
     { type: 'grid', axis: 'y' },
     { type: 'axis', axis: 'x' },
@@ -50,10 +49,11 @@ app.render();
 
 ## 理解配置
 
-1. `key` 用月份标识数据行，同一月份更新数值时可以复用节点。
-2. `channels` 将月份映射到类别轴，将销量映射到连续轴。`baseline: 0` 把零点纳入 y 轴自动聚合的域。
-3. 标度工厂接收聚合后的域和绘图区。`bandScale` 提供柱宽，y 轴的 `[plot.height, 0]` 让数值向上生长。
-4. `cartesian(plot)` 把绘图区内的位置平移到画布坐标。`markType` 选择柱形，`guides` 添加网格与坐标轴。
+1. `plot` 划出柱子所在的矩形，左侧和下方的空白留给坐标轴。这里的尺寸以画布像素计。
+2. `channels` 把月份放在横轴，把销量放在纵轴。`bar` 按月份分配柱宽，销量轴自动包含零点。`guides` 画出网格和两条轴。
+3. `key` 用月份标识数据行。即使行顺序变化，同一个月也能复用原来的柱子。
+
+把 `mark` 改成 `'line'` 就能画折线。需要让折线也从零开始读数时，把 `y` 写成 `{ field: 'sales', baseline: 0 }`。
 
 ## 更新数据
 
@@ -69,5 +69,6 @@ app.render();
 ## 下一步
 
 - [图表配置](./configuration)介绍组合图、分面、窗口和交互。
+- [在 Agent Harness 中绘图](./agent-harness)介绍 JSON 校验、主题、多图与图片导出。
 - [图表架构](./architecture)说明行身份、节点复用、图层和渲染契约。
 - [图表示例](/playground#图表示例)展示更多配置及其渲染结果。
