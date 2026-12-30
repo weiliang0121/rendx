@@ -1,5 +1,24 @@
 # @vis/canvas
 
+## 0.3.0
+
+### Minor Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 图层新增可选的拾取网格索引 `spatialIndex` 与 Canvas 局部重绘 `dirtyRect`，默认关闭。快照保留两项设置。修复分组改变层级后提前拾取导致下一帧绘制顺序过期的问题。
+
+  CanvasRenderer 新增 `pixelRatio` 和 `drawRegion()`。局部绘制按设备像素对齐边界，保留相交节点的绘制顺序。无法可靠限定区域时引擎回退到整层绘制。
+
+### Patch Changes
+
+- [#15](https://github.com/weiliang0121/rendx/pull/15) [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复静止场景中的延迟动画、裁剪收尾、弧线和扇形动画的零值终点。文本属性变化后刷新测量与拾取范围。复用初始样式的节点独立保存顶层属性。
+
+  Canvas 在低像素比下完整清屏。SVG 与图表静态 SVG 省略填充时留空，原先依靠默认黑色填充的图形请显式设置 `fill`。新增 `svgPaintAttributes()`，将填充与描边的重叠透明度对齐 Canvas。
+
+- Updated dependencies [[`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b), [`dcd3b5b`](https://github.com/weiliang0121/rendx/commit/dcd3b5b57e1bc67f2e458f5254b6473c9eeaec4b)]:
+  - @weiliang0121/rendx-core@0.3.0
+  - @weiliang0121/rendx-gradient@0.1.4
+  - @weiliang0121/rendx-dom@0.1.4
+
 ## 0.2.1
 
 ### Patch Changes
