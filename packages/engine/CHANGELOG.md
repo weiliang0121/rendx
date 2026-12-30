@@ -1,5 +1,13 @@
 # @vis/engine
 
+## 0.7.1
+
+### Patch Changes
+
+- [#17](https://github.com/weiliang0121/rendx/pull/17) [`f2a70f3`](https://github.com/weiliang0121/rendx/commit/f2a70f390f2e43af07ead104477a140e7abc35f6) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 开启 `Layer.dirtyRect` 后，内置 Canvas 后端可分区重绘最多四个同时变化的节点，清除范围接近时自动合并。大量节点同时变化时沿用单区或整层绘制，默认设置不变。
+
+  多图挂载按已有层级查找空位并插入图层，减少中间集合和重复排序，保持同级图层的注册顺序。创建图层时传入非有限索引会抛出 `RangeError`。
+
 ## 0.7.0
 
 ### Minor Changes
