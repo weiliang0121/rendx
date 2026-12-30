@@ -59,6 +59,23 @@ describe('从宿主画布推导显式 plot', () => {
     expect(labels(spec)).toEqual(expect.arrayContaining(['同比100.0%', '增长率']));
   });
 
+  it('同侧双轴分开留位，导出时保留两组刻度和标题', () => {
+    const { spec } = parseChartRequest(
+      {
+        ...base,
+        children: [{ type: 'bar' }, { type: 'line', id: 'rate', channels: { y: 'rate' } }],
+        guides: [
+          { ...vertical, tick: { values: [12] }, title: { text: '销量' } },
+          { ...vertical, child: 'rate', tick: { values: [0.5], format: { type: 'number', percent: true } }, title: { text: '转化率' } },
+        ],
+      },
+      { size },
+    );
+    const [first, second] = spec.guides as Axis[];
+    expect(second.offset).toBeGreaterThan(first.size!);
+    expect(labels(spec)).toEqual(expect.arrayContaining(['12', '销量', '50%', '转化率']));
+  });
+
   it('顶部轴旋转时按锚点增大留白，底部显式轴带、标签和刻度设置原样保留', () => {
     const top = { ...axis, side: 'top', label: { fontSize: 15, rotate: -60, anchor: 'start' }, title: { text: '日期', offset: 5 } } as const;
     const bottom = { ...axis, size: 44, offset: 8, label: { offset: 5 }, tick: { values: [data[0].month, data[7].month], maxLabels: 2, minGap: 80 } };

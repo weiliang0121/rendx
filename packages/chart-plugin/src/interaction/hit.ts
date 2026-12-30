@@ -126,8 +126,7 @@ export function logicalHit(query: HitQuery, px: number, py: number): LogicalHit 
     return null;
   }
 
-  // 连续轴：逐行比像素距离。不做二分是因为行序只在窗口模式下才按 x 排过，
-  // 而一趟线性扫描在 10k 行上是 0.26 ms（`pnpm bench` 的「逻辑命中」一组实测），远小于一帧。
+  // 候选行在驱动轴上未必有序，逐行比较投影距离。
   let best: HitRow | null = null;
   let bestDistance = Infinity;
   for (const row of query.rows) {

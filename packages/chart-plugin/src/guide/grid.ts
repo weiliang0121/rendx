@@ -14,7 +14,7 @@ export interface GridGuideOptions {
   readonly id?: string;
   /** `'y'` 画横向网格（对应 y 标度），`'x'` 画纵向；默认 `'y'` */
   readonly axis?: 'x' | 'y';
-  /** 读哪个 mark 子层的标度，缺省图级；双轴图里右轴的网格要指向右轴那个子层 */
+  /** 默认使用第一个子层的有效标度。双轴图的网格可指定与相应轴相同的 child。 */
   readonly child?: string;
   readonly tick?: TickOptions;
   readonly stroke?: string;

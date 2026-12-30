@@ -120,6 +120,41 @@ describe('App：光标', () => {
 });
 
 describe('App：rAF 链', () => {
+  it('帧内清场后只保留清场时新请求的帧', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const app = makeApp();
+    const off = app.onFrame(() => {
+      off();
+      app.clear();
+      app.requestRender();
+    });
+    app.requestRender();
+    frames[0](16);
+    expect(frames).toHaveLength(2);
+    frames[1](32);
+    expect(frames).toHaveLength(2);
+    app.dispose();
+  });
+
+  it('在帧钩子中销毁后不再绘制或预约后续帧', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const app = makeApp();
+    const draw = vi.spyOn(app.getLayer('default')!, 'draw');
+    app.onFrame(() => {
+      app.dispose();
+      return true;
+    });
+    app.requestRender();
+    frames[0](16);
+    app.requestRender();
+    expect(frames).toHaveLength(1);
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it('requestRender 只排一个帧，帧内又会重新排（还有脏层时）', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {

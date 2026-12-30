@@ -13,6 +13,7 @@ export class SimulatedEvent {
   worldX: number = 0;
   worldY: number = 0;
 
+  /** 对应原生事件时为 true，从指针移动派生的悬停事件为 false。 */
   truth: boolean = true;
 
   #path: Graphics[] | null = null;
@@ -59,6 +60,7 @@ export class SimulatedEvent {
     event.currentTarget = this.currentTarget;
     event.eventPhase = this.eventPhase;
     event.bubbles = this.bubbles;
+    event.truth = this.truth;
     event.timestamp = this.timestamp;
     event.offsetX = this.offsetX;
     event.offsetY = this.offsetY;

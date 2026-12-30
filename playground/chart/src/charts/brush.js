@@ -1,6 +1,6 @@
 // 刷选：拖出一段区间，按数据算出选中了哪些行
-// 选中的是「行」，不是「图形」——线只有一个节点，靠图形命中根本选不出点来
-import { App, Node } from '@weiliang0121/rendx-engine';
+// 刷选按坐标范围返回数据行，折线等共享图元的系列也能逐行选择。
+import { App, Node, isSecondaryTouch } from '@weiliang0121/rendx-engine';
 import { cartesian, chartPlugin, formatNumber, linearScale } from '@weiliang0121/rendx-chart-plugin';
 
 // 配色跟随 playground 的明暗主题：值是 shared/src/base.css 里的 --chart-*
@@ -23,7 +23,8 @@ app.scene.add(backdrop);
 
 // 顶上一行字：报“选中了几行、区间是多少”。位置是给定的常量，不量文本
 const status = Node.create('text', { fill: C.ink, fontSize: 12, fontFamily: 'inherit', textAnchor: 'start', dominantBaseline: 'auto' });
-status.shape.from('拖动框选一段区间（拖得比 4px 短算点击，不算刷选）', plot.x, 14);
+const hint = '水平拖动超过 4 像素选择区间，点击绘图区外清除';
+status.shape.from(hint, plot.x, 14);
 app.scene.add(status);
 
 const chart = chartPlugin({
@@ -59,10 +60,12 @@ const chart = chartPlugin({
 });
 app.use(chart);
 
-// 点一下画布空白处就清掉选区：刷选本身只负责“选”，清不清是调用方的事
-app.scene.on('pointerdown', () => {
+// 绘图区内的按下事件已经启动刷选。只在区外清除上一次结果。
+app.scene.on('pointerdown', ({ offsetX, offsetY, nativeEvent }) => {
+  if (!chart.brushSelection || isSecondaryTouch(nativeEvent) || nativeEvent?.button !== 0) return;
+  if (offsetX >= plot.x && offsetX <= plot.x + plot.width && offsetY >= plot.y && offsetY <= plot.y + plot.height) return;
   chart.clearBrush();
-  status.shape.from('拖动框选一段区间（拖得比 4px 短算点击，不算刷选）', plot.x, 14);
+  status.shape.from(hint, plot.x, 14);
   app.render();
 });
 

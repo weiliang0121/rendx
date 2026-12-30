@@ -107,6 +107,13 @@ describe('convertSVGAttrs', () => {
 });
 
 describe('setSVGAttrs', () => {
+  it('保留 SVG 根节点的 viewBox 属性名', () => {
+    const svg = createSvgEl('svg');
+    setSVGAttrs(svg, { viewBox: '0 0 120 40' });
+    expect(svg.getAttribute('viewBox')).toBe('0 0 120 40');
+    expect(svg.hasAttribute('view-box')).toBe(false);
+  });
+
   it('sets SVG attributes with conversion', () => {
     const rect = createSvgEl('rect');
     setSVGAttrs(rect, { strokeWidth: 2, fill: 'red' });

@@ -22,7 +22,7 @@ export const subAttrs = (obj: AO, prefix: string): AO => {
   return replace(startsWith(obj, prefix), prefix);
 };
 
-/** 深度合并默认值（仅填充 undefined 的字段） */
+/** 深度合并默认值（普通值仅补 undefined，对象默认值会将目标中的非对象替换为空对象再递归） */
 export const defaultsDeep = (target: AO, sources: AO[], index = 0): AO => {
   if (index >= sources.length) return target;
   const source = sources[index];
@@ -44,6 +44,12 @@ export const attrOf = (obj: AO, of: undefined | string | GF): unknown => {
   return isNil(of) ? undefined : isFunc(of) ? of(obj) : obj[of];
 };
 
+// 分类名来自数据，可能和对象的内置属性重名。保留普通对象作为返回值。
+function appendGroup(groups: AO, name: string, item: AO) {
+  if (Object.prototype.hasOwnProperty.call(groups, name)) groups[name].push(item);
+  else Object.defineProperty(groups, name, { value: [item], writable: true, enumerable: true, configurable: true });
+}
+
 /** 多级分组（支持多个 key 递归分组） */
 export const groupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
   if (!keys.length) return arr;
@@ -52,8 +58,7 @@ export const groupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
 
   const grouped = arr.reduce((acc, item) => {
     const group = String(attrOf(item, key));
-    if (!acc[group]) acc[group] = [];
-    acc[group].push(item);
+    appendGroup(acc, group, item);
     return acc;
   }, {} as AO);
 
@@ -70,8 +75,7 @@ export const groupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
 export const flatGroupBy = (arr: AO[], ...keys: (string | GF)[]): AO => {
   return arr.reduce((acc, item) => {
     const group = keys.map((key) => attrOf(item, key)).join('-');
-    if (!acc[group]) acc[group] = [];
-    acc[group].push(item);
+    appendGroup(acc, group, item);
     return acc;
   }, {});
 };

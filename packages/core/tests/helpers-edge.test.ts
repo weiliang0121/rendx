@@ -359,3 +359,21 @@ describe('throttle：冷却期内的第二次调用会换掉排队的定时器',
     expect(fn).toHaveBeenLastCalledWith('b');
   });
 });
+
+describe('图表宿主的输入与运行环境', () => {
+  it('没有 HTMLElement 全局变量时能正常判定', () => {
+    vi.stubGlobal('HTMLElement', undefined);
+    try {
+      expect(isHTMLElement({})).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([groupBy, flatGroupBy])('分类名称可以和对象内置属性重名', (group) => {
+    const data = [{ name: 'constructor' }, { name: 'toString' }, { name: 'constructor' }];
+    const result = group(data, 'name');
+    expect(Object.keys(result)).toEqual(['constructor', 'toString']);
+    expect(result.constructor).toEqual([data[0], data[2]]);
+  });
+});

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createCanvasGradient, createSVGGradient } from '../src/main';
 
+import type { GradientOptions } from '@weiliang0121/rendx-core';
+
 interface Recorder {
   kind: string;
   args: number[];
@@ -178,5 +180,36 @@ describe('createSVGGradient 的径向与默认值', () => {
 
   it('DSL 写错时抛错，而不是返回一个空渐变', () => {
     expect(() => createSVGGradient('linear-gradient(red, blue)')).toThrow('Invalid gradient command');
+  });
+});
+
+describe('文档中的渐变配置', () => {
+  it.each(["l(g1, [0,0,1,0], [[0,'#000'],[1,'#fff']])", "l(g1,[0,0,1,0],[[0, '#000'], [1, '#fff']])"])('保留紧凑写法中的全部色标 %s', (command) => {
+    const svg = createSVGGradient(command)!;
+    expect(Array.from(svg.querySelectorAll('stop'), (stop) => stop.getAttribute('stop-color'))).toEqual(['#000', '#fff']);
+  });
+
+  it('小数位置与带逗号的颜色在两种后端一致', () => {
+    const { ctx, created } = fakeCtx();
+    const command = `l(g, [${fresh()},0,120,0], [[0,'red'],[.5, 'rgb(0, 255, 0)'],[1,'blue']])`;
+    createCanvasGradient(ctx, command);
+    expect(created[0].stops).toEqual([
+      [0, 'red'],
+      [0.5, 'rgb(0, 255, 0)'],
+      [1, 'blue'],
+    ]);
+    const svg = createSVGGradient(command)!;
+    expect(Array.from(svg.querySelectorAll('stop'), (stop) => [Number(stop.getAttribute('offset')), stop.getAttribute('stop-color')])).toEqual(created[0].stops);
+  });
+
+  it('指定区域后仍从半径为零的中心向外扩展默认径向渐变', () => {
+    const { ctx, created } = fakeCtx();
+    const x = fresh();
+    const options: GradientOptions = { id: 'radial', type: 'radial', stops, direction: [], region: [x, 0, 120, 40] };
+    createCanvasGradient(ctx, options);
+    const svg = createSVGGradient(options)!;
+    expect(created[0].args).toEqual([x + 60, 20, 0, x + 60, 20, 60]);
+    expect(svg.getAttribute('fr')).toBe('0');
+    expect(svg.getAttribute('r')).toBe('60');
   });
 });

@@ -192,13 +192,16 @@ export function validateReferences(spec: ChartSpec) {
       seen.add(id);
     });
   }
-  const by = spec.tooltip?.hit?.by;
+  const { by, panel } = spec.tooltip?.hit ?? {};
   if (by !== undefined && !children?.some((child) => child.id === by)) fail('tooltip.hit.by', 'references an unknown layer');
+  if (panel !== undefined && !spec.facet) fail('tooltip.hit.panel', 'requires a facet');
   validateFields(spec, options);
   if (spec.facet && spec.data.length) {
     const layout = new FacetLayout(new ChartRows(options), options);
     const plots = layout.plotMap();
     if (!plots) fail('facet.field', 'does not match any non-null values');
+    // 面板按完整数据集生成，窗口外的面板仍可引用。空数据允许宿主稍后加载。
+    if (panel !== undefined && !has(plots, panel)) fail('tooltip.hit.panel', 'references an unknown panel');
     // 所有格子大小相同，验证一格即可覆盖分面后可用的极坐标半径。
     const plot = Object.values(plots)[0];
     if (plot.width <= 0 || plot.height <= 0) fail('facet', 'must leave positive plot dimensions');

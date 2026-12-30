@@ -50,15 +50,9 @@ const NO_NODES: ReadonlyMap<Key, Node> = new Map<Key, Node>();
 export type ChartHitOptions = HitOptions;
 
 /**
- * 图表插件。
- *
- * 每帧三遍，顺序不能换：
- * 1. **域**：按通道扫全量数据聚合出 domain。必须用全量，否则平移时堆叠总高会变；
- * 2. **窗口**：由 x 的 domain 推出这次要建节点的区间——缩放换的就是 domain，节点数随窗口变；
- * 3. **值**：窗口内的行按通道解析原始值，交给 mark 换几何。
- *
- * 不实现 `serialize` / `deserialize`：图表的节点是数据的投影，快照要存输入而不是投影
- * （`app.toJSON()` 只收集实现了 `serialize` 的插件）。
+ * 图表插件先聚合域，再按图级 x 域筛选候选行，最后由各子层更新几何。
+ * 标度和域按数据与配置版本缓存。分面使用 free 时，各面板分别聚合域。
+ * 图表不实现 serialize / deserialize。宿主可保存原始声明和数据集版本。
  */
 export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   readonly name: string;
@@ -73,7 +67,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   readonly #channels: ChannelResolver<T>;
   readonly #marks: MarkRenderer<T>;
   #guideLayers: Partial<Record<GuideLayerName, Layer | null>> = {};
-  /** 最上层：tooltip 与刷选框。除了 marks，只有这层会写东西进来 */
+  /** 图表最上层，绘制悬停提示、准线与刷选框。 */
   #overlayLayer: Layer | null = null;
   #tooltip: TooltipOptions<T> | null = null;
   #brushOptions: BrushOptions | null = null;
@@ -220,8 +214,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
       layer.worldMatrixNeedUpdate = true;
       // 只有 marks 接受指针，标签层与坐标轴层不参与命中
       if (name !== names.marks) layer.setPointerEvents(false);
-      // 文本没有包围盒（`TextShape` 默认不测量），逐节点比一遍视口只是白算：
-      // 而且标签数量由 `maxLabels` 定死，这层本来就不可能放“大量”节点
+      // 标签数量受刻度上限控制，覆盖层节点较少，跳过逐节点的视口剔除。
       if (name === names.labels || name === names.overlay) layer.culling = false;
     }
     this.#app = app;
@@ -240,7 +233,7 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
     return this;
   }
 
-  /** 替换数据，节点按 key 复用。 */
+  /** 传入新数组更新数据，节点按 key 复用。传回原数组不会使数据缓存失效。 */
   setData(data: readonly T[]) {
     this.#rows.setData(data);
     return this;
@@ -865,8 +858,8 @@ export class ChartPlugin<T = Record<string, unknown>> implements Plugin {
   /**
    * guide 读的标度：**这一格**的。
    *
-   * 不写 `child` 的轴与网格读它。`shared` 下它就是图级那份；`free` 下每格域不同，
-   * 共用图级那份会把量程画成别的格子的。重排进行中返回「旧 → 新」的混合标度，
+   * 不写 `child` 的轴与网格读取当前面板第一个子层的有效标度，包含该层覆盖的通道。
+   * 重排进行中返回「旧 → 新」的混合标度，
    * 与这一格的 mark 用同一份记录，所以那几帧里刻度位置与柱高始终对得上。
    */
   #guideScales(panel: FacetPanel): Readonly<Record<string, Scale>> {

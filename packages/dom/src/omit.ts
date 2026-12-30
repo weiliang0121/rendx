@@ -1,17 +1,16 @@
 import { getTextBoundingBox } from './measure';
-import { FontOptions } from './font';
+import type { FontOptions } from './font';
 
 const PLACEHOLDER = '...';
 
 export const omitText = (text: string, w: number, style: Partial<FontOptions>, position: string): string => {
   text = String(text);
 
-  // 没有 OffscreenCanvas 就量不出宽度：不猜，原样返回（截错比不截更糟）
+  // 缺少测量能力时保留原文。
   const natural = getTextBoundingBox(style, text);
   if (!natural) return text;
   if (natural.width <= w) return text;
 
-  // 走到这里说明这把尺子刚量到过东西：同一个环境、同一份 style，后续不会突然量不出来
   const measure = (s: string) => getTextBoundingBox(style, s)!.width;
 
   if (measure(PLACEHOLDER) >= w) return '';

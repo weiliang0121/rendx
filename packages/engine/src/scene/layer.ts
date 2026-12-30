@@ -15,8 +15,8 @@ export interface LayerConfig extends RendererConfig {
 
 /**
  * Layer — 分层渲染节点
- * 每个 Layer 持有独立 Renderer（独立 Canvas/SVG 元素），实现多 Canvas 分层渲染。
- * Layer 本身是 Group 子类，节点通过 layer.add(node) 挂入层中。
+ * 每层独立管理绘制队列和 Canvas 或 SVG 元素，非事件层可以按需分配渲染器。
+ * 继承 Group，通过 layer.add(node, index?) 插入子节点。
  */
 export class Layer extends Group {
   override type: number = 4;

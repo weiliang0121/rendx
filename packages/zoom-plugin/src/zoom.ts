@@ -11,7 +11,7 @@ export interface ZoomPluginOptions {
   maxZoom?: number;
   /** 每次滚轮缩放的步进（默认 0.1） */
   zoomStep?: number;
-  /** 是否启用滚轮缩放（默认 true） */
+  /** 是否监听滚轮（含平移，默认 true） */
   enableWheelZoom?: boolean;
   /** 是否启用 Ctrl/Meta + 滚轮缩放模式（默认 true）。
    *  - true: 需按住 Ctrl/Meta 才缩放（或触控板 pinch），普通滚轮为平移
@@ -84,6 +84,9 @@ class ZoomPlugin implements Plugin {
     if (!container) {
       throw new Error('[rendx-zoom-plugin] App must be mounted before calling use(). ' + 'Call app.mount(el) first, then app.use(zoomPlugin(...)).');
     }
+    // 卸载保留场景变换，重新安装时从当前场景读取统一缩放。
+    const [sx, sy] = app.scene.scaling;
+    this.#zoom = sx === sy && Number.isFinite(sx) && sx > 0 ? sx : 1;
     app.interaction.register(this.name, { channels: ['pointer-exclusive'], priority: 0 });
     this.#bindEvents(container);
   }
@@ -134,7 +137,7 @@ class ZoomPlugin implements Plugin {
    *
    * 这里的位移与焦点全部按屏幕像素表达，但写进 scene 的是场景单位，
    * 不除回去的话 `viewport` 一改，同样的 `panBy(10)` 在画面上走的是 10 × 缩放。
-   * viewport 默认时三个值是 1 / 1 / 0 / 0。
+   * viewport 默认时四个值是 1 / 1 / 0 / 0。
    */
   #view(): { sx: number; sy: number; ox: number; oy: number } {
     const m = this.#app?.scene.viewMatrix;
@@ -235,7 +238,7 @@ class ZoomPlugin implements Plugin {
   }
 
   /**
-   * 适应视口：将内容居中并缩放到合适大小
+   * 适应视口：将默认层的可见内容居中并缩放到合适大小
    * @param padding  内边距（像素），默认 40
    */
   fitView(padding = 40) {
@@ -257,6 +260,7 @@ class ZoomPlugin implements Plugin {
       maxY = -Infinity;
 
     for (const node of queue) {
+      if (!node.renderable()) continue;
       const bb = node.getWorldBBox();
       if (!bb || bb.empty) continue;
       if (bb.x < minX) minX = bb.x;

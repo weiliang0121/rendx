@@ -14,7 +14,7 @@
  * ```ts
  * // 插件安装时声明参与的通道和优先级
  * app.interaction.register('drag', { channels: ['pointer-exclusive'], priority: 10 });
- * app.interaction.register('connect', { channels: ['pointer-exclusive'], priority: 20 });
+ * app.interaction.register('connect', { channels: ['pointer-exclusive'], priority: 15 });
  * app.interaction.register('selection', { channels: ['pointer-exclusive'], priority: 5 });
  *
  * // 交互开始时获取锁
@@ -23,11 +23,7 @@
  *   app.interaction.release('pointer-exclusive', 'drag');
  * }
  *
- * // 查询某通道是否被占用
- * if (app.interaction.isLocked('pointer-exclusive')) return;
- *
- * // 查询某通道的当前持有者
- * const owner = app.interaction.getOwner('pointer-exclusive'); // 'drag' | null
+ * const owner = app.interaction.getOwner('pointer-exclusive'); // string | null
  * ```
  */
 
@@ -76,12 +72,12 @@ interface ChannelLock {
 
 /**
  * 元素特征声明。
- * 键为特征名，值为 boolean 或任意可序列化值。
+ * 键为特征名，值由提供者与使用者约定。
  *
  * 已知特征：
  * - `draggable` — 是否可拖拽（boolean）
  * - `selectable` — 是否可选中（boolean）
- * - `connectable` — 是否可连线（boolean）
+ * - `connectable` — 是否可连线，或查找端口的函数
  * - `deletable` — 是否可删除（boolean）
  * - `positionDerived` — 位置是否由其他元素派生（boolean）
  */

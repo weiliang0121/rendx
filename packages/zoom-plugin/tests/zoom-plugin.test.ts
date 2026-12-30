@@ -149,6 +149,35 @@ function keyOn(type: 'keydown' | 'keyup', init: { code?: string; repeat?: boolea
 // ════════════════════════════════════════════════════════════
 
 describe('装载与生命周期', () => {
+  it('替换插件后以场景现有缩放计算下一次焦点缩放', () => {
+    const { app, zoom } = createApp();
+    zoom.setZoom(2, 0, 0);
+    app.unuse(zoom);
+    const replacement = zoomPlugin();
+    app.use(replacement);
+    expect(replacement.getZoom()).toBe(2);
+    replacement.setZoom(3, 200, 100);
+    expect(replacement.getPan()).toEqual([-100, -50]);
+  });
+
+  it('空格平移只跟随主触点，丢失捕获后保留位移并释放锁', () => {
+    const { app, container, zoom } = createApp();
+    keyOn('keydown');
+    const send = (type: string, pointerId: number, clientX: number) => container.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: pointerId === 1, pointerId, clientX }));
+    send('pointerdown', 2, 10);
+    expect(zoom.isPanning()).toBe(false);
+    send('pointerdown', 1, 10);
+    send('pointermove', 2, 80);
+    send('lostpointercapture', 2, 80);
+    expect(zoom.getPan()).toEqual([0, 0]);
+    send('pointermove', 1, 30);
+    send('lostpointercapture', 1, 30);
+    send('pointermove', 1, 90);
+    expect(zoom.getPan()).toEqual([20, 0]);
+    expect(zoom.isPanning()).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+  });
+
   it('未 mount 就 use() 直接报错，并指明应先 mount', () => {
     const app = new App({ width: 600, height: 400 });
     expect(() => app.use(zoomPlugin())).toThrow(/mount/);
@@ -600,6 +629,17 @@ function addRect(app: App, x: number, y: number, width: number, height: number) 
 }
 
 describe('fitView', () => {
+  it('隐藏节点移出适配范围，即使仍有上一帧的包围盒', () => {
+    const { app, zoom } = createApp();
+    addRect(app, 0, 0, 100, 100);
+    const far = addRect(app, 2000, 0, 50, 50);
+    app.render();
+    far.setDisplay(false);
+    zoom.fitView();
+    expect(zoom.getZoom()).toBe(1);
+    expect(zoom.getPan()).toEqual([250, 150]);
+  });
+
   it('把内容缩放到视口内并居中（含 padding）', () => {
     const { app, zoom } = createApp();
     addRect(app, 100, 50, 1200, 800);

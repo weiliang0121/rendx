@@ -9,6 +9,23 @@ function setup() {
 }
 
 describe('属性与测量缓存', () => {
+  it('display=false 的叶节点推迟几何与样式更新，重新显示后才测量并参与拾取', () => {
+    const { app, layer } = setup();
+    const text = Node.create('text', { fill: 'red' });
+    const measure = vi.fn(() => BoundingBox.fromRect(0, 0, 30, 10));
+    text.shape.measure = measure;
+    text.shape.from('abc', 10, 20);
+    layer.add(text.setDisplay(false));
+    app.render();
+    expect(measure).not.toHaveBeenCalled();
+    text.attrs.set('fontSize', 16);
+    expect(app.advance(0)).toBe(false);
+    text.setDisplay(true);
+    app.render();
+    expect(measure).toHaveBeenCalledOnce();
+    expect(app.scene.pick([15, 15])).toBe(text);
+  });
+
   it('批量替换后属性动画只修改节点当前的属性', () => {
     const original = { opacity: 1 };
     const node = Node.create('rect', original);

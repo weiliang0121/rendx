@@ -251,9 +251,7 @@ export class Graphics extends EventTarget {
   /**
    * 添加子节点。若 child 已有 parent 会先移除。
    *
-   * `index` 给「同一条层里还要维持分组顺序」的调用方用：绘制顺序就是 `children` 的顺序，
-   * 晚到的节点必须插回自己那一段，一律追加到末尾会让它压到本该在它上面的东西之上。
-   * 越界或负数按追加处理（不抛错：算错位置时画错顺序比抛错更难查，所以越界是明确的“放最上层”）。
+   * 同一图层中，有效 z 值相同的节点按树的遍历顺序绘制。负数或越界索引按追加处理。
    *
    * @param child - 要添加的场景图节点
    * @param index - 插入位置，缺省追加到末尾
@@ -417,8 +415,8 @@ export class Graphics extends EventTarget {
 
   /**
    * 设置平移
-   * @param tx - X 方向平移量（像素）
-   * @param ty - Y 方向平移量（像素）
+   * @param tx - X 方向平移量，使用基准矩阵映射前的单位
+   * @param ty - Y 方向平移量，使用基准矩阵映射前的单位
    */
   translate(tx: number, ty: number) {
     this._translate = vec2.fromValues(tx, ty);
@@ -458,7 +456,7 @@ export class Graphics extends EventTarget {
     return this;
   }
 
-  /** 启用几何变换动画（GraphicsTransform），可链式配置 duration/delay/easing */
+  /** 返回当前节点，使用其 transform 字段配置几何变换动画。 */
   useTransform() {
     if (this.transform) return this;
     const [tx, ty] = this._translate;

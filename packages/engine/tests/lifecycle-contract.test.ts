@@ -360,7 +360,7 @@ describe('App.clear()：通知插件', () => {
     expect(app.getLayer('default')!.children).toHaveLength(0);
   });
 
-  it('clear 只通知一次（重复清空不会重复回调）', () => {
+  it('每次 clear 都通知插件一次，包括清空空场景', () => {
     const app = track(makeApp());
     const spy = vi.fn();
     app.use({ name: 'counter', install() {}, clear: spy });
@@ -373,6 +373,26 @@ describe('App.clear()：通知插件', () => {
 });
 
 describe('App.dispose()：不经过 clear()', () => {
+  it('插件清理失败仍释放其余资源，重复销毁不再通知', () => {
+    const app = track(makeApp().mount(document.createElement('div')));
+    const dispose = vi.fn();
+    const failure = new Error('dispose failed');
+    app.use({
+      name: 'first',
+      install() {},
+      dispose() {
+        throw failure;
+      },
+    });
+    app.use({ name: 'second', install() {}, dispose });
+    expect(() => app.dispose()).toThrow(failure);
+    expect(app.container).toBeNull();
+    expect(app.mounted).toBe(false);
+    expect(app.getPlugin('first')).toBeUndefined();
+    app.dispose();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
   it('插件只收到 dispose，不会被要求先重建一遍', () => {
     const app = track(makeApp());
     const calls: string[] = [];

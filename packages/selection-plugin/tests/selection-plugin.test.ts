@@ -754,6 +754,27 @@ describe('SelectionPlugin', () => {
   // ── 覆盖层节点池 ──────────────────────────────────────
 
   describe('overlay node pool', () => {
+    it('复用同一个自定义覆盖节点时更新矩阵和裁剪范围', ({ onTestFinished }) => {
+      const { app } = createApp();
+      onTestFinished(() => app.dispose());
+      const overlay = Node.create('rect', { stroke: 'blue' });
+      overlay.shape.from(0, 0, 10, 10);
+      const plugin = selectionPlugin({ renderOverlay: () => overlay });
+      app.use(plugin);
+      const rect = addRect(app, 0, 0, 10, 10);
+      rect.translate(800, 0);
+      app.render();
+      plugin.select([rect]);
+      app.render();
+      expect(overlay.inViewport(600, 400)).toBe(false);
+      rect.translate(20, 0);
+      app.render();
+      plugin.refreshOverlay();
+      app.render();
+      expect(overlay.inViewport(600, 400)).toBe(true);
+      expect(overlay.getWorldBBox()?.x).toBe(20);
+    });
+
     it('反复刷新（拖动时每帧都调）不会新建节点：还是同一个矩形', () => {
       const { app } = createApp();
       const plugin = selectionPlugin({ selectionStyle: { padding: 2 } });
@@ -1223,6 +1244,31 @@ describe('SelectionPlugin — 安装与快照', () => {
     // 默认 padding 2：worldBBox 从 110 起，选框从 108 起
     expect([shape.x, shape.y]).toEqual([108, 108]);
   });
+
+  it('位移和回滚后立即刷新分组选框，下一次渲染仍绘制目标', ({ onTestFinished }) => {
+    const { app } = createApp();
+    onTestFinished(() => app.dispose());
+    const plugin = selectionPlugin();
+    app.use(plugin);
+    const group = new Group();
+    const rect = addRect(app, 10, 10, 50, 50);
+    group.add(rect);
+    app.scene.add(group);
+    app.render();
+    plugin.select([group]);
+    app.render();
+    const layer = app.getLayer('default')!;
+    const draw = vi.spyOn(layer, 'draw');
+    const box = app.getLayer('selection')!.find('__sel_boxes__')!.children[0] as Node<RectShape>;
+    for (const x of [100, 0]) {
+      group.translate(x, 0);
+      plugin.refreshOverlay();
+      app.render();
+      expect(box.shape.x).toBe(x + 8);
+      expect(rect.getWorldBBox()?.x).toBe(x + 10);
+    }
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
 });
 
 // ════════════════════════════════════════════════════════════
@@ -1393,6 +1439,47 @@ describe('SelectionPlugin — 框选中断', () => {
     const marquee = () => app.getLayer('selection')!.children.find((child) => child.type === 3)!;
     return { app, plugin, inside, outside, start, move, marquee };
   }
+
+  it('框选跳过隐藏和禁用指针的叶子，保留显式恢复可见性的子节点', ({ onTestFinished }) => {
+    const { app, plugin, start, move, inside } = setup();
+    onTestFinished(() => app.dispose());
+    const group = new Group().setVisible(false);
+    app.scene.add(group);
+    group.add(inside);
+    group.add(addRect(app, 10, 10, 20, 20).setVisible(true).setDisplay(false));
+    group.add(addRect(app, 10, 10, 20, 20).setVisible(true).setPointerEvents(false));
+    const shown = addRect(app, 10, 10, 20, 20).setVisible(true);
+    group.add(shown);
+    app.render();
+    start();
+    move();
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    expect(plugin.getSelected()).toHaveLength(1);
+    expect(plugin.getSelected()[0]).toBe(shown);
+  });
+
+  it('触屏框选忽略次触点，主触点丢失捕获后保留原选区', ({ onTestFinished }) => {
+    const { app, plugin, outside, marquee } = setup();
+    const host = app.container!.parentElement!;
+    document.body.appendChild(host);
+    onTestFinished(() => {
+      app.dispose();
+      host.remove();
+    });
+    const send = (type: string, pointerId: number, clientX: number) => app.observer.renderer.el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: pointerId === 1, pointerId, clientX, clientY: clientX }));
+    send('pointerdown', 2, 0);
+    send('pointermove', 2, 100);
+    expect(marquee().display).toBe(false);
+    send('pointerdown', 1, 0);
+    send('pointermove', 1, 100);
+    send('lostpointercapture', 2, 100);
+    expect(marquee().display).toBe(true);
+    send('lostpointercapture', 1, 100);
+    send('pointerup', 1, 100);
+    expect(marquee().display).toBe(false);
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(plugin.getSelected()).toEqual([outside]);
+  });
 
   it.for(['blur', 'pointercancel'])('%s 不结算选区，不吞掉下一次点击', (event, { onTestFinished }) => {
     const { app, plugin, inside, outside, start, move, marquee } = setup();

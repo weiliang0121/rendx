@@ -1,16 +1,15 @@
 import { getTextBoundingBox } from './measure';
-import { FontOptions } from './font';
+import type { FontOptions } from './font';
 
 const SPLIT_RULE = /(\s+|\b|[.,!?;:]|[\u4e00-\u9fa5])/;
 
 export const splitText = (text: string, w: number, style: Partial<FontOptions>): string[] => {
   text = String(text);
 
-  // 没有 OffscreenCanvas 就量不出宽度：不猜断点，整段当成一行
+  // 缺少测量能力时保留完整的一行。
   const natural = getTextBoundingBox(style, text);
   if (!natural || natural.width <= w) return [text];
 
-  // 走到这里说明这把尺子刚量到过东西：同一个环境、同一份 style，后续不会突然量不出来
   const measure = (s: string) => getTextBoundingBox(style, s)!.width;
 
   const words = text.split(SPLIT_RULE).filter((word) => word);

@@ -18,6 +18,20 @@ function rect() {
 }
 
 describe('App.lazyLayers', () => {
+  it('未指定尺寸也按默认视口裁剪，内容移入时才分配画布', () => {
+    const app = new App({ renderer: 'svg', lazyLayers: true });
+    onTestFinished(() => app.dispose());
+    const layer = app.getLayer('default')!;
+    const node = rect().translate(800, 0);
+    layer.add(node);
+    app.render();
+    expect(layer.hasRenderer).toBe(false);
+    node.translate(0, 0);
+    app.render();
+    expect(layer.hasRenderer).toBe(true);
+    expect(layer.renderer.el.querySelector('rect')).not.toBeNull();
+  });
+
   it('默认仍按层创建渲染器', () => {
     const { app, factory, host } = setup(false);
     expect(factory).toHaveBeenCalledTimes(3);

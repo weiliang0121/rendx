@@ -2,27 +2,9 @@ import { setSVGAttrs, createSvgEl } from '@weiliang0121/rendx-dom';
 
 import type { AO, GradientType, GradientStops, GradientOptions } from '@weiliang0121/rendx-core';
 
-// ── DSL 解析 ─────────────────────────────────────────
-
-// DSL 格式：
-//   l(id, [x0,y0,x1,y1], [[0,'#000'],[1,'#fff']])
-//   r(id, [cx,cy,r0,cx,cy,r1], [[0,'#000'],[1,'#fff']])
-
-const GRADIENT_RE = /(l|r)\((.+?), \[(.+?)\], \[(.+?)\]\)/;
-const STOPS_RE = /\[\d+, '[^']*'\]/g;
-const STOP_RE = /\d+|'[^']*'/g;
-
-const parseType = (key: string): GradientType => (key === 'l' ? 'linear' : 'radial');
-
-const parseDirection = (str: string): number[] => str.split(',').map(Number);
-
-const parseStops = (str: string): GradientStops =>
-  (str.match(STOPS_RE) ?? []).map((s) => {
-    const [offset, color] = s.match(STOP_RE) ?? [];
-    // 颜色在 DSL 里带单引号（'#000'），但写进 stop-color 时不能带着：
-    // 带引号的值浏览器当无效色，整个渐变的每个色标都会退回默认黑
-    return [Number(offset), String(color).replace(/^'|'$/g, '')];
-  }) as GradientStops;
+// 色标之间的空格可省略。颜色按引号分隔，以保留 rgb() 等函数内的逗号。
+const GRADIENT_RE = /^\s*([lr])\(\s*([^,]+?)\s*,\s*\[([^\]]*)\]\s*,\s*\[([\s\S]*)\]\s*\)\s*$/;
+const STOP_RE = /\[\s*(\d+(?:\.\d*)?|\.\d+)\s*,\s*'([^']*)'\s*\]/g;
 
 /**
  * 解析渐变 DSL 字符串为 GradientOptions
@@ -32,13 +14,14 @@ const parse = (command: string): GradientOptions => {
   const match = command.match(GRADIENT_RE);
   if (!match) throw new Error('Invalid gradient command');
   const [, key, id, dirStr, stopsStr] = match;
-  return { id, type: parseType(key), direction: parseDirection(dirStr), stops: parseStops(stopsStr) };
+  const stops: GradientStops = Array.from(stopsStr.matchAll(STOP_RE), ([, offset, color]) => [Number(offset), color]);
+  return { id, type: key === 'l' ? 'linear' : 'radial', direction: dirStr.trim() ? dirStr.split(',').map(Number) : [], stops };
 };
 
 // ── 通用 ─────────────────────────────────────────────
 
 /**
- * 将归一化方向坐标映射到像素区域
+ * 将归一化方向坐标映射到像素区域，径向半径按区域长边缩放。
  */
 const resolveDirection = (type: GradientType, direction: number[], x: number, y: number, w: number, h: number): number[] => {
   if (type === 'linear') {
@@ -46,7 +29,7 @@ const resolveDirection = (type: GradientType, direction: number[], x: number, y:
     return [x + w * x0, y + h * y0, x + w * x1, y + h * y1];
   }
   if (type === 'radial') {
-    const [x1 = 0.5, y1 = 0.5, r1 = 0.5, x2 = 0.5, y2 = 0.5, r2 = 0] = direction;
+    const [x1 = 0.5, y1 = 0.5, r1 = 0, x2 = 0.5, y2 = 0.5, r2 = 0.5] = direction;
     const maxDim = Math.max(w, h);
     return [x + w * x1, y + h * y1, r1 * maxDim, x + w * x2, y + h * y2, r2 * maxDim];
   }

@@ -1,7 +1,7 @@
 import { easeMap } from '@weiliang0121/rendx-ease';
 import { Node } from '@weiliang0121/rendx-engine';
 
-import { buildGuides } from './index';
+import { buildGuide, identifyGuides } from './index';
 import { defaultDpr } from '../internal/dpr';
 import { opacityOf, restoreOpacity, snapshotOpacity, writeOpacity } from '../internal/node';
 
@@ -102,17 +102,17 @@ export class GuideRenderer {
     // 空数据时没有面板，但仍要把轴画出来：退回外层 plot，刻度由标度自己给
     const panels = host.panels().length === 0 ? [{ id: null, value: null, index: 0, cell: coord.plot, plot: coord.plot, title: null }] : host.panels();
     const edge = host.edge();
-    const guides = host.guides();
+    const guides = identifyGuides(host.guides());
     for (const panel of panels) {
       const plot = host.plotOf(panel);
       const panelCoord = host.coordFor(plot);
       const scales = host.panelScales(panel);
       const scalesFor = this.#scalesFor(panel);
-      for (const spec of guides) {
+      for (const { spec, prefix } of guides) {
         // 图例是整张图一份：每格都画一遍会叠在同一个位置，看起来像加粗了
         if (spec.type === 'legend' && panel.index > 0) continue;
         if (edge && !this.#onEdge(spec, panel, panels.length)) continue;
-        for (const node of buildGuides([spec], { coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr() })) {
+        for (const node of buildGuide(spec, { coord: panelCoord, plot, scales, scalesFor, dpr: defaultDpr() }, prefix)) {
           // 图例是整张图的一份，不挂面板前缀：否则某格消失时它会被当成新节点重建
           const global = panel.id === null || spec.type === 'legend';
           wanted.push(global ? node : { ...node, id: `${panel.id}/${node.id}` });

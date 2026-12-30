@@ -24,7 +24,7 @@ export interface AppConfig extends LayerConfig {
 /**
  * 逐帧回调。
  *
- * 返回 `true` 表示「还有事没做完」，这一帧结束后 rAF 链会继续——哪怕没有任何层变脏。
+ * 返回 `true` 请求下一帧，即使当前帧没有脏层。
  */
 export type FrameHook = (time: number) => boolean | void;
 
@@ -39,6 +39,8 @@ interface StateMeta {
  *
  * @example
  * ```ts
+ * import { App, Node } from '@weiliang0121/rendx-engine';
+ *
  * const app = new App({ width: 800, height: 600 });
  * app.mount(document.getElementById('container')!);
  *
@@ -53,11 +55,7 @@ export class App {
   scene: Scene;
   observer: EventObserver;
 
-  /**
-   * 中心化事件总线 — 纯信号（不传数据）。
-   * 插件通过 `app.bus.emit('eventName')` 发布信号，
-   * 消费方通过 `app.bus.on('eventName', handler)` 订阅。
-   */
+  /** 应用和插件共用的事件总线。事件可携带数据，状态变更通知仅发送事件名。 */
   bus = new EventEmitter();
 
   /**
@@ -80,6 +78,7 @@ export class App {
   #rafId: number | null = null;
   #renderDirty = false;
   #mounted = false;
+  #disposed = false;
   #container: HTMLDivElement | null = null;
   #eventLayer: Layer;
   #resizeObserver: ResizeObserver | null = null;
@@ -126,7 +125,7 @@ export class App {
       }
     });
 
-    // 创建内置事件层（透明 Canvas，不渲染，仅接收事件）
+    // 事件层总是立即分配，用于事件绑定和坐标换算。
     this.#eventLayer = new Layer('__event__', 99999, this.cfg, true);
     this.scene.registerLayer(this.#eventLayer);
 
@@ -149,13 +148,13 @@ export class App {
   }
 
   /**
-   * 挂载到 DOM 容器，初始化渲染层并绑定事件。必须在 render() 之前调用。
-   * @param container - 目标 DOM 元素，引擎会在其中创建 Canvas 元素
+   * 挂载已有的渲染元素，设置视口映射并绑定事件。后续按需创建的元素按层序插入。
+   * @param container - 宿主 DOM 元素
    */
   mount(container: HTMLElement) {
-    if (this.#mounted) return this;
+    if (this.#mounted || this.#disposed) return this;
 
-    // 创建包装 DIV（position:relative），所有 Canvas 堆叠其中
+    // 各层的 Canvas 或 SVG 元素在内部容器中堆叠。
     this.#container = document.createElement('div');
     this.#container.style.position = 'relative';
     this.#container.style.width = `${this.cfg.width ?? 800}px`;
@@ -164,7 +163,7 @@ export class App {
     if (this.cfg.touchAction !== undefined) this.#container.style.touchAction = this.cfg.touchAction;
     container.appendChild(this.#container);
 
-    // 按 layerIndex 顺序挂载各层 Canvas
+    // 按 layerIndex 顺序挂载各层。
     for (const layer of this.scene.layers) this.#mountLayer(layer);
 
     // 视口矩阵只挂在 Scene 上：节点 worldMatrix = scene × layer × node，
@@ -409,6 +408,7 @@ export class App {
 
   /** 同步渲染一帧。适用于静态内容，仅重绘脏层 */
   render() {
+    if (this.#disposed) return;
     // 确保 Scene 的 local/world matrix 已刷新（zoom-plugin 等外部修改 translate/scale 后需要）
     const sceneChanged = this.scene.updateMatrix();
     for (const layer of this.scene.layers) {
@@ -423,6 +423,7 @@ export class App {
 
   /** 请求异步渲染帧（幂等，一帧只执行一次）。无变化时自动停止 rAF 链 */
   requestRender() {
+    if (this.#disposed) return;
     this.#renderDirty = true;
     if (this.#rafId === null) {
       this.#rafId = requestAnimationFrame((t) => this.#frame(t));
@@ -432,12 +433,8 @@ export class App {
   /**
    * 注册逐帧回调。
    *
-   * 回调在 `scene.tick` 之后、绘制**之前**执行，所以改完属性同一帧就画出来了。
-   * 返回 `true` 表示「还有事没做完」，rAF 链会继续——即使这一帧没有任何层变脏
-   * （过渡刚开始还在延迟里、或者进度恰好落在同一个像素上）。返回取消函数。
-   *
-   * 没有这个入口，插件只能靠反复 `requestRender()` 猜时机，或者自己另开一条
-   * 与引擎无关的 rAF。
+   * 回调在动画推进和自然完成通知之后、绘制之前执行。返回 true 请求下一帧。
+   * 同一函数每帧执行一次，每次注册返回独立的取消函数。
    */
   onFrame(hook: FrameHook): () => void {
     this.#frameHooks.set(hook, (this.#frameHooks.get(hook) ?? 0) + 1);
@@ -461,15 +458,20 @@ export class App {
    * 用给定时间戳把动画推到确定的位置，不必等真实帧、也不必 mock rAF。
    */
   advance(time: number): boolean {
+    if (this.#disposed) return false;
     // 先清标记，推进期间如果又有新请求会重新标脏
     this.#renderDirty = false;
 
     const frame = { pending: false, completions: [] as (() => void)[] };
     this.scene.tick(time, frame);
-    for (const complete of frame.completions) complete();
+    for (const complete of frame.completions) {
+      complete();
+      if (this.#disposed) return false;
+    }
 
     for (const hook of this.#frameHooks.keys()) {
       if (hook(time)) frame.pending = true;
+      if (this.#disposed) return false;
     }
 
     const sceneChanged = this.scene.updateMatrix();
@@ -487,7 +489,11 @@ export class App {
   }
 
   #frame(time: number) {
-    if (this.advance(time)) {
+    const current = this.#rafId;
+    const pending = this.advance(time);
+    // 清场或销毁可能发生在帧回调中，不能重启已取消的调度或覆盖新的请求。
+    if (this.#rafId !== current) return;
+    if (pending) {
       this.#rafId = requestAnimationFrame((t) => this.#frame(t));
     } else {
       this.#rafId = null;
@@ -574,7 +580,10 @@ export class App {
     }
   }
 
+  /** 结束应用生命周期。插件清理失败时，先释放其余资源再抛出首个异常。 */
   dispose() {
+    if (this.#disposed) return;
+    this.#disposed = true;
     // 不调 clear()：那个会先让插件把节点重建一遍，而它们马上就要被 dispose 掉。
     // 这里只要把层里的节点摘干净。
     if (this.#rafId !== null) {
@@ -586,9 +595,14 @@ export class App {
     }
 
     // 卸载所有插件
+    const errors: unknown[] = [];
     this.#pluginUndo.clear();
     for (const plugin of this.#plugins) {
-      plugin.dispose?.();
+      try {
+        plugin.dispose?.();
+      } catch (error) {
+        errors.push(error);
+      }
     }
     this.#plugins = [];
     this.#pluginLayers.clear();
@@ -615,6 +629,8 @@ export class App {
       this.#container.remove();
       this.#container = null;
     }
+    this.#mounted = false;
+    if (errors.length) throw errors[0];
   }
 
   // ========================

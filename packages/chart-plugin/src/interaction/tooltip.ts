@@ -33,8 +33,7 @@ export interface ChartHit<T = Record<string, unknown>> {
 /**
  * tooltip 的样式与内容。
  *
- * 尺寸全是给定量——宽度、行高、内边距、偏移都是像素常量，这里不测量文本：
- * 文本比盒子长就会溢出，与坐标轴标签、facet 标题同一条口径。
+ * 提示框按给定的宽度、行高和内边距布局。长文本可能溢出，自动布局不调整提示框尺寸。
  */
 export interface TooltipOptions<T = Record<string, unknown>> {
   /** 盒子宽度（像素） */
@@ -45,7 +44,7 @@ export interface TooltipOptions<T = Record<string, unknown>> {
   readonly padding?: number;
   /** 指针到盒子的偏移（像素），默认 `[14, 14]`；靠近右/下边时会自动翻到另一侧 */
   readonly offset?: readonly [number, number];
-  /** 字号，默认 11。文本基线按行顶 + 字号算（SVG 没有 `dominant-baseline` 映射，两边同口径） */
+  /** 字号，默认 11。文本基线为行顶坐标加字号。 */
   readonly fontSize?: number;
   readonly fontFamily?: string;
   readonly fill?: string;
@@ -74,7 +73,7 @@ export interface TooltipLayout {
  * 盒子与每行文本的位置。
  *
  * 翻边规则：默认摆在指针右下方，右边放不下就翻到左侧，下边放不下就翻到上方，
- * 最后再钳进 plot——所以贴着画布边缘悬停时，盒子不会跑到轴带或画布外面去。
+ * 最后将左上角限制在 plot 内。盒子比 plot 大时仍可能溢出。
  */
 export function tooltipLayout<T>(options: TooltipOptions<T>, plot: PlotRect, pointer: readonly [number, number], lines: readonly string[]): TooltipLayout {
   const padding = options.padding ?? 8;
@@ -101,8 +100,7 @@ export function tooltipLayout<T>(options: TooltipOptions<T>, plot: PlotRect, poi
 /**
  * 内置内容：第一行是驱动轴上的值，之后一行一个子层。
  *
- * 用子层 id 当初这几行的标签，因为它是调用方唯一给定的名字（`children: [{type: 'bar'}, {type: 'line'}]`
- * 的 id 就是 `bar` / `line`）。要写中文名就自己传 `format`——框架不猜字段的含义。
+ * 每行以子层 id 开头。独立调用时直接使用原值，插件默认提示还会应用轴上声明的格式。
  */
 export function defaultTooltipLines<T>(hit: ChartHit<T>): string[] {
   return tooltipLines(hit, text);

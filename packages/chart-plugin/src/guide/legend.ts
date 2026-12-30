@@ -9,13 +9,9 @@ export interface LegendItem {
 }
 
 /**
- * 图例。
- *
- * 布局完全由给定尺寸决定：`itemWidth` × `itemHeight` 是**每一格**的大小，
- * 色块与文字都按它摆。没有一项来自文本测量——文字太长会溢出这一格，
- * 这是“不测量”的已知代价（要么把 `itemWidth` 调大，要么自己截断标签）。
- *
- * 位置也是给定的：`x` / `y` 是整块的左上角，不做“自动贴边”。
+ * 图例按屏幕坐标 x、y 定位，先沿列向下排列，再换列。
+ * fitChartSpec() 可估算缺省单元格尺寸，空间不足时减少列数或移动图例。
+ * 显式给定 itemWidth 时，请为最长标签和色块留足宽度。
  */
 export interface LegendGuideOptions {
   readonly type: 'legend';

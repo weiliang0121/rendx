@@ -87,6 +87,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
   }
 
   update() {
+    if (!this.ownDisplay) return;
     super.update();
     this.shape.setAttrs(this.attrs.values, this.attrs.needUpdate);
     // 形状或属性（描边宽度）这一帧变过，世界包围盒就得重算——标记在 build / update 里会被清掉，先记下来
@@ -170,7 +171,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
   }
 
   sign() {
-    return super.sign() || this.shape.needUpdate || this.attrs.needUpdate;
+    return super.sign() || (this.ownDisplay && (this.shape.needUpdate || this.attrs.needUpdate));
   }
 
   /**
@@ -227,7 +228,7 @@ export class Node<S extends Shape = Shape> extends Graphics {
    * 不可见的节点不参与命中——`visible=false` 的语义是「没画出来」，
    * 能点到一个看不见的东西只会让调用方困惑（`display` 与 `pointerEvents` 原本就拦了）。
    *
-   * @param point - 场景坐标 [x, y]
+   * @param point - 画布像素坐标 [x, y]
    * @returns 命中时返回自身，否则 undefined
    */
   hit(point: Point) {

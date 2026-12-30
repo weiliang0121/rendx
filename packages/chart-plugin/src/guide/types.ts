@@ -64,7 +64,7 @@ export interface GuideNodeSpec {
 export interface GuideContext {
   readonly coord: Coord;
   readonly plot: PlotRect;
-  /** 图级标度，即第一个子层的视角；不给 `child` 的 guide 读这一份 */
+  /** 未指定 child 时使用的标度。插件传入当前面板第一个子层的有效标度，空分面回退到图级标度。 */
   readonly scales: Readonly<Record<string, Scale>>;
   /**
    * 按子层 id 取那个子层的标度（双轴图的另一半）。
@@ -85,7 +85,7 @@ export interface GuideContext {
  */
 export interface GuideTick {
   /**
-   * 这条刻度在**完整刻度表**里的下标（过滤之前）。
+   * 这条刻度在抽样之后、过滤越界位置之前的下标。
    *
    * 节点 id 用它，不用过滤后数组的下标：否则一条刻度越出轴长被丢掉时，
    * 后面所有 id 会整体前移，按 id 复用节点就会张冠李戴。
@@ -105,10 +105,8 @@ export interface NumberTickFormat extends Readonly<NumberFormatOptions> {
 export type TickFormat = NumberTickFormat | TimeTickFormat;
 
 /**
- * 刻度生成的选项。全部显式：没有一项来自文本测量。
- *
- * 不给 `count` / `interval` / `values` 时按轴长推一个默认数量（`inferTickCount`），
- * 再被 `maxLabels` 截住——所以标签数量永远是输入的函数，与字体、语言、数据量无关。
+ * 连续轴默认按轴长推算刻度数，类别轴使用类别域。两者都受 maxLabels 限制。
+ * 自动布局在未指定刻度数量、间隔、取值或密度时，根据标签宽度和旋转角度调整上限。
  */
 export interface TickOptions {
   /** 目标刻度数（连续 / 时间标度）；类别标度不看它 */

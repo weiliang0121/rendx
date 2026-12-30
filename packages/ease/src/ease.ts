@@ -147,4 +147,4 @@ export const easeMap: Record<string, Ease> = {
 };
 
 /** 按名称查找缓动函数，未找到时返回 linear */
-export const ease = (name: string): Ease => easeMap[name] ?? linear;
+export const ease = (name: string): Ease => (Object.prototype.hasOwnProperty.call(easeMap, name) ? (easeMap[name] ?? linear) : linear);

@@ -118,6 +118,22 @@ afterEach(() => {
 });
 
 describe('minimap 的绘制内容', () => {
+  it('隐藏节点不留下缩略矩形，也不再扩大场景范围', ({ onTestFinished }) => {
+    const { app } = mountApp(800, 600);
+    onTestFinished(() => app.dispose());
+    const node = Node.create('rect', { fill: 'red' });
+    node.shape.from(2000, 0, 100, 100);
+    app.scene.add(node);
+    app.render();
+    const plugin = minimapPlugin();
+    app.use(plugin);
+    node.setVisible(false);
+    rec.reset();
+    plugin.draw();
+    expect(rec.fills).toHaveLength(0);
+    expect(rec.strokes[0].rect[2]).toBeCloseTo(136);
+  });
+
   it('节点按世界包围盒等比缩放到小地图，颜色与半透明取自节点', () => {
     const { app, el } = mountApp(800, 600);
     const node = Node.create('rect', { fill: '#123456' });

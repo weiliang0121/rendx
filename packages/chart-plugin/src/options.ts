@@ -20,7 +20,7 @@ export interface ChartAccessibilityOptions {
 }
 
 export interface ChartWindowOptions {
-  /** 两侧各多留几行；会画到 plot 之外，等裁剪就位才有意义，默认 0 */
+  /** 连续窗口两侧各多取的行数，默认 0。越界部分默认由 plot 裁剪。 */
   readonly overscan?: number;
   /** 连续窗口两侧额外保留的行数。折线和面积按面板内的每个系列分别补齐，默认 0。 */
   readonly pad?: number;
@@ -119,10 +119,8 @@ export interface ChartTransitionOptions {
 }
 
 /**
- * 矩形网格（facet）：按某个字段的取值把一张图切成几格。
- *
- * 切成几列是调用方指定的下标，不是「看画布多宽能放几格」——那需要量文本，而这套东西
- * 一次也不量。列数定下来，行数就是 `ceil(面板数 / 列数)`，每格宽高由外层 plot 均分。
+ * 按字段切分面板。列数由调用方指定，行数向上取整，面板均分外层 plot。
+ * 自动布局保留列数，把指定的 gap 作为面板之间的最小间距。
  */
 export interface FacetOptions<T = Record<string, unknown>> {
   /** 分组字段；按它的取值切格，顺序是首次出现顺序（与类别域同一套口径） */
@@ -140,8 +138,8 @@ export interface FacetOptions<T = Record<string, unknown>> {
   /** 每格的坐标系，缺省 `cartesian(plot)`；极坐标网格就写 `plot => polar({...})` */
   readonly coord?: (plot: PlotRect) => Coord;
   /**
-   * 标度的归属，默认 `'shared'`：全部面板共用图级标度（量的尺子一样，格与格可比）。
-   * `'free'` 每格按自己那段数据算域——形状看得清，但**格与格之间不能比大小**。
+   * 默认 `'shared'` 按全量数据聚合域，`'free'` 按面板分别聚合。显式域优先。
+   * 两种模式都按当前面板的绘图区创建标度。
    */
   readonly scales?: 'shared' | 'free';
   /**
@@ -172,7 +170,7 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   coord?: Coord;
   /** 额外注册的 mark 类型 */
   marks?: AnyMarkDefinition<T>[];
-  /** 用哪个 mark 类型画，默认 'bar'；有 `children` 时作为第一个子层的缺省类型 */
+  /** 未提供子层或 children 为空时使用的 mark 类型，默认 'bar'。 */
   markType?: string;
   /**
    * 把多个 mark 叠在同一张图上（柱 + 线、柱 + 点 …），按声明顺序绘制，后声明的压在上面。
@@ -190,8 +188,7 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
   /**
    * 坐标轴 / 网格 / 图例。每次 `render()` 按当时的标度重算，节点按 id 复用。
    *
-   * 全部显式尺寸，不做文本测量：轴带 `size`、刻度线 `tickLength`、标签 `label.offset`、
-   * 图例 `itemWidth × itemHeight` 都由调用方给。同一份输入产出的坐标永远相同。
+   * 可直接指定轴带、标签间距和图例单元格尺寸，也可在编译前用 fitChartSpec() 估算。
    */
   guides?: readonly GuideSpec[];
   /**
@@ -202,10 +199,8 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    */
   clip?: boolean;
   /**
-   * 进场 / 退场的过渡。不传就是旧行为：节点一出现就是全不透明，数据没了就立刻摘掉。
-   *
-   * 只改 `opacity`，且逐帧由 `App.onFrame` 推进：未挂载的 App（测试、静态导出）
-   * 不会自己动，靠调用方 `app.advance(t)` 驱动。
+   * 进退场调整不透明度，更新时可插值通道值、标度和布局。默认无过渡。
+   * 已挂载的 App 自动推进，测试可调用 app.advance(t)。静态导出直接绘制目标状态。
    */
   transition?: ChartTransitionOptions;
   /**
@@ -216,10 +211,8 @@ export interface ChartPluginOptions<T = Record<string, unknown>> {
    */
   facet?: FacetOptions<T>;
   /**
-   * 悬停提示。不传就没有 tooltip，也不装指针监听（行为与以前完全一致）。
-   *
-   * 内容与尺寸都由调用方给定：宽度、行高、内边距是像素常量，`format` 返回字符串数组——
-   * 框架不测量文本，也不猜字段含义。
+   * 悬停提示需指定宽度和行高。默认内容沿用轴上声明的格式，可用 format 自定义。
+   * 同时省略 tooltip 和 brush 时，图表不注册指针监听。
    */
   tooltip?: TooltipOptions<T>;
   /** 可选的图表摘要和按数据行浏览。省略时不创建额外 DOM。 */

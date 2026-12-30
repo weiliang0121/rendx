@@ -105,6 +105,20 @@ describe('宿主绘图请求', () => {
     expectPath(request, 'data[0].sales', { datasets: new Map([['monthly', [{ sales: NaN }]]]) });
   });
 
+  it('按完整数据集校验提示的面板引用，允许空分面和窗口外的面板', () => {
+    const tooltip = { width: 100, lineHeight: 16, hit: { panel: '二月' } };
+    const facet = { field: 'month', columns: 2 };
+    const input = { ...request, tooltip };
+    expectPath(input, 'tooltip.hit.panel');
+    expectPath({ ...input, facet: { ...facet, field: 'sales' } }, 'tooltip.hit.panel');
+    expect(safeParseChartSpec({ ...input, data: rows, plot: size, facet: { ...facet, field: 'sales' } })).toMatchObject({ success: false, error: { path: 'tooltip.hit.panel' } });
+    expect(parseChartRequest({ ...input, facet, data: [] }).spec.tooltip).toEqual(tooltip);
+    const filtered = { ...input, facet, channels: { x: { field: 'month', scale: { type: 'band', domain: ['一月'] } }, y: 'sales' }, window: {} };
+    expect(parseChartRequest(filtered, { datasets }).spec.tooltip).toEqual(tooltip);
+    const emptyId = { ...tooltip, hit: { panel: '' } };
+    expect(parseChartSpec({ ...input, facet, plot: size, data: [{ ...rows[0], month: '' }], tooltip: emptyId }).tooltip).toEqual(emptyId);
+  });
+
   it('拒绝错误的引用、数据来源与布局，报告具体输入路径', () => {
     expectPath('{', '$');
     expectPath(request, 'data.dataset', {});

@@ -629,6 +629,39 @@ describe('ConnectPlugin — public API', () => {
 // ════════════════════════════════════════════════════════════
 
 describe('ConnectPlugin — drag interop', () => {
+  it.for(['lostpointercapture', 'pointerup'])('触屏连线只响应主触点，%s 回调中可同步卸载', (action, { onTestFinished }) => {
+    const { app, graph, container } = createGraphApp();
+    document.body.appendChild(container);
+    onTestFinished(() => {
+      app.dispose();
+      container.remove();
+    });
+    const plugin = connectPlugin();
+    app.use(plugin);
+    addConnectableNode(graph, 'a', 0, 0);
+    addConnectableNode(graph, 'b', 100, 0);
+    app.render();
+    const finish = vi.fn<(result: string) => void>(() => {
+      expect(plugin.isConnecting()).toBe(false);
+      expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+      app.unuse(plugin);
+    });
+    app.bus.on('connect:complete', () => finish('complete'));
+    app.bus.on('connect:cancel', () => finish('cancel'));
+    const send = (type: string, pointerId: number, clientX: number) => app.observer.renderer.el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: pointerId === 1, pointerId, clientX, clientY: 25 }));
+    send('pointerdown', 2, 25);
+    expect(plugin.isConnecting()).toBe(false);
+    send('pointerdown', 1, 25);
+    send('pointermove', 1, 125);
+    send('pointermove', 2, 300);
+    send('lostpointercapture', 2, 300);
+    expect(plugin.isConnecting()).toBe(true);
+    send(action, 1, 125);
+    send('pointerup', 1, 125);
+    expect(finish).toHaveBeenCalledExactlyOnceWith(action === 'pointerup' ? 'complete' : 'cancel');
+    expect(app.getPlugin('connect')).toBeUndefined();
+  });
+
   it.each(['acquired', 'snapped'])('连线被抢占后隐藏预览，松手不再建边 (%s)', (stage) => {
     const { app, graph } = createGraphApp();
     const plugin = connectPlugin();
@@ -803,6 +836,47 @@ describe('ConnectPlugin — custom previewPath', () => {
 // ════════════════════════════════════════════════════════════
 
 describe('ConnectPlugin — graph integration', () => {
+  it.for(['edgeFactory', 'unknownType'])('%s 建边抛错时释放锁并取消一次，保留原始错误', (failure, { onTestFinished }) => {
+    const { app, graph } = createGraphApp();
+    onTestFinished(() => app.dispose());
+    const error = new Error('edge factory failed');
+    const plugin = connectPlugin({
+      edgeType: 'edge',
+      edgeFactory: () => {
+        if (failure === 'edgeFactory') throw error;
+        return { id: 'ab', source: 'a', target: 'b' };
+      },
+    });
+    // 浏览器把监听器异常报告给窗口，直接调用注册的松手监听器以校验原异常。
+    const listen = vi.spyOn(window, 'addEventListener');
+    app.use(plugin);
+    const release = listen.mock.calls.find(([type]) => type === 'pointerup')?.[1] as EventListener;
+    listen.mockRestore();
+    const source = addConnectableNode(graph, 'a', 0, 0);
+    addConnectableNode(graph, 'b', 100, 0);
+    app.render();
+    const cancel = vi.fn(() => {
+      if (failure === 'edgeFactory') throw new Error('cancel handler failed');
+    });
+    const complete = vi.fn();
+    app.bus.on('connect:cancel', cancel);
+    app.bus.on('connect:complete', complete);
+    app.scene.emit('pointerdown', createSimEvent('pointerdown', source.children[0], { worldX: 25, worldY: 25 }));
+    app.scene.emit('pointermove', createSimEvent('pointermove', source.children[0], { worldX: 125, worldY: 25 }));
+    const up = () => release(new PointerEvent('pointerup'));
+    expect(up).toThrow(failure === 'edgeFactory' ? error : /Unknown element type/);
+    expect(plugin.isConnecting()).toBe(false);
+    expect(plugin.getSource()).toBeNull();
+    expect(app.getState('connect:connecting')).toBe(false);
+    expect(app.getState('connect:source')).toBeNull();
+    expect(app.interaction.getOwner('pointer-exclusive')).toBeNull();
+    expect(app.getLayer('selection')!.find('connect-preview-line')!.display).toBe(false);
+    expect(app.container!.style.cursor).toBe('');
+    up();
+    expect(cancel).toHaveBeenCalledExactlyOnceWith({ source });
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('should resolve element ID via parent chain and create edge', () => {
     const { app, graph } = createGraphApp();
 
@@ -1460,6 +1534,23 @@ describe('ConnectPlugin — 重复边', () => {
     // 吸附到的仍然只有 n2
     expect(plugin.getConnections()).toHaveLength(1);
     expect(plugin.getConnections()[0].target).not.toBe(hidden);
+  });
+
+  it('端口按有效可见性吸附，允许子节点覆盖父组的 visible', ({ onTestFinished }) => {
+    const { app, graph } = createGraphApp();
+    onTestFinished(() => app.dispose());
+    const plugin = connectPlugin();
+    app.use(plugin);
+    const src = addConnectableNode(graph, 'a', 0, 0);
+    const { group } = graph.add('port-node', { id: 'b', x: 200, y: 0, width: 50, height: 50 });
+    const left = group.children.find((child) => child.data.side === 'left')!;
+    app.render();
+    group.setVisible(false);
+    dragConnect(app, src.children[0], 25, 25, 200, 25);
+    expect(plugin.getConnections()).toHaveLength(0);
+    left.setVisible(true);
+    dragConnect(app, src.children[0], 25, 25, 200, 25);
+    expect(plugin.getConnections()[0].target).toBe(left);
   });
 
   it('隐藏的端口不参与吸附', () => {

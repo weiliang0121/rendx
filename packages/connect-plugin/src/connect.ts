@@ -117,7 +117,7 @@ export class ConnectPlugin implements Plugin {
   /** overlay 层（与 selection-plugin 共享的交互层） */
   #overlayLayer: Layer | null = null;
 
-  /** 纯引擎模式下维护的连接列表 */
+  /** 普通连线模式下维护的连接列表 */
   #connections = new Map<string, { record: ConnectionRecord; refs: SavedConnection }>();
   #restoring: SavedConnection[] = [];
 
@@ -151,7 +151,7 @@ export class ConnectPlugin implements Plugin {
   install(app: App) {
     this.#app = app;
 
-    // 注册到交互管理器（最高优先级，连线操作不可被抢占）
+    // 优先级高于拖拽和框选，仍可能被图表刷选等手势抢占。
     app.interaction.register('connect', {
       channels: ['pointer-exclusive'],
       priority: 15,
@@ -223,7 +223,7 @@ export class ConnectPlugin implements Plugin {
     this.#cleanups = [];
     this.cancel();
 
-    // 清理纯引擎模式的连接线
+    // 清理普通连线模式的连接线
     for (const { record: conn } of this.#connections.values()) {
       if (conn.line.parent) {
         conn.line.parent.remove(conn.line);
@@ -247,7 +247,7 @@ export class ConnectPlugin implements Plugin {
   /**
    * `app.clear()` 之后调用：所有层的内容都被清空了。
    *
-   * 纯引擎模式的连接线挂在场景层上，线还在、端点指向的元素已经不在场景里了，
+   * 普通连线模式的连接线挂在场景层上，线和端点都已离场，
    * 记录一起丢掉；预览线的节点同样离层，字段置空，下次绘制时由
    * `#ensurePreviewLine()` 重建。
    */
@@ -285,12 +285,12 @@ export class ConnectPlugin implements Plugin {
     }
   }
 
-  /** 获取纯引擎模式下的所有连接记录（只读） */
+  /** 获取普通连线模式下的所有连接记录（只读） */
   getConnections(): readonly ConnectionRecord[] {
     return Array.from(this.#connections.values(), (entry) => entry.record);
   }
 
-  /** 移除纯引擎模式下的连接 */
+  /** 移除普通连线模式下的连接 */
   removeConnection(id: string): boolean {
     const conn = this.#connections.get(id)?.record;
     if (!conn) return false;
@@ -493,21 +493,27 @@ export class ConnectPlugin implements Plugin {
   #completeConnect(target: Graphics) {
     const source = this.#source!;
 
-    // ── 重复边检查 ──
-    // 如果 graph-plugin 中已存在连接相同 source → target 的边，跳过创建
-    if (this.#hasDuplicateEdge(source, target)) {
-      this.#cancelConnect();
-      return;
-    }
-
     this.#hidePreview();
 
-    // 创建边
-    if (!this.#createEdge(source, target)) {
-      this.#cancelConnect();
+    let created: boolean;
+    try {
+      created = !this.#hasDuplicateEdge(source, target) && this.#createEdge(source, target);
+    } catch (error) {
+      // 让历史监听器丢弃暂存步骤，即使取消监听器也失败，仍报告建边时的原始异常。
+      try {
+        this.cancel();
+      } catch {
+        // 手势状态和交互锁已在派发取消事件前清理。
+      }
+      throw error;
+    }
+    if (!created) {
+      this.cancel();
       return;
     }
 
+    // 建边通知可能同步取消手势或卸载插件。
+    if (this.#source !== source) return;
     const app = this.#app!;
     this.#cleanupState();
     app.bus.emit('connect:complete', { source, target } satisfies ConnectCompleteEvent);
@@ -566,7 +572,7 @@ export class ConnectPlugin implements Plugin {
       return true;
     }
 
-    // ── 纯引擎模式 ── 自行创建 line Node
+    // ── 普通连线模式 ── 自行创建 line Node
     return this.#createEngineLine(source, target);
   }
 
@@ -641,7 +647,7 @@ export class ConnectPlugin implements Plugin {
   }
 
   /**
-   * 同步纯引擎模式下的连接线位置。
+   * 同步普通连线模式下的连接线位置。
    * 在端点变换经 render 或 advance 更新后调用，刷新线段并请求重绘。
    */
   syncConnections() {
@@ -776,11 +782,11 @@ export class ConnectPlugin implements Plugin {
         // PortResolver
         const ports = connectable(el.group);
         for (const port of ports) {
-          if (port.display) result.push(port);
+          if (port.renderable()) result.push(port);
         }
       } else if (connectable === true) {
         // element group 本身作为连接目标
-        if (el.group.display) result.push(el.group);
+        if (el.group.renderable()) result.push(el.group);
       }
     }
 
@@ -801,7 +807,7 @@ export class ConnectPlugin implements Plugin {
   // ════════════════════════════════════════════════════════════
 
   /**
-   * 获取 Graphics 的连接锚点（世界坐标）。
+   * 获取 Graphics 的连接锚点（画布像素）。
    */
   #getAnchor(target: Graphics): Point {
     // 用户自定义 anchor
@@ -879,7 +885,7 @@ export class ConnectPlugin implements Plugin {
    * 检查 graph-plugin 中是否已存在相同 source→target 的边（防止重复连线）。
    *
    * 当 source/target 是端口级 Graphics（PortResolver 模式）时，
-   * 仅节点 ID 相同不算重复，还需端口 uid 也相同才是真正重复。
+   * 除元素 ID 外还比较两端的端口数据。
    */
   #hasDuplicateEdge(source: Graphics, target: Graphics): boolean {
     const graph = this.#getGraph();

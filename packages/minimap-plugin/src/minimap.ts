@@ -126,7 +126,7 @@ class MinimapPlugin implements Plugin {
     const { width, height, nodeFill, viewportColor } = this.#options;
     ctx.clearRect(0, 0, width, height);
 
-    // 收集所有节点及其世界包围盒
+    // 按有效可见性收集节点，保留当前视口之外的内容。
     const entries: { node: Node; minX: number; minY: number; maxX: number; maxY: number }[] = [];
     let sceneMinX = Infinity,
       sceneMinY = Infinity;
@@ -137,6 +137,7 @@ class MinimapPlugin implements Plugin {
       if (layer.isEventLayer) continue;
       const queue = layer.getQueue();
       for (const node of queue) {
+        if (!node.renderable()) continue;
         const bb = node.getWorldBBox();
         if (!bb) continue;
         const minX = bb.x,

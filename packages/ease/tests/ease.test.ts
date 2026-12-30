@@ -156,6 +156,8 @@ describe('ease functions', () => {
 
     it('falls back to linear for unknown name', () => {
       expect(ease('nonexistent')).toBe(linear);
+      expect(ease('constructor')).toBe(linear);
+      expect(ease('toString')).toBe(linear);
     });
   });
 });

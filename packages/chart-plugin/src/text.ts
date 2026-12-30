@@ -41,8 +41,8 @@ export function declareTextWidth(maxChars: number, fontSize: number, ratio = DEF
 /**
  * 不知道最长字符串时的兜底：按字符类型给权重估一个宽度。
  *
- * 东亚全角字符 ≈ 1 em，其余 ≈ 0.55 em。这个函数存在的意义是“别在渲染时去测量”，
- * 结果仍然只依赖入参，与字体无关；精度不够就回到 `declareTextSize` 显式声明。
+ * 常见东亚全角字符按 1 em 估算，其余字符按 ratio 估算，默认 0.62 em。
+ * 自动布局按此规则估算标签宽度，不依赖浏览器或系统字体。
  */
 export function estimateTextWidth(text: string, fontSize: number, ratio = DEFAULT_RATIO): number {
   let em = 0;

@@ -288,7 +288,7 @@ export class SelectionPlugin implements Plugin {
   //  Public API
   // ════════════════════════════════════════════════════════════
 
-  /** 获取当前选中列表（只读副本） */
+  /** 获取当前选中列表（只读视图） */
   getSelected(): readonly Graphics[] {
     return this.#selected;
   }
@@ -313,7 +313,17 @@ export class SelectionPlugin implements Plugin {
 
   /** 刷新 overlay（供外部插件在位置变化后调用） */
   refreshOverlay() {
+    // 拖拽和历史回放在绘制前写入位置。只提前更新发生变换的目标子树，
+    // 保留世界矩阵更新标记，让所属层在下一帧仍能检测到这次位移。
+    for (const target of this.#selected) this.#updateTarget(target);
+    if (this.#hovering && !this.#selected.includes(this.#hovering)) this.#updateTarget(this.#hovering);
     this.#updateOverlay();
+  }
+
+  #updateTarget(target: Graphics) {
+    if ((!target.needUpdate && !target.worldMatrixNeedUpdate) || !target.display) return;
+    target.update();
+    target.worldMatrixNeedUpdate = true;
   }
 
   /** 编程式清空选中 */
@@ -538,7 +548,7 @@ export class SelectionPlugin implements Plugin {
     const seen = new Set<Graphics>();
 
     defaultLayer.traverse((child: Graphics) => {
-      if (child.type !== 3) return;
+      if (child.type !== 3 || !child.renderable() || !child.pointerEvents) return;
       const worldBB = (child as Node).getWorldBBox();
       if (!worldBB || worldBB.empty) return;
       if (!marqueeBBox.intersects(worldBB)) return;
@@ -680,18 +690,9 @@ export class SelectionPlugin implements Plugin {
     om[3] = m[3];
     om[4] = m[4];
     om[5] = m[5];
-    // 直接设置 worldMatrix —— parent.update() 的传播会将 child.worldMatrixNeedUpdate
-    // 覆盖为 false（因为 parent 自身 needUpdateWorldMatrix 为 false），导致
-    // #updateWorldMatrix() 永远不执行。必须在此处直接赋值。
-    const wm = overlay.worldMatrix;
-    wm[0] = m[0];
-    wm[1] = m[1];
-    wm[2] = m[2];
-    wm[3] = m[3];
-    wm[4] = m[4];
-    wm[5] = m[5];
+    // 复用同一个覆盖节点时也要通知图层重绘，并由引擎更新矩阵版本与裁剪范围。
     overlay.needUpdate = false;
-    overlay.worldMatrixNeedUpdate = false;
+    overlay.worldMatrixNeedUpdate = true;
   }
 
   /**

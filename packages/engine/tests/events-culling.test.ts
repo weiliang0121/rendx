@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SimulatedEvent } from '../src/events/event';
 
 vi.mock('@weiliang0121/rendx-canvas', () => ({
   CanvasRenderer: class {
@@ -24,7 +25,6 @@ const { Layer } = await import('../src/scene/layer');
 const { Node } = await import('../src/scene');
 const { EventObserver } = await import('../src/events/observer');
 const { EventDispatcher } = await import('../src/events/dispatcher');
-const { SimulatedEvent } = await import('../src/events/event');
 const { Graphics } = await import('../src/core/graphics');
 
 /**
@@ -160,21 +160,24 @@ describe('EventDispatcher：没有专门处理器的类型走 normal()', () => {
     dispatcher.dispose();
   });
 
-  it('pointerenter / leave / over / out 都从 pointermove 派生出来', () => {
+  it('移入与移出事件沿用本次移动的坐标和时间戳，各自独立传播', () => {
     const dispatcher = new EventDispatcher();
     const target = new Graphics();
-    const seen: string[] = [];
+    const seen: SimulatedEvent[] = [];
     for (const name of ['pointerenter', 'pointerleave', 'pointerover', 'pointerout']) {
-      target.on(name, () => seen.push(name));
+      target.on(name, (event: SimulatedEvent) => {
+        seen.push(event);
+        event.stopPropagation();
+      });
     }
-
-    const evt = new SimulatedEvent('pointermove', target, new Event('pointermove'));
-    target.setDispatcher(dispatcher);
-    dispatcher.process(evt);
-
-    // 首次进入：enter / over / out 之一会触发，leave 不会
-    expect(seen).not.toContain('pointerleave');
-
+    for (const [i, node] of [target, new Graphics()].entries()) {
+      const coords = { offsetX: 10 + i, offsetY: 20, worldX: 5 + i, worldY: 7, timestamp: 42 + i };
+      const move = Object.assign(new SimulatedEvent('pointermove', node, new Event('pointermove')), coords);
+      dispatcher.process(move);
+      expect(move.propagationStopped).toBe(false);
+      for (const event of seen.slice(i * 2)) expect(event).toMatchObject({ ...coords, truth: false });
+    }
+    expect(seen.map((event) => event.type)).toEqual(['pointerover', 'pointerenter', 'pointerout', 'pointerleave']);
     dispatcher.dispose();
   });
 });

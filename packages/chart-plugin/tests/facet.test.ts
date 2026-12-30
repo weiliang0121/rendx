@@ -248,6 +248,26 @@ describe('chart-plugin / facet 矩形网格', () => {
     expect(ids).toEqual(['legend:item:0:label']);
   });
 
+  it('各面板都保留两组同名网格，隐藏边轴不改变网格的序号', () => {
+    const { chart } = makeChart(DATA, {
+      facet: { field: 'q', columns: 2, guides: 'edge' },
+      guides: [
+        { type: 'axis', axis: 'y', id: 'grid#2' },
+        { type: 'grid', axis: 'x', tick: { values: ['1月'] }, stroke: 'red' },
+        { type: 'grid', axis: 'y', tick: { values: [20] }, stroke: 'blue' },
+      ],
+    });
+    const nodes = chart.guideNodes;
+    expect(nodes.has('A/grid#2:line')).toBe(true);
+    expect(nodes.has('B/grid#2:line')).toBe(false);
+    for (const panel of ['A', 'B']) {
+      expect(nodes.get(`${panel}/grid:line:0`)?.attrs.get('stroke')).toBe('red');
+      expect(nodes.get(`${panel}/grid#3:line:0`)?.attrs.get('stroke')).toBe('blue');
+    }
+    chart.render();
+    expect(chart.guideNodes.get('B/grid#3:line:0')).toBe(nodes.get('B/grid#3:line:0'));
+  });
+
   it('裁剪路径是所有格拼成的多矩形', () => {
     const { chart } = makeChart(DATA);
 

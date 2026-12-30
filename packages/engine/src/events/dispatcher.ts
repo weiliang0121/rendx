@@ -8,6 +8,19 @@ const POINTERLEAVE = ['capture-pointerleave', 'pointerleave'];
 const POINTEROVER = ['capture-pointerover', 'pointerover'];
 const POINTEROUT = ['capture-pointerout', 'pointerout'];
 
+// 派生事件沿用这次移动的坐标，传播状态和目标路径各自独立。
+function hoverEvent(move: SimulatedEvent, type: string, target: Graphics, bubbles: boolean) {
+  const event = new SimulatedEvent(type, target, move.nativeEvent);
+  event.truth = false;
+  event.bubbles = bubbles;
+  event.timestamp = move.timestamp;
+  event.offsetX = move.offsetX;
+  event.offsetY = move.offsetY;
+  event.worldX = move.worldX;
+  event.worldY = move.worldY;
+  return event;
+}
+
 export class EventDispatcher {
   last: SimulatedEvent | null = null;
   #generation = 0;
@@ -78,11 +91,7 @@ export class EventDispatcher {
 
   simulateEnter(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const { target, nativeEvent } = event;
-    const evt = new SimulatedEvent('pointerenter', target, nativeEvent);
-    evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
-    evt.truth = false;
-    this.flow(evt);
+    this.flow(hoverEvent(event, 'pointerenter', event.target, false));
   }
 
   simulateLeave(event: SimulatedEvent) {
@@ -90,19 +99,13 @@ export class EventDispatcher {
     const { target: last } = this.last || {};
     const { target: hit } = event;
     if (last && !hit.equals(last)) {
-      const evt = new SimulatedEvent('pointerleave', last, event.nativeEvent);
-      evt.bubbles = false; // enter / leave 不冒泡（与 DOM 一致）
-      evt.truth = false;
-      this.flow(evt);
+      this.flow(hoverEvent(event, 'pointerleave', last, false));
     }
   }
 
   simulateOver(event: SimulatedEvent) {
     if (event.type !== 'pointermove') return;
-    const { target, nativeEvent } = event;
-    const evt = new SimulatedEvent('pointerover', target, nativeEvent);
-    evt.truth = false;
-    this.flow(evt);
+    this.flow(hoverEvent(event, 'pointerover', event.target, true));
   }
 
   simulateOut(event: SimulatedEvent) {
@@ -110,9 +113,7 @@ export class EventDispatcher {
     const { target: last } = this.last || {};
     const { target: hit } = event;
     if (last && !hit.equals(last)) {
-      const evt = new SimulatedEvent('pointerout', last, event.nativeEvent);
-      evt.truth = false;
-      this.flow(evt);
+      this.flow(hoverEvent(event, 'pointerout', last, true));
     }
   }
 
