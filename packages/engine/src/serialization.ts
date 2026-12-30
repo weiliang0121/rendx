@@ -24,6 +24,8 @@ export interface LayerJSON {
   name: string;
   index: number;
   culling?: boolean;
+  spatialIndex?: boolean;
+  dirtyRect?: boolean;
   /** 旧版快照没有此字段，就地恢复时保留图层现有变换。 */
   transform?: TransformJSON;
   children: ChildJSON[];
@@ -247,6 +249,8 @@ export function serializeLayer(layer: Layer): LayerJSON {
   };
 
   if (!layer.culling) json.culling = false;
+  if (layer.spatialIndex) json.spatialIndex = true;
+  if (layer.dirtyRect) json.dirtyRect = true;
 
   for (const child of layer.children) {
     const c = serializeChild(child);
@@ -339,6 +343,8 @@ export function assertJSONVersion(json: RendxJSON) {
 export function deserializeLayerInto(layer: Layer, json: LayerJSON) {
   layer.removeChildren();
   layer.culling = json.culling !== false;
+  layer.spatialIndex = json.spatialIndex === true;
+  layer.dirtyRect = json.dirtyRect === true;
   if (json.transform) deserializeTransform(layer, json.transform, true);
   for (const child of json.children) {
     layer.add(deserializeChild(child));

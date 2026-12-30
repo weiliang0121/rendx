@@ -13,13 +13,14 @@ document.body.appendChild(renderer.el);
 
 ### 生命周期
 
-| 方法           | 说明                     |
-| -------------- | ------------------------ |
-| `el`           | Canvas DOM 元素 (getter) |
-| `getSize()`    | 返回当前尺寸             |
-| `resize(size)` | 调整画布大小             |
-| `clear()`      | 清除画布内容             |
-| `dispose()`    | 释放资源                 |
+| 方法           | 说明                         |
+| -------------- | ---------------------------- |
+| `el`           | Canvas DOM 元素 (getter)     |
+| `pixelRatio`   | 创建渲染器时使用的设备像素比 |
+| `getSize()`    | 返回当前尺寸                 |
+| `resize(size)` | 调整画布大小                 |
+| `clear()`      | 清除画布内容                 |
+| `dispose()`    | 释放资源                     |
 
 ### 渲染
 
@@ -31,3 +32,7 @@ document.body.appendChild(renderer.el);
 | `rect / circle / line / text / path / image` | 绘制命令     |
 | `clipPath({id, path})`                       | 裁剪路径     |
 | `gradient(options)`                          | 渐变填充     |
+
+### 局部绘制
+
+`drawRegion(left, top, right, bottom, paint)` 使用逻辑像素边界。渲染器向外对齐到设备像素，额外留出一个设备像素，再裁剪并清除该区域。回调 `paint(left, top, right, bottom)` 收到实际清除范围的逻辑坐标，需要按原顺序重放所有与该区域相交的图形。回调结束时恢复上下文。使用引擎时，由 [`layer.dirtyRect`](/api/scene#大图层的拾取与重绘) 管理范围、叠放顺序和整层回退。

@@ -17,11 +17,13 @@ accDescr: App 持有 Scene，Scene 组织多个 Layer。Layer 可以持有 Group
 | ------- | ------------------------------------------ |
 | `App`   | 管理渲染帧、挂载容器和插件                 |
 | `Scene` | 持有渲染层，跨层收集绘制节点和查找命中目标 |
-| `Layer` | 持有独立渲染器，按层级叠放，是重绘单位     |
+| `Layer` | 持有独立渲染器，按层级叠放和调度绘制       |
 | `Group` | 持有子节点，向后代传播变换和状态           |
 | `Node`  | 持有形状与样式，提供单个绘制单元           |
 
 引擎创建 `default` 和透明事件层 `__event__`。`scene.add(child)` 追加到 `default`。使用 `layer.add(child, index)` 或 `group.add(child, index)` 指定子节点位置。同层还可用 `setZ()` 控制绘制顺序。
+
+默认按层扫描命中、按层重绘。节点很多且经常查询时，可开启 `layer.spatialIndex`。Canvas 层每帧只有少量图形移动时，可以试用 `layer.dirtyRect`。两者的适用条件见[大图层的拾取与重绘](/api/scene#大图层的拾取与重绘)。
 
 ## 坐标与事件
 

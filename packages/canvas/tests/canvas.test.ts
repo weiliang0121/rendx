@@ -91,6 +91,28 @@ describe('CanvasRenderer', () => {
     });
   });
 
+  it('局部清除以设备像素对齐，回调接收逻辑范围，异常时也恢复裁剪状态', () => {
+    vi.stubGlobal('devicePixelRatio', 1.5);
+    try {
+      const canvas = new CanvasRenderer({ width: 100, height: 80 });
+      expect(canvas.pixelRatio).toBe(1.5);
+      const paint = vi.fn(() => {
+        throw new Error('failed');
+      });
+      vi.clearAllMocks();
+      expect(() => canvas.drawRegion(2.5, 3, 60, 80, paint)).toThrow('failed');
+      expect(mockCtx.rect).toHaveBeenCalledWith(2, 3, 89, 117);
+      expect(mockCtx.clearRect).toHaveBeenCalledWith(2, 3, 89, 117);
+      expect(paint).toHaveBeenCalledWith(2 / 1.5, 2, 91 / 1.5, 80);
+      expect(mockCtx.restore).toHaveBeenCalledOnce();
+      canvas.drawRegion(150, 90, 230, 104, paint);
+      expect(paint).toHaveBeenCalledOnce();
+      canvas.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('resize', () => {
     it('updates size', () => {
       renderer.resize({ width: 1024, height: 768 });

@@ -24,6 +24,7 @@
 - 类别窗口按横轴类别筛选行，系列按域顺序绘制并保留缺值断段。分面聚合与绘制使用原始行下标，空字符串是有效类别。
 - 节点身份以行 key 或系列 key 为准。运行态按 mark 子层与面板隔离；进出窗口、退场中返回与销毁都须维持节点身份及层内顺序。
 - mark 通过 shape.from() / options() 和 attrs 更新，线宽使用 strokeWidth。guide 由标度与显式布局尺寸求值。
+- `sampling: 'minmax'` 只压缩投影后的连续线段。域、逻辑命中和过渡使用原始行，面积图上下边界同步保留极值。修改后运行 `pnpm bench:real large-series`。
 - 声明式选项变动时同步 JSON Schema、解析器和文档示例。JSON 入口只接受纯数据。可执行的扩展逻辑由宿主通过 `compileChartSpec()` 之后的选项接入。
 - 静态导出复用引擎绘制指令。新增图形属性时检查 SVG 写出与 Canvas 的一致性，保持 Node.js 路径不依赖 DOM、Path2D 和 rAF。
 - 具名实例用 `chart.layerNames` 查找五个独立变换层，交互锁归属实例名。卸载通过 `app.unuse(chart)`。逻辑命中读取 offsetX/Y。启用刷选时注册指针锁，优先级为 25。

@@ -17,6 +17,7 @@
 - 视口矩阵写入 Scene 一次，调整尺寸时保留已有平移、旋转与缩放。独立变换层按自己的坐标工作。图元变更通过 shape.from() / options() 刷新包围盒与路径缓存。
 - 坐标转换使用 `localToWorld()` 和 `worldToLocal()`。矩阵不可逆时，`worldToLocal()` 与 `Scene.position()` 返回 `null`，命中与事件派发应跳过此次输入。
 - visible、pointerEvents 允许子级覆盖，display=false 剪掉整个子树。渲染和命中修改同时验证相同几何与坐标。
+- `Layer.spatialIndex` 和 `Layer.dirtyRect` 默认关闭。世界包围盒更新前先通知层，结构变化时释放索引和待重绘节点。改动范围计算、绘制顺序或后端时，对照 `pick-index.test.ts`、`dirty-rect.test.ts` 和 `pixel/dirty-rect.pixel.test.ts`，运行 `pnpm bench:real pick-index dirty-rect`。
 - 恢复快照保留匹配的层和插件声明层，重建普通节点。基准矩阵与平移、旋转、缩放分开保存。旧快照缺少 `LayerJSON.transform` 时，保留已有层的变换。
 - 安装失败时撤销本次安装创建的资源，保留共享层和其他订阅。插件的 `dispose()` 需要能处理未完成初始化的情况。
 

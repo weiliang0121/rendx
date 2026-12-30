@@ -13,8 +13,14 @@ function populate(app: App) {
     app.scene.add(rect);
     refs.push(new WeakRef(rect));
   }
+  const layer = app.getLayer('default')!;
+  layer.spatialIndex = true;
+  layer.dirtyRect = true;
   app.render();
-  // 同时覆盖层队列、视口裁剪队列与跨层队列。
+  // 保留待重绘的节点，再建拾取索引。清场时两份缓存都应释放。
+  const first = layer.getQueue()[0];
+  first.translate(1, 0).update();
+  if (app.scene.pick([4, 4]) !== first) throw new Error('Unexpected indexed hit');
   if (app.scene.getQueue().length !== COUNT) throw new Error('Unexpected scene size');
   return refs;
 }

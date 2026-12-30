@@ -124,20 +124,50 @@ export class Renderer {
   draw(queue: Node[]) {
     const r = this.#renderer;
     r.clear();
+    this.#paint(queue);
+    r.flush?.();
+  }
+
+  /** @internal 只有内置 Canvas 后端能够保留裁剪区域以外的像素。 */
+  get regionPixelRatio(): number | undefined {
+    if (this.cfg.renderer === 'canvas' && this.#renderer instanceof CanvasRenderer && typeof this.#renderer.drawRegion === 'function') return this.#renderer.pixelRatio;
+    return undefined;
+  }
+
+  /** @internal 按原绘制顺序重放所有与实际清除区域相交的节点。 */
+  drawRegion(queue: Node[], left: number, top: number, right: number, bottom: number, culling: boolean) {
+    const { width, height } = this.cfg;
+    const bounds = new Float64Array(4);
+    (this.#renderer as CanvasRenderer).drawRegion(left, top, right, bottom, (x, y, x1, y1) => {
+      const visible: Node[] = [];
+      for (let i = 0; i < queue.length; i++) {
+        const node = queue[i];
+        if (culling && !node.inViewport(width, height)) continue;
+        if (node.writeRenderBounds(bounds, 0) && (bounds[2] < x || bounds[3] < y || bounds[0] > x1 || bounds[1] > y1)) continue;
+        visible.push(node);
+      }
+      this.#paint(visible);
+    });
+  }
+
+  #paint(queue: Node[]) {
+    const r = this.#renderer;
     for (let i = 0; i < queue.length; i++) {
       const node = queue[i];
       if (!node.renderable()) continue;
       r.save();
-      const { attrs } = node;
-      if (attrs.gradientOptions) r.gradient(attrs.gradientOptions);
-      if (attrs.clipPath) r.clipPath(attrs.clipPath);
-      r.setTransform(...(node.worldMatrix as Mat2d));
-      r.setAttributes(attrs.values);
-      const draw = DRAW_MAP[node.shape.command];
-      if (draw) draw(r, node);
-      r.restore();
+      try {
+        const { attrs } = node;
+        if (attrs.gradientOptions) r.gradient(attrs.gradientOptions);
+        if (attrs.clipPath) r.clipPath(attrs.clipPath);
+        r.setTransform(...(node.worldMatrix as Mat2d));
+        r.setAttributes(attrs.values);
+        const draw = DRAW_MAP[node.shape.command];
+        if (draw) draw(r, node);
+      } finally {
+        r.restore();
+      }
     }
-    r.flush?.();
   }
 
   /** 清空这一层的画面（保留模式的后端要 flush 才真的清掉） */

@@ -224,6 +224,8 @@ export class ChartRows<T> {
   /** 连续横轴未开窗口时，按全量索引重排可见 key。 */
   #inXOrder(visible: readonly Key[], field: Field<T>): readonly Key[] {
     const sorted = this.#sortedByX(field);
+    // 升序时序数据已按目标顺序排列。缺失 x 时仍需将断点移到末尾。
+    if (visible === this.order && sorted.sorted && sorted.order.length === visible.length) return visible;
     const wanted = new Set(visible);
     const out: Key[] = [];
     for (const i of sorted.order) {

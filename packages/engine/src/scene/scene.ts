@@ -91,11 +91,8 @@ export class Scene extends Graphics {
       for (let i = this.layers.length - 1; i >= 0; i--) {
         const layer = this.layers[i];
         if (layer.isEventLayer) continue;
-        const queue = layer.getQueue();
-        for (let j = queue.length - 1; j >= 0; j--) {
-          const node = queue[j];
-          if (node.hit(point)) return node;
-        }
+        const hit = layer.pick(point);
+        if (hit) return hit;
       }
       return undefined;
     }

@@ -3,6 +3,7 @@ import { Graphics, Shape, Attributes } from '../core';
 import { createShape } from '../shapes';
 
 import type { ShapeMap, ShapeType } from '../shapes';
+import type { Layer } from './layer';
 
 import { isHit, isInClip } from '../core/canvas-hit';
 
@@ -102,9 +103,9 @@ export class Node<S extends Shape = Shape> extends Graphics {
   private _strokePad(): number {
     const { stroke, strokeWidth, strokeLinejoin, strokeMiterlimit } = this.attrs.values;
     if (!stroke || stroke === 'none') return 0;
-    const half = (typeof strokeWidth === 'number' ? strokeWidth : 1) / 2;
+    const half = (typeof strokeWidth === 'number' && strokeWidth > 0 && Number.isFinite(strokeWidth) ? strokeWidth : 1) / 2;
     const mitered = this.shape.command === 'path' && strokeLinejoin !== 'round' && strokeLinejoin !== 'bevel';
-    const limit = typeof strokeMiterlimit === 'number' ? strokeMiterlimit : 10;
+    const limit = typeof strokeMiterlimit === 'number' && strokeMiterlimit > 0 && Number.isFinite(strokeMiterlimit) ? strokeMiterlimit : 10;
     return half * (mitered ? Math.max(Math.SQRT2, limit) : Math.SQRT2);
   }
 
@@ -112,6 +113,11 @@ export class Node<S extends Shape = Shape> extends Graphics {
     const bb = this.shape.boundingBox;
     // 快路径：形状、属性、矩阵都没变，上一次算的还作数（绝大多数节点、绝大多数帧走这里）
     if (!changed && bb === this._boundsBox && this._boundsVersion === this.worldMatrixVersion) return;
+
+    // 更新前仍有上一帧的描边范围。手动 node.update() 也要通知图层。
+    let layer = this.parent;
+    while (layer && layer.type !== 4) layer = layer.parent;
+    if (layer) (layer as Layer).invalidateBounds(this);
 
     this._boundsVersion = this.worldMatrixVersion;
     this._boundsBox = bb;
@@ -140,7 +146,17 @@ export class Node<S extends Shape = Shape> extends Graphics {
     this._minY = Math.min(ay, by) + Math.min(cy, dy) + m[5];
     this._maxX = Math.max(ax, bx) + Math.max(cx, dx) + m[4];
     this._maxY = Math.max(ay, by) + Math.max(cy, dy) + m[5];
-    this._boundsValid = true;
+    this._boundsValid = Number.isFinite(this._minX + this._minY + this._maxX + this._maxY);
+  }
+
+  /** @internal 写出与 hit / inViewport 一致的保守范围，避免为每次查询分配包围盒。 */
+  writeRenderBounds(out: Float64Array, offset: number): boolean {
+    if (!this._boundsValid) return false;
+    out[offset] = this._minX;
+    out[offset + 1] = this._minY;
+    out[offset + 2] = this._maxX;
+    out[offset + 3] = this._maxY;
+    return true;
   }
 
   /**

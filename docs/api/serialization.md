@@ -37,6 +37,9 @@ interface LayerJSON {
   index: number;
   /** 只有 culling 为 false 时才会写入 */
   culling?: boolean;
+  /** 启用时写入，旧快照缺省为关闭 */
+  spatialIndex?: boolean;
+  dirtyRect?: boolean;
   transform?: TransformJSON;
   children: ChildJSON[];
 }

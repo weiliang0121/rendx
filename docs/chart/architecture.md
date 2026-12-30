@@ -80,6 +80,7 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 - 每个 App 可安装一个默认图表和多个[具名图表](./agent-harness)。各实例独立维护图层和指针交互。卸载一个实例使用 `app.unuse(chart)`。
 - 默认 Canvas 后端下，独立图表拥有五个图表渲染层，加引擎默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，仅按 RGBA 位图估算约 51.3 MiB。每增加一个独立图表还会增加五个全尺寸层。相同结构的小图可优先使用分面。
 - `performance.maxParked` 限制停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
+- 折线和面积可启用[按像素列采样](./configuration#密集折线与面积图)。mark 只压缩投影后的点列，过渡仍按行插值，每帧重新选择极值。运行 `pnpm bench:real large-series` 对比两种后端在相同数据下的更新耗时和绘制点数。
 - Guide 使用显式布局尺寸。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
 - 图表数据、标度与运行状态由宿主持有。场景快照跳过图表声明层，持久化方式见[插件协作与持久化](./boundaries)。
 
@@ -91,6 +92,7 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 | 静态导出与多图       | `static/`、`plugin.ts`                               | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts` |
 | 通道、域与窗口       | `internal/rows.ts`、`internal/channels.ts`、`scale/` | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                           |
 | 节点复用、组合与分面 | `internal/marks.ts`、`internal/facets.ts`、`mark/`   | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                       |
+| 系列采样             | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`       | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                     |
 | 布局与过渡           | `transition/`、`guide/`                              | `transition.test.ts`、`reflow-guides.test.ts`                                                                  |
 | 交互与后端           | `interaction/`、`guide/`                             | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                         |
 

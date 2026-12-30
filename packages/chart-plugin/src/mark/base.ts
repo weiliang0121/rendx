@@ -102,3 +102,44 @@ export function areaSegments(rows: readonly { values: Readonly<Record<string, un
 
   return { upper, lower };
 }
+
+/**
+ * 只压缩本次投影生成的点列。各连续段独立处理，面积的上下边界保留相同行。
+ * 按原下标写回可同时去重和保序，不用为每个像素列建集合或排序。
+ */
+export function sampleByPixel(upper: Point[][], lower?: Point[][]) {
+  for (let s = 0; s < upper.length; s++) {
+    const top = upper[s];
+    const bottom = lower?.[s];
+    const limit = bottom ? 6 : 4;
+    if (top.length <= limit) continue;
+    let write = 0;
+    let start = 0;
+    while (start < top.length) {
+      const column = Math.floor(top[start][0]);
+      let min = start;
+      let max = start;
+      let minBase = start;
+      let maxBase = start;
+      let end = start + 1;
+      while (end < top.length && Math.floor(top[end][0]) === column) {
+        if (top[end][1] < top[min][1]) min = end;
+        if (top[end][1] > top[max][1]) max = end;
+        if (bottom) {
+          if (bottom[end][1] < bottom[minBase][1]) minBase = end;
+          if (bottom[end][1] > bottom[maxBase][1]) maxBase = end;
+        }
+        end++;
+      }
+      for (let i = start; i < end; i++) {
+        if (end - start > limit && i !== start && i !== end - 1 && i !== min && i !== max && i !== minBase && i !== maxBase) continue;
+        top[write] = top[i];
+        if (bottom) bottom[write] = bottom[i];
+        write++;
+      }
+      start = end;
+    }
+    top.length = write;
+    if (bottom) bottom.length = write;
+  }
+}

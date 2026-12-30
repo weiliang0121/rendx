@@ -130,6 +130,27 @@ const chart = chartPlugin(options);
 | 悬停提示           | 配置 `tooltip`，可用 `format(hit)` 返回逐行文本；`hoverAt(x, y)` 可主动更新                      |
 | 区间刷选           | 配置 `brush`，用 `axes` 选择 x、y 或双轴，通过 `brushSelection` 读取选择，用 `clearBrush()` 清空 |
 
+### 密集折线与面积图
+
+当窗口内的点数远大于绘图区宽度时，可在 `line` 或 `area` 上设置 `sampling: 'minmax'`，缩短交给 Canvas 或 SVG 的路径。默认保留全部点。下面的图在 800 像素宽的绘图区内显示 5 万个读数。
+
+```ts
+import { chartFromSpec } from '@weiliang0121/rendx-chart-plugin';
+
+const chart = chartFromSpec({
+  data: Array.from({ length: 50_000 }, (_, t) => ({ t, value: 50 + 30 * Math.sin(t / 400) + 5 * Math.sin(t / 5) })),
+  plot: { width: 800, height: 320 },
+  channels: { x: 't', y: 'value' },
+  mark: { type: 'line', options: { sampling: 'minmax' } },
+});
+```
+
+同一选项可用于 `children[i].options`、`createLineMark()` 和 `createAreaMark()`。仅直角坐标下的线性插值（默认 `curve: 'linear'`）会采样。闭合折线、极坐标和其他插值方式保留完整路径。
+
+采样在窗口筛选、分组和缺值分段之后进行。对每个系列的每一段，将映射后的 x 坐标向下取整，连续落在同一逻辑像素列的点分为一组。折线每组最多保留 4 个点，包括首尾点和 y 的最高、最低点。面积图还保留下边界的极值，每组最多 6 对点。点按原有连线顺序排列。缩放或改变绘图区尺寸后会按新位置重新采样。
+
+采样会省略同一列内的部分波动。需要逐点复现路径时请省略此选项。域计算、逻辑命中、提示和刷选仍使用各自原有的数据行。采样仍需逐行映射坐标，放大查看局部数据时可配合 `window` 减少参与映射的行数。
+
 ## 运行时更新与查询
 
 | 接口                                                            | 行为                                                           |

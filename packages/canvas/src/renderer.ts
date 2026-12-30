@@ -49,6 +49,10 @@ export class CanvasRenderer implements IGraphicsRenderer {
     return this.#element;
   }
 
+  get pixelRatio(): number {
+    return this.#ratio;
+  }
+
   getSize(): Size {
     return this.#size;
   }
@@ -74,6 +78,29 @@ export class CanvasRenderer implements IGraphicsRenderer {
     this.#frame += 1;
     this.#prune(this.#clipSeen, this.#clipPaths);
     this.#prune(this.#gradientSeen, this.#gradients);
+  }
+
+  /** 以设备像素对齐边界并为抗锯齿留出一像素。回调获得实际裁剪范围（逻辑像素）。 */
+  drawRegion(left: number, top: number, right: number, bottom: number, paint: (left: number, top: number, right: number, bottom: number) => void): void {
+    const ratio = this.#ratio;
+    const x = Math.max(0, Math.floor(left * ratio) - 1);
+    const y = Math.max(0, Math.floor(top * ratio) - 1);
+    const x1 = Math.min(this.#element.width, Math.ceil(right * ratio) + 1);
+    const y1 = Math.min(this.#element.height, Math.ceil(bottom * ratio) + 1);
+    if (x1 <= x || y1 <= y) return;
+    const ctx = this.#ctx;
+    ctx.save();
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.rect(x, y, x1 - x, y1 - y);
+      ctx.clip();
+      ctx.clearRect(x, y, x1 - x, y1 - y);
+      ctx.scale(ratio, ratio);
+      paint(x / ratio, y / ratio, x1 / ratio, y1 / ratio);
+    } finally {
+      ctx.restore();
+    }
   }
 
   #prune(seen: Map<string, number>, table: Map<string, unknown>) {

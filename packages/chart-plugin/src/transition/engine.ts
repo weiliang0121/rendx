@@ -385,16 +385,17 @@ export class TransitionEngine<T = Record<string, unknown>> {
    * 行集合本身**不插**：这一帧画的就是新集合，长度不保留中间态（那是数据的形状，不是映射）。
    */
   startSeriesUpdate(child: MarkCell<T>, key: Key, node: Node, rows: readonly MarkRow<T>[], ctx: MarkContext, def: SeriesMarkDefinition<T>, fresh: boolean, plotMoved: boolean): { rows: readonly MarkRow<T>[]; ctx: MarkContext } {
+    // 未配置过渡时无需为每个系列建立并保留逐行插值表。
+    const options = this.#host.options();
+    if (!options) return { rows, ctx };
     const to = new Map<Key, Record<string, unknown>>();
     for (const row of rows) to.set(row.key, row.values);
     const prev = child.seriesValues.get(key);
-    // 每帧往这份里写「现在画到哪」，`to` 保持不动：它是目标，不能被插值改写
-    const current = new Map(to);
-    child.seriesValues.set(key, current);
+    child.seriesValues.set(key, to);
     // 上一轮还没走完：从「现在画出来的」重新出发
     this.#seriesTweens.delete(node);
 
-    const step = this.#host.options()?.update;
+    const step = options.update;
     const duration = step?.duration ?? 0;
     // 新节点没有「上一次」：记住这次的值，出现这件事交给 enter 淡入
     if (fresh || duration <= 0) return { rows, ctx };
@@ -421,6 +422,8 @@ export class TransitionEngine<T = Record<string, unknown>> {
     }
     if (from.size === 0 && !layout) return { rows, ctx };
 
+    // 只有真正插值时才需要另一份表记录当前值，避免下一帧写回时改动目标值。
+    child.seriesValues.set(key, new Map(to));
     const frame = rows.map((row) => ({ key: row.key, datum: row.datum, index: row.index }));
     this.#seriesTweens.set(node, {
       child,

@@ -2,7 +2,7 @@ import { Node } from '@weiliang0121/rendx-engine';
 
 import { DEFAULT_MARK_COLOR } from '../palette/series';
 
-import { pointSegments } from './base';
+import { pointSegments, sampleByPixel } from './base';
 
 import type { SeriesMarkDefinition } from '../types';
 import type { CurveShape } from '@weiliang0121/rendx-engine';
@@ -10,6 +10,8 @@ import type { CurveShape } from '@weiliang0121/rendx-engine';
 export interface LineMarkOptions {
   /** 曲线插值方式，透传给 `rendx-shape` 的 segmentLine（linear / cardinal / …） */
   readonly curve?: string;
+  /** 直角坐标的非闭合线性折线按像素列保留首尾和极值。默认不采样。 */
+  readonly sampling?: 'minmax';
   readonly stroke?: string;
   readonly strokeWidth?: number;
   readonly fill?: string;
@@ -33,6 +35,7 @@ export interface LineMarkOptions {
  */
 export function createLineMark<T = Record<string, unknown>>(options: LineMarkOptions = {}): SeriesMarkDefinition<T> {
   const { curve = 'linear', stroke = DEFAULT_MARK_COLOR, strokeWidth = 2, fill = 'none', closed = false } = options;
+  const sample = options.sampling === 'minmax' && curve === 'linear' && !closed;
 
   return {
     type: 'line',
@@ -49,6 +52,7 @@ export function createLineMark<T = Record<string, unknown>>(options: LineMarkOpt
         return;
       }
       if (!node.visible) node.setVisible(true);
+      if (sample && ctx.coord.kind !== 'polar') sampleByPixel(segments);
       // 闭合交给 shape：它对每一段自己补 Z，不需要在这里把首点再 push 一遍
       shape.options(curve, closed && segments.every((segment) => segment.length > 2));
       shape.from(segments);

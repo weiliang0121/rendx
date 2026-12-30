@@ -1,6 +1,9 @@
 import { Renderer } from '../renderers';
 import { Group } from './group';
+import { PickIndex } from './pick-index';
+import { DirtyRegion } from './dirty-region';
 
+import type { Point } from '@weiliang0121/rendx-core';
 import type { RendererConfig } from '../renderers/renderer';
 import type { Node } from './node';
 import type { Graphics } from '../core';
@@ -31,6 +34,31 @@ export class Layer extends Group {
   /** 队列独立于重绘标记，提前调用 pick() 不会取消下一次绘制。 */
   #queue?: Node[];
   #culledQueue?: Node[];
+  #pickIndex?: PickIndex;
+  #spatialIndex = false;
+  #dirtyRect = false;
+  #region?: DirtyRegion;
+
+  /** 首次拾取时构建空间索引，适合同一帧内多次查询的大图层。 */
+  get spatialIndex() {
+    return this.#spatialIndex;
+  }
+
+  set spatialIndex(enabled: boolean) {
+    this.#spatialIndex = enabled;
+    if (!enabled) this.#pickIndex = undefined;
+  }
+
+  /** 内置 Canvas 可按局部区域重绘。结构变化、共享资源等情况仍整层绘制。 */
+  get dirtyRect() {
+    return this.#dirtyRect;
+  }
+
+  set dirtyRect(enabled: boolean) {
+    if (this.#dirtyRect === enabled) return;
+    this.#dirtyRect = enabled;
+    this.setDirty(true);
+  }
 
   constructor(name: string, index: number, cfg: Partial<RendererConfig>, isEventLayer = false) {
     super();
@@ -61,8 +89,27 @@ export class Layer extends Group {
     if (dirty) {
       this.#queue = undefined;
       this.#culledQueue = undefined;
+      this.#pickIndex = undefined;
+      this.#region = undefined;
     }
     return super.setDirty(dirty);
+  }
+
+  /** @internal 在节点替换世界范围之前，保留旧像素并使拾取缓存失效。 */
+  invalidateBounds(node: Node) {
+    if (this.#pickIndex) this.#pickIndex = undefined;
+    this.#region?.record(node);
+  }
+
+  /** 仅查询本层，优先返回最后绘制的节点。 */
+  pick(point: Point): Node | undefined {
+    if (this.isEventLayer) return;
+    const queue = this.getQueue();
+    if (this.#spatialIndex) return (this.#pickIndex ??= new PickIndex(queue)).pick(point);
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (queue[i].hit(point)) return queue[i];
+    }
+    return undefined;
   }
 
   /**
@@ -84,7 +131,14 @@ export class Layer extends Group {
   /** 层级是否需要重绘 */
   override sign(): boolean {
     if (this.isEventLayer) return false; // 事件层不渲染
-    return super.sign();
+    return this.#region?.pending || super.sign();
+  }
+
+  override update() {
+    // 组重排或换父级后，提前拾取可能已用上一帧的有效 z 构造了队列。
+    // 让接下来的 update 刷新整条父链，再按新顺序收集。
+    if (this.dirty && this.#queue) this.setDirty(true);
+    super.update();
   }
 
   /** 绘制本层 */
@@ -93,7 +147,17 @@ export class Layer extends Group {
     this.update();
     const queue = this.getQueue();
     this.setDirty(false);
+    const region = this.#region;
+    this.#region = undefined;
+    if (region?.draw(queue, this.renderer, this.culling)) {
+      this.#region = region;
+      return;
+    }
     this.renderer.draw(this.culling ? this.#cullViewport(queue) : queue);
+    const ratio = this.#dirtyRect && this.renderer.regionPixelRatio;
+    if (ratio && queue.every(DirtyRegion.supports)) {
+      this.#region = new DirtyRegion(this.culling, ratio);
+    }
   }
 
   /**
@@ -112,6 +176,7 @@ export class Layer extends Group {
   }
 
   resize(size: { width: number; height: number }) {
+    this.#region = undefined;
     this.renderer.resize(size);
   }
 

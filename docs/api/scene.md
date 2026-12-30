@@ -87,15 +87,46 @@ app.scene.add(group);
 
 `Layer` 继承 `Group`，持有渲染器并独立更新。
 
-| 属性/方法      | 说明                          |
-| -------------- | ----------------------------- |
-| `layerName`    | 层名称                        |
-| `layerIndex`   | 层级序号                      |
-| `renderer`     | 独立渲染器                    |
-| `culling`      | 是否启用视口裁剪（默认 true） |
-| `getQueue()`   | 本层渲染队列                  |
-| `draw()`       | 执行渲染                      |
-| `resize(size)` | 更新渲染器尺寸                |
+| 属性/方法      | 说明                                     |
+| -------------- | ---------------------------------------- |
+| `layerName`    | 层名称                                   |
+| `layerIndex`   | 层级序号                                 |
+| `renderer`     | 独立渲染器                               |
+| `culling`      | 是否启用视口裁剪（默认 true）            |
+| `spatialIndex` | 启用拾取网格索引，默认关闭               |
+| `dirtyRect`    | 启用 Canvas 局部重绘，默认关闭           |
+| `pick(point)`  | 用画布像素坐标在本层查找最上方的命中节点 |
+| `getQueue()`   | 本层渲染队列                             |
+| `draw()`       | 执行渲染                                 |
+| `resize(size)` | 更新渲染器尺寸                           |
+
+### 大图层的拾取与重绘
+
+两个开关独立设置。下面的例子把频繁查询的静态对象放在背景层，把少量移动的对象放在前景层。
+
+```ts
+import { App } from '@weiliang0121/rendx-engine';
+
+const app = new App({ width: 1200, height: 800, renderer: 'canvas' });
+app.mount(document.getElementById('scene')!);
+const background = app.getLayer('default')!;
+const foreground = app.acquireLayer('objects', 1);
+background.spatialIndex = true;
+foreground.dirtyRect = true;
+```
+
+**频繁拾取**　`scene.pick(point)` 仍从上层向下查询。开启索引的层在首次查询时按世界包围盒构建网格，后续查询只检查所在格子和无法有效分格的节点。候选仍按绘制顺序逆序执行 `node.hit()`，保留裁剪、可见性和指针事件规则。更新几何、变换、样式或队列后，下一次查询会重建索引。每次绘制后只查一次、节点大量重叠或缺少包围盒时，保留默认扫描通常更合适。
+
+**少量移动**　内置 Canvas 后端合并变化节点更新前后的描边范围，按设备像素对齐清除区域，再按原顺序重画与该区域相交的图形。这样能恢复移动物体背后的内容和半透明叠色。为保持抗锯齿效果，区域可能扩大到相邻图形的完整边界。节点更新和候选筛选仍会遍历图层。
+
+以下情况会整层绘制。
+
+- 首帧、调整尺寸、增删节点、换序、改变显隐或显式调用 `layer.setDirty(true)`。
+- 图层含文字、图片、渐变、裁剪路径、特殊合成操作，或无法可靠限定重绘范围。
+- 全部节点一起变化、区域连续扩张，或合并后的区域达到画布面积的一半。
+- 使用 SVG 或自定义后端。
+
+两项开关会写入[场景快照](./serialization)，索引和上一帧的范围由运行时重建。耗时对照与复测命令见[性能基准](/benchmarks#大场景与密集图表)。
 
 ## Graphics 基类
 

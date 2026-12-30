@@ -84,8 +84,8 @@ const band = { valueAxis: axis, width: size };
 const curve = choice('linear', 'natural', 'basis', 'bump-x', 'bump-y', 'monotone-x', 'monotone-y', 'step', 'step-before', 'step-after', 'cardinal', 'catmull-rom');
 const markOptions = {
   bar: { ...band, ...paint, baselineChannel: name },
-  line: { ...paint, curve, closed: flag },
-  area: { ...paint, curve, baselineChannel: name },
+  line: { ...paint, curve, closed: flag, sampling: choice('minmax') },
+  area: { ...paint, curve, baselineChannel: name, sampling: choice('minmax') },
   point: { ...paint, r: size, sizeChannel: name },
   arc: { ...paint, radius: choice('range', 'value'), innerRadius: size, outerRadius: positive, padAngle: size, gap: size, palette, cornerRadius: size },
   box: { ...band, ...paint, cap: size, outlierRadius: size, channels: object({ min: name, q1: name, q2: name, q3: name, max: name, outliers: name }) },

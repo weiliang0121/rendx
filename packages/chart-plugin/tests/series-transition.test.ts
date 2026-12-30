@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@weiliang0121/rendx-engine';
 
-import { bandScale, cartesian, chartPlugin, domainKeys, linearScale } from '../src/main';
+import { bandScale, cartesian, chartFromSpec, chartPlugin, domainKeys, linearScale } from '../src/main';
 import { installMockCanvas } from './helpers/canvas';
 
 import type { AreaShape, CurveShape, Node } from '@weiliang0121/rendx-engine';
@@ -86,6 +86,28 @@ const ysOf = (node: Node): number[] => pointsOf(node).map(([, y]) => y);
 const xsOf = (node: Node): number[] => pointsOf(node).map(([x]) => x);
 
 describe('chart-plugin / 系列 mark 的数据过渡', () => {
+  it('按帧采样时，起点和终点都省略的行仍可成为中间帧的极值', () => {
+    const rows = (values: number[]) => values.map((y, i) => ({ x: i / 10, y }));
+    const chart = chartFromSpec({
+      data: rows([10, 100, 80, 30, 10]),
+      plot: PLOT,
+      channels: { x: { field: 'x', scale: 'identity' }, y: { field: 'y', scale: 'identity' } },
+      mark: { type: 'line', options: { sampling: 'minmax' } },
+      transition: { update: { duration: 100, easing: 'linear' } },
+    });
+    const app = new App(PLOT);
+    app.use(chart);
+    const node = [...chart.seriesNodes.values()][0];
+    chart.setData(rows([10, 30, 80, 100, 10])).render();
+    app.advance(0);
+    expect(xsOf(node)).toEqual([0, 0.1, 0.4]);
+    app.advance(50);
+    expect(xsOf(node)).toEqual([0, 0.2, 0.4]);
+    app.advance(100);
+    expect(xsOf(node)).toEqual([0, 0.3, 0.4]);
+    app.dispose();
+  });
+
   it('折线：起步帧还是旧折线，中途是真实中间值，收尾到目标值', () => {
     const { app, chart } = makeFixed(
       [
