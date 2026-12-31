@@ -5,6 +5,7 @@ import { parseEnv } from 'node:util';
 import { API_PATH, MAX_BODY_BYTES } from '../src/protocol.ts';
 import { DeepSeekError, streamDeepSeek } from './deepseek.ts';
 import { ChartActionError, chartTool, modelMessages, readRequest, resolveChart } from './intent.ts';
+import { registerLive } from './live.ts';
 
 import type { ChatEvent, ModelTrace } from '../src/protocol.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -110,8 +111,10 @@ export function agentPlugin(): Plugin {
     name: 'rendx-agent-local',
     apply: 'serve',
     configureServer(server) {
-      const handle = agentMiddleware(server.config.root);
+      registerLive(server, localRequest);
+      let handle: ReturnType<typeof agentMiddleware> | undefined;
       server.middlewares.use(API_PATH, (req, res, next) => {
+        handle ??= agentMiddleware(server.config.root);
         handle(req, res).catch(next);
       });
     },

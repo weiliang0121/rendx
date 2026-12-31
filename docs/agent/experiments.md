@@ -162,3 +162,30 @@ CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8
 pnpm exec playwright install chromium --only-shell
 node --test examples/capix/*.test.mjs
 ```
+
+## 实时订单与断线续传
+
+[流式订单演示](/playground#流式订单演示)用固定订单测试传输与绘制。开发服务通过 CAPiX Runner 生成事件，浏览器每次只接收一个新建声明、一条补丁或一条结束消息。实验不使用模型。
+
+| 观察点  | 预期和实测结果                                   |
+| ------- | ------------------------------------------------ |
+| 第 3 条 | 周三先到 App 的 50 单，标记为待补报              |
+| 第 7 条 | 七天都已有记录，总计 718 单                      |
+| 第 8 条 | 按日期覆盖周三的数量为 96，保留七行，总计 764 单 |
+| 第 9 条 | 逐日核对通过，确认序号为 9，图表版本为 8         |
+
+Chromium 测试先断开页面的 GET 请求，再用独立订阅确认下一帧已生成。页面的合计和序号保持不变。恢复后只发送带游标的 GET，原画布仍在。重开后取消新一轮，服务返回 204，随后查询该轮返回 404。单元测试还覆盖跨块中文、半行丢弃、重复与冲突、自动重连和旧连接迟到的字节。
+
+### 传输和页面体积
+
+使用 36 字符的轮次 ID 时，9 条 NDJSON 共 2,584 字节，含每条末尾的 LF，不含 HTTP 头。第一条声明为 874 字节，七条补丁各为 222 或 223 字节。补报只发送周三这一行。
+
+静态构建的实时页入口脚本约 8.3 kB，gzip 后约 4.1 kB。连同 HTML 中预加载的引擎、图表和其他共享脚本，合计约 282 kB，逐文件 gzip 后约 99 kB。这里按十进制计量，未计 CSS、主题启动脚本和缓存命中。静态页面在浏览器内模拟到达过程，实测断开和恢复均未请求服务端 API。
+
+按[离线报告说明](/playground#用-capix-生成离线报告)安装依赖和 Chromium 后，运行下列命令即可复现。接口与页面测试自行启动本地服务，无需预先运行 Playground。
+
+```sh
+pnpm exec vitest run playground/shared/tests/agent-live-*.test.ts
+node --test examples/capix/live*.test.mjs
+pnpm --filter rendx-playground build
+```

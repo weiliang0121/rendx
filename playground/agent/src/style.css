@@ -81,6 +81,30 @@ svg {
 .topbar-end {
   gap: 8px;
 }
+.live-link {
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.live-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 470px) {
+  .topbar .slash,
+  .topbar h1,
+  .topbar .new-chat svg {
+    display: none;
+  }
+  .topbar-end {
+    gap: 4px;
+  }
+  .topbar #history,
+  .topbar .new-chat {
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+}
 .column {
   width: min(766px, 100% - 42px);
   margin-inline: auto;

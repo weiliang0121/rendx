@@ -20,6 +20,7 @@ export default defineConfig({
         // 用例页只有一份，所以加示例不用再回来改这里——之前的「一图一个 html」已经删掉了。
         home: path.resolve(root, 'index.html'),
         agent: path.resolve(root, 'agent/index.html'),
+        agentLive: path.resolve(root, 'agent/live.html'),
         basic: path.resolve(root, 'basic/index.html'),
         basicExample: path.resolve(root, 'basic/example.html'),
         editor: path.resolve(root, 'basic/editor.html'),

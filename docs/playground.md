@@ -2,13 +2,14 @@
 
 想用一句话生成图表，打开 [Agent 对话](#agent-对话)。想了解图形怎么画，打开基础示例或图表示例。修改代码后点击 Run 或按 Ctrl/Cmd + Enter 重新绘制，点击 Reset 恢复示例。
 
-| 入口                                                                   | 内容                                     |
-| ---------------------------------------------------------------------- | ---------------------------------------- |
-| [基础示例目录](https://weiliang0121.github.io/rendx/playground/basic/) | 形状、事件、动画以及独立插件             |
-| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/) | 数据变换、报表图形、标度、分面与交互     |
-| [Agent 对话](https://weiliang0121.github.io/rendx/playground/agent/)   | 在线试用示例数据，本地连接 DeepSeek 对话 |
-| [色卡](https://weiliang0121.github.io/rendx/playground/palette/)       | [图表配色](/chart/palette)的在线目录     |
-| [图编辑器](/graph-editor)                                              | 插件组合及完整应用                       |
+| 入口                                                                            | 内容                                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------- |
+| [基础示例目录](https://weiliang0121.github.io/rendx/playground/basic/)          | 形状、事件、动画以及独立插件             |
+| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/)          | 数据变换、报表图形、标度、分面与交互     |
+| [Agent 对话](https://weiliang0121.github.io/rendx/playground/agent/)            | 在线试用示例数据，本地连接 DeepSeek 对话 |
+| [流式订单演示](https://weiliang0121.github.io/rendx/playground/agent/live.html) | 按天更新订单，试验断开、续传和取消       |
+| [色卡](https://weiliang0121.github.io/rendx/playground/palette/)                | [图表配色](/chart/palette)的在线目录     |
+| [图编辑器](/graph-editor)                                                       | 插件组合及完整应用                       |
 
 示例 URL 使用 `example.html?id=<id>`。基础示例使用固定的浅色画布，图表示例随站点主题刷新。同一示例的显示、运行与重置使用同一份源文件。
 
@@ -60,6 +61,23 @@ pnpm --filter rendx-playground dev
 - **导出 JSON** 包含问题、模型公开回复、工具参数、图表数据和交互记录。分享前请检查内容。工具调用的参数可能包含原始业务数据。
 
 记录保存在当前浏览器的 `localStorage`，当前标签页通过 `sessionStorage` 记住会话 ID。`localhost` 和 `127.0.0.1` 的记录相互独立。服务端没有历史库，清除站点数据会删除记录。存储不足或被禁用时，页面会提示保存失败，可先导出当前会话再离开。
+
+### 流式订单演示
+
+点击 Agent 页顶栏的「流式演示」。页面每隔约 1.2 秒收到一条事件，整个过程使用固定的示例订单，无需模型或密钥。
+
+1. 周三先收到 App 的 50 单，柱子呈橙色。点击「暂时断开」，等几秒再点击「继续接收」。断开期间图表和序号保持不变，续接后会补上缺少的几天。
+2. 收到周日时共 718 单。随后周三补报 Web 的 46 单，同一根柱子更新为 96 单，整周共 764 单。图下方可以展开查看最近一条事件。
+3. 点击「重新开始」，在收到几天的订单后点击「取消本轮」。已绘制的图仍可查看。这一轮已经结束，若要重试请重新开始。
+
+页上标有「浏览器模拟」时，浏览器根据开轮时间模拟事件到达，适用于静态站点或未安装 CAPiX 的工作区。要实际观察 HTTP 分块、重连请求和服务端取消，按下面的步骤在仓库根目录启动开发服务。打开 `/agent/live.html`，确认状态旁显示「CAPiX」。
+
+```sh
+pnpm --dir examples/capix install --ignore-workspace --frozen-lockfile --ignore-scripts
+pnpm --filter rendx-playground dev
+```
+
+本地 CAPiX 示例要求 Node.js 22.23.2 或更高版本和已安装的工作区依赖。每轮从创建时起保留 120 秒。续传适用于同一页面内的连接中断，刷新会新建一轮。详见[续传协议](/agent/runtime#一张图如何断线续传)。
 
 ### 用 CAPiX 生成离线报告
 

@@ -101,4 +101,6 @@ export async function drawStream(url: string, app: App, signal: AbortSignal, ses
 
 新图在 `create` 成功前为 `pending`，成功后为 `active`。`size` 和 `datasets` 只在创建时读取。已有会话的尺寸和数据集由宿主通过 [`session.update()`](./agent-harness#更新已有图表) 更新。状态 `done` 表示收到了结束事件，宿主仍需检查 `onError` 记录，才能判断是否有行被跳过。
 
+要试验 HTTP 断线续传，请打开[流式订单演示](/playground#流式订单演示)。宿主按轮次和序号过滤重传，保留已有的图表会话。外层的[续传字段](/agent/runtime#一张图如何断线续传)由宿主解析，传给图表接收器的仍是上面的三种事件。
+
 在 [Playground 的「选中日期后追问」](/playground#请求更新)中，第二轮复用原会话。点击「错误字段」后，接收器会报告 `patch.channels.y`。点击「合计不符」时，宿主在发出补丁前就能发现渠道合计偏差。点击「按渠道拆分」可继续使用原图。
