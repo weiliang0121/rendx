@@ -4,10 +4,10 @@
 
 Rendx 接下来的主要方向是 **Rendx Visualize Skill + Rendx Runtime**。目标是让 Agent 根据问题生成可操作的图形，用户直接在图上选择、筛选或调整参数，下一轮对话可以接着修改同一张图。
 
-目前已有[结构化绘图请求](./chart/agent-harness)、[图表会话](./chart/agent-harness#更新已有图表)和[流式更新](./chart/streaming)。Playground 已能试用最小版 Skill，通用 Runtime 的公开接口仍在设计中。
+目前已有[结构化绘图请求](./chart/agent-harness)、[图表会话](./chart/agent-harness#更新已有图表)和[流式更新](./chart/streaming)。Playground 可以试用最小版 Skill。[Runtime](./packages/runtime) 已支持跨宿主的多图状态管理和回放。
 
 - **Rendx Visualize Skill** 指导 Agent 选择表达方式。数据比较优先用图表声明，架构和流程可以用 [Mermaid](./guide/mermaid)，需要拖动、动画或模拟时再组合场景图 API。配套示例和检查方法帮助 Agent 核对数据、画面与交互结果。
-- **Rendx Runtime** 让宿主挂载和更新图形，管理尺寸、主题、交互状态与资源释放。筛选和动画在本地响应。用户主动追问时，宿主把选中的对象和问题一起交给 Agent。
+- **Rendx Runtime** 记录图表的当前状态，检查更新是否基于同一版本。宿主负责挂载、尺寸、主题和资源释放。用户主动追问时，宿主把选中的对象和问题一起交给 Agent。
 
 ### 第一阶段 · 图上追问
 
@@ -42,6 +42,10 @@ Rendx 接下来的主要方向是 **Rendx Visualize Skill + Rendx Runtime**。�
 [对话页](/playground#连续修改同一张图)支持按图号更新已有图表。追问时记录图号、版本和选区，回复通过校验后复用原画布。等待期间用户又改了图，返回结果会另存为新图。[会话回放](./agent/experiments#多轮修改同一张图)能查看修改前后的状态，静态报告只保留每张图的最终状态。
 
 [流式演示](./agent/experiments#实时订单与断线续传)支持同一标签页刷新后继续接收。服务重启或轮次过期时保留已确认的订单，后续事件需要重新开轮。通用 Runtime 的持久化和跨进程续传仍待验证。
+
+### 第七阶段 · 独立的图表状态管理
+
+[`@weiliang0121/rendx-runtime`](./packages/runtime) 可以独立用于浏览器和 Node.js。每段会话创建一个实例，按图号保存最新状态，拒绝过期或不兼容的更新。对话页、会话校验和离线报告已经复用这套规则。订单数据、模型请求和绘制仍由宿主处理。
 
 ## 第六至第十阶段
 

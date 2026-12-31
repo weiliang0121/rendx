@@ -13,6 +13,7 @@ Rendx 是一个 2D 场景图引擎。你可以在浏览器里用 Canvas 2D 或 S
 | 绘制带坐标轴、图例、提示和刷选的图表             | `@weiliang0121/rendx-chart-plugin`            | [图表快速开始](./docs/chart/getting-started.md)           |
 | 比较多组数据、查看二维分布或追踪累计收支         | `@weiliang0121/rendx-chart-plugin`            | [分组柱图、热力图与瀑布图](./docs/playground.md#报表图形) |
 | 让 Agent 用 JSON 绘图、更新数据，导出 SVG 或 PNG | `@weiliang0121/rendx-chart-plugin`            | [绘图请求与导出](./docs/chart/agent-harness.md)           |
+| 让多个宿主按图号更新图表、拒绝过期回复并回放历史 | `@weiliang0121/rendx-runtime`                 | [图表状态与回放](./docs/packages/runtime.md)              |
 | 在表格里嵌入趋势、进度或分布                     | `@weiliang0121/rendx-mini-chart`              | [复用行内 SVG](./docs/packages/mini-chart.md)             |
 | 将 Mermaid 源码绘制为架构图、流程图或时序图      | `@weiliang0121/rendx-diagram`                 | [文档配图](./docs/guide/mermaid.md)                       |
 

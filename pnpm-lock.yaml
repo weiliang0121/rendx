@@ -288,6 +288,8 @@ importers:
 
   packages/path: {}
 
+  packages/runtime: {}
+
   packages/selection-plugin:
     dependencies:
       '@weiliang0121/rendx-bounding':
@@ -369,6 +371,9 @@ importers:
       '@weiliang0121/rendx-path':
         specifier: workspace:^
         version: link:../packages/path
+      '@weiliang0121/rendx-runtime':
+        specifier: workspace:^
+        version: link:../packages/runtime
       '@weiliang0121/rendx-selection-plugin':
         specifier: workspace:^
         version: link:../packages/selection-plugin

@@ -1,11 +1,11 @@
+import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
+
 import { orderChart, orders } from './protocol';
+
+import type { FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
 import type { ChartData, Detail, ModelTrace, View } from './protocol';
 
-/** 图号按追加顺序分配。两项均从 0 开始，记录发问时的版本。 */
-export interface FigureTarget {
-  figure: number;
-  revision: number;
-}
+export type { FigureTarget };
 
 export interface Question {
   type: 'ask';
@@ -130,7 +130,7 @@ export function validView(value: unknown): value is View {
 /** 比较已通过 validView 校验的两张图是否属于同一份数据。 */
 export function canReplaceView(previous: View, next: View): boolean {
   if ((previous.source === 'custom') !== (next.source === 'custom')) return false;
-  return previous.source !== 'custom' || containsData(previous.chart, next.chart);
+  return previous.source !== 'custom' || previous.chart === next.chart || containsData(previous.chart, next.chart);
 }
 
 function sameView(a: View, b: View) {
@@ -162,14 +162,14 @@ function validTrace(value: unknown): value is ModelTrace {
 
 export function isSession(value: unknown): value is Session {
   if (!record(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id || !Number.isFinite(value.createdAt) || !Number.isFinite(value.updatedAt) || typeof value.skill !== 'boolean' || !record(value.initial) || typeof value.initial.answer !== 'string' || !Array.isArray(value.events)) return false;
-  const figures: { view: View; revision: number }[] = [];
+  // v1 初始图和追加图只核对结构，指定版本的提问和更新才要求符合现行数据规则。
+  const figures = createFigureRuntime<View>({ canUpdate: canReplaceView });
   if (value.initial.view !== undefined) {
-    if (!hasViewShape(value.initial.view)) return false;
-    figures.push({ view: value.initial.view, revision: 0 });
+    if (!hasViewShape(value.initial.view) || !figures.apply({ type: 'append', state: value.initial.view }).ok) return false;
   }
   let waiting = false;
   let failed = false;
-  let baseline: { target: FigureTarget; view: View } | undefined;
+  let baseline: FigureSnapshot<View> | undefined;
   for (const step of value.events) {
     if (!record(step) || !Number.isFinite(step.at)) return false;
     if ((step.target !== undefined && step.type !== 'ask') || (step.replace !== undefined && step.type !== 'answer')) return false;
@@ -179,13 +179,12 @@ export function isSession(value: unknown): value is Session {
         if (step.target !== undefined) {
           if (!validTarget(step.target) || !validView(step.view)) return false;
           // 重试沿用原问题快照。即便视图看起来一样，也不能把基线改成等待期间的新版本。
-          if (step.retry) {
-            if (!baseline || !sameTarget(step.target, baseline.target) || !sameView(step.view, baseline.view)) return false;
-          } else {
-            const current = figures[step.target.figure];
-            if (!current || current.revision !== step.target.revision || !sameView(step.view, current.view)) return false;
+          if (!step.retry) {
+            const result = figures.apply({ type: 'focus', figure: step.target.figure });
+            if (!result.ok) return false;
+            baseline = result.snapshot;
           }
-          baseline = { target: step.target, view: step.view };
+          if (!baseline || !sameTarget(step.target, baseline.target) || !sameView(step.view, baseline.state)) return false;
         } else {
           if ((step.retry && baseline) || (step.view !== undefined && !hasViewShape(step.view))) return false;
           baseline = undefined;
@@ -199,40 +198,36 @@ export function isSession(value: unknown): value is Session {
         failed = step.status !== 'ok';
         if (step.replace !== undefined) {
           if (failed || !validView(step.view) || typeof step.activate !== 'boolean' || !baseline || !validTarget(step.replace) || !sameTarget(step.replace, baseline.target)) return false;
-          const current = figures[step.replace.figure];
-          if (current.revision !== step.replace.revision || !canReplaceView(current.view, step.view)) return false;
-          current.view = step.view;
-          current.revision++;
+          if (!figures.apply({ type: 'update', target: step.replace, state: step.view, activate: step.activate }).ok) return false;
         } else if (step.view !== undefined) {
           if (failed || !hasViewShape(step.view) || typeof step.activate !== 'boolean') return false;
-          figures.push({ view: step.view, revision: 0 });
+          if (!figures.apply({ type: 'append', state: step.view, activate: step.activate }).ok) return false;
         }
         break;
       case 'select':
       case 'table':
       case 'detail':
       case 'export': {
-        if (typeof step.figure !== 'number' || !Number.isInteger(step.figure) || !figures[step.figure]) return false;
-        const current = figures[step.figure];
-        const figure = current.view;
-        if (step.type === 'detail') {
-          if (figure.source === 'custom' || (step.detail !== undefined && !validDetail(step.detail))) return false;
-          current.view = { ...figure, detail: step.detail };
-          current.revision++;
-          break;
-        }
+        if (typeof step.figure !== 'number') return false;
+        const current = figures.get(step.figure);
+        if (!current) return false;
+        const { target, state: figure } = current;
         // 旧记录没有 panel 字段，默认来自主图。
-        if (step.panel !== undefined && step.panel !== 'main') {
+        if (step.type !== 'detail' && step.panel !== undefined && step.panel !== 'main') {
           const related = step.panel === 'related' && figure.detail?.type === 'linked';
           const dispatch = step.panel === 'dispatch' && figure.detail?.type === 'dispatch' && step.type === 'export';
           if (!related && !dispatch) return false;
         }
-        if (step.type === 'select') {
+        if (step.type === 'export') break;
+        let state = figure;
+        if (step.type === 'detail') {
+          if (figure.source === 'custom' || (step.detail !== undefined && !validDetail(step.detail))) return false;
+          state = { ...figure, detail: step.detail };
+        } else if (step.type === 'select') {
           if (!labels(step.labels) || !step.labels.every((s) => figure.chart.labels.includes(s))) return false;
-          current.view = selectView(figure, step.labels, step.panel === 'related' ? 'related' : 'main');
-        }
-        if (step.type === 'table' && typeof step.open !== 'boolean') return false;
-        if (step.type !== 'export') current.revision++;
+          state = selectView(figure, step.labels, step.panel === 'related' ? 'related' : 'main');
+        } else if (typeof step.open !== 'boolean') return false;
+        if (!figures.apply({ type: 'update', target, state, activate: step.type !== 'table' }).ok) return false;
         break;
       }
       case 'skill':

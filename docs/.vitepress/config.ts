@@ -42,6 +42,7 @@ const agentGroup = {
   items: [
     { text: '技术选型与评估', link: '/agent/overview' },
     { text: '宿主与多轮更新', link: '/agent/runtime' },
+    { text: '图表状态与回放 API', link: '/packages/runtime' },
     { text: '追问实验与成本', link: '/agent/experiments' },
   ],
 };
@@ -71,6 +72,7 @@ const packagesGroup = {
   items: [
     { text: '@weiliang0121/rendx-diagram', link: '/packages/diagram' },
     { text: '@weiliang0121/rendx-mini-chart', link: '/packages/mini-chart' },
+    { text: '@weiliang0121/rendx-runtime', link: '/packages/runtime' },
     { text: '@weiliang0121/rendx-core', link: '/packages/core' },
     { text: '@weiliang0121/rendx-bounding', link: '/packages/bounding' },
     { text: '@weiliang0121/rendx-path', link: '/packages/path' },

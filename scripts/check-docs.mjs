@@ -27,7 +27,7 @@ function examples(file, mode = 'independent', setup = '') {
 examples('README.md');
 for (const { directory } of packages) examples(directory + '/README.md');
 for (const page of ['guide/getting-started', 'guide/interactive-editor', 'chart/getting-started']) examples(`docs/${page}.md`, 'tutorial');
-for (const page of ['chart/agent-harness', 'chart/streaming', 'chart/configuration', 'chart/transforms', 'guide/mermaid', 'packages/bounding', 'packages/canvas', 'packages/curve', 'packages/diagram', 'packages/dom', 'packages/ease', 'packages/gradient', 'packages/interpolate', 'packages/mini-chart', 'packages/path', 'packages/shape', 'packages/svg']) examples(`docs/${page}.md`);
+for (const page of ['chart/agent-harness', 'chart/streaming', 'chart/configuration', 'chart/transforms', 'guide/mermaid', 'packages/bounding', 'packages/canvas', 'packages/curve', 'packages/diagram', 'packages/dom', 'packages/ease', 'packages/gradient', 'packages/interpolate', 'packages/mini-chart', 'packages/path', 'packages/runtime', 'packages/shape', 'packages/svg']) examples(`docs/${page}.md`);
 
 // 扩展示例接着快速开始的第一段代码运行。插件指南假定宿主已挂载 App。
 examples('docs/chart/custom.md', 'tutorial', snippets('docs/chart/getting-started.md')[0]);

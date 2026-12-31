@@ -1,6 +1,6 @@
 # 从用户选区到下一轮更新
 
-这是一份**宿主设计建议**。文中的 `ChartRequest`、`ChartSession`、`ChartPatch` 和 `ChartStream` 已由 [chart-plugin](/chart/agent-harness) 提供。订单工具、版本号、回执和跨轮选区是本文提出的宿主能力，尚未发布。方案的取舍见[技术调研](./overview)，数据和反例见[实验记录](./experiments)。
+[Rendx Runtime](/packages/runtime) 管理多张图的编号、版本、焦点和回放。[chart-plugin](/chart/agent-harness) 提供单张图的请求、会话、补丁和流式更新。本文先介绍 Playground 与 CAPiX 已使用的接入方式，再讨论数据服务、工具参数和传输回执的设计。方案的取舍见[技术调研](./overview)，数据和反例见[实验记录](./experiments)。
 
 ## Playground 怎样定位要更新的图
 
@@ -22,7 +22,7 @@
 3. **交付给宿主。** CAPiX 的 `Scene` 校验会话后通过 `work.output.emit` 依次输出各帧。`Runner.output.subscribe` 的接收端核对步号和总数。接收失败时终止生成，成功或失败都解除订阅。
 4. **先保留静态结果。** Node 为每张主图取最后一次状态，生成带选框的 SVG、数据表和对应的副图或分流结果。交互版只挂载当前步骤涉及的卡片。切换步骤或进入静态阅读时销毁旧卡片，临时操作不写回原会话。
 
-对话页和报告共用 `reduceFigure`、图表卡片和 SVG 导出逻辑。CAPiX 适配器与报告布局留在 `examples/capix/`。这些类型供仓内示例使用，下面的跨轮协议仍是设计建议。
+对话页和报告共用 `playground/agent/src/replay.ts`。其中 `createAgentFigures()` 把新增图表映射为 `append`，选定目标映射为 `focus`，回答改图及选区、表格等交互映射为 `update`。Runtime 负责版本和焦点，宿主按图号管理卡片和 SVG 导出。CAPiX 适配器与报告布局留在 `examples/capix/`。如果宿主已经保存原生 Runtime 事件，可以直接用 [`replayFigures()`](/packages/runtime#在另一个宿主回放) 恢复状态。
 
 ## Playground 怎样关联两张图
 

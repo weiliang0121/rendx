@@ -6,6 +6,8 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
 
 让 Agent 指定数据集、字段和图形。宿主提供数据和可用尺寸，解析出一份 `ChartSpec`，用于交互预览或图片导出。需要在 Agent 仍在生成数据时显示图表，可以[按行接收流式消息](./streaming)。
 
+一段对话中有多张图时，可以用 [Rendx Runtime](/packages/runtime) 管理图号与版本。收到回复后先检查目标是否仍可更新，再把通过校验的请求交给图表插件。
+
 下面的「每周订单」和「订单转化率」引用同一份 `weekly` 数据。「访问来源」把三行数据直接写进请求。「分渠道销售额」先[汇总并堆叠销售记录](./transforms)，再按产品绘制柱形。前两个示例支持指针悬停和[键盘浏览](#键盘浏览和图表摘要)。可以编辑 JSON 或调整窗口宽度，观察刻度与图例如何变化。下载的图片使用当前预览的尺寸和主题。
 
 <ClientOnly>

@@ -1,14 +1,13 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
 import { addChart } from './card';
 import { MAX_PROMPT, orderChart, orders, relatedChart } from './protocol';
-import { reduceFigure } from './replay';
-import { canReplaceView, createSession } from './session';
+import { createAgentFigures } from './replay';
+import { createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
 import { examples, promptsFor } from './suggestions';
 import { ChatError, chat, getModel, nextRequest } from './transport';
 
 import type { ExampleAction } from './suggestions';
-import type { FigureState } from './replay';
 import type { Answer, Question, Session, SessionEvent } from './session';
 import type { ChatMessage, ChatRequest, View } from './protocol';
 
@@ -27,14 +26,12 @@ const target = document.querySelector<HTMLSelectElement>('#target')!;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
 
-interface Figure extends FigureState {
+interface Card {
   card: ReturnType<typeof addChart>;
-  index: number;
-  revision: number;
   option: HTMLOptionElement;
 }
-const figures: Figure[] = [];
-let current: Figure | undefined;
+const cards: Card[] = [];
+let figures = createAgentFigures();
 let history: ChatMessage[] = [];
 let generating: { ctl: AbortController; answer: Answer; started: number } | undefined;
 let session: Session;
@@ -50,7 +47,7 @@ const panel = createSessionPanel({
 let model: string | null = null;
 let follow = true;
 mountThemeToggle(document.querySelector('.topbar-end'));
-onThemeChange(({ dark }) => figures.forEach((figure) => figure.card.setTheme(dark)));
+onThemeChange(({ dark }) => cards.forEach(({ card }) => card.setTheme(dark)));
 
 function bottom() {
   if (follow) thread.scrollTop = thread.scrollHeight;
@@ -72,10 +69,12 @@ function viewLabel(view: View) {
   return [detail?.type === 'linked' ? '双图联动' : detail ? '分流模拟' : '', title, range].filter(Boolean).join(' · ');
 }
 
-function active(figure: Figure) {
-  current = figure;
-  if (target.value !== 'new') target.value = String(figure.index);
-  const { view } = figure;
+function reflectActive() {
+  const {
+    target: { figure },
+    state: { view },
+  } = figures.active!;
+  if (target.value !== 'new') target.value = String(figure);
   context.hidden = !view.selection.length && !view.detail;
   context.textContent = viewLabel(view);
   context.title = view.selection.length ? '清除选区' : '返回单图';
@@ -83,63 +82,52 @@ function active(figure: Figure) {
   choices();
 }
 
-function identify(article: HTMLElement, item: Figure) {
-  const name = '图 ' + (item.index + 1);
+function showChart(article: HTMLElement, view: View, result?: Answer, question?: Question) {
+  if (question?.target && !result?.replace) {
+    const outcome = figures.preview(question.target, view);
+    const incompatible = !outcome.ok && outcome.reason === 'incompatible';
+    const note = document.createElement('div');
+    note.className = 'notice';
+    note.textContent = (incompatible ? '数据来源或内容已变化' : '等待期间图表状态已变化') + '，保留图 ' + (question.target.figure + 1) + '，结果另存为图 ' + (cards.length + 1) + '。';
+    article.append(note);
+  }
+  const {
+    target: { figure },
+    state,
+  } = figures.draw(view, result?.activate, result?.replace);
+  const name = '图 ' + (figure + 1);
   const label = document.createElement('span');
   label.className = 'figure-label';
   label.textContent = name;
   article.querySelector('.byline')!.append(label);
-  item.option.textContent = '更新' + name + ' · ' + item.view.chart.title;
-  item.card.element.dataset.figure = String(item.index);
-}
-
-function attach(article: HTMLElement, view: View, activate = true) {
-  const figure = figures.length;
-  const card = addChart(article, view, (action) => record({ ...action, figure, at: Date.now() }), themeState().dark);
-  const option = new Option('', String(figure));
-  const item = { view, card, table: false, relatedTable: false, index: figure, revision: 0, option };
-  figures.push(item);
-  identify(article, item);
-  target.add(option);
-  target.hidden = false;
-  if (activate) active(item);
-}
-
-function showChart(article: HTMLElement, question: Question, result: Answer, view: View) {
-  if (!result.replace) {
-    if (question.target) {
-      const { figure, revision } = question.target;
-      const changed = figures[figure].revision !== revision || current !== figures[figure];
-      const note = document.createElement('div');
-      note.className = 'notice';
-      note.textContent = (changed ? '等待期间图表状态已变化' : '数据来源或内容已变化') + '，保留图 ' + (figure + 1) + '，结果另存为图 ' + (figures.length + 1) + '。';
-      article.append(note);
-    }
-    attach(article, view, result.activate);
-    return;
+  if (result?.replace) {
+    // 移动同一张卡片。旧回复保留当时的说明和数据快照。
+    const { card } = cards[figure];
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'figure-link';
+    link.textContent = name + ' 已更新，查看最新图 ↓';
+    link.onclick = () => card.element.scrollIntoView({ block: 'center' });
+    card.element.replaceWith(link);
+    article.append(card.element);
+    card.replace(state.view);
+  } else {
+    const card = addChart(article, state.view, (action) => record({ ...action, figure, at: Date.now() }), themeState().dark);
+    card.element.dataset.figure = String(figure);
+    const option = new Option('', String(figure));
+    cards.push({ card, option });
+    target.add(option);
+    target.hidden = false;
   }
-  const item = figures[result.replace.figure];
-  const { element } = item.card;
-  // 旧回复保留当时的说明和数据快照。所有跳转都指向同一个图表容器。
-  const link = document.createElement('button');
-  link.type = 'button';
-  link.className = 'figure-link';
-  link.textContent = '图 ' + (item.index + 1) + ' 已更新，查看最新图 ↓';
-  link.onclick = () => element.scrollIntoView({ block: 'center' });
-  element.replaceWith(link);
-  article.append(element);
-  item.card.replace(view);
-  item.view = view;
-  item.revision++;
-  item.table = item.relatedTable = false;
-  identify(article, item);
-  if (result.activate) active(item);
+  cards[figure].option.textContent = '更新' + name + ' · ' + state.view.chart.title;
+  if (result?.activate !== false) reflectActive();
 }
 
 function choices() {
   suggestions.replaceChildren();
   if (generating || previewing) return;
-  const prompts = model ? promptsFor(current?.view).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : current?.view);
+  const view = figures.active?.state.view;
+  const prompts = model ? promptsFor(view).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : view);
   for (const { text, action } of prompts) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -177,7 +165,10 @@ function startQuestion(question: Question) {
   else {
     messages.querySelector('.notice button')?.remove();
     target.value = question.target ? String(question.target.figure) : 'new';
-    if (question.target) active(figures[question.target.figure]);
+    if (question.target) {
+      figures.focus(question.target.figure);
+      reflectActive();
+    }
     addQuestion(question);
   }
   const article = assistant();
@@ -193,7 +184,7 @@ function finishAnswer(result: Answer) {
   answer.classList.remove('loading');
   answer.textContent = result.text;
   if (result.status === 'ok') {
-    if (result.view) showChart(article, question, result, result.view);
+    if (result.view) showChart(article, result.view, result, question);
     // 回放与实时回复共用相同的历史截断规则，只向模型发送成功轮次。
     const request = nextRequest(history, question.text, question.view, { skill: question.skill, feedback });
     history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
@@ -227,15 +218,14 @@ function apply(event: SessionEvent, restoring: boolean) {
     case 'select':
     case 'detail':
     case 'table': {
-      const item = figures[event.figure];
-      Object.assign(item, reduceFigure(item, event));
-      item.revision++;
+      const { state } = figures.interact(event);
+      const { card } = cards[event.figure];
       if (event.type === 'table') {
-        item.card.showTable(event.open, event.panel);
+        card.showTable(event.open, event.panel);
         break;
       }
-      item.card.update(item.view, !restoring && event.type === 'select' ? event.panel : undefined);
-      active(item);
+      card.update(state.view, !restoring && event.type === 'select' ? event.panel : undefined);
+      reflectActive();
       break;
     }
     case 'skill':
@@ -258,20 +248,20 @@ function renderUntil(count?: number) {
   const advance = previewing && count !== undefined && count >= previewStep;
   previewing = count !== undefined;
   if (!advance) {
-    for (const { card } of figures.splice(0)) card.dispose();
+    for (const { card } of cards.splice(0)) card.dispose();
     target.length = 1;
     target.value = 'new';
     target.hidden = true;
     messages.replaceChildren();
     history = [];
-    current = undefined;
+    figures = createAgentFigures();
     pending = undefined;
     feedback = undefined;
     context.hidden = true;
     skill.checked = session.skill;
     const first = assistant();
     first.querySelector('.answer')!.textContent = session.initial.answer;
-    if (session.initial.view) attach(first, session.initial.view);
+    if (session.initial.view) showChart(first, session.initial.view);
   }
   const end = count ?? session.events.length;
   for (let i = advance ? previewStep : 0; i < end; i++) apply(session.events[i], true);
@@ -311,14 +301,14 @@ function cancel() {
 }
 async function submit(text: string, retry?: Question, example?: ExampleAction) {
   if (!text.trim() || (!model && !example) || generating || previewing) return;
-  const requested = retry ? retry.target : current && target.value !== 'new' ? { figure: current.index, revision: current.revision } : undefined;
-  const question: Question = { type: 'ask', text, at: Date.now(), view: retry ? retry.view : current?.view, target: requested, skill: !example && skill.checked, retry: retry ? true : undefined };
+  const current = figures.active;
+  const requested = retry ? retry.target : target.value !== 'new' ? current?.target : undefined;
+  const question: Question = { type: 'ask', text, at: Date.now(), view: retry ? retry.view : current?.state.view, target: requested, skill: !example && skill.checked, retry: retry ? true : undefined };
   const request = nextRequest(history, text, question.view, { skill: question.skill, feedback });
   if (!retry) prompt.value = '';
   const ctl = new AbortController();
   const started = performance.now();
   const answer: Answer = { type: 'answer', at: question.at, status: 'ok', text: '', modelText: '', trace: { model: model ?? '本地示例', skill: question.skill }, elapsedMs: 0 };
-  const initialView = current?.view;
   generating = { ctl, answer, started };
   record(question);
   follow = true;
@@ -349,8 +339,8 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
       answer.text = result.caption;
       answer.view = result.view;
       // 即使选区先变更再还原，也不能让旧回复覆盖等待期间的操作。
-      if (requested && current?.index === requested.figure && current.revision === requested.revision && canReplaceView(current.view, result.view)) answer.replace = requested;
-      answer.activate = requested ? !!answer.replace : current?.view === initialView;
+      if (requested && figures.preview(requested, result.view).ok) answer.replace = requested;
+      answer.activate = requested ? !!answer.replace : figures.active === current;
     }
     complete(answer);
   } catch (error) {
@@ -377,12 +367,16 @@ stop.onclick = cancel;
 window.addEventListener('pagehide', cancel);
 target.onchange = () => {
   if (target.value === 'new') choices();
-  else active(figures[Number(target.value)]);
+  else {
+    figures.focus(Number(target.value));
+    reflectActive();
+  }
 };
 context.onclick = () => {
+  const current = figures.active;
   if (current) {
-    const figure = current.index;
-    if (current.view.selection.length) record({ type: 'select', figure, labels: [], at: Date.now() });
+    const { figure } = current.target;
+    if (current.state.view.selection.length) record({ type: 'select', figure, labels: [], at: Date.now() });
     else record({ type: 'detail', figure, at: Date.now() });
   }
   prompt.focus();

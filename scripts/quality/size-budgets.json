@@ -75,6 +75,10 @@
     "esm": 2816,
     "cjs": 3072
   },
+  "@weiliang0121/rendx-runtime": {
+    "esm": 2048,
+    "cjs": 2304
+  },
   "@weiliang0121/rendx-selection-plugin": {
     "esm": 8448,
     "cjs": 8960

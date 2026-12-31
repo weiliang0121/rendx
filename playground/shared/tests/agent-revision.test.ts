@@ -93,6 +93,22 @@ describe('同图多轮更新', () => {
     expect(accepts(detail, select, { ...question, view: { ...question.view, detail: { ...linked, focus: 'related' } } })).toBe(true);
   });
 
+  it('旧会话可恢复历史订单和超长标题，指定版本的提问仍核对现行数据', () => {
+    const historical = structuredClone(daily);
+    historical.chart.series[0].values[0]++;
+    const legacy = { ...channel, chart: { ...channel.chart, title: '旧'.repeat(61) } };
+    const initial = { answer: '', view: historical };
+    const events = [
+      { ...ask, target: undefined, view: historical },
+      { ...answer, view: legacy, activate: false },
+      { type: 'table', figure: 0, at: 3, open: true },
+      { type: 'select', figure: 1, at: 4, labels: ['周二'] },
+    ];
+    expect(isSession({ ...session, initial, events })).toBe(true);
+    expect(isSession({ ...session, initial, events: [{ ...ask, view: historical }] })).toBe(false);
+    expect(isSession({ ...session, initial, events: [...events, { ...ask, target: { figure: 1, revision: 1 }, view: { ...legacy, selection: ['周二'] } }] })).toBe(false);
+  });
+
   it('只有本轮成功的图表回复能覆盖指定版本，后续操作只引用更新后的图', () => {
     expect(accepts(ask, answer)).toBe(true);
     expect(accepts({ ...ask, target: undefined }, update)).toBe(false);

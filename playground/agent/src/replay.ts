@@ -1,5 +1,8 @@
-import { describeStep, isSession, selectView, viewError } from './session';
+import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
+import { canReplaceView, describeStep, isSession, selectView, viewError } from './session';
+
+import type { FigureEvent, FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
 import type { Detail, View } from './protocol';
 import type { ChartAction } from './session';
 
@@ -36,6 +39,38 @@ export function reduceFigure(state: FigureState, action: ChartAction): FigureSta
   }
 }
 
+// 对话页和离线报告把同一组操作映射到 Runtime。卡片和订单规则留在宿主。
+export function createAgentFigures() {
+  const runtime = createFigureRuntime<FigureState>({
+    canUpdate: (current, next) => canReplaceView(current.view, next.view),
+  });
+  function apply(event: FigureEvent<FigureState>) {
+    const result = runtime.apply(event);
+    if (!result.ok) throw new Error('无法应用图表事件（' + result.reason + '）。');
+    return result.snapshot;
+  }
+  const initial = (view: View): FigureState => ({ view, table: false, relatedTable: false });
+  return {
+    get active() {
+      return runtime.active;
+    },
+    focus(figure: number) {
+      return apply({ type: 'focus', figure });
+    },
+    preview(target: FigureTarget, view: View) {
+      return runtime.preview({ type: 'update', target, state: initial(view), requireActive: true });
+    },
+    draw(view: View, activate = true, target?: FigureTarget) {
+      const state = initial(view);
+      return apply(target ? { type: 'update', target, state, activate } : { type: 'append', state, activate });
+    },
+    interact(event: Exclude<ChartAction, { type: 'export' }> & { figure: number }) {
+      const current = runtime.get(event.figure)!;
+      return apply({ type: 'update', target: current.target, state: reduceFigure(current.state, event), activate: event.type !== 'table' });
+    },
+  };
+}
+
 // 只复制绘图字段，避免把对话上下文、模型记录或未知字段带进报告。
 function copyView(view: View): View {
   const error = viewError(view);
@@ -55,43 +90,32 @@ export function projectSession(input: unknown): ReplayFrame[] {
   if (!isSession(input)) throw new Error('会话格式无效。');
 
   const frames: ReplayFrame[] = [];
-  const figures: FigureState[] = [];
-  let active: number | null = null;
+  const figures = createAgentFigures();
   // 同一张大图反复切表也会写出完整快照，按最终 JSON 的大小限制投影。
   const encoder = new TextEncoder();
   let bytes = 2;
-  function capture(step: number, figure: number, label: string) {
-    const frame = { step, figure, active, label, ...figures[figure] };
+  function capture(step: number, { target, state }: FigureSnapshot<FigureState>, label = state.view.chart.title) {
+    const frame = { step, figure: target.figure, active: figures.active?.target.figure ?? null, label, ...state };
     bytes += encoder.encode(JSON.stringify(frame)).length + (frames.length ? 1 : 0);
     if (frames.length >= MAX_FRAMES || bytes > MAX_FRAME_BYTES) throw new Error('重放帧过多或数据过大。');
     frames.push(frame);
   }
-  function attach(step: number, view: View, activate: boolean, figure = figures.length, label = view.chart.title) {
-    figures[figure] = { view: copyView(view), table: false, relatedTable: false };
-    if (activate) active = figure;
-    capture(step, figure, label);
-  }
-
-  if (input.initial.view) attach(0, input.initial.view, true);
+  if (input.initial.view) capture(0, figures.draw(copyView(input.initial.view)));
   for (const [index, event] of input.events.entries()) {
     const step = index + 1;
     switch (event.type) {
       case 'ask':
         // 发问时记住所选图，不单独生成帧。重试沿用旧问题，不改变当前焦点。
-        if (event.target && !event.retry) active = event.target.figure;
+        if (event.target && !event.retry) figures.focus(event.target.figure);
         break;
       case 'answer':
-        if (event.status === 'ok' && event.view) attach(step, event.view, event.activate !== false, event.replace?.figure, describeStep(event));
+        if (event.status === 'ok' && event.view) capture(step, figures.draw(copyView(event.view), event.activate, event.replace), describeStep(event));
         break;
       case 'select':
       case 'detail':
-      case 'table': {
-        const { figure } = event;
-        figures[figure] = reduceFigure(figures[figure], event);
-        if (event.type !== 'table') active = figure;
-        capture(step, figure, describeStep(event) ?? figures[figure].view.chart.title);
+      case 'table':
+        capture(step, figures.interact(event), describeStep(event));
         break;
-      }
     }
   }
   if (!frames.length) throw new Error('会话中没有可重放的图表。');
