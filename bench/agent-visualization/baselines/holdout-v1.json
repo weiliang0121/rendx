@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "dataset": {
+    "suite": "holdout",
+    "version": 1,
+    "hash": "a4e31adc4552d43fa7464c512d8206a31629cc370904c4bd235b8e97b00e1d59",
+    "cases": [
+      {
+        "id": "rehearsal-takes",
+        "turns": 4
+      },
+      {
+        "id": "linked-swap",
+        "turns": 2
+      },
+      {
+        "id": "weather-hub",
+        "turns": 3
+      },
+      {
+        "id": "stage-cues",
+        "turns": 2
+      },
+      {
+        "id": "attendance-base",
+        "turns": 2
+      },
+      {
+        "id": "lap-conflict",
+        "turns": 2
+      },
+      {
+        "id": "survey-scope",
+        "turns": 2
+      },
+      {
+        "id": "proofread-edge",
+        "turns": 2
+      }
+    ]
+  },
+  "sources": {
+    "skill": "730796aae6676e5fe6e9510aa10e8e8d78de39574411e472b83b8cb6b58aa3e1",
+    "protocol": "a7875b3702ef7bc843ac51e7436c80e25b18b07fc403f97b34c11874996f99d9",
+    "runtime": "084f14755c291dcede3c2f5dd54bbdc5481db35ae070e13ff357cee567183618",
+    "evaluator": "f7414f41f5efd128e76d0b98fa445e5d393a9db235cae0eb0587bd35c2b073f7"
+  },
+  "model": "deepseek-flash",
+  "repeat": 2,
+  "order": [0, 1, 1, 0],
+  "groups": [
+    {
+      "skill": false,
+      "repair": true,
+      "metrics": {
+        "planned": 38,
+        "attempted": 35,
+        "skipped": 3,
+        "passed": 32,
+        "firstPass": 32,
+        "scenarios": 16,
+        "completed": 13,
+        "repairs": 0,
+        "recovered": 0,
+        "failures": {
+          "no-tool": 1,
+          "no-question": 1,
+          "answer-values": 1
+        },
+        "p50Ms": 591,
+        "p95Ms": 999,
+        "usageReports": 35,
+        "tokens": {
+          "input": 74970,
+          "output": 4595,
+          "total": 79565
+        },
+        "estimatedCost": null
+      },
+      "review": [
+        {
+          "round": 1,
+          "id": "rehearsal-takes",
+          "turn": 4,
+          "failure": "no-tool",
+          "tool": null,
+          "status": "observed",
+          "dimensions": ["model", "context"],
+          "note": "要求绘图，仅收到文字。"
+        },
+        {
+          "round": 1,
+          "id": "lap-conflict",
+          "turn": 1,
+          "failure": "no-question",
+          "tool": "ask_clarification",
+          "status": "false-negative",
+          "dimensions": ["grader"],
+          "note": "实际已询问应采用的次圈时间，关键词检查漏掉了“请指出”。后续问题未执行。"
+        },
+        {
+          "round": 2,
+          "id": "rehearsal-takes",
+          "turn": 2,
+          "failure": "answer-values",
+          "tool": null,
+          "status": "observed",
+          "dimensions": ["model", "context"],
+          "note": "请求含初测图，模型未给出正确差值，尚未查明原因。"
+        }
+      ]
+    },
+    {
+      "skill": true,
+      "repair": true,
+      "metrics": {
+        "planned": 38,
+        "attempted": 38,
+        "skipped": 0,
+        "passed": 35,
+        "firstPass": 35,
+        "scenarios": 16,
+        "completed": 13,
+        "repairs": 0,
+        "recovered": 0,
+        "failures": {
+          "values": 2,
+          "no-tool": 1
+        },
+        "p50Ms": 603,
+        "p95Ms": 868,
+        "usageReports": 38,
+        "tokens": {
+          "input": 107744,
+          "output": 4885,
+          "total": 112629
+        },
+        "estimatedCost": null
+      },
+      "review": [
+        {
+          "round": 1,
+          "id": "rehearsal-takes",
+          "turn": 4,
+          "failure": "values",
+          "tool": "draw_chart",
+          "status": "reproduced",
+          "dimensions": ["protocol", "runtime"],
+          "note": "current 与传入的系列冲突，原宿主忽略新值。更改校验后重放，宿主拒绝冲突。"
+        },
+        {
+          "round": 1,
+          "id": "weather-hub",
+          "turn": 3,
+          "failure": "no-tool",
+          "tool": null,
+          "status": "observed",
+          "dimensions": ["model", "context"],
+          "note": "要求重连架构图，仅收到文字。"
+        },
+        {
+          "round": 2,
+          "id": "rehearsal-takes",
+          "turn": 4,
+          "failure": "values",
+          "tool": "draw_chart",
+          "status": "reproduced",
+          "dimensions": ["protocol", "runtime"],
+          "note": "current 与传入的完整数据冲突，原宿主忽略新值。更改校验后重放，宿主拒绝冲突。"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "variable": "skill",
+    "improved": ["1/lap-conflict/1", "2/rehearsal-takes/2"],
+    "regressed": ["1/weather-hub/3"],
+    "changedContext": ["1/attendance-base/2", "1/proofread-edge/2", "2/attendance-base/2", "2/lap-conflict/2", "2/proofread-edge/2"],
+    "onlyBefore": [],
+    "onlyAfter": ["1/lap-conflict/2", "2/rehearsal-takes/3", "2/rehearsal-takes/4"],
+    "bothSkipped": 0,
+    "bothPassed": 26,
+    "bothFailed": 1
+  }
+}

@@ -3,35 +3,40 @@ import { parseArgs } from 'node:util';
 
 import { readRequest } from '../../playground/agent/server/intent.ts';
 import { runTurn } from '../../playground/agent/server/repair.ts';
-import { API_PATH, readClarification, totalUsage } from '../../playground/agent/src/protocol.ts';
+import { API_PATH, totalUsage } from '../../playground/agent/src/protocol.ts';
 import { cases } from './cases.ts';
 import { complexCharts } from './complex-charts.ts';
 import { complexDiagrams } from './complex-diagrams.ts';
 import { conversation } from './conversation.ts';
 import { localAgentURL } from './evaluate.ts';
+import { grade } from './grading.ts';
+import { holdout } from './holdout.ts';
 
 import type { Challenge, ChallengeTurn } from './challenges.ts';
 import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTool, ModelTrace } from '../../playground/agent/src/protocol.ts';
 
-const suites: Record<'basic' | 'complex', Challenge[]> = {
+export const suites: Record<'basic' | 'complex' | 'holdout', Challenge[]> = {
   basic: cases,
   complex: [...complexCharts, ...complexDiagrams, ...conversation],
+  holdout,
 };
 
+export const assessmentOptions = {
+  suite: { type: 'string', default: 'basic' },
+  live: { type: 'boolean', default: false },
+  repair: { type: 'boolean', default: false },
+  'no-skill': { type: 'boolean', default: false },
+  'inject-errors': { type: 'boolean', default: false },
+  url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' },
+} as const;
+
 export function assessmentPlan(args: string[]) {
-  const { values } = parseArgs({
-    args,
-    options: {
-      suite: { type: 'string', default: 'basic' },
-      live: { type: 'boolean', default: false },
-      repair: { type: 'boolean', default: false },
-      'no-skill': { type: 'boolean', default: false },
-      'inject-errors': { type: 'boolean', default: false },
-      url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' },
-    },
-  });
+  return makePlan(parseArgs({ args, options: assessmentOptions }).values);
+}
+
+export function makePlan(values: { suite: string; live: boolean; repair: boolean; 'no-skill': boolean; 'inject-errors': boolean; url: string }) {
   const suite = values.suite;
-  if (suite !== 'basic' && suite !== 'complex') throw new Error('请选择 basic 或 complex 题集。');
+  if (suite !== 'basic' && suite !== 'complex' && suite !== 'holdout') throw new Error('请选择 basic、complex 或 holdout 题集。');
   if ((values.live || suite !== 'basic') && values['inject-errors']) throw new Error('注入错误只适用于基础题离线评测。');
   const turns = suites[suite].reduce((n, c) => n + c.turns.length, 0);
   return {
@@ -95,38 +100,7 @@ async function liveTurn(request: ChatRequest, url: string): Promise<ChatEvent[]>
   return events;
 }
 
-function grade(turn: ChallengeTurn, events: ChatEvent[]) {
-  let trace: ModelTrace | undefined;
-  let chart: Extract<ChatEvent, { type: 'chart' }> | undefined;
-  let text = '';
-  for (const event of events) {
-    if (event.type === 'text') text += event.text;
-    if (event.type === 'trace') {
-      trace = event.trace;
-      if (trace.repair || trace.tool?.name === 'ask_clarification') text = '';
-    }
-    if (event.type === 'chart') {
-      if (chart) throw new Error('同一轮返回多张图。');
-      chart = event;
-    }
-  }
-  const tool = (trace?.repair?.tool ?? trace?.tool)?.name ?? null;
-  let failure: string | null;
-  const end = events.at(-1);
-  if (end?.type === 'error') failure = end.code ?? 'rejected';
-  else if (!trace) failure = 'no-trace';
-  else if (turn.tool === 'text') {
-    if (chart || (tool && tool !== 'ask_clarification')) failure = 'unexpected-draw';
-    else if (trace.tool && (turn.intent !== 'clarify' || readClarification(trace.tool) !== text)) failure = 'unexpected-clarification';
-    else failure = text.trim() ? turn.check(text) : 'no-text';
-  } else if (!tool) failure = 'no-tool';
-  else if (tool !== turn.tool || trace?.tool?.name !== tool) failure = 'wrong-tool';
-  else if (!chart) failure = 'no-chart';
-  else failure = turn.check(chart.view);
-  return { trace, chart, tool, failure, answer: chart?.caption ?? text.trim().slice(0, 6000) };
-}
-
-interface Sample {
+export interface Sample {
   id: string;
   turn: number;
   expected: 'draw_chart' | 'draw_diagram' | 'read' | 'clarify';
@@ -138,8 +112,20 @@ interface Sample {
   usage: ModelTrace['usage'] | null;
 }
 
-export async function assess(args: string[]) {
-  const plan = assessmentPlan(args);
+export type Plan = ReturnType<typeof assessmentPlan>;
+
+// 仅供本地实验复核工具与回复。默认的评测输出不含请求、模型原文或图表。
+export interface Observation {
+  sample: Sample;
+  request: ChatRequest;
+  events: ChatEvent[];
+}
+
+export function assess(args: string[]) {
+  return runAssessment(assessmentPlan(args));
+}
+
+export async function runAssessment(plan: Plan, observe?: (record: Observation) => void) {
   const scenarios = suites[plan.suite];
   const samples: Sample[] = [];
   let passedScenarios = 0;
@@ -160,7 +146,9 @@ export async function assess(args: string[]) {
       const elapsedMs = Math.round(performance.now() - start);
       const { trace, chart, tool, failure, answer } = grade(turn, events);
       const expected = turn.tool === 'text' ? turn.intent : turn.tool;
-      samples.push({ id: scenario.id, turn: index + 1, expected, tool, model: trace?.model ?? null, failure, repaired: !!trace?.repair, elapsedMs, usage: (trace && totalUsage(trace)) ?? null });
+      const sample = { id: scenario.id, turn: index + 1, expected, tool, model: trace?.model ?? null, failure, repaired: !!trace?.repair, elapsedMs, usage: (trace && totalUsage(trace)) ?? null };
+      samples.push(sample);
+      observe?.({ sample, request, events });
       if (failure) break;
       if (chart) {
         view = chart.view;
@@ -198,7 +186,7 @@ if (import.meta.main) {
     console.log(JSON.stringify(result, null, 2));
     if (result.summary.passed !== result.plan.turns) process.exitCode = 1;
   } catch {
-    console.error('评测未完成，已停止后续请求。检查本机 Playground、模型服务和 --suite basic|complex。--inject-errors 只用于基础题离线评测。');
+    console.error('评测未完成，已停止后续请求。检查本机 Playground、模型服务和 --suite basic|complex|holdout。--inject-errors 只用于基础题离线评测。');
     process.exitCode = 2;
   }
 }

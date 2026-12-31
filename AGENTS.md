@@ -51,7 +51,7 @@ Rendx 以场景图组织 2D 绘制、动画和交互，支持 Canvas 2D 和 SVG�
 
 单元测试、像素测试和根类型检查解析到源码。Playground 的独立类型检查与文档示例检查读取 `dist` 声明。开发命令见[本地开发](./docs/guide/development.md)。
 
-Agent 对话改动可用 `node bench/agent-visualization/assess.ts` 离线核对工具选择与数据，追加 `--inject-errors --repair` 覆盖 `playground/agent/server/repair.ts` 的单次纠错。另用 `--suite complex` 检查跨图追问、局部修改、澄清与读图。`--live` 会消耗模型额度，次数上限见[评测说明](./docs/agent/experiments.md#选图与自动纠错评测)。
+Agent 对话改动用 `pnpm eval:agent` 和 `pnpm eval:agent --suite complex` 离线核对。基础题追加 `--inject-errors --repair` 可覆盖单次纠错。本机开发站启动后用 `pnpm eval:browser` 复核绘制与交互。`--live` 使用模型额度，先用 `--plan` 核对上限。留出集单独验收，修改题目或判分前阅读[评测与失败归因](./docs/agent/eval.md)。原始回放只保存在 `.local/`。
 
 ## 同步文档
 

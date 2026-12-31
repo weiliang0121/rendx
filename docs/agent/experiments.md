@@ -141,6 +141,8 @@ node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --
 
 ## 选图与自动纠错评测
 
+以下保留基础题和复杂题的实验记录。若要运行版本化评测、对照单个变量或离线回放失败，参见 [Rendx Visualize Eval](./eval)。
+
 一张图能显示出来，仍可能漏掉负号、画反箭头，或在追问时丢掉原有消息。`bench/agent-visualization/assess.ts` 用六组固定问题独立检查工具选择和最终内容。题目里的离线工具参数只用于模拟模型输出。判分单独保存预期数据，模型请求不含参考答案。
 
 | 场景           | 轮数 | 核对内容                                               |

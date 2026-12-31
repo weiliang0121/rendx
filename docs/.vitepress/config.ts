@@ -44,6 +44,7 @@ const agentGroup = {
     { text: '宿主与多轮更新', link: '/agent/runtime' },
     { text: '图表状态与视图管理 API', link: '/packages/runtime' },
     { text: '追问实验与成本', link: '/agent/experiments' },
+    { text: '评测与失败归因', link: '/agent/eval' },
   ],
 };
 const exampleGroup = {

@@ -315,6 +315,29 @@ describe('从绘图动作生成图表', () => {
     });
   });
 
+  it('复用自定义图时允许重复提供相同的字段，按原图顺序核对选区结果', () => {
+    const args = { source: 'current', scope: 'current', mark: 'line' };
+    const series = custom.chart.series.map(({ name, values }) => ({ values: [...values], name }));
+    expect(resolveChart({ ...custom.chart, ...args, series }, custom).view).toEqual({ ...custom, chart: { ...custom.chart, mark: 'line' } });
+    const selected = { ...args, scope: 'selection' };
+    const fields = {
+      labels: ['乙', '丙'],
+      series: [
+        { name: '早', values: [-2.5, 3.25] },
+        { name: '晚', values: [4, -7] },
+      ],
+    };
+    expect(resolveChart({ ...selected, ...fields }, custom).view).toMatchObject({ chart: fields, selection: [] });
+    expect(() => resolveChart({ ...selected, series }, custom)).toThrow('source=custom');
+    expect(() => resolveChart({ ...selected, labels: custom.selection }, custom)).toThrow('source=custom');
+  });
+
+  it.each([{ series: [custom.chart.series[0], { name: '晚', values: [4, 12, -7] }] }, { series: [custom.chart.series[0]] }, { series: [...custom.chart.series].reverse() }, { series: [{ ...custom.chart.series[0], name: '上午' }, custom.chart.series[1]] }, { labels: ['甲', '乙', '丙'] }, { unit: '' }, { title: '温度' }])('拒绝在复用自定义图时静默丢弃更改 %#', (fields) => {
+    const before = structuredClone(custom);
+    expect(() => resolveChart({ source: 'current', scope: 'current', mark: 'line', ...fields }, custom)).toThrow('source=custom');
+    expect(custom).toEqual(before);
+  });
+
   it.each([
     { source: 'daily', mark: 'line' },
     { source: 'daily', scope: 'all' },

@@ -234,6 +234,33 @@ describe('同一轮按宿主反馈纠错', () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 
+  it('复用自定义图时拒绝冲突读数，纠错可提交完整新图，空值仍需用户补充', async () => {
+    const { post } = await serve();
+    const chart = { mark: 'bar', title: '入场人数', unit: '人', labels: ['上午', '下午'], series: [{ name: '观众', values: [40, 36] }] };
+    const view = { source: 'custom', chart, selection: ['上午'] };
+    const input = { messages: [{ role: 'user', content: '下午更正为 39 人。' }], view };
+    const series = [{ name: '观众', values: [40, 39] }];
+    const args = { source: 'current', scope: 'current', mark: 'bar', series };
+    const conflict = action('draw_chart', args);
+    upstream
+      .mockResolvedValueOnce(conflict)
+      .mockResolvedValueOnce(conflict)
+      .mockResolvedValueOnce(action('draw_chart', { source: 'custom', scope: 'all', ...chart, series }))
+      .mockResolvedValueOnce(action('draw_chart', { ...args, unit: '次', series: [{ name: '观众', values: [40, null] }] }));
+    const failed = await events(await post({ body: JSON.stringify(input) }));
+    expect(failed.map((event) => event.type)).toEqual(['trace', 'error']);
+    expect(failed[1].feedback).toContain('source=custom');
+    const enabled = { body: JSON.stringify({ ...input, repair: true }) };
+    const repaired = await events(await post(enabled));
+    expect(repaired.map((event) => event.type)).toEqual(['trace', 'trace', 'chart', 'done']);
+    expect(repaired[1].trace.repair).toEqual({ tool: conflict.tool, reason: failed[1].feedback });
+    expect(repaired[2].view).toEqual({ source: 'custom', chart: { ...chart, series }, selection: [] });
+    const missing = await events(await post(enabled));
+    expect(missing.map((event) => event.type)).toEqual(['trace', 'error']);
+    expect(missing[1].message).toContain('请补充');
+    expect(upstream).toHaveBeenCalledTimes(4);
+  });
+
   it('缺少数据时只追问，不改图、不自动重试，收到用户补充后再画', async () => {
     const { post } = await serve();
     const prompt = { role: 'user', content: '甲仓 3 箱，乙仓 29 件，统一成件画柱状图。' };

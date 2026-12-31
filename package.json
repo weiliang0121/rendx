@@ -25,6 +25,8 @@
     "bench:real": "vitest run --config vitest.bench.real.config.ts --reporter=verbose",
     "bench:browser": "vite build --config bench/browser/vite.config.ts",
     "bench:browser:dev": "vite --config bench/browser/vite.config.ts",
+    "eval:agent": "node bench/agent-visualization/eval.ts",
+    "eval:browser": "node bench/agent-visualization/browser-check.ts",
     "palette:cards": "turbo run build && node scripts/palette-cards.mjs",
     "docs:check": "node scripts/package-readmes.mjs --check && node scripts/check-docs.mjs",
     "readmes": "node scripts/package-readmes.mjs",

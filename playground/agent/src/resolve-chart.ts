@@ -15,19 +15,41 @@ export { ChartActionError };
 // 明确的空值需要用户补充。自动修正参数可能把未知值变成 0 或删掉整个分类。
 export class MissingValueError extends ChartActionError {}
 
+export class CurrentDataConflictError extends ChartActionError {}
+
+function checkMissingValues(series: unknown) {
+  if (Array.isArray(series) && series.some((row) => isObject(row) && Array.isArray(row.values) && row.values.includes(null))) throw new MissingValueError('有分类的数值为空，原图已保留。请补充缺失数值，确认是零时再填 0。');
+}
+
 function readChart(value: unknown): ChartData {
   if (!isObject(value) || !isMark(value.mark) || !isText(value.title, 60) || typeof value.unit !== 'string' || value.unit.length > 12) throw new ChartActionError('图表字段无效。请提供图形、标题（最多 60 字）和单位（最多 12 字，无单位用空字符串）。');
   if (!isLabels(value.labels) || !value.labels.length) throw new ChartActionError('分类无效。请提供 1 到 48 个不重复的非空标签，每个最多 32 字。');
   const count = value.labels.length;
   if (!Array.isArray(value.series) || !value.series.length || value.series.length > 4) throw new ChartActionError('系列数量无效。请提供 1 到 4 条系列。');
+  checkMissingValues(value.series);
   const series = value.series.map((row) => {
     if (!isObject(row) || !isText(row.name, 32)) throw new ChartActionError('系列名称无效。请提供非空名称，每个最多 32 字。');
-    if (Array.isArray(row.values) && row.values.includes(null)) throw new MissingValueError('有分类的数值为空，原图已保留。请补充缺失数值，确认是零时再填 0。');
     if (!Array.isArray(row.values) || row.values.length !== count || !row.values.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e15)) throw new ChartActionError('数据与分类不匹配。请为每个分类提供一个绝对值不超过 10¹⁵ 的数值。');
     return { name: row.name, values: row.values as number[] };
   });
   if (new Set(series.map((row) => row.name)).size !== series.length) throw new ChartActionError('系列名称重复。请为每条系列指定不同的名称。');
   return { title: value.title, unit: value.unit, labels: value.labels, mark: value.mark, series };
+}
+
+// current 可以重复传入相同的数据。选区裁剪后按原图的分类和系列顺序核对。
+function checkCurrentData({ title, unit, labels, series }: Record<string, unknown>, chart: ChartData) {
+  const matches = (input: unknown, expected: string[] | number[]) => Array.isArray(input) && input.length === expected.length && expected.every((value, i) => input[i] === value);
+  const sameSeries =
+    series === undefined ||
+    (Array.isArray(series) &&
+      series.length === chart.series.length &&
+      chart.series.every(({ name, values }, i) => {
+        const row = series[i];
+        return isObject(row) && row.name === name && matches(row.values, values);
+      }));
+  if ((title !== undefined && title !== chart.title) || (unit !== undefined && unit !== chart.unit) || (labels !== undefined && !matches(labels, chart.labels)) || !sameSeries) {
+    throw new CurrentDataConflictError('传入的数据与当前图表范围内的数据冲突，原图已保留。复用原数据时请省略自定义字段。修改数据请用 source=custom，提交完整的标题、单位、分类和系列。');
+  }
 }
 
 function readDetail(value: unknown): Detail {
@@ -78,6 +100,7 @@ export function readRequest(body: unknown): ChatRequest {
 }
 
 export function resolveChart(args: unknown, view?: View): { view: View; caption: string } {
+  if (isObject(args) && args.source === 'current' && view?.source === 'custom') checkMissingValues(args.series);
   if (!isObject(args) || !isMark(args.mark) || typeof args.scope !== 'string' || !['all', 'selection', 'current'].includes(args.scope)) throw new ChartActionError('绘图动作无效。请指定 mark（line、bar、area）和 scope（all、selection、current）。');
   const { source, mark, scope, days } = args;
   let result: View;
@@ -95,6 +118,7 @@ export function resolveChart(args: unknown, view?: View): { view: View; caption:
       const data = view.chart;
       const indexes = data.labels.map((_, i) => i).filter((i) => scope !== 'selection' || selected.includes(data.labels[i]));
       chart = { ...data, mark, labels: indexes.map((i) => data.labels[i]), series: data.series.map((row) => ({ name: row.name, values: indexes.map((i) => row.values[i]) })) };
+      checkCurrentData(args, chart);
     } else if (kind === 'daily' || kind === 'channel') {
       if (scope === 'selection' && (view?.source === 'custom' || !selected.every((label) => week.includes(label)))) throw new ChartActionError('选区标签与订单日期不匹配。请指定订单日期，或先切换到订单图。');
       // 旧调用可能重复列出框选日期。两种范围不一致时，不能悄悄按旧选区作图。
