@@ -110,6 +110,11 @@ jobs:
       - name: Report browser results
         if: ${{ !cancelled() && steps.pixels.outcome != 'skipped' }}
         run: node scripts/quality/browser-report.mjs "$RENDX_BROWSER" "$RUNNER_TEMP/pixel.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Replay Agent reports with CAPiX
+        if: matrix.browser == 'chromium'
+        run: |
+          pnpm --dir examples/capix install --ignore-workspace --frozen-lockfile --ignore-scripts
+          node --test examples/capix/*.test.mjs
 
   quality:
     name: API, size and performance

@@ -138,3 +138,27 @@ node bench/agent-visualization/evaluate.ts --repeat 2
 ```bash
 node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --repeat 2 --live
 ```
+
+## 跨宿主回放
+
+用 [CAPiX 示例](/playground#用-capix-生成离线报告)分别处理两份输入。仓库的 `orders.json` 固定五个步骤，供自动测试使用。另一份从本地 Playground 实际操作后导出，包含键盘扩大选区、副图切换到表格和拖动分流点，共八个可视步骤。两份记录在独立 HTML 中都还原出周三至周五共 342 单，App 210 单、Web 132 单。一号仓设为 70% 后，两仓分别为 239 单和 103 单。全程未请求模型。
+
+### 文件和依赖
+
+下表使用五步示例、Node.js 22.23.2 和 esbuild 0.28.2。HTML 列为单个文件的实际字节数，包含内联样式和静态图。脚本列只计页面执行的 JavaScript，gzip 使用第 9 级压缩。图表数量、标签和历史长度都会影响 HTML 大小。
+
+| 生成方式     |      HTML |      脚本 | 脚本 gzip |
+| ------------ | --------: | --------: | --------: |
+| 默认交互报告 | 315,355 B | 300,005 B | 102,599 B |
+| `--static`   |  13,255 B |       0 B |       0 B |
+
+CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8.0，连同传递依赖共 13 个包。负责订阅、顺序校验和释放的 `runner.mjs` 有 48 行。报告生成、快照和浏览器交互三个入口合计 241 行，另有页面样式。两处宿主共用图表状态更新、卡片和静态绘制，改动会话字段时需要一起核对导入校验、快照与回放测试。
+
+### 验证方式
+
+按[离线报告说明](/playground#用-capix-生成离线报告)安装依赖后，在仓库根目录运行以下命令。浏览器测试直接打开本地文件，检查禁用脚本、窄屏、深色、临时操作和多图末态。三次往返静态阅读后，每次卸载都将图表的 `ResizeObserver` 数量从 2 降到 0。这项检查不能代替堆内存分析。
+
+```sh
+pnpm exec playwright install chromium --only-shell
+node --test examples/capix/*.test.mjs
+```

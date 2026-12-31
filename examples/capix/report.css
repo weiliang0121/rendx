@@ -1,0 +1,285 @@
+@import '../../playground/agent/src/card.css';
+
+:root {
+  --bg: #f7f8f7;
+  --bg-soft: #f2f4f4;
+  --card: #fff;
+  --fg: #172322;
+  --muted: #606e6c;
+  --rule: #dfe6e4;
+  --border: var(--rule);
+  --accent: #087c70;
+  --tint: #e0f3ef;
+  color-scheme: light;
+}
+.dark {
+  --bg: #101111;
+  --bg-soft: #252727;
+  --card: #171717;
+  --fg: #fafafa;
+  --muted: #a5b1af;
+  --rule: #303535;
+  --accent: #61d8c4;
+  --tint: #13352f;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin: auto;
+  width: min(1060px, 100% - 48px);
+}
+header,
+.brand,
+.nav-head,
+.controls,
+.status,
+.split,
+button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+header {
+  height: 72px;
+  border-bottom: 1px solid var(--rule);
+}
+.brand {
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+.brand span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.brand i {
+  width: 4px;
+  height: 12px;
+  margin: 6px 12px 0 0;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow:
+    6px -6px var(--accent),
+    12px -2px var(--accent);
+}
+main {
+  padding: 30px 0 44px;
+}
+h1 {
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 17px;
+}
+#meta,
+.nav-head span,
+.status {
+  font-size: 13px;
+  color: var(--muted);
+}
+#meta {
+  margin: 4px 0 24px;
+}
+button,
+summary {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button {
+  justify-content: center;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:hover:not(:disabled) {
+  background: var(--bg-soft);
+  color: var(--fg);
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+button svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#mode,
+.controls button {
+  padding: 6px 14px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  font-size: 13px;
+}
+#interactive {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 32px;
+}
+#interactive .visual {
+  margin: 0;
+}
+.nav-head {
+  padding: 0 6px 12px;
+}
+#steps {
+  position: relative;
+  overflow-y: auto;
+  max-height: 52vh;
+}
+#steps button {
+  padding: 11px 10px;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  line-height: 1.55;
+}
+#steps button span {
+  color: var(--muted);
+  font-size: 12px;
+}
+#steps [aria-current='step'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.controls {
+  margin-top: 14px;
+}
+.controls button {
+  flex: 1;
+}
+.status {
+  margin: 14px 4px;
+}
+#reset {
+  color: var(--accent);
+  flex: none;
+  font-weight: 550;
+}
+#static {
+  max-width: 800px;
+  margin: auto;
+}
+.scope {
+  color: var(--accent);
+  font-weight: 550;
+  margin-bottom: 10px;
+}
+.snapshot img {
+  display: block;
+  width: 100%;
+  margin: 14px auto;
+}
+.snapshot + .snapshot {
+  margin-top: 14px;
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--rule);
+}
+.legend,
+details {
+  font-size: 13px;
+}
+details {
+  margin-top: 12px;
+  color: var(--muted);
+}
+summary {
+  width: fit-content;
+}
+.rows {
+  overflow: auto;
+}
+.split {
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.bar {
+  background: #e59a30;
+  margin: 12px 0 4px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bar div {
+  height: 12px;
+  background: #099b87;
+}
+@media (max-width: 760px) {
+  body {
+    width: calc(100% - 28px);
+  }
+  header {
+    height: 56px;
+  }
+  main {
+    padding: 16px 0;
+  }
+  h1 {
+    font-size: 23px;
+  }
+  #meta {
+    margin-bottom: 12px;
+  }
+  #interactive {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  #steps {
+    max-height: 108px;
+  }
+  #steps button {
+    padding: 7px 10px;
+  }
+  .nav-head {
+    padding-bottom: 6px;
+  }
+  .controls {
+    margin-top: 8px;
+  }
+  .split {
+    font-size: 12px;
+  }
+}
+@media print {
+  #mode,
+  #interactive {
+    display: none !important;
+  }
+  #static[hidden] {
+    display: block !important;
+  }
+  .visual {
+    break-inside: avoid;
+  }
+  body,
+  .visual {
+    background: white;
+    color: black;
+  }
+}

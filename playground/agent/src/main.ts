@@ -1,10 +1,12 @@
-import { mountThemeToggle, onThemeChange } from '../../shared/src/theme';
-import { addChart, cloneTemplate } from './card';
+import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
+import { addChart } from './card';
 import { MAX_PROMPT, orderChart, orders, relatedChart } from './protocol';
+import { reduceFigure } from './replay';
 import { createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
 import { ChatError, chat, getModel, nextRequest } from './transport';
 
+import type { FigureState } from './replay';
 import type { Answer, Question, Session, SessionEvent } from './session';
 import type { ChatMessage, ChatRequest, View } from './protocol';
 
@@ -22,8 +24,7 @@ const skill = document.querySelector<HTMLInputElement>('#skill')!;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
 
-interface Figure {
-  view: View;
+interface Figure extends FigureState {
   card: ReturnType<typeof addChart>;
 }
 const figures: Figure[] = [];
@@ -53,7 +54,7 @@ thread.onscroll = () => {
 };
 
 function assistant() {
-  const article = cloneTemplate('assistant');
+  const article = document.querySelector<HTMLTemplateElement>('#assistant')!.content.firstElementChild!.cloneNode(true) as HTMLElement;
   messages.append(article);
   return article;
 }
@@ -77,8 +78,8 @@ function active(figure: Figure) {
 
 function attach(article: HTMLElement, view: View, activate = true) {
   const figure = figures.length;
-  const card = addChart(article, view, (action) => record({ ...action, figure, at: Date.now() }));
-  const item = { view, card };
+  const card = addChart(article, view, (action) => record({ ...action, figure, at: Date.now() }), themeState().dark);
+  const item = { view, card, table: false, relatedTable: false };
   figures.push(item);
   if (activate) active(item);
 }
@@ -188,24 +189,19 @@ function apply(event: SessionEvent, restoring: boolean) {
     case 'answer':
       finishAnswer(event);
       break;
-    case 'select': {
+    case 'select':
+    case 'detail':
+    case 'table': {
       const target = figures[event.figure];
-      const { detail } = target.view;
-      target.view = { ...target.view, selection: event.labels, detail: detail?.type === 'linked' ? { ...detail, focus: event.panel ?? 'main' } : detail };
-      target.card.update(target.view, restoring ? undefined : event.panel);
+      Object.assign(target, reduceFigure(target, event));
+      if (event.type === 'table') {
+        target.card.showTable(event.open, event.panel);
+        break;
+      }
+      target.card.update(target.view, !restoring && event.type === 'select' ? event.panel : undefined);
       active(target);
       break;
     }
-    case 'detail': {
-      const target = figures[event.figure];
-      target.view = { ...target.view, detail: event.detail };
-      target.card.update(target.view);
-      active(target);
-      break;
-    }
-    case 'table':
-      figures[event.figure].card.showTable(event.open, event.panel);
-      break;
     case 'skill':
       skill.checked = event.enabled;
       break;

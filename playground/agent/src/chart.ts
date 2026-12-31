@@ -1,7 +1,7 @@
 import { createChartSession, estimateTextWidth, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
 import { App, bindPointerEnd, isSecondaryTouch } from '@weiliang0121/rendx-engine';
 
-import type { ChartLayerSpec, ChartRequest } from '@weiliang0121/rendx-chart-plugin';
+import type { ChartLayerSpec, ChartRequest, ChartSession } from '@weiliang0121/rendx-chart-plugin';
 import type { ChartData } from './protocol';
 
 export const chartColors = (dark: boolean): string[] => (dark ? ['#49d2bd', '#ffbc5c', '#91aaff', '#f791b2'] : ['#099b87', '#e59a30', '#5b78d5', '#ce5780']);
@@ -48,10 +48,46 @@ function view({ labels, series, mark }: ChartData, dark: boolean, width: number)
   };
 }
 
+const DEFAULT_SIZE = { width: 710, height: 226 };
+
+function selectedLabels(chart: ChartData, selected: string[]) {
+  return chart.labels.filter((label) => selected.includes(label));
+}
+
+function columnCenter(session: ChartSession, index: number) {
+  const scale = session.chart.scales.x;
+  return (session.current.spec.plot.x ?? 0) + scale.map(scale.domain[index]);
+}
+
+function selectionBounds(session: ChartSession, labels: string[], selected: string[]) {
+  const { y = 0, height } = session.current.spec.plot;
+  // 轴标签可能已被缩写。用原始标签找到列号，再从同一次排版的标度取列中心。
+  const pad = session.chart.scales.x.step!() * 0.46;
+  const left = columnCenter(session, labels.indexOf(selected[0])) - pad;
+  const right = columnCenter(session, labels.indexOf(selected[selected.length - 1])) + pad;
+  return { left, right, y, height };
+}
+
+function exportSVG(session: ChartSession, data: ChartData, selected: string[], dark: boolean) {
+  const names = data.series.map((s) => s.name).join('、');
+  const description = names + (data.unit ? '（' + data.unit + '）' : '') + (selected.length ? ' · 已选 ' + selected.join('、') : '');
+  const svg = renderChartSVG(session.current.spec, { ...session.current.size, title: data.title, description });
+  if (!selected.length) return svg;
+  const { left, right, y, height } = selectionBounds(session, data.labels, selected);
+  const overlay = `<rect x="${left}" y="${y}" width="${right - left}" height="${height}" fill="#11a68f" fill-opacity="0.1" stroke="${chartColors(dark)[0]}"/>`;
+  return svg.replace('</svg>', overlay + '</svg>');
+}
+
+/** 报告使用与对话卡片相同的声明和导出流程，无须挂载页面或启动交互。 */
+export function renderAgentChartSVG(chart: ChartData, selected: string[], dark = false, size = DEFAULT_SIZE): string {
+  const session = createChartSession(view(chart, dark, size.width), { size });
+  return exportSVG(session, chart, selectedLabels(chart, selected), dark);
+}
+
 let chartId = 0;
 export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void) {
   // 查看表格时图层被隐藏，导出和主题切换仍沿用最后一次可见尺寸。
-  let measured = { width: 710, height: 226 };
+  let measured = DEFAULT_SIZE;
   const measure = () => {
     if (host.clientWidth && host.clientHeight) measured = { width: Math.max(160, host.clientWidth), height: Math.max(100, host.clientHeight) };
     return measured;
@@ -84,11 +120,10 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   const hide = () => {
     tip.style.opacity = '0';
   };
-  const center = (index: number) => (session.current.spec.plot.x ?? 0) + chart.scales.x.map(chart.scales.x.domain[index]);
   function read(index: number, show = true) {
     active = index;
     const label = data.labels[index];
-    const px = center(index);
+    const px = columnCenter(session, index);
     const width = session.current.size.width;
     const offset = Math.min(px + 14, width - px + 14, Math.max(8, width - 186)) + 'px';
     tip.style.left = px < width / 2 ? offset : 'auto';
@@ -118,15 +153,13 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
 
   function select(labels: string[]) {
     press = undefined;
-    selected = data.labels.filter((label) => labels.includes(label));
+    selected = selectedLabels(data, labels);
     chart.clearBrush();
     if (selected.length) {
-      const { y = 0, height } = session.current.spec.plot;
-      const scale = chart.scales.x;
-      const pad = scale.step!() * 0.46;
+      const { left, right, y, height } = selectionBounds(session, data.labels, selected);
       const mid = y + height / 2;
-      if (chart.startBrush(center(data.labels.indexOf(selected[0])) - pad, mid)) {
-        chart.brushTo(center(data.labels.indexOf(selected[selected.length - 1])) + pad, mid);
+      if (chart.startBrush(left, mid)) {
+        chart.brushTo(right, mid);
         chart.endBrush();
       }
     }
@@ -235,16 +268,7 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   return {
     update,
     select,
-    svg() {
-      const names = data.series.map((s) => s.name).join('、');
-      const description = names + (data.unit ? '（' + data.unit + '）' : '') + (selected.length ? ' · 已选 ' + selected.join('、') : '');
-      const svg = renderChartSVG(session.current.spec, { ...session.current.size, title: data.title, description });
-      const box = chart.brushSelection?.box;
-      if (!box || !selected.length) return svg;
-      // 静态图不会运行交互插件。只补入已提交选框的数值坐标。
-      const overlay = `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="#11a68f" fill-opacity="0.1" stroke="${chartColors(dark)[0]}"/>`;
-      return svg.replace('</svg>', overlay + '</svg>');
-    },
+    svg: () => exportSVG(session, data, selected, dark),
     dispose() {
       observer.disconnect();
       unbind();

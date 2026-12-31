@@ -61,6 +61,29 @@ pnpm --filter rendx-playground dev
 
 记录保存在当前浏览器的 `localStorage`，当前标签页通过 `sessionStorage` 记住会话 ID。`localhost` 和 `127.0.0.1` 的记录相互独立。服务端没有历史库，清除站点数据会删除记录。存储不足或被禁用时，页面会提示保存失败，可先导出当前会话再离开。
 
+### 用 CAPiX 生成离线报告
+
+想把图表和操作过程交给别人看，可以生成一个独立 HTML 文件。生成和阅读都在本地完成，无需配置模型。示例使用 Node.js 22.23.2 或更高版本。先在仓库根目录安装工作区依赖，再单独安装 CAPiX。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir examples/capix install --ignore-workspace --frozen-lockfile --ignore-scripts
+node examples/capix/report.mjs
+node examples/capix/report.mjs --static
+```
+
+打开 `.local/capix/report.html`，默认显示最后一步。回到第 3 步核对周三至周五的 342 单，再看一号仓从 60% 调到 70% 时分到的订单如何变化。你可以在图上试别的比例，点击「还原这一步」或切换步骤就能回到记录值。「静态阅读」展示每张图的最终结果，展开「查看数据」可逐项核对。
+
+`.local/capix/static.html` 只含静态图、数据表和分流结果。交互版在浏览器禁用脚本时也会显示这些内容。
+
+要处理自己的会话，先在「历史」里导出 JSON，把下方文件名换成本地路径。只支持包含图表的第 1 版会话，输入文件上限为 4 MiB。
+
+```sh
+node examples/capix/report.mjs --session ./rendx-session.json --out .local/capix/my-report.html
+```
+
+**分享前请核对图表数据。** 报告省略对话正文、模型信息和工具参数，仍包含标题、分类、系列和数值。交互版还保留各步的图表与选区。具体限制见[宿主设计](/agent/runtime#从会话到独立报告)。
+
 ## 基础示例
 
 ### 基础渲染

@@ -1,0 +1,137 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@weiliang0121/capix-runtime':
+        specifier: 0.9.0
+        version: 0.9.0
+      '@weiliang0121/capix-structure':
+        specifier: 0.8.0
+        version: 0.8.0
+
+packages:
+
+  '@noble/hashes@2.2.0':
+    resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
+    engines: {node: '>= 20.19.0'}
+
+  '@scure/base@2.2.0':
+    resolution: {integrity: sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg==}
+
+  '@weiliang0121/capix-changes@0.7.2':
+    resolution: {integrity: sha512-lK5v5aaftNCWJ8NYwsrU+P3iVa+edv5AudQna1rDnE+AKto67n8Z0we6DmUpfWJrGuONK1O4T3hAY2IFlP372Q==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-checkpoint@0.7.2':
+    resolution: {integrity: sha512-QAE6geQD7LfNI9OJ33M3ZZP/UkT7+ePRduA/9U2ccVC31/BtauL+WVAaKXew4AnNYrTmP9UovL9iOJe8L5uXJw==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-contracts@0.8.0':
+    resolution: {integrity: sha512-xSAfjwL6Idk1RgY+EWEIYAwqvTOD1OfYWsTbx1wS4R1BfBXW8LXbl5JIbWOe54eigq9bj8lLNXtHx+p++ls9sQ==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-diagnostics@0.7.2':
+    resolution: {integrity: sha512-NU0oHzStjlSiKtwlzx9wcB4heh4TXO5yjfDQ0PQ03JaYa2izzPjU8GwqFCjWUFxyjh3sRJglNKX99OYYjEHHPQ==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-invocation@0.9.0':
+    resolution: {integrity: sha512-XwDbXH2u4zDcmtOxT7pHvTdHJGGXvl/D5/OtdHtCJqBu5G/dDqmwbOldVJ2Djobj5hPBU5URLifAE4/1BgRvfA==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-platform-node@0.1.0':
+    resolution: {integrity: sha512-pKjWYYKtI0vTTKgSO4upFep4NJqXGLS9OL8Kc3m6Epv1j2ETKtTZ2WpOFlIdq+10nXRHpMJpwffoIPYNCKyAlA==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-platform@0.1.0':
+    resolution: {integrity: sha512-qjP9csX61D0+v0yT5TX5WIKl6eaK1rkjXwLIcagH2VPlRPCxhsim3v0vTkme3RAroVV2HMSYRyfJhmHpNsYHWw==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-resources@0.8.0':
+    resolution: {integrity: sha512-osOpYYz4qJjP/ZoFznIKX1nSH9Eim2o5ioBGhovVra7nXERED+q6M2fbXP3Yfib+dEyxsfqFREgAiVXVuHXsmg==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-runtime@0.9.0':
+    resolution: {integrity: sha512-eQaoKmw5yM0AxRkZpRKdb8fVKxkACrerdKmIBJEgTaLjjw9WDONDkCzA+/7HrRYg0n3l+xwefYDjMEP+GdH8Ag==}
+    engines: {node: '>=22.23.2'}
+
+  '@weiliang0121/capix-structure@0.8.0':
+    resolution: {integrity: sha512-CCM0kkAVE6W6TZUxwZpjBsCvZqW14JVifj2/99ZkqioxIu0TdzIL0gVPyMu152tP3kpypdPoheBMV2elrNpLeQ==}
+    engines: {node: '>=22.23.2'}
+
+  es-toolkit@1.52.0:
+    resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
+
+snapshots:
+
+  '@noble/hashes@2.2.0': {}
+
+  '@scure/base@2.2.0': {}
+
+  '@weiliang0121/capix-changes@0.7.2':
+    dependencies:
+      '@weiliang0121/capix-contracts': 0.8.0
+      es-toolkit: 1.52.0
+
+  '@weiliang0121/capix-checkpoint@0.7.2':
+    dependencies:
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-platform': 0.1.0
+      es-toolkit: 1.52.0
+
+  '@weiliang0121/capix-contracts@0.8.0': {}
+
+  '@weiliang0121/capix-diagnostics@0.7.2':
+    dependencies:
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-platform': 0.1.0
+      es-toolkit: 1.52.0
+
+  '@weiliang0121/capix-invocation@0.9.0':
+    dependencies:
+      '@weiliang0121/capix-changes': 0.7.2
+      '@weiliang0121/capix-checkpoint': 0.7.2
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-diagnostics': 0.7.2
+      '@weiliang0121/capix-platform': 0.1.0
+      '@weiliang0121/capix-resources': 0.8.0
+      es-toolkit: 1.52.0
+
+  '@weiliang0121/capix-platform-node@0.1.0': {}
+
+  '@weiliang0121/capix-platform@0.1.0':
+    dependencies:
+      '@noble/hashes': 2.2.0
+      '@scure/base': 2.2.0
+      '@weiliang0121/capix-platform-node': 0.1.0
+
+  '@weiliang0121/capix-resources@0.8.0':
+    dependencies:
+      '@weiliang0121/capix-changes': 0.7.2
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-platform': 0.1.0
+
+  '@weiliang0121/capix-runtime@0.9.0':
+    dependencies:
+      '@weiliang0121/capix-changes': 0.7.2
+      '@weiliang0121/capix-checkpoint': 0.7.2
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-diagnostics': 0.7.2
+      '@weiliang0121/capix-invocation': 0.9.0
+      '@weiliang0121/capix-platform': 0.1.0
+      '@weiliang0121/capix-resources': 0.8.0
+      '@weiliang0121/capix-structure': 0.8.0
+      es-toolkit: 1.52.0
+
+  '@weiliang0121/capix-structure@0.8.0':
+    dependencies:
+      '@weiliang0121/capix-contracts': 0.8.0
+      '@weiliang0121/capix-platform': 0.1.0
+      '@weiliang0121/capix-resources': 0.8.0
+
+  es-toolkit@1.52.0: {}

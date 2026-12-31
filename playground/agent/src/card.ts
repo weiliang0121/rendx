@@ -1,12 +1,16 @@
 import { chartColors, mountAgentChart } from './chart';
-import { themeState } from '../../shared/src/theme';
+import markup from './card.html?raw';
 import { DEFAULT_PERCENT, dispatchData, orderTotal, relatedChart } from './protocol';
 import type { ChartData, View } from './protocol';
 import type { ChartAction } from './session';
 import type { mountDispatch } from './dispatch';
 
-export function cloneTemplate(id: string) {
-  const template = document.querySelector<HTMLTemplateElement>('#' + id)!;
+// 只解析随模块打包的固定模板。会话中的所有文字均通过 textContent 写入。
+const templates = document.createElement('template');
+templates.innerHTML = markup;
+
+function cloneTemplate(id: 'chart-panel' | 'order-modes') {
+  const template = templates.content.querySelector<HTMLTemplateElement>('#' + id)!;
   return template.content.firstElementChild!.cloneNode(true) as HTMLElement;
 }
 
@@ -39,7 +43,7 @@ function saveSvg(svg: string, title: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'related', emit: Emit) {
+function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'related', emit: Emit, dark: boolean) {
   const card = cloneTemplate('chart-panel');
   card.className = panel + '-panel';
   const plot = card.querySelector<HTMLElement>('.plot')!;
@@ -51,7 +55,6 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
   const subtitle = card.querySelector<HTMLElement>('.subtitle')!;
   table.append(tableOf(chart));
   parent.append(card);
-  const dark = themeState().dark;
   const instance = mountAgentChart(plot, chart, dark, (labels) => emit({ type: 'select', labels, panel }));
   function colors(dark: boolean) {
     const palette = chartColors(dark);
@@ -112,7 +115,7 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
 }
 
 // 场景只在用户打开模拟时加载。回放跳转、切换模式及销毁都可能发生在模块到达之前。
-function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit) {
+function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit, dark: boolean) {
   const card = cloneTemplate('chart-panel');
   card.className = 'dispatch-panel';
   card.querySelector('h2')!.textContent = '订单分流模拟';
@@ -128,7 +131,6 @@ function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit
   let data = dispatchData(view, percent);
   let scene: ReturnType<typeof mountDispatch> | undefined;
   let disposed = false;
-  let dark = themeState().dark;
   void import('./dispatch')
     .then(({ mountDispatch }) => {
       if (disposed) return;
@@ -162,11 +164,11 @@ function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit
 }
 
 // 每张回复卡片拥有独立视图。选择用日期同步，不复用另一张图的像素坐标。
-export function addChart(parent: HTMLElement, initial: View, emit: Emit) {
+export function addChart(parent: HTMLElement, initial: View, emit: Emit, dark: boolean) {
   const card = document.createElement('section');
   card.className = 'visual';
   parent.append(card);
-  const main = mountPlot(card, initial.chart, 'main', emit);
+  const main = mountPlot(card, initial.chart, 'main', emit, dark);
   const { chart } = initial;
   const period = chart.labels.length === 7 ? '12 月 7 日至 13 日' : chart.labels.join('、');
   const meta = initial.source === 'custom' ? [] : ['示例订单', period];
@@ -206,11 +208,11 @@ export function addChart(parent: HTMLElement, initial: View, emit: Emit) {
       scene = undefined;
     }
     if (detail?.type === 'linked') {
-      related ??= mountPlot(card, relatedChart(view), 'related', emit);
+      related ??= mountPlot(card, relatedChart(view), 'related', emit, dark);
       related.select(selection, origin);
     } else if (detail?.type === 'dispatch') {
       lastPercent = detail.percent;
-      scene ??= mountScene(card, view, lastPercent, emit);
+      scene ??= mountScene(card, view, lastPercent, emit, dark);
       scene.update(view, lastPercent);
     }
     main.select(selection, origin);
@@ -221,7 +223,8 @@ export function addChart(parent: HTMLElement, initial: View, emit: Emit) {
     showTable(open: boolean, panel?: 'main' | 'related') {
       (panel === 'related' ? related : main)?.showTable(open);
     },
-    setTheme(dark: boolean) {
+    setTheme(next: boolean) {
+      dark = next;
       main.setTheme(dark);
       related?.setTheme(dark);
       scene?.setTheme(dark);
