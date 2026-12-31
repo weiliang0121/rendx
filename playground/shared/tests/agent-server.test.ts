@@ -225,6 +225,25 @@ describe('同一轮按宿主反馈纠错', () => {
   const usage = { input: 11, output: 33, total: 44 };
   const secondUsage = { input: 99, output: 31, total: 130 };
 
+  it('框选工作日后明确改问周末，冲突参数不得提交工作日数据，纠错成功只发周末', async () => {
+    const { post } = await serve();
+    const view = { source: 'daily', chart: orderChart('daily', ['周三', '周四', '周五', '周六', '周日'], 'line'), selection: ['周三', '周四', '周五'] };
+    const input = { messages: [{ role: 'user', content: '这次看周末两天的 App 和 Web 订单对比，画柱状图。' }], view };
+    const args = { source: 'channel', mark: 'bar', days: ['周六', '周日'] };
+    const conflict = action('draw_chart', { ...args, scope: 'selection' });
+    upstream
+      .mockResolvedValueOnce(conflict)
+      .mockResolvedValueOnce(conflict)
+      .mockResolvedValueOnce(action('draw_chart', { ...args, scope: 'all' }));
+    const failed = await events(await post({ body: JSON.stringify(input) }));
+    expect(failed.map((event) => event.type)).toEqual(['trace', 'error']);
+    expect(failed[1].feedback).toContain('指定日期与框选日期冲突');
+    const result = await events(await post({ body: JSON.stringify({ ...input, repair: true }) }));
+    expect(result.map((event) => event.type)).toEqual(['trace', 'trace', 'chart', 'done']);
+    expect(result[2].view).toEqual({ source: 'channel', chart: orderChart('channel', ['周六', '周日'], 'bar'), selection: [] });
+    expect(upstream).toHaveBeenCalledTimes(3);
+  });
+
   it('先记录失败参数，再用原上下文和相同工具修改选区，只提交校验成功的一张图', async () => {
     const { post } = await serve();
     const view = { source: 'daily', chart: orderChart('daily', ['周一', '周二'], 'line'), selection: ['周一'] };

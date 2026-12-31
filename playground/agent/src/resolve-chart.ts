@@ -81,23 +81,25 @@ export function resolveChart(args: unknown, view?: View): { view: View; caption:
     result = { source, chart: readChart(args), selection: [] };
   } else {
     const selected = view?.selection ?? [];
-    const explicit = days !== undefined && !(Array.isArray(days) && !days.length);
-    if (explicit && (!isLabels(days) || !days.every((day) => week.includes(day)))) throw new ChartActionError('指定日期无效。请用周一至周日中不重复的日期。');
-    if (scope === 'selection' && !selected.length) throw new ChartActionError('没有选区。请明确要查看的范围，或先在图上框选。');
+    const dates = Array.isArray(days) && !days.length ? undefined : days;
+    if (dates !== undefined && (!isLabels(dates) || !dates.every((day) => week.includes(day)))) throw new ChartActionError('指定日期无效。请用周一至周日中不重复的日期。');
+    if (scope === 'selection' && !selected.length) throw new ChartActionError('没有选区。请用 scope=all 和 days 指定订单日期，或先在图上框选。');
     const kind = source === 'current' ? view?.source : source;
     let chart: ChartData;
     if (kind === 'custom' && view) {
-      if (explicit) throw new ChartActionError('自定义数据不使用订单日期。请省略 days。');
+      if (dates) throw new ChartActionError('自定义数据不使用订单日期。请省略 days。');
       const data = view.chart;
       const indexes = data.labels.map((_, i) => i).filter((i) => scope !== 'selection' || selected.includes(data.labels[i]));
       chart = { ...data, mark, labels: indexes.map((i) => data.labels[i]), series: data.series.map((row) => ({ name: row.name, values: indexes.map((i) => row.values[i]) })) };
     } else if (kind === 'daily' || kind === 'channel') {
       if (scope === 'selection' && (view?.source === 'custom' || !selected.every((label) => week.includes(label)))) throw new ChartActionError('选区标签与订单日期不匹配。请指定订单日期，或先切换到订单图。');
-      const labels = scope === 'selection' ? selected : explicit ? (days as string[]) : scope === 'current' && view && view.source !== 'custom' ? view.chart.labels : week;
+      // 旧调用可能重复列出框选日期。两种范围不一致时，不能悄悄按旧选区作图。
+      if (scope === 'selection' && dates && (dates.length !== selected.length || dates.some((day) => !selected.includes(day)))) throw new ChartActionError('指定日期与框选日期冲突。用户明确指定日期时用 scope=all 并传 days，指代框选项时用 scope=selection 并省略 days。');
+      const labels = scope === 'selection' ? selected : (dates ?? (scope === 'current' && view && view.source !== 'custom' ? view.chart.labels : week));
       chart = orderChart(kind, labels, mark);
     } else throw new ChartActionError('无法识别数据来源。请指定 daily、channel 或 custom，已有图表时可用 current。');
     const sameDataset = (view?.source === 'custom') === (kind === 'custom');
-    const selection = scope === 'current' && !explicit && sameDataset ? selected.filter((label) => chart.labels.includes(label)) : [];
+    const selection = scope === 'current' && !dates && sameDataset ? selected.filter((label) => chart.labels.includes(label)) : [];
     result = { source: kind, chart, selection };
   }
   const detail = resolveDetail(args, result, view);

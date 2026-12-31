@@ -20,10 +20,10 @@ export const chartTool = {
       properties: {
         source: { type: 'string', enum: ['daily', 'channel', 'current', 'custom'] },
         mark: { type: 'string', enum: ['line', 'bar', 'area'] },
-        scope: { type: 'string', enum: ['selection', 'current', 'all'], description: 'selection 只看框选项，current 沿用当前范围，all 查看整周或全部新数据。' },
+        scope: { type: 'string', enum: ['selection', 'current', 'all'], description: '明确指定日期用 all 并传 days。查看整周或全部新数据用 all，省略 days。current 沿用当前范围。仅在 view.selection 非空且用户指代框选项时用 selection，省略 days。' },
         mode: { type: 'string', enum: ['single', 'linked', 'dispatch'], description: 'single 返回单图。仅内置订单支持 linked 每日总量与渠道双图联动、dispatch 两仓分流模拟。省略则沿用当前订单模式。' },
         percent: { type: 'integer', minimum: 0, maximum: 100, description: `仅 dispatch，一号仓占比。省略则沿用当前比例，首次默认 ${DEFAULT_PERCENT}%。分配单量由宿主计算。` },
-        days: { type: 'array', items: { type: 'string', enum: week }, description: '仅当用户明确指定订单日期时传，例如周末传周六和周日。' },
+        days: { type: 'array', items: { type: 'string', enum: week }, description: '仅用于用户指定的订单日期，搭配 scope=all。例如周末传周六和周日，即使图上已有其他选区。' },
         title: { type: 'string', description: 'custom 必填' },
         unit: { type: 'string', description: 'custom 必填，无单位用空字符串' },
         labels: { type: 'array', items: { type: 'string' }, description: 'custom 必填，1 到 48 个不同的横轴文本' },

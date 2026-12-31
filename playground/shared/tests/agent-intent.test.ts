@@ -236,11 +236,19 @@ describe('内置订单双图联动与分流模拟', () => {
 });
 
 describe('从绘图动作生成图表', () => {
-  it('按选区取数时，模型附带的日期不能扩大选区', () => {
-    const operation = { source: 'channel', mark: 'bar', scope: 'selection', days: ['周一', '周五', '周日'] };
+  it('选区允许省略或重复给出同一组日期，顺序不影响结果', () => {
+    const operation = { source: 'channel', mark: 'bar', scope: 'selection', days: ['周五', '周日'] };
     expect(resolveChart(operation, daily).view.chart.labels).toEqual(['周五', '周日']);
-    expect(() => resolveChart(operation, { ...daily, selection: [] })).toThrow();
+    expect(resolveChart({ ...operation, days: [] }, daily).view.chart.labels).toEqual(['周五', '周日']);
+    expect(() => resolveChart(operation, { ...daily, selection: [] })).toThrow('scope=all');
     expect(() => resolveChart(operation, custom)).toThrow('选区标签与订单日期不匹配');
+  });
+
+  it.each([['周一', '周五', '周日'], ['周五'], ['周六', '周日'], ['周三', '周四']].map((days) => ({ days })))('拒绝用 $days 静默扩大、缩小或替换框选日期', ({ days }) => {
+    const operation = { source: 'channel', mark: 'bar', scope: 'selection', days };
+    expect(() => resolveChart(operation, daily)).toThrow('指定日期与框选日期冲突');
+    expect(resolveChart({ ...operation, scope: 'all' }, daily).view).toMatchObject({ selection: [], chart: { labels: days } });
+    expect(daily.selection).toEqual(['周日', '周五']);
   });
 
   it.each([
