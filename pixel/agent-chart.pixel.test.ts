@@ -1,0 +1,75 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+
+import { chartColors, mountAgentChart } from '../playground/agent/src/chart';
+import { orderChart, orders } from '../playground/agent/src/protocol';
+
+const labels = orders.map((row) => row.day);
+const host = document.createElement('div');
+let plot: ReturnType<typeof mountAgentChart>;
+afterEach(() => {
+  plot?.dispose();
+  host.remove();
+});
+
+it('对话图按列读数、拖选和取消，换图、切换主题与恢复选区不会触发追问', async () => {
+  host.style.cssText = 'width:710px;height:226px';
+  document.body.append(host);
+  const selected = vi.fn();
+  plot = mountAgentChart(host, orderChart('channel', labels, 'bar'), false, selected);
+  const root = host.querySelector<HTMLElement>('[role=listbox]')!;
+  const tip = root.querySelector<HTMLElement>('[role=option]')!;
+  const rect = root.getBoundingClientRect();
+  const el = document.elementFromPoint(rect.left + 100, rect.top + 100)!;
+  const send = (type: string, x: number, pointerId = 1) => {
+    el.dispatchEvent(new PointerEvent('pointer' + type, { clientX: rect.left + x, clientY: rect.top + 100, bubbles: true, pointerId, pointerType: 'touch', isPrimary: pointerId === 1 }));
+  };
+  send('move', 370);
+  expect(tip.style.opacity).toBe('1');
+  expect(tip.textContent).toMatch(/周四.*App.*70单.*Web.*65单/s);
+  for (const label of [['周四'], []]) {
+    send('down', 370);
+    send('up', 370);
+    expect(selected).toHaveBeenLastCalledWith(label);
+  }
+  send('down', 240);
+  send('up', 240, 2);
+  send('move', 505);
+  send('cancel', 505);
+  expect(selected).toHaveBeenCalledTimes(2);
+  send('down', 240);
+  send('move', 505);
+  send('up', 505);
+  expect(selected).toHaveBeenLastCalledWith(labels.slice(2, 5));
+  plot.select(['周二']);
+  plot.update(orderChart('channel', labels, 'line'), true);
+  host.style.width = '230px';
+  await expect.poll(() => root.clientWidth).toBe(230);
+  expect(selected).toHaveBeenCalledTimes(3);
+  root.focus();
+  await userEvent.keyboard('{Home}{ArrowRight}');
+  expect(tip.getAttribute('aria-selected')).toBe('true');
+  expect(tip.textContent).toMatch(/周二.*68单.*44单/s);
+  await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  expect(selected).toHaveBeenLastCalledWith(['周二', '周三']);
+  await userEvent.keyboard('{Escape}');
+  expect(selected).toHaveBeenLastCalledWith([]);
+  await userEvent.keyboard('{End}{Enter}');
+  expect(selected).toHaveBeenLastCalledWith(['周日']);
+  for (const color of chartColors(true).slice(0, 2)) expect(plot.svg()).toContain(color);
+});
+
+it('窄屏长标签只在轴上缩写，读数和追问保留原文，导出保留多系列面积与负值', async () => {
+  host.style.cssText = 'width:230px;height:226px';
+  document.body.append(host);
+  const selected = vi.fn();
+  const prefix = '相同前缀的渠道年度费用对照表';
+  plot = mountAgentChart(host, { title: '费用 <A>', mark: 'area', unit: '元', labels: [prefix + '去年', prefix + '本年'], series: chartColors(false).map((_, i) => ({ name: '渠道' + i, values: [-10, i * 10000] })) }, false, selected);
+  host.querySelector<HTMLElement>('[role=listbox]')!.focus();
+  await userEvent.keyboard('{End}{Enter}');
+  expect(selected).toHaveBeenCalledWith([prefix + '本年']);
+  const svg = plot.svg();
+  expect(svg).toContain('<title>费用 &lt;A&gt;</title>');
+  for (const color of chartColors(false)) expect(svg).toContain(color + '26');
+  expect(svg).not.toMatch(/NaN|Infinity/);
+});

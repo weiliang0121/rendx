@@ -52,7 +52,7 @@ pnpm --filter rendx-docs dev
 pnpm --filter rendx-playground dev
 ```
 
-文档站默认路径为 `/rendx/`，也可设置 `RENDX_DOCS_BASE=/` 在根路径预览。Playground 开发端口为 5174，`/basic/` 和 `/chart/` 是示例目录，独立图编辑器位于 `/basic/editor.html`。
+文档站默认路径为 `/rendx/`，也可设置 `RENDX_DOCS_BASE=/` 在根路径预览。Playground 开发端口为 5174，`/basic/` 和 `/chart/` 是示例目录，独立图编辑器位于 `/basic/editor.html`。打开 `/agent/` 可体验[图上追问](/playground#agent-对话)，连接 DeepSeek 需要本机开发服务。
 
 - 文档内容位于 `docs/`，导航在 `docs/.vitepress/config.ts`，构建产物在 `docs/.vitepress/dist`。
 - 正文配图使用 `mermaid` 围栏，架构图可用 `mermaid architecture`。VitePress 用 `rendx-diagram` 绘制并跟随站点主题。见 [Mermaid 配图指南](./mermaid)。

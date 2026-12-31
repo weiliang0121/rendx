@@ -4,7 +4,7 @@
 
 ## 约定每行的内容
 
-在 Agent 输出中为图表单独留一条 NDJSON 流。每行写一个完整 JSON 对象，用换行符分隔。可以把 `chartStreamEventSchema` 作为单条事件的 JSON Schema 交给 Agent。以下四行先画周一，再追加周二并更正周一。
+为图表单独留一条 NDJSON 流。每行写一个完整 JSON 对象，用换行符分隔。`chartStreamEventSchema` 描述单条事件的结构。使用模型工具调用时，宿主要先取得完整参数，再[生成图表事件](/agent/runtime#流式传输的三道边界)。以下四行先画周一，再追加周二并更正周一。
 
 ```json
 {"op":"create","id":"sales","spec":{"key":"day","data":[{"day":"周一","n":76}],"channels":{"x":"day","y":"n"},"mark":"bar"}}
@@ -100,3 +100,5 @@ export async function drawStream(url: string, app: App, signal: AbortSignal, ses
 | 关闭图表         | 停止接收后调用 `app.unuse(session.chart)`。如果整个页面都要卸载，调用 `app.dispose()`。                                                |
 
 新图在 `create` 成功前为 `pending`，成功后为 `active`。`size` 和 `datasets` 只在创建时读取。已有会话的尺寸和数据集由宿主通过 [`session.update()`](./agent-harness#更新已有图表) 更新。状态 `done` 表示收到了结束事件，宿主仍需检查 `onError` 记录，才能判断是否有行被跳过。
+
+在 [Playground 的「选中日期后追问」](/playground#请求更新)中，第二轮复用原会话。点击「错误字段」后，接收器会报告 `patch.channels.y`。点击「合计不符」时，宿主在发出补丁前就能发现渠道合计偏差。点击「按渠道拆分」可继续使用原图。

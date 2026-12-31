@@ -14,6 +14,7 @@
       <nav class="topnav">
         <a href="./basic/">基础示例</a>
         <a href="./chart/">图表示例</a>
+        <a href="./agent/">Agent</a>
         <a href="./palette/">色卡</a>
       </nav>
       <div class="topbar-end">
@@ -22,8 +23,8 @@
     </header>
     <main class="home">
       <p class="eyebrow">playground</p>
-      <h1>一个目录，一条一页</h1>
-      <p class="home-lede">前两节的打开方式完全一样：先在目录页挑一条，进去是介绍、可以改的源码与实时画布，最后是这一条的取舍说明。改完按 Run 重画，Reset 回到原样。第三节目录是色卡：d3 的定性色与几套设计系统的黑白灰阶，全部是抄来的值。</p>
+      <h1>在画布上试试 Rendx</h1>
+      <p class="home-lede">从示例开始改代码，或打开 Agent，用自然语言描述想看的图。选中图上的数据，接着问下一步。</p>
       <div class="cards">
         <a class="card" href="./basic/">
           <span class="card-kicker">basic/</span>
@@ -37,6 +38,12 @@
           <span class="card-summary"> 用分组柱图比较渠道，切换热力图指标，用瀑布图核对利润。可查看结果表并导出 SVG。 </span>
           <span class="card-go">打开 →</span>
         </a>
+        <a class="card" href="./agent/">
+          <span class="card-kicker">agent/</span>
+          <span class="card-title">Agent 对话</span>
+          <span class="card-summary">输入数据生成图表，框选几天按渠道拆分。支持查看数据和导出 SVG。对话需本地配置 DeepSeek。</span>
+          <span class="card-go">打开 →</span>
+        </a>
         <a class="card" href="./palette/">
           <span class="card-kicker">palette/</span>
           <span class="card-title">色卡</span>
@@ -44,10 +51,7 @@
           <span class="card-go">打开 →</span>
         </a>
       </div>
-      <p class="home-foot">
-        每一页的地址就是它的身份（<code>example.html?id=…</code>），可以直接贴给别人；左侧显示的源码就是实际执行的那份，可以整段复制到项目里。完整图编辑器在
-        <code>basic/editor.html</code>。
-      </p>
+      <p class="home-foot">基础示例和图表示例支持在线编辑。点击 Run 重新运行，点击 Reset 恢复原始代码。</p>
     </main>
     <script type="module" src="./shared/src/home.ts"></script>
   </body>

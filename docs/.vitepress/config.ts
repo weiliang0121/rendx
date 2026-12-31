@@ -34,6 +34,15 @@ const engineeringGroup = {
     { text: 'npm 发布', link: '/guide/publishing' },
     { text: '性能基准', link: '/benchmarks' },
     { text: '路线图', link: '/roadmap' },
+    { text: 'Agent 可视化调研', link: '/agent/overview' },
+  ],
+};
+const agentGroup = {
+  text: 'Agent 可视化研究',
+  items: [
+    { text: '技术选型与评估', link: '/agent/overview' },
+    { text: '宿主与多轮更新', link: '/agent/runtime' },
+    { text: '追问实验与成本', link: '/agent/experiments' },
   ],
 };
 const exampleGroup = {
@@ -141,6 +150,7 @@ export default defineConfig({
       '/api/': [apiGroup],
       '/packages/': [packagesGroup, pluginPackagesGroup],
       '/chart/': [chartGroup, engineeringGroup],
+      '/agent/': [agentGroup, chartGroup],
       '/benchmarks': [engineeringGroup],
       '/roadmap': [engineeringGroup],
       '/playground': [exampleGroup, engineeringGroup],

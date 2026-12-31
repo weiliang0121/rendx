@@ -7,6 +7,7 @@ import boxCode from './charts/box.js?raw';
 import brushCode from './charts/brush.js?raw';
 import bubbleCode from './charts/bubble.js?raw';
 import channelSalesCode from './charts/channel-sales.js?raw';
+import chartFollowUpCode from './charts/chart-follow-up.js?raw';
 import chartSessionCode from './charts/chart-session.js?raw';
 import chartStreamCode from './charts/chart-stream.js?raw';
 import clipCode from './charts/clip.js?raw';
@@ -215,6 +216,15 @@ export const chartExamples: readonly Example[] = [
     summary: '模拟 Agent 分批返回一周的订单。暂停后点击「下一条」，对照每条 NDJSON 消息和图中的变化。',
     notes: ['create 先画出周一和周二。后续 patch 按星期追加订单，或更正已有柱子的高度。', '示例在汉字的 UTF-8 字节之间拆包。createChartStream() 收到完整的一行后才更新图表，最后一行由 end() 提交。', '第 4 行缺少星期，图表保留前三条消息的结果。下一条补齐周五，再把周三从 54 单更正为 94 单。点击「重播」可从头观察。'],
     code: chartStreamCode,
+  },
+  {
+    id: 'chart-follow-up',
+    title: '选中日期后追问',
+    subtitle: 'Chart follow-up',
+    group: '请求更新',
+    summary: '框选几天，追问「这些订单按渠道拆开看呢？」切换横轴范围，核对原来的日期和订单数。点击「回放」可从首批数据开始看。',
+    notes: ['示例在本地模拟两轮对话。首轮分三批补齐一周的订单，默认选中周三至周五。也可以拖动框选，或用两个日期菜单选择起止日。', '按渠道拆分后，原来的三行变成六行。宿主按日期核对 App 和 Web 的订单总和，再将数据与通道一次提交。放大选区或调整画布尺寸后，宿主按新标度恢复选框。', '「错误字段」让图表解析器拒绝不存在的纵轴字段。「合计不符」给一天多记一单，宿主在交给图表之前拦截。两种情况下都能继续拆分或返回每日总量。'],
+    code: chartFollowUpCode,
   },
   {
     id: 'compose',

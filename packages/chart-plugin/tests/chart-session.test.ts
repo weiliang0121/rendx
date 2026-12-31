@@ -61,6 +61,51 @@ function compare(session: ChartSession) {
 }
 
 describe('ChartSession', () => {
+  it('通道与标度的属性换序保留选区和节点，分类域换序清除选区', () => {
+    const domain = ['A', 'B', 'C'];
+    const scale = { type: 'point', domain, padding: 0.5 } as const;
+    const { session, chart } = mount({ ...request, mark: 'point', channels: { x: { field: 'id', scale }, y: 'value' }, brush: {} });
+    const node = chart.nodes.get('B');
+    chart.startBrush(120, 90);
+    chart.brushTo(240, 90);
+    const selection = chart.endBrush();
+    expect(selection?.keys).toEqual(['B']);
+
+    session.update(JSON.stringify({ channels: { x: { scale, field: 'id' }, y: 'value' } }));
+    expect(chart.brushSelection).toEqual(selection);
+    expect(chart.nodes.get('B')).toBe(node);
+    const reordered = { padding: 0.5, domain, type: 'point' };
+    session.update({ channels: { x: { scale: reordered, field: 'id' }, y: 'value' } });
+    expect(chart.brushSelection).toEqual(selection);
+    expect(chart.nodes.get('B')).toBe(node);
+
+    session.update({ channels: { x: { scale: { ...reordered, domain: ['B', 'A', 'C'] }, field: 'id' }, y: 'value' } });
+    expect(chart.brushSelection).toBeNull();
+    compare(session);
+  });
+
+  it('子层属性换序复用节点，换色保留刷选，变更驱动轴字段清除选区', () => {
+    const y = { field: 'value', scale: { type: 'linear', domain: [0, 10] } } as const;
+    const layer = { type: 'point', channels: { y }, options: { r: 4, fill: 'red' } } as const;
+    const { session, chart } = mount({ ...request, children: [layer], brush: { axes: 'xy' } });
+    const node = chart.nodes.get('B');
+    chart.startBrush(120, 5);
+    chart.brushTo(240, 45);
+    const selection = chart.endBrush();
+    expect(selection?.keys).toEqual(['B']);
+
+    session.update({ children: [{ options: { fill: 'red', r: 4 }, channels: { y: { scale: y.scale, field: 'value' } }, type: 'point' }] });
+    expect(chart.nodes.get('B')).toBe(node);
+    expect(chart.brushSelection).toEqual(selection);
+    const blue = { ...layer, options: { r: 4, fill: 'blue' } };
+    session.update({ children: [blue] });
+    expect(chart.nodes.get('B')?.attrs.get('fill')).toBe('blue');
+    expect(chart.brushSelection).toEqual(selection);
+    session.update({ children: [{ ...blue, channels: { y: { ...y, field: 'target' } } }] });
+    expect(chart.brushSelection).toBeNull();
+    compare(session);
+  });
+
   it('按键更正、追加和删除，保持节点身份，重排后按本次出现顺序着色', () => {
     const { session, chart } = mount({ ...request, channels: { ...channels, color: 'region' } });
     const node = chart.nodes.get('A');
