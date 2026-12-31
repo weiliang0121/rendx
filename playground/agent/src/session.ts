@@ -13,6 +13,7 @@ export interface Question {
   at: number;
   text: string;
   skill: boolean;
+  repair?: boolean;
   view?: FigureView;
   target?: FigureTarget;
   retry?: boolean;
@@ -168,10 +169,28 @@ function sameTarget(a: FigureTarget, b: FigureTarget) {
   return a.figure === b.figure && a.revision === b.revision;
 }
 
-function validTrace(value: unknown): value is ModelTrace {
+function validTool(value: unknown) {
+  return record(value) && (value.name === 'draw_chart' || value.name === 'draw_diagram') && typeof value.arguments === 'string';
+}
+
+function optionalUsage(value: unknown) {
+  return value === undefined || (record(value) && [value.input, value.output, value.total].every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0));
+}
+
+export function validTrace(value: unknown): value is ModelTrace {
   if (!record(value) || typeof value.model !== 'string' || typeof value.skill !== 'boolean') return false;
-  const { tool, usage } = value;
-  return (tool === undefined || (record(tool) && (tool.name === 'draw_chart' || tool.name === 'draw_diagram') && typeof tool.arguments === 'string')) && (usage === undefined || (record(usage) && [usage.input, usage.output, usage.total].every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)));
+  const { tool, usage, repair } = value;
+  if ((tool !== undefined && !validTool(tool)) || !optionalUsage(usage)) return false;
+  if (repair === undefined) return true;
+  return record(repair) && validTool(repair.tool) && typeof repair.reason === 'string' && !!repair.reason.trim() && repair.reason.length <= 300 && optionalUsage(repair.usage);
+}
+
+// 纠错只能提交同一个工具生成的图。中途取消或失败可只留下首次调用。
+export function matchesRepair(trace: ModelTrace, view: unknown) {
+  if (!trace.repair) return true;
+  if (!validView(view)) return false;
+  const tool = view.source === 'diagram' ? 'draw_diagram' : 'draw_chart';
+  return trace.repair.tool.name === tool && trace.tool?.name === tool;
 }
 
 export function isSession(value: unknown): value is Session {
@@ -183,6 +202,7 @@ export function isSession(value: unknown): value is Session {
   }
   let waiting = false;
   let failed = false;
+  let repair = false;
   let baseline: FigureSnapshot<FigureView> | undefined;
   for (const step of value.events) {
     if (!record(step) || !Number.isFinite(step.at)) return false;
@@ -190,6 +210,8 @@ export function isSession(value: unknown): value is Session {
     switch (step.type) {
       case 'ask':
         if (waiting || typeof step.text !== 'string' || !step.text.trim() || typeof step.skill !== 'boolean' || (step.retry !== undefined && (step.retry !== true || !failed))) return false;
+        if (step.repair !== undefined && typeof step.repair !== 'boolean') return false;
+        repair = step.repair === true;
         if (step.target !== undefined) {
           if (!validTarget(step.target) || !validView(step.view)) return false;
           // 重试沿用原问题快照。即便视图看起来一样，也不能把基线改成等待期间的新版本。
@@ -208,6 +230,7 @@ export function isSession(value: unknown): value is Session {
       case 'answer':
         if (!waiting || (step.status !== 'ok' && step.status !== 'stopped' && step.status !== 'error') || typeof step.text !== 'string' || typeof step.modelText !== 'string' || !validTrace(step.trace) || !Number.isFinite(step.elapsedMs)) return false;
         if ((step.error !== undefined && typeof step.error !== 'string') || (step.feedback !== undefined && typeof step.feedback !== 'string') || (step.firstTextMs !== undefined && !Number.isFinite(step.firstTextMs))) return false;
+        if (step.trace.repair && (!repair || (step.status === 'ok' && !matchesRepair(step.trace, step.view)))) return false;
         waiting = false;
         failed = step.status !== 'ok';
         if (step.replace !== undefined) {

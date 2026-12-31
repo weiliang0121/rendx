@@ -24,6 +24,7 @@ const suggestions = document.querySelector<HTMLElement>('#suggestions')!;
 const status = document.querySelector<HTMLElement>('#model')!;
 const disclosure = document.querySelector<HTMLElement>('#disclosure')!;
 const skill = document.querySelector<HTMLInputElement>('#skill')!;
+const repair = document.querySelector<HTMLInputElement>('#repair')!;
 const target = document.querySelector<HTMLSelectElement>('#target')!;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
@@ -153,7 +154,7 @@ function syncInput() {
   send.hidden = !!generating;
   stop.hidden = !generating;
   historyButton.disabled = !!generating || previewing;
-  skill.disabled = !!generating || !model;
+  skill.disabled = repair.disabled = !!generating || !model;
   target.disabled = !!generating || previewing;
 }
 
@@ -187,6 +188,11 @@ function startQuestion(question: Question) {
   pending = { question, article, answer };
 }
 
+// 回放与实时回复共用相同的历史截断规则。
+function requestFor(question: Question) {
+  return nextRequest(history, question.text, question.view, { skill: question.skill, repair: question.repair, feedback });
+}
+
 function finishAnswer(result: Answer) {
   const { article, answer, question } = pending!;
   pending = undefined;
@@ -194,8 +200,7 @@ function finishAnswer(result: Answer) {
   answer.textContent = result.text;
   if (result.status === 'ok') {
     if (result.view) showChart(article, result.view, result, question);
-    // 回放与实时回复共用相同的历史截断规则，只向模型发送成功轮次。
-    const request = nextRequest(history, question.text, question.view, { skill: question.skill, feedback });
+    const request = requestFor(question);
     history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
     feedback = undefined;
   } else {
@@ -313,8 +318,18 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
   if (!text.trim() || (!model && !example) || generating || previewing) return;
   const current = figures.active;
   const requested = retry ? retry.target : target.value !== 'new' ? current?.target : undefined;
-  const question: Question = { type: 'ask', text, at: Date.now(), view: retry ? retry.view : current?.state.view, target: requested, skill: !example && skill.checked, retry: retry ? true : undefined };
-  const request = nextRequest(history, text, question.view, { skill: question.skill, feedback });
+  const question: Question = {
+    type: 'ask',
+    text,
+    at: Date.now(),
+    view: retry ? retry.view : current?.state.view,
+    target: requested,
+    skill: !example && skill.checked,
+    // 重试沿用问题与视图，额外调用始终以当前页面的勾选为准。
+    repair: !example && repair.checked ? true : undefined,
+    retry: retry ? true : undefined,
+  };
+  const request = requestFor(question);
   if (!retry) prompt.value = '';
   const ctl = new AbortController();
   const started = performance.now();
@@ -334,7 +349,8 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
           request,
           ctl.signal,
           (delta) => {
-            if (ctl !== generating?.ctl || !pending) return;
+            // 纠错中仅显示进度，直到整轮校验通过再显示最终图表和说明。
+            if (ctl !== generating?.ctl || !pending || answer.trace.repair) return;
             answer.firstTextMs ??= Math.round(performance.now() - started);
             answer.modelText += delta;
             answer.text = answer.modelText;
@@ -343,6 +359,13 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
             bottom();
           },
           (trace) => {
+            if (ctl !== generating?.ctl || !pending) return;
+            if (trace.repair && !answer.trace.repair) {
+              answer.text = answer.modelText = '';
+              pending.answer.classList.add('loading');
+              pending.answer.textContent = '绘图参数校验失败，正在自动纠错…';
+              bottom();
+            }
             answer.trace = trace;
           },
         );
@@ -403,7 +426,8 @@ newChat.onclick = () => {
 };
 
 async function start() {
-  newChat.disabled = historyButton.disabled = skill.disabled = true;
+  newChat.disabled = historyButton.disabled = skill.disabled = repair.disabled = true;
+  repair.checked = false;
   model = await getModel();
   const answer = model ? '框选几天追问订单，或描述一段业务流程，让我画出各个环节。' : '框选几天查看订单，或从下方示例切换到流程图、架构图和时序图。';
   const view: View = { source: 'daily', chart: orderChart('daily', week, 'area'), selection: [] };
@@ -414,6 +438,8 @@ async function start() {
   prompt.disabled = !model;
   if (!model) prompt.placeholder = '对话需要本地 DeepSeek 服务';
   skill.closest('label')!.hidden = !model;
+  repair.closest('label')!.hidden = !model;
+  document.querySelector<HTMLElement>('#repair-hint')!.hidden = !model;
   disclosure.textContent = model ? '对话保存在本浏览器。发送时，问题、近期对话、当前图表及选区会交给 DeepSeek。' : '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。';
   bottom();
 }

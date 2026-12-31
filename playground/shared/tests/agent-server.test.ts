@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { DeepSeekError, streamDeepSeek } from '../../agent/server/deepseek';
 import { agentMiddleware, agentPlugin } from '../../agent/server/plugin';
+import { runTurn } from '../../agent/server/repair';
 import { API_PATH, orderChart } from '../../agent/src/protocol';
+
+import type { ChatEvent, ModelTool } from '../../agent/src/protocol';
 
 vi.mock(import('../../agent/server/deepseek'), async (original) => ({ ...(await original()), streamDeepSeek: vi.fn() }));
 
@@ -109,6 +112,7 @@ describe('Playground 本地对话服务', () => {
     expect((await post({ body: '{' })).status).toBe(400);
     expect((await post({ body: '{"messages":[]}' })).status).toBe(400);
     expect((await post({ body: body + ' '.repeat(64000) })).status).toBe(400);
+    expect((await post({ body: JSON.stringify({ messages, repair: 'true' }) })).status).toBe(400);
     expect(upstream).not.toHaveBeenCalled();
   });
 
@@ -207,5 +211,151 @@ describe('Playground 本地对话服务', () => {
     });
     expect(await events(await post())).toEqual([{ type: 'text', text: '可继续' }, { type: 'trace', trace }, { type: 'done' }]);
     await Promise.all(active.slice(1).map((response) => response.body!.cancel()));
+  });
+});
+
+function action(name: ModelTool['name'], args: unknown) {
+  return { tool: { name, arguments: JSON.stringify(args) }, args };
+}
+
+describe('同一轮按宿主反馈纠错', () => {
+  const request = { body: JSON.stringify({ messages, repair: true }) };
+  const invalid = action('draw_chart', { source: 'daily', scope: 'selection', mark: 'bar' });
+  const valid = action('draw_chart', { source: 'daily', scope: 'all', mark: 'bar', days: ['周一'] });
+  const usage = { input: 11, output: 33, total: 44 };
+  const secondUsage = { input: 99, output: 31, total: 130 };
+
+  it('先记录失败参数，再用原上下文和相同工具修改选区，只提交校验成功的一张图', async () => {
+    const { post } = await serve();
+    const view = { source: 'daily', chart: orderChart('daily', ['周一', '周二'], 'line'), selection: ['周一'] };
+    const input = { messages, repair: true, skill: false, view, feedback: { question: '上一轮', reason: '缺少参数' } };
+    const first = action('draw_chart', { source: 'current', scope: 'selection', mark: 'pie' });
+    const second = action('draw_chart', { source: 'current', scope: 'selection', mark: 'bar' });
+    upstream
+      .mockImplementationOnce(async ({ onText, onUsage }) => {
+        onText('第一次');
+        onUsage?.(usage);
+        return first;
+      })
+      .mockImplementationOnce(async ({ onText, onUsage }) => {
+        onText('第二次');
+        onUsage?.(secondUsage);
+        return second;
+      });
+    const result = await events(await post({ body: JSON.stringify(input) }));
+    expect(upstream).toHaveBeenCalledTimes(2);
+    const [[original], [retry]] = upstream.mock.calls;
+    const { repair } = result[1].trace;
+    expect(repair).toEqual({ tool: first.tool, reason: expect.stringContaining('mark'), usage });
+    const base = { ...trace, skill: false, repair };
+    expect(result).toEqual([{ type: 'text', text: '第一次' }, { type: 'trace', trace: base }, { type: 'trace', trace: { ...base, usage: secondUsage, tool: second.tool } }, { type: 'chart', view: { source: 'daily', chart: orderChart('daily', ['周一'], 'bar'), selection: [] }, caption: '周一共有 78 单。' }, { type: 'done' }]);
+    expect(retry.signal).toBe(original.signal);
+    expect(retry.model).toBe(original.model);
+    expect(retry.tools).toEqual([original.tools[0]]);
+    expect(retry.messages.slice(0, -1)).toEqual(original.messages);
+    const last = retry.messages.at(-1)!.content;
+    expect(last).toContain('只调用一次 draw_chart');
+    expect(JSON.parse(last.slice(last.indexOf('{')))).toEqual({ reason: repair.reason, arguments: first.tool.arguments, truncated: false });
+    expect(JSON.stringify([result, retry.messages])).not.toContain('mock-token');
+  });
+
+  it('时序图缺少消息时仅重发配图工具，首次未报告用量不影响第二次', async () => {
+    const { post } = await serve();
+    const first = action('draw_diagram', { ...diagram, edges: [{ from: 'client', to: 'server' }] });
+    const second = action('draw_diagram', diagram);
+    upstream.mockResolvedValueOnce(first).mockImplementationOnce(async ({ onUsage }) => {
+      onUsage?.(secondUsage);
+      return second;
+    });
+    const result = await events(await post(request));
+    const repair = { tool: first.tool, reason: expect.stringContaining('label') };
+    expect(upstream.mock.calls[1][0].tools).toEqual([upstream.mock.calls[0][0].tools[1]]);
+    expect(result).toEqual([{ type: 'trace', trace: { ...trace, repair } }, { type: 'trace', trace: { ...trace, repair, usage: secondUsage, tool: second.tool } }, { type: 'chart', view: { source: 'diagram', diagram }, caption: expect.any(String) }, { type: 'done' }]);
+  });
+
+  it.each([
+    ['再次校验失败', action('draw_chart', { source: 'daily', scope: 'all', mark: 'pie' }), 'mark'],
+    ['改用其他工具', action('draw_diagram', diagram), '没有选区'],
+    ['仅返回文字', undefined, '没有选区'],
+  ] as const)('纠错时%s保留原图、两次记录和反馈，不再重试', async (_, next, reason) => {
+    const { post } = await serve();
+    upstream.mockResolvedValueOnce(invalid).mockImplementationOnce(async ({ onText, onUsage }) => {
+      onText('不应转发');
+      onUsage?.(secondUsage);
+      return next;
+    });
+    const result = await events(await post(request));
+    const repair = { tool: invalid.tool, reason: expect.stringContaining('没有选区') };
+    expect(result).toEqual([
+      { type: 'trace', trace: { ...trace, repair } },
+      { type: 'trace', trace: { ...trace, repair, tool: next?.tool, usage: secondUsage } },
+      { type: 'error', message: expect.any(String), feedback: expect.stringContaining(reason) },
+    ]);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it('首次合法动作、普通文字、上游错误、JSON 错误及显式关闭纠错都只请求一次', async () => {
+    const { post } = await serve();
+    upstream
+      .mockResolvedValueOnce(valid)
+      .mockImplementationOnce(async ({ onText }) => {
+        onText('你好');
+        return undefined;
+      })
+      .mockRejectedValueOnce(new DeepSeekError('网络中断'))
+      .mockRejectedValueOnce(new DeepSeekError('返回的 JSON 格式无效'))
+      .mockResolvedValueOnce(invalid);
+    expect((await events(await post(request))).map((e) => e.type)).toEqual(['trace', 'chart', 'done']);
+    expect(await events(await post(request))).toEqual([{ type: 'text', text: '你好' }, { type: 'trace', trace }, { type: 'done' }]);
+    expect(await events(await post(request))).toEqual([{ type: 'error', message: '网络中断' }]);
+    expect(await events(await post(request))).toEqual([{ type: 'error', message: '返回的 JSON 格式无效' }]);
+    expect(await events(await post({ body: JSON.stringify({ messages, repair: false }) }))).toEqual([
+      { type: 'trace', trace: { ...trace, tool: invalid.tool } },
+      { type: 'error', message: expect.any(String), feedback: expect.stringContaining('没有选区') },
+    ]);
+    expect(upstream).toHaveBeenCalledTimes(5);
+  });
+
+  it('纠错请求中断仅保留首次记录及反馈，隐藏内部异常', async () => {
+    const { post } = await serve();
+    upstream.mockResolvedValueOnce(invalid).mockRejectedValueOnce(new Error('mock-token'));
+    const result = await events(await post(request));
+    expect(result).toEqual([
+      { type: 'trace', trace: { ...trace, repair: { tool: invalid.tool, reason: expect.stringContaining('没有选区') } } },
+      { type: 'error', message: expect.any(String), feedback: expect.stringContaining('没有选区') },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('mock-token');
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it('首条记录发出后立即超时，无须启动第二次生成', async () => {
+    const controller = new AbortController();
+    const received: ChatEvent[] = [];
+    const generate = vi.fn(async () => invalid);
+    await runTurn({ messages: [{ role: 'user', content: '订单' }], repair: true }, { model: trace.model, signal: controller.signal, generate }, (event) => {
+      received.push(event);
+      if (event.type === 'trace') controller.abort(new DOMException('超时', 'TimeoutError'));
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(received).toMatchObject([
+      { type: 'trace', trace: { repair: { tool: invalid.tool } } },
+      { type: 'error', message: expect.stringContaining('超时') },
+    ]);
+  });
+
+  it('第二次生成沿用原请求的并发名额和取消信号，断开后释放名额', async () => {
+    const { post } = await serve();
+    upstream.mockResolvedValueOnce(invalid).mockImplementation(({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })));
+    const repairing = await post(request);
+    const active = [await post(), await post()];
+    expect((await post()).status).toBe(429);
+    expect(upstream).toHaveBeenCalledTimes(4);
+    const { signal } = upstream.mock.calls[1][0];
+    expect(signal).toBe(upstream.mock.calls[0][0].signal);
+    await repairing.body!.cancel();
+    await vi.waitFor(() => expect(signal.aborted).toBe(true));
+    upstream.mockResolvedValueOnce(valid);
+    expect((await events(await post(request))).at(-1)).toEqual({ type: 'done' });
+    await Promise.all(active.map((response) => response.body!.cancel()));
   });
 });

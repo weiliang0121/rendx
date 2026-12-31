@@ -366,12 +366,20 @@ textarea::placeholder {
 #send svg {
   stroke-width: 2.2;
 }
-#disclosure {
+#disclosure,
+#repair-hint {
   font-size: 11px;
   line-height: 1.6;
   color: var(--muted);
   text-align: center;
+}
+#disclosure {
   margin-top: 9px;
+}
+@media (max-width: 740px) {
+  .key-hint {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
   .topbar {
@@ -379,8 +387,7 @@ textarea::placeholder {
     padding: 0 14px;
     gap: 10px;
   }
-  .brand-tag,
-  .key-hint {
+  .brand-tag {
     display: none;
   }
   .column {
@@ -430,19 +437,19 @@ textarea::placeholder {
   width: 16px;
   height: 16px;
 }
-.skill-toggle {
+.model-toggle {
   display: inline-flex;
   gap: 6px;
   align-items: center;
   cursor: pointer;
   white-space: nowrap;
 }
-#skill,
+.model-toggle input,
 #step {
   accent-color: var(--accent);
   cursor: pointer;
 }
-#skill {
+.model-toggle input {
   width: 14px;
   height: 14px;
 }
@@ -602,7 +609,7 @@ textarea::placeholder {
   .topbar-end {
     gap: 3px;
   }
-  .skill-toggle {
+  .model-toggle {
     font-size: 11px;
     gap: 4px;
   }
@@ -617,7 +624,7 @@ textarea::placeholder {
     font-size: 11px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 560px) {
   .composer-bottom {
     flex-wrap: wrap;
     row-gap: 4px;

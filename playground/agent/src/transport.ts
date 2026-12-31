@@ -1,10 +1,10 @@
 import { API_PATH, MAX_BODY_BYTES, MAX_HISTORY } from './protocol';
-import { validView } from './session';
+import { matchesRepair, validTrace, validView } from './session';
 
 import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTrace } from './protocol';
 
 // 旧对话按问答成对移除，始终保留当前图表、选区和最新问题。
-export function nextRequest(history: ChatMessage[], text: string, view?: FigureView, options?: Pick<ChatRequest, 'skill' | 'feedback'>): ChatRequest {
+export function nextRequest(history: ChatMessage[], text: string, view?: FigureView, options?: Pick<ChatRequest, 'skill' | 'feedback' | 'repair'>): ChatRequest {
   const messages: ChatMessage[] = [...history, { role: 'user', content: text }];
   const encoder = new TextEncoder();
   const request = { messages, view, ...options };
@@ -33,6 +33,15 @@ export class ChatError extends Error {
   }
 }
 
+// 只有纠错进度后面可以再有一条记录，两条记录必须指向同一次失败。
+function continuesRepair(previous: ModelTrace, next: ModelTrace) {
+  const first = previous.repair;
+  const last = next.repair;
+  if (!first || previous.tool || !last || previous.model !== next.model || previous.skill !== next.skill) return false;
+  if (first.usage?.input !== last.usage?.input || first.usage?.output !== last.usage?.output || first.usage?.total !== last.usage?.total) return false;
+  return first.tool.name === last.tool.name && first.tool.arguments === last.tool.arguments && first.reason === last.reason;
+}
+
 // 文字逐段显示，绘图结果等到整轮成功后再挂载。中途取消不会写入下一轮。
 export async function chat(request: ChatRequest, signal: AbortSignal, onText: (text: string) => void, onTrace?: (trace: ModelTrace) => void) {
   const response = await fetch(API_PATH, {
@@ -49,6 +58,7 @@ export async function chat(request: ChatRequest, signal: AbortSignal, onText: (t
   let pending = '';
   let result: Extract<ChatEvent, { type: 'chart' }> | undefined;
   let hasText = false;
+  let trace: ModelTrace | undefined;
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -61,14 +71,22 @@ export async function chat(request: ChatRequest, signal: AbortSignal, onText: (t
         if (!line.trim()) continue;
         const event: ChatEvent = JSON.parse(line);
         if (event.type === 'error') throw new ChatError(event.message, event.feedback);
-        if (event.type === 'trace') onTrace?.(event.trace);
+        if (event.type === 'trace') {
+          if (!validTrace(event.trace) || (event.trace.repair && (!request.repair || result))) throw new ChatError('绘图记录无效，已保留原图。');
+          if (trace && !continuesRepair(trace, event.trace)) throw new ChatError('绘图记录无效，已保留原图。');
+          trace = event.trace;
+          onTrace?.(trace);
+        }
         if (event.type === 'text') {
           hasText ||= !!event.text.trim();
           onText(event.text);
         } else if (event.type === 'chart') {
           if (result || !validView(event.view) || typeof event.caption !== 'string' || !event.caption.trim()) throw new ChatError('绘图回复无效，已保留原图。');
           result = event;
-        } else if (event.type === 'done' && (hasText || result)) return result;
+        } else if (event.type === 'done' && (hasText || result)) {
+          if (trace && !matchesRepair(trace, result?.view)) throw new ChatError('纠错结果无效，已保留原图。');
+          return result;
+        }
       }
     }
     throw new ChatError('回复中断，请重试。');

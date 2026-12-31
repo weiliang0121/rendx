@@ -72,6 +72,7 @@ it('Agent 页面将选区带入追问，停止后按原请求重试，新对话�
   prompt.dispatchEvent(new Event('input'));
   find('#send')!.click();
   expect(requests[0]).toMatchObject({ messages: [{ role: 'user', content: '按渠道拆分' }], view: { source: 'daily', selection: days } });
+  expect(requests[0]).not.toHaveProperty('repair');
 
   find('#stop')!.click();
   await expect.poll(() => find('.notice button')).toBeTruthy();
@@ -317,6 +318,142 @@ function controls(frame: HTMLIFrameElement) {
   };
 }
 
+const repairTrace = {
+  model: 'deepseek-test',
+  skill: true,
+  repair: { tool: { name: 'draw_chart', arguments: '{"mark":"bad"}' }, reason: '图形类型无效', usage: { input: 20, output: 3, total: 23 } },
+};
+
+function streamEvents(...events: unknown[]) {
+  return events.map((event) => JSON.stringify(event) + '\n').join('');
+}
+
+it('自动纠错只提交最终图表与说明，重开后保留两次调用的详情和合计用量', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const question = '改成折线';
+  const caption = '已切换到折线图';
+  const view = { source: 'daily', chart: orderChart('daily', ['周一'], 'line'), selection: [] };
+  const tool = { name: 'draw_chart', arguments: '{"mark":"line"}' };
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: repairTrace.model });
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length > 1) return new Response(streamEvents({ type: 'text', text: '收到' }, { type: 'done' }));
+    return new Response(streamEvents({ type: 'text', text: '无效的初稿' }, { type: 'trace', trace: repairTrace }, { type: 'text', text: '第二次生成的文字' }, { type: 'trace', trace: { ...repairTrace, tool, usage: { input: 30, output: 5, total: 35 } } }, { type: 'chart', view, caption }, { type: 'done' }));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  frame.width = '360';
+  const ui = controls(frame);
+  await ui.finished();
+  const repair = ui.get<HTMLInputElement>('#repair');
+  expect(repair.checked).toBe(false);
+  expect(repair.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(ui.get('#repair-hint').textContent).toContain('最多额外调用一次模型');
+  expect(frame.contentDocument!.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+  repair.click();
+  ui.choose(0);
+  ui.ask(question);
+  await ui.finished();
+  expect(requests[0].repair).toBe(true);
+  expect(ui.count()).toBe(1);
+  expect(ui.get('.assistant:last-child .answer').textContent).toBe(caption);
+  expect(createArchive().current()?.events).toMatchObject([
+    { type: 'ask', repair: true },
+    { type: 'answer', status: 'ok', modelText: '', replace: { figure: 0, revision: 0 } },
+  ]);
+
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(restored.get<HTMLInputElement>('#repair').checked).toBe(false);
+  const details = restored.get('.turn-details');
+  expect(details.dataset).toMatchObject({ input: '50', output: '8', total: '58' });
+  expect(details.textContent).toContain('58 tokens');
+  expect(details.textContent).toContain(repairTrace.repair.tool.arguments);
+  expect(details.textContent).toContain(repairTrace.repair.reason);
+  expect(details.textContent).toContain(tool.arguments);
+  expect(details.textContent).not.toContain('无效的初稿');
+  restored.get('#history').click();
+  Array.from(frame.contentDocument!.querySelectorAll('button'))
+    .find((button) => button.textContent === '回放')!
+    .click();
+  restored.get('#next-step').click();
+  restored.get('#next-step').click();
+  expect(restored.get('.turn-details').dataset.total).toBe('58');
+  expect(restored.get('.assistant:last-child .answer').textContent).toBe(caption);
+  restored.get('#exit-replay').click();
+  expect(restored.get<HTMLInputElement>('#repair').checked).toBe(false);
+  restored.ask('继续');
+  await restored.finished();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).not.toHaveProperty('repair');
+  expect(requests[1].messages.map((message) => message.content)).toEqual([question, caption, '继续']);
+  expect(requests[1].view).toEqual(view);
+});
+
+it('自动纠错中停止或再次校验失败均保留原图，重试按当前勾选请求并沿用原问题', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const feedback = '仍不能绘制';
+  let signal: AbortSignal;
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: repairTrace.model });
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length === 1) {
+      signal = init.signal!;
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(streamEvents({ type: 'text', text: '错误初稿' }, { type: 'trace', trace: repairTrace })));
+            signal.addEventListener('abort', () => controller.close(), { once: true });
+          },
+        }),
+      );
+    }
+    if (requests.length === 2) {
+      return new Response(streamEvents({ type: 'trace', trace: repairTrace }, { type: 'text', text: '未通过校验的文字' }, { type: 'trace', trace: { ...repairTrace, tool: { name: 'draw_chart', arguments: '{}' } } }, { type: 'error', message: '纠错失败', feedback }));
+    }
+    return new Response(streamEvents({ type: 'text', text: '收到' }, { type: 'done' }));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  const repair = ui.get<HTMLInputElement>('#repair');
+  const canvas = ui.get('canvas');
+  repair.click();
+  ui.choose(0);
+  ui.ask('重画订单');
+  const answer = () => ui.get('.assistant:last-child .answer').textContent;
+  await expect.poll(answer).toBe('绘图参数校验失败，正在自动纠错…');
+  expect(repair.disabled).toBe(true);
+  ui.get('#stop').click();
+  await ui.finished();
+  expect(signal!.aborted).toBe(true);
+  expect(repair.disabled).toBe(false);
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ status: 'stopped', text: '', modelText: '', trace: repairTrace });
+  expect(ui.get('.turn-details').dataset.total).toBeUndefined();
+  ui.get('.notice button').click();
+  await ui.finished();
+  expect(requests[1]).toEqual(requests[0]);
+  expect(answer()).toBe('');
+  expect(ui.get('.notice').textContent).toContain('纠错失败');
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ status: 'error', text: '', modelText: '', feedback });
+  expect(ui.get('.turn-details summary').textContent).not.toContain('tokens');
+  expect(ui.get('.assistant:first-child canvas')).toBe(canvas);
+  expect(ui.count()).toBe(1);
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(restored.get<HTMLInputElement>('#repair').checked).toBe(false);
+  restored.get('.notice button').click();
+  await restored.finished();
+  expect(requests).toHaveLength(3);
+  expect(requests[2]).not.toHaveProperty('repair');
+  expect(requests[2]).toMatchObject({ view: requests[0].view, messages: requests[0].messages, feedback: { question: '重画订单', reason: feedback } });
+});
+
 it('跨轮更新指定的旧图，复用画布并保留另一张图，重开与前后回放均不发对话', async ({ onTestFinished }) => {
   const requests: ChatRequest[] = [];
   const replies = [
@@ -436,6 +573,8 @@ it('本地示例可连续修改、按选区缩小范围或新增另一张图，�
   onTestFinished(() => frame.remove());
   const ui = controls(frame);
   await ui.finished();
+  expect(ui.get('#repair').getBoundingClientRect().width).toBe(0);
+  expect(ui.get('#repair-hint').hidden).toBe(true);
   const canvas = ui.get('canvas');
   ui.choose(0);
   ui.get('#suggestions button').click();

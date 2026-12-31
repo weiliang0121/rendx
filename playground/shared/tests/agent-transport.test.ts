@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MAX_BODY_BYTES, MAX_HISTORY, orderChart } from '../../agent/src/protocol';
+import { MAX_BODY_BYTES, MAX_HISTORY, orderChart, totalUsage } from '../../agent/src/protocol';
 import { chat, ChatError, getModel, nextRequest } from '../../agent/src/transport';
 
 import type { ChatEvent, ChatMessage, View } from '../../agent/src/protocol';
@@ -44,6 +44,50 @@ describe('Agent 本地对话传输', () => {
     const follow = nextRequest([], '改为周一', view, { skill: false, feedback: { question: '仅看选区', reason } });
     expect(follow).toEqual({ messages: [{ role: 'user', content: '改为周一' }], view, skill: false, feedback: { question: '仅看选区', reason } });
   });
+  it('纠错只交付一张图，完整上报两次用量才合计，停止时不交付', async () => {
+    const tool = { name: 'draw_chart' as const, arguments: '{}' };
+    const usage = { input: 12, output: 3, total: 15 };
+    const repair = { reason: '数据无效', tool, usage };
+    const progress = { model: 'demo', skill: true, repair };
+    const trace = { ...progress, tool, usage };
+    const receive = vi.fn();
+    const submit = nextRequest([], '查看周一', view, { repair: true });
+    const stream: ChatEvent[] = [{ type: 'trace', trace: progress }, { type: 'trace', trace }, chart, done];
+    mockStream(...stream);
+    await expect(chat(submit, new AbortController().signal, vi.fn(), receive)).resolves.toEqual(chart);
+    expect(receive.mock.calls).toEqual([[progress], [trace]]);
+    expect(totalUsage(trace)).toEqual({ input: 24, output: 6, total: 30 });
+    expect(totalUsage(progress)).toBeUndefined();
+    expect(totalUsage({ ...trace, repair: { ...repair, usage: undefined } })).toBeUndefined();
+    expect(totalUsage({ ...trace, repair: undefined })).toEqual(usage);
+    mockStream(...stream);
+    const ctl = new AbortController();
+    await expect(chat(submit, ctl.signal, vi.fn(), () => ctl.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    mockStream(...stream);
+    await expect(chat(request, new AbortController().signal, vi.fn())).rejects.toThrow(ChatError);
+  });
+
+  it('拒绝把首轮文字、错配的工具或丢失的纠错记录当成成功', async () => {
+    const tool = { name: 'draw_chart' as const, arguments: '{}' };
+    const repair = { reason: '数据无效', tool };
+    const progress = { model: 'demo', skill: true, repair };
+    const trace = { ...progress, tool };
+    const submit = { ...request, repair: true };
+    for (const invalid of [
+      { ...trace, model: 'other' },
+      { ...trace, repair: { ...repair, usage: { input: 12, output: 3, total: 15 } } },
+      { ...trace, repair: undefined },
+      { ...trace, repair: { ...repair, reason: ' ' } },
+      { ...trace, tool: { ...tool, name: 'draw_diagram' as const } },
+      { ...trace, repair: { ...repair, tool: { ...tool, arguments: '[]' } } },
+    ]) {
+      mockStream({ type: 'trace', trace: progress }, { type: 'trace', trace: invalid }, chart, done);
+      await expect(chat(submit, new AbortController().signal, vi.fn())).rejects.toThrow(ChatError);
+    }
+    mockStream({ type: 'text', text: '生成中' }, { type: 'trace', trace: progress }, done);
+    await expect(chat(submit, new AbortController().signal, vi.fn())).rejects.toThrow(ChatError);
+  });
+
   it.each([1, 2300])('保留最近的完整问答和当前选区，单条问题 %i 字', (size) => {
     const history = Array.from({ length: MAX_HISTORY }, (_, i): ChatMessage => ({ role: i % 2 ? 'assistant' : 'user', content: '甲'.repeat(i % 2 ? size * 2 : size) + i }));
     const data = nextRequest(history, '这天呢', view);

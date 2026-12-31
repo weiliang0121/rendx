@@ -45,6 +45,7 @@ it('发送前核对选区、问题和实验分组，拦截意外请求', () => {
     },
   };
   expect(matchesRequest(request, 1, false)).toBe(true);
+  expect(matchesRequest({ ...request, repair: true }, 1, false)).toBe(false);
   expect(matchesRequest({ ...request, view: diagram }, 1, false)).toBe(false);
   expect(matchesRequest(request, 1, true)).toBe(false);
   expect(matchesRequest({ ...request, skill: undefined }, 1, false)).toBe(false);

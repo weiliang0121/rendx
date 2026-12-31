@@ -1,5 +1,7 @@
 import { createArchive } from './archive';
+import { totalUsage } from './protocol';
 import { describeStep, sessionTitle } from './session';
+import type { ModelUsage } from './protocol';
 import type { Answer, Session } from './session';
 
 function node<T extends HTMLElement>(id: string) {
@@ -25,23 +27,32 @@ export function turnDetails(event: Answer) {
   const details = document.createElement('details');
   details.className = 'turn-details';
   const { trace, elapsedMs, firstTextMs } = event;
+  const usage = totalUsage(trace);
+  const { repair } = trace;
   const summary = document.createElement('summary');
   const time = (ms: number) => (ms / 1000).toFixed(2) + ' 秒';
+  const tokens = ({ input, output }: ModelUsage) => '输入 ' + input + ' · 输出 ' + output + ' tokens';
   const labels = [time(elapsedMs)];
-  if (trace.usage) {
-    const { input, output, total } = trace.usage;
+  if (usage) {
+    const { input, output, total } = usage;
     Object.assign(details.dataset, { input: String(input), output: String(output), total: String(total) });
     labels.push(total + ' tokens');
   }
-  labels.push(trace.tool ? '绘图详情' : '回复详情');
+  if (repair) labels.push('自动纠错');
+  labels.push(trace.tool || repair ? '绘图详情' : '回复详情');
   summary.textContent = labels.join(' · ');
   const body = document.createElement('pre');
   const lines = [trace.model + ' · Skill ' + (trace.skill ? '开启' : '关闭')];
   if (event.replace) lines.push('更新图 ' + (event.replace.figure + 1) + ' · 版本 ' + event.replace.revision + ' → ' + (event.replace.revision + 1));
   if (firstTextMs !== undefined) lines.push('首段文字 ' + time(firstTextMs));
-  if (trace.usage) lines.push('输入 ' + trace.usage.input + ' · 输出 ' + trace.usage.output + ' tokens');
+  if (usage) lines.push((repair ? '合计 ' : '') + tokens(usage));
+  if (repair) {
+    lines.push('首次调用 ' + repair.tool.name + '\n' + repair.tool.arguments, '纠错原因\n' + repair.reason);
+    if (repair.usage) lines.push('首次调用 ' + tokens(repair.usage));
+    if (trace.usage) lines.push('纠错调用 ' + tokens(trace.usage));
+  }
   if (event.modelText) lines.push('模型原文\n' + event.modelText);
-  if (trace.tool) lines.push(trace.tool.name + '\n' + trace.tool.arguments);
+  if (trace.tool) lines.push((repair ? '纠错调用 ' : '') + trace.tool.name + '\n' + trace.tool.arguments);
   if (event.feedback) lines.push('校验反馈\n' + event.feedback);
   if (event.view?.source === 'diagram') lines.push('配图数据\n' + JSON.stringify(event.view.diagram, null, 2));
   else if (event.view) {

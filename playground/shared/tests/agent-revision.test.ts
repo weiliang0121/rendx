@@ -20,6 +20,29 @@ function accepts(...events: unknown[]) {
 }
 
 describe('同图多轮更新', () => {
+  it('纠错记录必须对应本轮授权和最终图形，旧会话、取消和手动重试仍可读取', () => {
+    const tool = { name: 'draw_chart', arguments: '{}' };
+    const repair = { tool, reason: '缺少分类' };
+    const trace = { ...answer.trace, repair, tool };
+    const question = { ...ask, repair: true };
+    const corrected = { ...update, trace };
+    const stopped = { ...answer, status: 'stopped', trace: { ...answer.trace, repair } };
+    expect(accepts(ask, update)).toBe(true);
+    expect(accepts(question, corrected)).toBe(true);
+    expect(accepts(question, stopped, { ...ask, retry: true }, update)).toBe(true);
+    expect(accepts(question, stopped, { ...ask, retry: true }, corrected)).toBe(false);
+    expect(accepts(ask, corrected)).toBe(false);
+    expect(accepts({ ...ask, repair: 1 }, update)).toBe(false);
+    expect(accepts(question, { ...answer, trace })).toBe(false);
+    const diagram = { ...tool, name: 'draw_diagram' };
+    expect(accepts(question, { ...update, trace: { ...trace, tool: diagram, repair: { ...repair, tool: diagram } } })).toBe(false);
+    for (const invalid of [false, { ...repair, reason: '' }, { ...repair, reason: 'a'.repeat(301) }, { ...repair, tool: { name: 'other', arguments: '' } }, { ...repair, usage: { input: 1, output: -2, total: 3 } }]) {
+      expect(accepts(question, { ...update, trace: { ...trace, repair: invalid } })).toBe(false);
+    }
+    const projected = projectSession({ ...session, events: [question, corrected] });
+    expect(JSON.stringify(projected)).not.toContain(repair.reason);
+  });
+
   it('回放保留每次快照，更新重置两张表，新图沿用追加顺序，非激活更新保留当前图', () => {
     const selected: View = { ...daily, selection: ['周二'], detail: { type: 'linked', focus: 'related' } };
     const first = { figure: 0, revision: 4 };

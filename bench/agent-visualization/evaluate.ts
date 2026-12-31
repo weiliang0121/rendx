@@ -21,10 +21,15 @@ const QUESTIONS = ['这几天按渠道拆开看', '把范围恢复到整周，�
 const VIEWPORT = { width: 1080, height: 900 };
 
 export function matchesRequest(body: ChatRequest, turn: number, skill: boolean) {
-  if (body.view?.source === 'diagram' || (body.skill ?? true) !== skill || body.messages.at(-1)?.content !== QUESTIONS[turn - 1]) return false;
+  if (body.repair === true || body.view?.source === 'diagram' || (body.skill ?? true) !== skill || body.messages.at(-1)?.content !== QUESTIONS[turn - 1]) return false;
   if (turn === 2) return true;
   const selection = body.view?.selection;
   return turn === 1 && body.view?.source === 'daily' && selection?.length === SELECTED.length && selection.every((day, i) => day === SELECTED[i][0]);
+}
+
+export function localAgentURL(value: string) {
+  if (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/agent\/$/.test(value)) throw new Error('--url 只接受本机 Playground 的 /agent/ 地址');
+  return new URL(value).href;
 }
 
 export function plan(args: string[]) {
@@ -33,9 +38,8 @@ export function plan(args: string[]) {
     options: { live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://localhost:5174/agent/' } },
   });
   if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值 1 到 5，每次重复最多 4 次模型调用');
-  if (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/agent\/$/.test(values.url)) throw new Error('--url 只接受本机 Playground 的 /agent/ 地址');
   const pairs = Array.from({ length: Number(values.repeat) }, (_, i) => (i % 2 ? [true, false] : [false, true]));
-  return { live: values.live, url: new URL(values.url).href, pairs, maxRequests: pairs.length * 2 * QUESTIONS.length, questions: QUESTIONS, viewport: VIEWPORT };
+  return { live: values.live, url: localAgentURL(values.url), pairs, maxRequests: pairs.length * 2 * QUESTIONS.length, questions: QUESTIONS, viewport: VIEWPORT };
 }
 
 export function checkTable(table: string[][], turn: number) {

@@ -55,14 +55,37 @@ export interface ChatRequest {
   messages: ChatMessage[];
   view?: FigureView;
   skill?: boolean;
+  /** 仅本轮允许在工具参数校验失败时补发一次模型请求。 */
+  repair?: boolean;
   feedback?: { question: string; reason: string };
+}
+
+export interface ModelTool {
+  name: 'draw_chart' | 'draw_diagram';
+  arguments: string;
+}
+
+export interface ModelUsage {
+  input: number;
+  output: number;
+  total: number;
 }
 
 export interface ModelTrace {
   model: string;
   skill: boolean;
-  tool?: { name: 'draw_chart' | 'draw_diagram'; arguments: string };
-  usage?: { input: number; output: number; total: number };
+  tool?: ModelTool;
+  usage?: ModelUsage;
+  /** 记录触发纠错的首次调用。顶层保留最后一次调用，兼容已有会话。 */
+  repair?: { tool: ModelTool; reason: string; usage?: ModelUsage };
+}
+
+/** 缺少任何一次用量时不把已知的部分当作整轮总计。 */
+export function totalUsage({ usage, repair }: ModelTrace): ModelUsage | undefined {
+  if (!repair) return usage;
+  const first = repair.usage;
+  if (!first || !usage) return;
+  return { input: first.input + usage.input, output: first.output + usage.output, total: first.total + usage.total };
 }
 
 export type ChatEvent = { type: 'text'; text: string } | { type: 'chart'; view: FigureView; caption: string } | { type: 'trace'; trace: ModelTrace } | { type: 'error'; message: string; feedback?: string } | { type: 'done' };

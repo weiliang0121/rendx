@@ -43,10 +43,14 @@ export function readRequest(body: unknown): ChatRequest {
   });
   if (messages[messages.length - 1].role !== 'user') throw new Error('缺少用户输入');
   const request: ChatRequest = { messages };
-  const { skill, feedback, view } = body;
+  const { skill, repair, feedback, view } = body;
   if (skill !== undefined) {
     if (typeof skill !== 'boolean') throw new Error('Skill 开关无效');
     request.skill = skill;
+  }
+  if (repair !== undefined) {
+    if (typeof repair !== 'boolean') throw new Error('自动纠错开关无效');
+    request.repair = repair;
   }
   if (feedback !== undefined) {
     if (!isObject(feedback) || !isText(feedback.question, MAX_PROMPT) || !isText(feedback.reason, 300)) throw new Error('上轮反馈无效');

@@ -51,6 +51,8 @@ Rendx 以场景图组织 2D 绘制、动画和交互，支持 Canvas 2D 和 SVG�
 
 单元测试、像素测试和根类型检查解析到源码。Playground 的独立类型检查与文档示例检查读取 `dist` 声明。开发命令见[本地开发](./docs/guide/development.md)。
 
+Agent 对话改动可用 `node bench/agent-visualization/assess.ts` 离线核对工具选择与数据，追加 `--inject-errors --repair` 覆盖 `playground/agent/server/repair.ts` 的单次纠错。`--live` 会消耗模型额度，次数上限见[评测说明](./docs/agent/experiments.md#选图与自动纠错评测)。
+
 ## 同步文档
 
 - 根 README 提供安装、最小示例与阅读入口。包 README 和 LICENSE 由 `scripts/package-readmes.mjs` 生成。编辑模板后运行 `pnpm build && pnpm readmes`，再用 `pnpm docs:check` 核对。

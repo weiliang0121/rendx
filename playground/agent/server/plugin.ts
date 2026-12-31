@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
-import { resolveDiagram } from '../src/diagram-spec.ts';
 import { API_PATH, MAX_BODY_BYTES } from '../src/protocol.ts';
-import { DeepSeekError, streamDeepSeek } from './deepseek.ts';
-import { ChartActionError, chartTool, diagramTool, modelMessages, readRequest, resolveChart } from './intent.ts';
+import { streamDeepSeek } from './deepseek.ts';
+import { readRequest } from './intent.ts';
 import { registerLive } from './live.ts';
+import { runTurn } from './repair.ts';
 
-import type { ChatEvent, ModelTrace } from '../src/protocol.ts';
+import type { ChatEvent } from '../src/protocol.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
@@ -79,27 +79,7 @@ export function agentMiddleware(root: string) {
     };
     active++;
     try {
-      const trace: ModelTrace = { model: config.model, skill: request.skill ?? true };
-      const call = await streamDeepSeek({
-        ...config,
-        messages: modelMessages(request),
-        tools: [chartTool, diagramTool],
-        signal,
-        onText: (text) => emit({ type: 'text', text }),
-        onUsage: (usage) => {
-          trace.usage = usage;
-        },
-      });
-      if (call) trace.tool = call.tool;
-      emit({ type: 'trace', trace });
-      if (call) {
-        const result = call.tool.name === 'draw_diagram' ? resolveDiagram(call.args) : resolveChart(call.args, request.view?.source === 'diagram' ? undefined : request.view);
-        emit({ type: 'chart', ...result });
-      }
-      emit({ type: 'done' });
-    } catch (error) {
-      const message = timeout.aborted ? '等待 DeepSeek 超时，请重试。' : error instanceof DeepSeekError ? error.message : '无法绘制这次返回的数据，原图已保留。请明确数据和图形后重试。';
-      emit({ type: 'error', message, feedback: error instanceof ChartActionError ? error.message : undefined });
+      await runTurn(request, { model: config.model, signal, generate: (options) => streamDeepSeek({ ...options, apiKey: config.apiKey }) }, emit);
     } finally {
       active--;
       res.end();
