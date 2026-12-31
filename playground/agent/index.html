@@ -89,8 +89,8 @@
       </article>
     </template>
 
-    <template id="visual">
-      <section class="visual">
+    <template id="chart-panel">
+      <section>
         <div class="card-head">
           <div>
             <h2></h2>
@@ -115,6 +115,16 @@
           <span class="chart-hint"></span>
         </div>
       </section>
+    </template>
+    <template id="order-modes">
+      <div class="order-tools">
+        <div class="order-modes" role="group" aria-label="订单视图">
+          <button type="button" data-mode="single">单图</button>
+          <button type="button" data-mode="linked">双图联动</button>
+          <button type="button" data-mode="dispatch">分流模拟</button>
+        </div>
+        <span class="order-summary" aria-live="polite"></span>
+      </div>
     </template>
     <script type="module" src="./src/main.ts"></script>
   </body>

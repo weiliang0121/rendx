@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { ChartActionError, modelMessages, readRequest, resolveChart } from '../../agent/server/intent';
+import { ChartActionError, chartTool, modelMessages, readRequest, resolveChart } from '../../agent/server/intent';
 import { MAX_HISTORY, MAX_PROMPT, orderChart, orders } from '../../agent/src/protocol';
 
 import type { View } from '../../agent/src/protocol';
@@ -83,6 +83,94 @@ describe('读取对话和当前图表', () => {
     ['反馈原因过长', { messages, feedback: { question: '画图', reason: '字'.repeat(301) } }],
   ])('拒绝%s', (_, body) => {
     expect(() => readRequest(body)).toThrow();
+  });
+});
+
+describe('内置订单双图联动与分流模拟', () => {
+  const modify = { source: 'current', mark: 'line', scope: 'current' };
+
+  function context(view: unknown) {
+    const [system] = modelMessages(readRequest({ messages, view, skill: false }));
+    return JSON.parse(system.content.slice(system.content.indexOf('{')));
+  }
+
+  it('工具支持可选的模式和一号仓整数百分比，保留单图原有的必填字段', () => {
+    const { required, properties } = chartTool.function.parameters;
+    expect(required).toEqual(['source', 'mark', 'scope']);
+    expect(properties.mode.enum).toEqual(['single', 'linked', 'dispatch']);
+    expect(properties.percent).toMatchObject({ type: 'integer', minimum: 0, maximum: 100 });
+  });
+
+  it('双图共用日期轴，副图选区的来源随主副图交换而变化', () => {
+    const linked = resolveChart({ ...modify, mode: 'linked' }, daily);
+    expect(linked.view).toEqual({ ...daily, detail: { type: 'linked', focus: 'main' } });
+    expect(linked.caption).toContain('220 单，其中 App 144 单，Web 76 单');
+    const focused: View = { ...daily, detail: { type: 'linked', focus: 'related' } };
+    const channels = orderChart('channel', daily.chart.labels, 'bar');
+    expect(context({ ...focused, related: custom.chart })).toEqual({ orders, view: focused, related: channels });
+    expect(resolveChart(modify, focused).view).toEqual(focused);
+
+    const swapped = resolveChart({ ...modify, source: 'channel', mark: 'bar' }, focused).view;
+    expect(swapped).toEqual({ source: 'channel', chart: channels, selection: daily.selection, detail: { type: 'linked', focus: 'main' } });
+    expect(context(swapped)).toEqual({ orders, view: swapped, related: daily.chart });
+    expect(resolveChart({ ...modify, mode: 'single' }, focused).view).toEqual(daily);
+  });
+
+  it('模型只收到宿主按当前比例和选区重算的分流数，清空选区后用可见日期', () => {
+    const { view, caption } = resolveChart({ ...modify, mode: 'dispatch', first: 999 }, daily);
+    expect(view).toEqual({ ...daily, detail: { type: 'dispatch', percent: 60 } });
+    expect(caption).toContain('模拟');
+    expect(caption).toContain('132 单');
+    expect(caption).toContain('88 单');
+    const chart = { ...daily.chart, series: [{ name: '伪造', values: [99, 99, 99] }] };
+    expect(context({ ...view, chart, dispatch: { first: 999 } })).toEqual({ orders, view, dispatch: { total: 220, percent: 60, first: 132, second: 88 } });
+    expect(context({ ...view, selection: [] }).dispatch).toEqual({ total: 343, percent: 60, first: 206, second: 137 });
+  });
+
+  it('支持临界比例、仅改比例和沿用比例筛选渠道订单，切到新自定义图时退出模拟', () => {
+    const initial = resolveChart({ source: 'channel', mark: 'bar', scope: 'all', days: ['周六'], mode: 'dispatch', percent: 100 }).view;
+    expect(context(initial).dispatch).toEqual({ total: 123, percent: 100, first: 123, second: 0 });
+    const adjusted = resolveChart({ ...modify, percent: 0 }, initial).view;
+    expect(context(adjusted).dispatch).toEqual({ total: 123, percent: 0, first: 0, second: 123 });
+    const filtered = resolveChart({ ...modify, days: ['周一'] }, adjusted).view;
+    expect(context(filtered).dispatch).toEqual({ total: 78, percent: 0, first: 0, second: 78 });
+    expect(resolveChart({ source: 'custom', scope: 'all', ...custom.chart }, filtered).view.detail).toBeUndefined();
+  });
+
+  it('从副图选区切换到分流模拟，只看选中日期时仍按原比例分配', () => {
+    const focused: View = { ...daily, detail: { type: 'linked', focus: 'related' } };
+    const simulation = resolveChart({ ...modify, mode: 'dispatch', percent: 70 }, focused).view;
+    expect(simulation.selection).toEqual(daily.selection);
+    const filtered = resolveChart({ ...modify, scope: 'selection' }, simulation).view;
+    expect(filtered.chart.labels).toEqual(['周五', '周日']);
+    expect(filtered.selection).toEqual([]);
+    expect(context(filtered).dispatch).toEqual({ total: 220, percent: 70, first: 154, second: 66 });
+    expect(resolveChart({ ...modify, mode: 'linked' }, filtered).view.detail).toEqual({ type: 'linked', focus: 'main' });
+  });
+
+  it.each([null, '50', 50.5, 101, -1])('快照与工具都拒绝无效的一号仓比例 %#', (percent) => {
+    const detail = { type: 'dispatch', percent };
+    expect(() => readRequest({ messages, view: { ...daily, detail } })).toThrow();
+    expect(() => resolveChart({ ...modify, mode: 'dispatch', percent }, daily)).toThrow(ChartActionError);
+  });
+
+  it.each([null, {}, { type: 'single' }, { type: 'linked', focus: 'other' }, { type: 'linked', focus: 'main', related: custom.chart }, { type: 'dispatch' }, { type: 'dispatch', percent: 50, total: 999 }])('拒绝畸形或夹带额外字段的快照 %#', (detail) => {
+    expect(() => readRequest({ messages, view: { ...daily, detail } })).toThrow();
+  });
+
+  it.each([
+    { type: 'linked', focus: 'main' },
+    { type: 'dispatch', percent: 50 },
+  ])('不能把自定义图或其同名日期选区当作内置订单做 $type', (detail) => {
+    const view: View = { source: 'custom', chart: daily.chart, selection: daily.selection };
+    expect(() => readRequest({ messages, view: { ...view, detail } })).toThrow();
+    expect(() => resolveChart({ ...modify, mode: detail.type }, view)).toThrow(ChartActionError);
+    expect(() => resolveChart({ source: 'custom', scope: 'all', ...custom.chart, mode: detail.type })).toThrow(ChartActionError);
+    expect(() => resolveChart({ ...modify, mode: detail.type, source: 'daily', scope: 'selection' }, view)).toThrow(ChartActionError);
+  });
+
+  it.each([{ mode: null }, { mode: 'other' }, { mode: 'linked', percent: 10 }, { mode: 'single', percent: 50 }, { percent: 0 }])('拒绝无效模式或在分流模拟之外设置比例 %#', (fields) => {
+    expect(() => resolveChart({ ...modify, ...fields }, daily)).toThrow(ChartActionError);
   });
 });
 

@@ -1,4 +1,5 @@
-import type { ModelTrace, View } from './protocol';
+import { orders } from './protocol';
+import type { Detail, ModelTrace, View } from './protocol';
 
 export interface Question {
   type: 'ask';
@@ -24,7 +25,8 @@ export interface Answer {
   feedback?: string;
 }
 
-export type SessionEvent = Question | Answer | { type: 'select'; at: number; figure: number; labels: string[] } | { type: 'table'; at: number; figure: number; open: boolean } | { type: 'export'; at: number; figure: number } | { type: 'skill'; at: number; enabled: boolean };
+export type ChartAction = { type: 'select'; labels: string[]; panel?: 'main' | 'related' } | { type: 'detail'; detail?: Detail } | { type: 'table'; open: boolean; panel?: 'main' | 'related' } | { type: 'export'; panel?: 'main' | 'related' | 'dispatch' };
+export type SessionEvent = Question | Answer | (ChartAction & { at: number; figure: number }) | { type: 'skill'; at: number; enabled: boolean };
 
 export interface Session {
   version: 1;
@@ -55,6 +57,8 @@ export function describeStep(event?: SessionEvent) {
       return event.status === 'ok' ? event.view?.chart.title || '文字回复' : event.error;
     case 'select':
       return event.labels.length ? '选中 ' + event.labels.join('、') : '清除选区';
+    case 'detail':
+      return event.detail?.type === 'dispatch' ? '分流模拟 · 一号仓 ' + event.detail.percent + '%' : event.detail ? '双图联动' : '返回单图';
     case 'table':
       return event.open ? '查看数据' : '返回图表';
     case 'export':
@@ -71,9 +75,16 @@ function record(value: unknown): value is Record<string, unknown> {
 function labels(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= 48 && value.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 32) && new Set(value).size === value.length;
 }
+function validDetail(value: unknown): value is Detail {
+  if (!record(value)) return false;
+  if (value.type === 'linked') return value.focus === 'main' || value.focus === 'related';
+  return value.type === 'dispatch' && typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100;
+}
 function validView(value: unknown): value is View {
   if (!record(value) || (value.source !== 'daily' && value.source !== 'channel' && value.source !== 'custom') || !record(value.chart) || !labels(value.selection)) return false;
   const { title, unit, labels: categories, series, mark } = value.chart;
+  if (value.detail !== undefined && (value.source === 'custom' || !validDetail(value.detail))) return false;
+  if (value.source !== 'custom' && (!labels(categories) || categories.some((day) => !orders.some((row) => row.day === day)))) return false;
   return typeof title === 'string' && typeof unit === 'string' && (mark === 'bar' || mark === 'line' || mark === 'area') && labels(categories) && categories.length > 0 && value.selection.every((label) => categories.includes(label)) && Array.isArray(series) && series.length > 0 && series.length <= 4 && series.every((s) => record(s) && typeof s.name === 'string' && Array.isArray(s.values) && s.values.length === categories.length && s.values.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e15));
 }
 function validTrace(value: unknown): value is ModelTrace {
@@ -110,9 +121,21 @@ export function isSession(value: unknown): value is Session {
         break;
       case 'select':
       case 'table':
+      case 'detail':
       case 'export': {
         if (typeof step.figure !== 'number' || !Number.isInteger(step.figure) || !figures[step.figure]) return false;
         const figure = figures[step.figure];
+        if (step.type === 'detail') {
+          if (figure.source === 'custom' || (step.detail !== undefined && !validDetail(step.detail))) return false;
+          figures[step.figure] = { ...figure, detail: step.detail };
+          break;
+        }
+        // 旧记录没有 panel 字段，默认来自主图。
+        if (step.panel !== undefined && step.panel !== 'main') {
+          const related = step.panel === 'related' && figure.detail?.type === 'linked';
+          const dispatch = step.panel === 'dispatch' && figure.detail?.type === 'dispatch' && step.type === 'export';
+          if (!related && !dispatch) return false;
+        }
         if (step.type === 'select' && (!labels(step.labels) || !step.labels.every((s) => figure.chart.labels.includes(s)))) return false;
         if (step.type === 'table' && typeof step.open !== 'boolean') return false;
         break;

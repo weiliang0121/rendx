@@ -112,7 +112,7 @@ node bench/agent-visualization/cost.mjs --tokens
 
 ## Skill 对照实验
 
-[Agent 对话页](/playground#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。以下结果来自实际对话页，与上文使用预设事件的渲染基准分开统计。
+第二阶段在 [Agent 对话页](/playground#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。以下为第二阶段版本 `cff4324` 的测量记录。第三阶段增加了联动与分流参数，重新运行时输入 token 数可能不同。
 
 每次用独立浏览器环境打开示例，框选周三至周五，先问「这几天按渠道拆开看」，再问「把范围恢复到整周，保持渠道对比」。每轮只检查本轮新图。脚本按固定明细核对日期顺序、渠道列和每个数值，还检查视口内的画布是否画出彩色图形。整组通过要求连续两轮都通过。
 

@@ -1,6 +1,6 @@
 import { mountThemeToggle, onThemeChange } from '../../shared/src/theme';
 import { addChart, cloneTemplate } from './card';
-import { MAX_PROMPT, orderChart, orders } from './protocol';
+import { MAX_PROMPT, orderChart, orders, relatedChart } from './protocol';
 import { createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
 import { ChatError, chat, getModel, nextRequest } from './transport';
@@ -58,32 +58,29 @@ function assistant() {
   return article;
 }
 
-function active(figure: Figure, selection: string[]) {
-  if (current && current !== figure) {
-    current.view = { ...current.view, selection: [] };
-    current.card.select([]);
-  }
-  current = figure;
-  figure.view = { ...figure.view, selection };
-  context.hidden = !selection.length;
+function viewLabel(view: View) {
+  const { selection, detail } = view;
   const range = selection.length > 3 ? selection[0] + ' 至 ' + selection[selection.length - 1] : selection.join('、');
-  context.textContent = figure.view.chart.title + ' · ' + range;
-  context.setAttribute('aria-label', '清除选区 ' + range);
+  const title = detail?.type === 'dispatch' ? '一号仓 ' + detail.percent + '%' : detail?.focus === 'related' ? relatedChart(view).title : view.chart.title;
+  return [detail?.type === 'linked' ? '双图联动' : detail ? '分流模拟' : '', title, range].filter(Boolean).join(' · ');
+}
+
+function active(figure: Figure) {
+  current = figure;
+  const { view } = figure;
+  context.hidden = !view.selection.length && !view.detail;
+  context.textContent = viewLabel(view);
+  context.title = view.selection.length ? '清除选区' : '返回单图';
+  context.setAttribute('aria-label', context.title + ' ' + context.textContent);
   choices();
 }
 
 function attach(article: HTMLElement, view: View, activate = true) {
   const figure = figures.length;
-  const card = addChart(
-    article,
-    view,
-    (labels) => record({ type: 'select', figure, labels, at: Date.now() }),
-    (open) => record({ type: 'table', figure, open, at: Date.now() }),
-    () => record({ type: 'export', figure, at: Date.now() }),
-  );
+  const card = addChart(article, view, (action) => record({ ...action, figure, at: Date.now() }));
   const item = { view, card };
   figures.push(item);
-  if (activate) active(item, view.selection);
+  if (activate) active(item);
 }
 
 function promptsFor(view?: View) {
@@ -91,6 +88,8 @@ function promptsFor(view?: View) {
   const selected = view.selection.length > 0;
   const change = view.chart.mark === 'bar' ? '改成折线图' : '改成柱状图';
   if (view.source === 'custom') return [selected ? '只画选中的数据' : '分析这组数据', change, '回到本周订单'];
+  if (view.detail?.type === 'dispatch') return ['两个仓各分到多少单？', view.detail.percent === 70 ? '把一号仓调整到 50%' : '把一号仓调整到 70%', '恢复双图联动'];
+  if (view.detail?.type === 'linked') return ['比较两渠道的订单量', '打开分流模拟', selected ? '只看选中日期' : '改成单图'];
   const split = selected ? '选中这几天按渠道拆分' : '按渠道拆分订单';
   const compare = view.chart.labels.length < week.length ? '恢复整周数据' : '哪天增长最多？';
   return [view.source === 'daily' ? split : '查看每日总量', selected ? '分析选中部分' : compare, change];
@@ -130,9 +129,9 @@ function syncInput() {
 function addQuestion(text: string, view?: View) {
   const bubble = document.createElement('div');
   bubble.className = 'question';
-  if (view?.selection.length) {
+  if (view && (view.selection.length || view.detail)) {
     const badge = document.createElement('small');
-    badge.textContent = view.chart.title + ' · ' + view.selection.join('、');
+    badge.textContent = viewLabel(view);
     bubble.append(badge);
   }
   bubble.append(text);
@@ -191,12 +190,21 @@ function apply(event: SessionEvent, restoring: boolean) {
       break;
     case 'select': {
       const target = figures[event.figure];
-      if (restoring) target.card.select(event.labels);
-      active(target, event.labels);
+      const { detail } = target.view;
+      target.view = { ...target.view, selection: event.labels, detail: detail?.type === 'linked' ? { ...detail, focus: event.panel ?? 'main' } : detail };
+      target.card.update(target.view, restoring ? undefined : event.panel);
+      active(target);
+      break;
+    }
+    case 'detail': {
+      const target = figures[event.figure];
+      target.view = { ...target.view, detail: event.detail };
+      target.card.update(target.view);
+      active(target);
       break;
     }
     case 'table':
-      if (restoring) figures[event.figure].card.showTable(event.open);
+      figures[event.figure].card.showTable(event.open, event.panel);
       break;
     case 'skill':
       skill.checked = event.enabled;
@@ -301,10 +309,9 @@ async function submit(text: string, retry?: Question) {
     if (ctl !== generating?.ctl) return;
     if (result) {
       answer.text = result.caption;
-      // 回复生成期间用户新选的范围留给下一轮。
-      const changed = current && current.view !== initialView ? current.view : undefined;
-      answer.view = changed ? { ...result.view, selection: [] } : result.view;
-      answer.activate = !changed?.selection.length;
+      // 新图完整保留本轮快照。等待期间用户切换了图或调整参数时，下一问仍指向最后操作的卡片。
+      answer.view = result.view;
+      answer.activate = current?.view === initialView;
     }
     complete(answer);
   } catch (error) {
@@ -331,8 +338,9 @@ stop.onclick = cancel;
 window.addEventListener('pagehide', cancel);
 context.onclick = () => {
   if (current) {
-    current.card.select([]);
-    record({ type: 'select', figure: figures.indexOf(current), labels: [], at: Date.now() });
+    const figure = figures.indexOf(current);
+    if (current.view.selection.length) record({ type: 'select', figure, labels: [], at: Date.now() });
+    else record({ type: 'detail', figure, at: Date.now() });
   }
   prompt.focus();
 };
@@ -358,5 +366,6 @@ async function start() {
   if (!model) prompt.placeholder = '对话需要本地 DeepSeek 服务';
   skill.closest('label')!.hidden = !model;
   disclosure.textContent = model ? '对话保存在本浏览器。发送时，问题、近期对话、当前图表及选区会交给 DeepSeek。' : '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。';
+  bottom();
 }
 void start();

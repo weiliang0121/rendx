@@ -1,7 +1,9 @@
 import { chartColors, mountAgentChart } from './chart';
 import { themeState } from '../../shared/src/theme';
-
+import { DEFAULT_PERCENT, dispatchData, orderTotal, relatedChart } from './protocol';
 import type { ChartData, View } from './protocol';
+import type { ChartAction } from './session';
+import type { mountDispatch } from './dispatch';
 
 export function cloneTemplate(id: string) {
   const template = document.querySelector<HTMLTemplateElement>('#' + id)!;
@@ -27,27 +29,30 @@ function tableOf(chart: ChartData) {
   return table;
 }
 
-export function addChart(parent: HTMLElement, view: View, onSelect: (selection: string[]) => void, onTable: (open: boolean) => void, onExport: () => void) {
-  const card = cloneTemplate('visual');
+type Emit = (action: ChartAction) => void;
+function saveSvg(svg: string, title: string) {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = title + '.svg';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'related', emit: Emit) {
+  const card = cloneTemplate('chart-panel');
+  card.className = panel + '-panel';
   const plot = card.querySelector<HTMLElement>('.plot')!;
   const table = card.querySelector<HTMLElement>('.data')!;
   const toggle = card.querySelector<HTMLButtonElement>('.table-toggle')!;
   const hint = card.querySelector<HTMLElement>('.chart-hint')!;
   const legend = card.querySelector<HTMLElement>('.legend')!;
-  const { chart } = view;
   card.querySelector('h2')!.textContent = chart.title;
-  const period = chart.labels.length === 7 ? '12 月 7 日至 13 日' : chart.labels.join('、');
-  const meta = view.source === 'custom' ? [] : ['示例订单', period];
-  if (chart.unit) meta.push('单位（' + chart.unit + '）');
-  card.querySelector('.subtitle')!.textContent = meta.join(' · ');
+  const subtitle = card.querySelector<HTMLElement>('.subtitle')!;
   table.append(tableOf(chart));
   parent.append(card);
-
   const dark = themeState().dark;
-  const instance = mountAgentChart(plot, chart, dark, (labels) => {
-    reflectSelection(labels);
-    onSelect(labels);
-  });
+  const instance = mountAgentChart(plot, chart, dark, (labels) => emit({ type: 'select', labels, panel }));
   function colors(dark: boolean) {
     const palette = chartColors(dark);
     legend.replaceChildren(
@@ -63,13 +68,20 @@ export function addChart(parent: HTMLElement, view: View, onSelect: (selection: 
     hint.textContent = labels.length ? '已选 ' + labels.length + ' 项' : '点选单项，或拖动框选';
     Array.from(table.querySelectorAll('tbody tr')).forEach((row, i) => row.classList.toggle('selected', labels.includes(chart.labels[i])));
   }
-  function select(labels: string[]) {
-    instance.select(labels);
+
+  function select(labels: string[], origin?: string) {
+    if (origin !== panel) instance.select(labels);
     reflectSelection(labels);
+    if (panel === 'related') {
+      const days = labels.length ? labels : chart.labels;
+      const parts = chart.series.map((row) => {
+        const sum = row.values.reduce((a, n, i) => (days.includes(chart.labels[i]) ? a + n : a), 0);
+        return row.name + ' ' + sum + ' ' + chart.unit;
+      });
+      subtitle.textContent = parts.join(' · ');
+    }
   }
   colors(dark);
-  select(view.selection);
-
   function showTable(open: boolean) {
     table.hidden = !open;
     plot.hidden = !table.hidden;
@@ -78,27 +90,147 @@ export function addChart(parent: HTMLElement, view: View, onSelect: (selection: 
     toggle.setAttribute('aria-label', toggle.title);
     hint.hidden = !table.hidden;
   }
-  toggle.onclick = () => {
-    showTable(!!table.hidden);
-    onTable(!table.hidden);
-  };
-  const download = card.querySelector<HTMLButtonElement>('.download')!;
-  download.onclick = () => {
-    const url = URL.createObjectURL(new Blob([instance.svg()], { type: 'image/svg+xml;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = chart.title + '.svg';
-    a.click();
-    onExport();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toggle.onclick = () => emit({ type: 'table', panel, open: !!table.hidden });
+  card.querySelector<HTMLButtonElement>('.download')!.onclick = () => {
+    saveSvg(instance.svg(), chart.title);
+    emit({ type: 'export', panel });
   };
   return {
+    card,
+    subtitle,
     select,
     showTable,
     setTheme(next: boolean) {
       instance.update(chart, next);
       colors(next);
     },
-    dispose: () => instance.dispose(),
+    dispose() {
+      instance.dispose();
+      card.remove();
+    },
+  };
+}
+
+// 场景只在用户打开模拟时加载。回放跳转、切换模式及销毁都可能发生在模块到达之前。
+function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit) {
+  const card = cloneTemplate('chart-panel');
+  card.className = 'dispatch-panel';
+  card.querySelector('h2')!.textContent = '订单分流模拟';
+  const subtitle = card.querySelector<HTMLElement>('.subtitle')!;
+  card.querySelector('.table-toggle')!.remove();
+  card.querySelector('.data')!.remove();
+  card.querySelector('.card-foot')!.remove();
+  const host = card.querySelector<HTMLElement>('.plot')!;
+  host.className = 'dispatch-host';
+  const download = card.querySelector<HTMLButtonElement>('.download')!;
+  download.disabled = true;
+  parent.append(card);
+  let data = dispatchData(view, percent);
+  let scene: ReturnType<typeof mountDispatch> | undefined;
+  let disposed = false;
+  let dark = themeState().dark;
+  void import('./dispatch')
+    .then(({ mountDispatch }) => {
+      if (disposed) return;
+      scene = mountDispatch(host, data, dark, (value) => emit({ type: 'detail', detail: { type: 'dispatch', percent: value } }));
+      download.disabled = false;
+    })
+    .catch(() => {
+      if (!disposed) host.textContent = '分流模拟加载失败，请切换到单图后重试。';
+    });
+  download.onclick = () => {
+    if (!scene) return;
+    saveSvg(scene.svg(), '订单分流模拟');
+    emit({ type: 'export', panel: 'dispatch' });
+  };
+  return {
+    update(next: View, ratio: number) {
+      data = dispatchData(next, ratio);
+      subtitle.textContent = '拖动分流点或使用方向键，调整 ' + data.total + ' 单的分配';
+      scene?.update(data, dark);
+    },
+    setTheme(next: boolean) {
+      dark = next;
+      scene?.update(data, dark);
+    },
+    dispose() {
+      disposed = true;
+      scene?.dispose();
+      card.remove();
+    },
+  };
+}
+
+// 每张回复卡片拥有独立视图。选择用日期同步，不复用另一张图的像素坐标。
+export function addChart(parent: HTMLElement, initial: View, emit: Emit) {
+  const card = document.createElement('section');
+  card.className = 'visual';
+  parent.append(card);
+  const main = mountPlot(card, initial.chart, 'main', emit);
+  const { chart } = initial;
+  const period = chart.labels.length === 7 ? '12 月 7 日至 13 日' : chart.labels.join('、');
+  const meta = initial.source === 'custom' ? [] : ['示例订单', period];
+  if (chart.unit) meta.push('单位（' + chart.unit + '）');
+  main.subtitle.textContent = meta.join(' · ');
+  let related: ReturnType<typeof mountPlot> | undefined;
+  let scene: ReturnType<typeof mountScene> | undefined;
+  let lastPercent = DEFAULT_PERCENT;
+  const tools = cloneTemplate('order-modes');
+  const modes = tools.querySelectorAll<HTMLButtonElement>('[data-mode]');
+  if (initial.source !== 'custom') {
+    main.card.querySelector('.card-head')!.after(tools);
+    for (const b of modes)
+      b.onclick = () => {
+        if (b.getAttribute('aria-pressed') === 'true') return;
+        const mode = b.dataset.mode;
+        emit({ type: 'detail', detail: mode === 'linked' ? { type: 'linked', focus: 'main' } : mode === 'dispatch' ? { type: 'dispatch', percent: lastPercent } : undefined });
+        const viewport = card.closest('main')?.clientHeight ?? window.innerHeight;
+        card.scrollIntoView({ block: card.clientHeight > viewport ? 'end' : 'nearest' });
+      };
+  }
+
+  function update(view: View, origin?: 'main' | 'related') {
+    const { detail, selection } = view;
+    card.dataset.detail = detail?.type ?? 'single';
+    if (view.source !== 'custom') {
+      for (const b of modes) b.setAttribute('aria-pressed', String(card.dataset.detail === b.dataset.mode));
+      const total = orderTotal(view);
+      tools.querySelector('.order-summary')!.textContent = (selection.length ? '已选 ' + selection.length + ' 天' : '合计') + ' · ' + total + ' 单';
+    }
+    if (related && detail?.type !== 'linked') {
+      related.dispose();
+      related = undefined;
+    }
+    if (scene && detail?.type !== 'dispatch') {
+      scene.dispose();
+      scene = undefined;
+    }
+    if (detail?.type === 'linked') {
+      related ??= mountPlot(card, relatedChart(view), 'related', emit);
+      related.select(selection, origin);
+    } else if (detail?.type === 'dispatch') {
+      lastPercent = detail.percent;
+      scene ??= mountScene(card, view, lastPercent, emit);
+      scene.update(view, lastPercent);
+    }
+    main.select(selection, origin);
+  }
+  update(initial);
+  return {
+    update,
+    showTable(open: boolean, panel?: 'main' | 'related') {
+      (panel === 'related' ? related : main)?.showTable(open);
+    },
+    setTheme(dark: boolean) {
+      main.setTheme(dark);
+      related?.setTheme(dark);
+      scene?.setTheme(dark);
+    },
+    dispose() {
+      main.dispose();
+      related?.dispose();
+      scene?.dispose();
+      card.remove();
+    },
   };
 }

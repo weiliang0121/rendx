@@ -43,6 +43,14 @@ it('对话图按列读数、拖选和取消，换图、切换主题与恢复选�
   expect(selected).toHaveBeenLastCalledWith(labels.slice(2, 5));
   plot.select(['周二']);
   plot.update(orderChart('channel', labels, 'line'), true);
+  const snapshot = plot.svg();
+  expect(snapshot).toContain('已选 周二');
+  expect(snapshot).toContain('fill-opacity="0.1"');
+  host.hidden = true;
+  plot.update(orderChart('channel', labels, 'line'), false);
+  expect(plot.svg()).toContain('已选 周二');
+  host.hidden = false;
+  plot.update(orderChart('channel', labels, 'line'), true);
   host.style.width = '230px';
   await expect.poll(() => root.clientWidth).toBe(230);
   expect(selected).toHaveBeenCalledTimes(3);
@@ -54,6 +62,7 @@ it('对话图按列读数、拖选和取消，换图、切换主题与恢复选�
   expect(selected).toHaveBeenLastCalledWith(['周二', '周三']);
   await userEvent.keyboard('{Escape}');
   expect(selected).toHaveBeenLastCalledWith([]);
+  expect(plot.svg()).not.toContain('已选');
   await userEvent.keyboard('{End}{Enter}');
   expect(selected).toHaveBeenLastCalledWith(['周日']);
   for (const color of chartColors(true).slice(0, 2)) expect(plot.svg()).toContain(color);

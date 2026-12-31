@@ -7,10 +7,20 @@ export interface ChartData {
   series: { name: string; values: number[] }[];
 }
 
+export type Detail = { type: 'linked'; focus: 'main' | 'related' } | { type: 'dispatch'; percent: number };
+
+export interface DispatchData {
+  total: number;
+  percent: number;
+  first: number;
+  second: number;
+}
+
 export interface View {
   source: 'daily' | 'channel' | 'custom';
   chart: ChartData;
   selection: string[];
+  detail?: Detail;
 }
 
 export interface ChatMessage {
@@ -38,6 +48,7 @@ export const API_PATH = '/api/rendx-agent';
 export const MAX_HISTORY = 12;
 export const MAX_PROMPT = 2400;
 export const MAX_BODY_BYTES = 64000;
+export const DEFAULT_PERCENT = 60;
 
 export const orders = [
   { day: '周一', total: 78, App: 40, Web: 38 },
@@ -60,4 +71,25 @@ export function orderChart(source: 'daily' | 'channel', labels: string[], mark: 
     labels: rows.map((row) => row.day),
     series: source === 'daily' ? [{ name: '订单量', values: rows.map((row) => row.total) }] : names.map((name) => ({ name, values: rows.map((row) => row[name]) })),
   };
+}
+
+export function relatedChart(view: View): ChartData {
+  if (view.source === 'custom') throw new Error('此图没有订单明细');
+  return view.source === 'daily' ? orderChart('channel', view.chart.labels, 'bar') : orderChart('daily', view.chart.labels, 'line');
+}
+
+export function splitOrders(total: number, percent: number): DispatchData {
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isInteger(percent) || percent < 0 || percent > 100) throw new Error('订单总数或分流比例无效');
+  const first = Math.round((total * percent) / 100);
+  return { total, percent, first, second: total - first };
+}
+
+export function orderTotal(view: View) {
+  if (view.source === 'custom') throw new Error('仅内置订单支持订单汇总');
+  const days = view.selection.length ? view.selection : view.chart.labels;
+  return orderChart('daily', days, 'line').series[0].values.reduce((sum, count) => sum + count, 0);
+}
+
+export function dispatchData(view: View, percent: number): DispatchData {
+  return splitOrders(orderTotal(view), percent);
 }

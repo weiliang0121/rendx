@@ -26,7 +26,11 @@ afterEach(() => {
 it('图表示例目录可从报表图形锚点进入三个示例', async () => {
   const frame = document.createElement('iframe');
   frame.src = '/playground/chart/index.html#报表图形';
+  const loaded = new Promise<void>((resolve) => {
+    frame.onload = () => resolve();
+  });
   host = document.body.appendChild(frame);
+  await loaded;
   await expect.poll(() => frame.contentDocument?.querySelector('.summary a[href="#报表图形"]')).toBeTruthy();
   await expect.poll(() => frame.contentDocument?.querySelector(':target')?.id).toBe('报表图形');
   const cards = frame.contentDocument!.querySelectorAll<HTMLAnchorElement>('#报表图形 .card');

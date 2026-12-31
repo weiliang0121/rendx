@@ -50,7 +50,12 @@ function view({ labels, series, mark }: ChartData, dark: boolean, width: number)
 
 let chartId = 0;
 export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void) {
-  const measure = () => ({ width: Math.max(160, host.clientWidth || 710), height: Math.max(100, host.clientHeight || 226) });
+  // 查看表格时图层被隐藏，导出和主题切换仍沿用最后一次可见尺寸。
+  let measured = { width: 710, height: 226 };
+  const measure = () => {
+    if (host.clientWidth && host.clientHeight) measured = { width: Math.max(160, host.clientWidth), height: Math.max(100, host.clientHeight) };
+    return measured;
+  };
   const size = measure();
   const session = createChartSession({ ...view(data, dark, size.width), brush: { axes: 'x', fill: 'rgba(17,166,143,.10)' } }, { size });
   const { chart } = session;
@@ -230,7 +235,16 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   return {
     update,
     select,
-    svg: () => renderChartSVG(session.current.spec, { ...session.current.size, title: data.title, description: data.series.map((s) => s.name).join('、') + '（' + data.unit + '）' }),
+    svg() {
+      const names = data.series.map((s) => s.name).join('、');
+      const description = names + (data.unit ? '（' + data.unit + '）' : '') + (selected.length ? ' · 已选 ' + selected.join('、') : '');
+      const svg = renderChartSVG(session.current.spec, { ...session.current.size, title: data.title, description });
+      const box = chart.brushSelection?.box;
+      if (!box || !selected.length) return svg;
+      // 静态图不会运行交互插件。只补入已提交选框的数值坐标。
+      const overlay = `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="#11a68f" fill-opacity="0.1" stroke="${chartColors(dark)[0]}"/>`;
+      return svg.replace('</svg>', overlay + '</svg>');
+    },
     dispose() {
       observer.disconnect();
       unbind();

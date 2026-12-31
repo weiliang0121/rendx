@@ -42,6 +42,7 @@ export function turnDetails(event: Answer) {
   if (event.modelText) lines.push('模型原文\n' + event.modelText);
   if (trace.tool) lines.push('draw_chart\n' + trace.tool.arguments);
   if (event.feedback) lines.push('校验反馈\n' + event.feedback);
+  if (event.view?.detail) lines.push('生成时的视图\n' + JSON.stringify(event.view.detail, null, 2));
   if (event.view) lines.push('图表数据\n' + JSON.stringify(event.view.chart, null, 2));
   body.textContent = lines.join('\n\n');
   details.append(summary, body);

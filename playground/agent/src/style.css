@@ -629,3 +629,83 @@ textarea::placeholder {
     font-size: 11px;
   }
 }
+
+.order-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.order-modes {
+  display: flex;
+  background: var(--bg-soft);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.order-modes button {
+  padding: 4px 12px;
+  font-size: 12px;
+  border-radius: 7px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.order-modes button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--card);
+  box-shadow: 0 1px 4px #0001;
+  font-weight: 600;
+}
+.order-summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+.related-panel,
+.dispatch-panel {
+  border-top: 1px solid var(--rule);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+:is(.related-panel, .dispatch-panel) h2 {
+  font-size: 15px;
+}
+.dispatch-host {
+  position: relative;
+  height: clamp(188px, 23vh, 230px);
+  margin-top: 6px;
+}
+.visual:not([data-detail='single']) :is(.plot, .data) {
+  height: clamp(120px, 17vh, 186px);
+  margin: 10px 0 0;
+}
+.visual:not([data-detail='single']) .card-foot {
+  margin-top: 6px;
+}
+@media (max-width: 600px) {
+  .order-modes button {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .order-summary {
+    font-size: 11px;
+  }
+  .order-tools {
+    gap: 5px;
+  }
+  .order-modes {
+    gap: 0;
+  }
+  .dispatch-host {
+    height: 180px;
+  }
+  .visual:not([data-detail='single']) :is(.plot, .data) {
+    height: clamp(112px, 15vh, 146px);
+  }
+  .related-panel,
+  .dispatch-panel {
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+}
