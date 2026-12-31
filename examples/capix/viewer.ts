@@ -64,7 +64,7 @@ function show(next: number) {
   button('next').disabled = index === frames.length - 1;
   steps.forEach((step, i) => step.setAttribute('aria-current', i === index ? 'step' : 'false'));
   get('position').textContent = index + 1 + ' / ' + frames.length;
-  get('description').textContent = '图 ' + (frame.figure + 1) + ' · ' + frame.label;
+  get('description').textContent = '图 ' + (frame.figure + 1) + ' · ' + frame.view.chart.title;
   // 只滚动步骤列表，避免切换时把页面标题移出视口。
   const list = get('steps');
   const current = steps[index];

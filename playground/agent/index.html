@@ -53,6 +53,9 @@
           <textarea autofocus rows="1" id="prompt" aria-label="发送消息" placeholder="输入问题，或粘贴一组数据让我画图…"></textarea>
           <div class="composer-bottom">
             <span id="model" role="status">正在连接</span>
+            <select id="target" aria-label="绘图方式" hidden>
+              <option value="new">新增图表</option>
+            </select>
             <label class="skill-toggle" title="为模型提供 Rendx 绘图和理解选区的指引"><input type="checkbox" id="skill" checked />Visualize Skill</label>
             <span class="key-hint">Shift + Enter 换行</span>
             <button type="submit" id="send" aria-label="发送" title="发送" disabled>

@@ -1,4 +1,5 @@
 import { API_PATH, MAX_BODY_BYTES, MAX_HISTORY } from './protocol';
+import { validView } from './session';
 
 import type { ChatEvent, ChatMessage, ChatRequest, View, ModelTrace } from './protocol';
 
@@ -64,8 +65,10 @@ export async function chat(request: ChatRequest, signal: AbortSignal, onText: (t
         if (event.type === 'text') {
           hasText ||= !!event.text.trim();
           onText(event.text);
-        } else if (event.type === 'chart') result = event;
-        else if (event.type === 'done' && (hasText || result)) return result;
+        } else if (event.type === 'chart') {
+          if (result || !validView(event.view) || typeof event.caption !== 'string' || !event.caption.trim()) throw new ChatError('绘图回复无效，已保留原图。');
+          result = event;
+        } else if (event.type === 'done' && (hasText || result)) return result;
       }
     }
     throw new ChatError('回复中断，请重试。');

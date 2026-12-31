@@ -1,5 +1,11 @@
-import { orders } from './protocol';
-import type { Detail, ModelTrace, View } from './protocol';
+import { orderChart, orders } from './protocol';
+import type { ChartData, Detail, ModelTrace, View } from './protocol';
+
+/** 图号按追加顺序分配。两项均从 0 开始，记录发问时的版本。 */
+export interface FigureTarget {
+  figure: number;
+  revision: number;
+}
 
 export interface Question {
   type: 'ask';
@@ -7,6 +13,7 @@ export interface Question {
   text: string;
   skill: boolean;
   view?: View;
+  target?: FigureTarget;
   retry?: boolean;
 }
 
@@ -20,6 +27,7 @@ export interface Answer {
   elapsedMs: number;
   firstTextMs?: number;
   view?: View;
+  replace?: FigureTarget;
   activate?: boolean;
   error?: string;
   feedback?: string;
@@ -54,6 +62,7 @@ export function describeStep(event?: SessionEvent) {
     case 'ask':
       return (event.retry ? '重试 · ' : '提问 · ') + event.text;
     case 'answer':
+      if (event.replace && event.view) return '更新图 ' + (event.replace.figure + 1) + ' · ' + event.view.chart.title;
       return event.status === 'ok' ? event.view?.chart.title || '文字回复' : event.error;
     case 'select':
       return event.labels.length ? '选中 ' + event.labels.join('、') : '清除选区';
@@ -73,20 +82,78 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 function labels(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length <= 48 && value.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 32) && new Set(value).size === value.length;
+  return Array.isArray(value) && value.length <= 48 && !value.includes(undefined) && value.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 32) && new Set(value).size === value.length;
 }
 function validDetail(value: unknown): value is Detail {
   if (!record(value)) return false;
   if (value.type === 'linked') return value.focus === 'main' || value.focus === 'related';
   return value.type === 'dispatch' && typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100;
 }
-function validView(value: unknown): value is View {
+function hasViewShape(value: unknown): value is View {
   if (!record(value) || (value.source !== 'daily' && value.source !== 'channel' && value.source !== 'custom') || !record(value.chart) || !labels(value.selection)) return false;
   const { title, unit, labels: categories, series, mark } = value.chart;
   if (value.detail !== undefined && (value.source === 'custom' || !validDetail(value.detail))) return false;
-  if (value.source !== 'custom' && (!labels(categories) || categories.some((day) => !orders.some((row) => row.day === day)))) return false;
-  return typeof title === 'string' && typeof unit === 'string' && (mark === 'bar' || mark === 'line' || mark === 'area') && labels(categories) && categories.length > 0 && value.selection.every((label) => categories.includes(label)) && Array.isArray(series) && series.length > 0 && series.length <= 4 && series.every((s) => record(s) && typeof s.name === 'string' && Array.isArray(s.values) && s.values.length === categories.length && s.values.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e15));
+  if (typeof title !== 'string' || typeof unit !== 'string' || (mark !== 'bar' && mark !== 'line' && mark !== 'area')) return false;
+  if (!labels(categories) || !categories.length || value.selection.some((label) => !categories.includes(label))) return false;
+  if (value.source !== 'custom' && categories.some((day) => !orders.some((row) => row.day === day))) return false;
+  if (!Array.isArray(series) || !series.length || series.length > 4) return false;
+  for (const row of series) {
+    if (!record(row) || typeof row.name !== 'string' || !Array.isArray(row.values) || row.values.length !== categories.length) return false;
+    for (const n of row.values) if (!Number.isFinite(n) || Math.abs(n) > 1e15) return false;
+  }
+  return true;
 }
+
+// 允许按原顺序筛掉分类，保留各系列与对应数值。相同分类数时即为完整数据比较。
+function containsData(previous: ChartData, next: ChartData) {
+  if (previous.title !== next.title || previous.unit !== next.unit || previous.series.length !== next.series.length) return false;
+  let index = -1;
+  return next.labels.every((label, i) => {
+    index = previous.labels.indexOf(label, index + 1);
+    return index >= 0 && next.series.every(({ name, values }, j) => previous.series[j].name === name && previous.series[j].values[index] === values[i]);
+  });
+}
+
+// 旧会话按原结构读取；新回复和跨宿主重放还要核对绘图工具的文本限制与本地订单。
+export function viewError({ source, chart }: View) {
+  const { title, unit, labels, series, mark } = chart;
+  if (title.length > 60 || !title.trim() || unit.length > 12 || labels.some((label) => !label.trim())) return '图表标题、单位或标签无效。';
+  const names = series.map(({ name }) => name);
+  if (names.some((name) => name.length > 32 || !name.trim()) || new Set(names).size !== names.length) return '图表系列名称无效。';
+  if (source !== 'custom' && !containsData(orderChart(source, labels, mark), chart)) return '图表与内置订单数据不一致。';
+}
+
+export function validView(value: unknown): value is View {
+  return hasViewShape(value) && !viewError(value);
+}
+
+/** 比较已通过 validView 校验的两张图是否属于同一份数据。 */
+export function canReplaceView(previous: View, next: View): boolean {
+  if ((previous.source === 'custom') !== (next.source === 'custom')) return false;
+  return previous.source !== 'custom' || containsData(previous.chart, next.chart);
+}
+
+function sameView(a: View, b: View) {
+  if (a.source !== b.source || a.chart.mark !== b.chart.mark || a.chart.labels.length !== b.chart.labels.length || !containsData(a.chart, b.chart)) return false;
+  if (a.selection.length !== b.selection.length || a.selection.some((label, i) => label !== b.selection[i])) return false;
+  if (a.detail?.type === 'linked') return b.detail?.type === 'linked' && a.detail.focus === b.detail.focus;
+  if (a.detail?.type === 'dispatch') return b.detail?.type === 'dispatch' && a.detail.percent === b.detail.percent;
+  return !b.detail;
+}
+
+export function selectView(view: View, selection: string[], panel: 'main' | 'related' = 'main'): View {
+  const detail = view.detail?.type === 'linked' ? { type: 'linked' as const, focus: panel } : view.detail;
+  return { ...view, selection: [...selection], detail };
+}
+
+function validTarget(value: unknown): value is FigureTarget {
+  return record(value) && typeof value.figure === 'number' && Number.isSafeInteger(value.figure) && value.figure >= 0 && typeof value.revision === 'number' && Number.isSafeInteger(value.revision) && value.revision >= 0;
+}
+
+function sameTarget(a: FigureTarget, b: FigureTarget) {
+  return a.figure === b.figure && a.revision === b.revision;
+}
+
 function validTrace(value: unknown): value is ModelTrace {
   if (!record(value) || typeof value.model !== 'string' || typeof value.skill !== 'boolean') return false;
   const { tool, usage } = value;
@@ -95,18 +162,34 @@ function validTrace(value: unknown): value is ModelTrace {
 
 export function isSession(value: unknown): value is Session {
   if (!record(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id || !Number.isFinite(value.createdAt) || !Number.isFinite(value.updatedAt) || typeof value.skill !== 'boolean' || !record(value.initial) || typeof value.initial.answer !== 'string' || !Array.isArray(value.events)) return false;
-  const figures: View[] = [];
+  const figures: { view: View; revision: number }[] = [];
   if (value.initial.view !== undefined) {
-    if (!validView(value.initial.view)) return false;
-    figures.push(value.initial.view);
+    if (!hasViewShape(value.initial.view)) return false;
+    figures.push({ view: value.initial.view, revision: 0 });
   }
   let waiting = false;
   let failed = false;
+  let baseline: { target: FigureTarget; view: View } | undefined;
   for (const step of value.events) {
     if (!record(step) || !Number.isFinite(step.at)) return false;
+    if ((step.target !== undefined && step.type !== 'ask') || (step.replace !== undefined && step.type !== 'answer')) return false;
     switch (step.type) {
       case 'ask':
-        if (waiting || typeof step.text !== 'string' || !step.text.trim() || typeof step.skill !== 'boolean' || (step.retry !== undefined && (step.retry !== true || !failed)) || (step.view !== undefined && !validView(step.view))) return false;
+        if (waiting || typeof step.text !== 'string' || !step.text.trim() || typeof step.skill !== 'boolean' || (step.retry !== undefined && (step.retry !== true || !failed))) return false;
+        if (step.target !== undefined) {
+          if (!validTarget(step.target) || !validView(step.view)) return false;
+          // 重试沿用原问题快照。即便视图看起来一样，也不能把基线改成等待期间的新版本。
+          if (step.retry) {
+            if (!baseline || !sameTarget(step.target, baseline.target) || !sameView(step.view, baseline.view)) return false;
+          } else {
+            const current = figures[step.target.figure];
+            if (!current || current.revision !== step.target.revision || !sameView(step.view, current.view)) return false;
+          }
+          baseline = { target: step.target, view: step.view };
+        } else {
+          if ((step.retry && baseline) || (step.view !== undefined && !hasViewShape(step.view))) return false;
+          baseline = undefined;
+        }
         waiting = true;
         break;
       case 'answer':
@@ -114,9 +197,15 @@ export function isSession(value: unknown): value is Session {
         if ((step.error !== undefined && typeof step.error !== 'string') || (step.feedback !== undefined && typeof step.feedback !== 'string') || (step.firstTextMs !== undefined && !Number.isFinite(step.firstTextMs))) return false;
         waiting = false;
         failed = step.status !== 'ok';
-        if (step.view !== undefined) {
-          if (failed || !validView(step.view) || typeof step.activate !== 'boolean') return false;
-          figures.push(step.view);
+        if (step.replace !== undefined) {
+          if (failed || !validView(step.view) || typeof step.activate !== 'boolean' || !baseline || !validTarget(step.replace) || !sameTarget(step.replace, baseline.target)) return false;
+          const current = figures[step.replace.figure];
+          if (current.revision !== step.replace.revision || !canReplaceView(current.view, step.view)) return false;
+          current.view = step.view;
+          current.revision++;
+        } else if (step.view !== undefined) {
+          if (failed || !hasViewShape(step.view) || typeof step.activate !== 'boolean') return false;
+          figures.push({ view: step.view, revision: 0 });
         }
         break;
       case 'select':
@@ -124,10 +213,12 @@ export function isSession(value: unknown): value is Session {
       case 'detail':
       case 'export': {
         if (typeof step.figure !== 'number' || !Number.isInteger(step.figure) || !figures[step.figure]) return false;
-        const figure = figures[step.figure];
+        const current = figures[step.figure];
+        const figure = current.view;
         if (step.type === 'detail') {
           if (figure.source === 'custom' || (step.detail !== undefined && !validDetail(step.detail))) return false;
-          figures[step.figure] = { ...figure, detail: step.detail };
+          current.view = { ...figure, detail: step.detail };
+          current.revision++;
           break;
         }
         // 旧记录没有 panel 字段，默认来自主图。
@@ -136,8 +227,12 @@ export function isSession(value: unknown): value is Session {
           const dispatch = step.panel === 'dispatch' && figure.detail?.type === 'dispatch' && step.type === 'export';
           if (!related && !dispatch) return false;
         }
-        if (step.type === 'select' && (!labels(step.labels) || !step.labels.every((s) => figure.chart.labels.includes(s)))) return false;
+        if (step.type === 'select') {
+          if (!labels(step.labels) || !step.labels.every((s) => figure.chart.labels.includes(s))) return false;
+          current.view = selectView(figure, step.labels, step.panel === 'related' ? 'related' : 'main');
+        }
         if (step.type === 'table' && typeof step.open !== 'boolean') return false;
+        if (step.type !== 'export') current.revision++;
         break;
       }
       case 'skill':

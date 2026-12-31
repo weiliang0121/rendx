@@ -6,6 +6,7 @@ import type { LiveFrame } from './live-source';
 interface LiveReceiverOptions {
   turnId: string;
   size: { width: number; height: number };
+  expected?: LiveFrame[];
   onCommit(frame: LiveFrame, session: ChartSession): void;
 }
 
@@ -45,7 +46,7 @@ function encodePayload(payload: LiveFrame['payload']) {
 }
 
 /** 只在收到 LF 后提交一帧。断线或出错时可从最后一次成功的 seq 继续接收。 */
-export function createLiveReceiver({ turnId, size, onCommit }: LiveReceiverOptions) {
+export function createLiveReceiver({ turnId, size, expected, onCommit }: LiveReceiverOptions) {
   const line = new Uint8Array(MAX_LINE_BYTES + 1);
   let pending = 0;
   const committed: string[] = [];
@@ -69,6 +70,8 @@ export function createLiveReceiver({ turnId, size, onCommit }: LiveReceiverOptio
       return;
     }
     if (baseRevision !== revision) throw new Error(`实时图表基线版本不匹配，应为 ${revision}。`);
+    // 固定订单示例只保存游标，先核对该事件可由本地序列重建。
+    if (expected && (seq > expected.length || event !== encodePayload(expected[seq - 1].payload))) throw new Error('本轮事件与订单示例不符，请重新开始。');
     // 按服务端的 LF 计入总量，重传不重复占用额度。
     const bytes = record.length + 1;
     if (committedBytes + bytes > MAX_TURN_BYTES) throw new Error('本轮实时图表事件总量超过 1 MiB。');

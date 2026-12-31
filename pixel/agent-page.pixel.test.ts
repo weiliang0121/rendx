@@ -294,3 +294,164 @@ it('联动选区跟随最后操作的图，分流比例和各卡片选区在重�
   await finished();
   expect(requests[2].view).toMatchObject({ source: 'daily', selection: ['周日'], detail: { type: 'dispatch', percent: 100 } });
 });
+
+function controls(frame: HTMLIFrameElement) {
+  const doc = frame.contentDocument!;
+  const get = <T extends HTMLElement = HTMLElement>(selector: string) => doc.querySelector<T>(selector)!;
+  const target = get<HTMLSelectElement>('#target');
+  return {
+    get,
+    target,
+    choose(figure: number) {
+      target.value = String(figure);
+      target.dispatchEvent(new Event('change'));
+    },
+    ask(text: string) {
+      const input = get<HTMLTextAreaElement>('#prompt');
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      get('#send').click();
+    },
+    count: () => doc.querySelectorAll('#messages .visual').length,
+    finished: () => expect.poll(() => get('#suggestions button')).toBeTruthy(),
+  };
+}
+
+it('跨轮更新指定的旧图，复用画布并保留另一张图，重开与前后回放均不发对话', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const replies = [
+    { source: 'daily', chart: orderChart('daily', ['周日'], 'area'), selection: [] },
+    { source: 'channel', chart: orderChart('channel', ['周一', '周二'], 'bar'), selection: ['周二'] },
+    { source: 'daily', chart: orderChart('daily', ['周二'], 'line'), selection: [] },
+  ];
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: 'deepseek-test' });
+    const view = replies[requests.length];
+    requests.push(JSON.parse(String(init.body)));
+    return new Response(JSON.stringify({ type: 'chart', view, caption: view.chart.title }) + '\n{"type":"done"}\n');
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  expect(ui.target.value).toBe('new');
+  const canvas = ui.get('.plot canvas');
+  ui.ask('看周日');
+  await ui.finished();
+  const other = ui.get('[data-figure="1"] canvas');
+  ui.choose(0);
+  ui.ask('前两天的渠道，选中周二');
+  await ui.finished();
+  expect(requests[1].view?.chart.labels).toHaveLength(7);
+  expect(requests[1]).not.toHaveProperty('target');
+  expect(ui.get('#context').textContent).toContain('周二');
+  expect(ui.get('.assistant:last-child canvas')).toBe(canvas);
+  expect(ui.get('.assistant:first-child .figure-link').textContent).toContain('图 1');
+  expect(ui.count()).toBe(2);
+  ui.ask('只看选中的总量');
+  await ui.finished();
+  expect(requests[2].view).toEqual(replies[1]);
+  expect(ui.get('.assistant:last-child canvas')).toBe(canvas);
+  expect(ui.get('[data-figure="1"] canvas')).toBe(other);
+  expect(ui.target.options).toHaveLength(3);
+  expect(ui.get('#archive-notice').hidden).toBe(true);
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 0, revision: 1 } });
+
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(restored.count()).toBe(2);
+  expect(restored.target.value).toBe('0');
+  expect(restored.get('[data-figure="0"] tbody td').textContent).toBe('周二');
+  restored.get('#history').click();
+  Array.from(frame.contentDocument!.querySelectorAll('button'))
+    .find((b) => b.textContent === '回放')!
+    .click();
+  const step = restored.get<HTMLInputElement>('#step');
+  step.value = step.max;
+  step.dispatchEvent(new Event('input'));
+  restored.get('#previous-step').click();
+  expect(restored.get('[data-figure="0"] h2').textContent).toBe(replies[1].chart.title);
+  expect(restored.get('[data-figure="0"] tbody tr.selected td').textContent).toBe('周二');
+  restored.get('#next-step').click();
+  expect(restored.get('[data-figure="0"] h2').textContent).toBe(replies[2].chart.title);
+  expect(restored.count()).toBe(2);
+  restored.get('#exit-replay').click();
+  expect(requests).toHaveLength(3);
+});
+
+it('旧回复、重试和另一份数据不会覆盖用户刚调整的图表', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  let reply!: (response: Response) => void;
+  const frame = await mountPage(async (_url, init) => {
+    if (!init) return Response.json({ model: 'test' });
+    requests.push(JSON.parse(String(init.body)));
+    return new Promise<Response>((resolve) => {
+      reply = resolve;
+    });
+  });
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  const answer = (view: unknown) => reply(new Response(JSON.stringify({ type: 'chart', caption: '结果', view }) + '\n{"type":"done"}\n'));
+  const view = { source: 'channel', chart: orderChart('channel', ['周一'], 'line'), selection: [] };
+  ui.choose(0);
+  ui.ask('改成折线');
+  expect(ui.target.disabled).toBe(true);
+  const plot = ui.get('[role=listbox]');
+  for (const key of ['Home', 'Enter']) plot.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  answer(view);
+  await ui.finished();
+  expect(ui.get('.assistant:last-child .notice').textContent).toContain('另存为图 2');
+  expect(ui.get('#context').textContent).toContain('周一');
+  expect(ui.get('[data-figure="0"] tr.selected td').textContent).toBe('周一');
+  ui.ask('重试场景');
+  answer({ ...view, selection: ['无效'] });
+  await ui.finished();
+  expect(ui.count()).toBe(2);
+  expect(ui.get('.assistant:last-child .notice').textContent).toContain('已保留原图');
+  ui.get('[data-figure="0"] .table-toggle').click();
+  ui.get('.notice button').click();
+  expect(requests[2]).toEqual(requests[1]);
+  answer(view);
+  await ui.finished();
+  expect(ui.count()).toBe(3);
+  expect(ui.get('[data-figure="0"] .data:not([hidden])')).toBeTruthy();
+  ui.ask('画另一份数据');
+  answer({ source: 'custom', chart: { title: '收入', unit: '元', labels: ['一月'], series: [{ name: '收入', values: [25] }], mark: 'bar' }, selection: [] });
+  await ui.finished();
+  expect(ui.get('.assistant:last-child .notice').textContent).toContain('数据来源');
+  expect(ui.count()).toBe(4);
+  expect(ui.target.value).toBe('0');
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ status: 'ok', activate: false });
+});
+
+it('本地示例可连续修改、按选区缩小范围或新增另一张图，不发 POST', async ({ onTestFinished }) => {
+  let posts = 0;
+  const frame = await mountPage(async (_url, init) => {
+    if (init) posts++;
+    return Response.json({ model: null });
+  });
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  const canvas = ui.get('canvas');
+  ui.choose(0);
+  ui.get('#suggestions button').click();
+  await ui.finished();
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 0, revision: 0 }, view: { chart: { mark: 'bar' } } });
+  const plot = ui.get('[role=listbox]');
+  for (const key of ['Home', 'Enter']) plot.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  ui.get('#suggestions button:last-child').click();
+  await ui.finished();
+  expect(ui.get('canvas')).toBe(canvas);
+  expect(frame.contentDocument!.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(ui.count()).toBe(1);
+  ui.target.value = 'new';
+  ui.target.dispatchEvent(new Event('change'));
+  ui.get('#suggestions button').click();
+  await ui.finished();
+  expect(ui.count()).toBe(2);
+  expect(posts).toBe(0);
+});

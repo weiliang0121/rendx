@@ -27,6 +27,13 @@ function mockStream(...events: ChatEvent[]) {
 }
 
 describe('Agent 本地对话传输', () => {
+  it('同一轮只接受一个有效的图表和图注', async () => {
+    const invalid = { ...view, chart: { ...view.chart, series: [{ name: '伪造订单', values: [1, 2] }] } };
+    for (const events of [[chart, chart], [{ ...chart, caption: ' ' }], [{ ...chart, view: invalid }]]) {
+      mockStream(...events, done);
+      await expect(chat(request, new AbortController().signal, vi.fn())).rejects.toThrow('已保留原图');
+    }
+  });
   it('保留工具参数和用量，单独传递校验反馈，下一轮可纠正', async () => {
     const trace = { model: 'deepseek-test', skill: false, tool: { name: 'draw_chart' as const, arguments: '{"scope":"selection"}' }, usage: { input: 123, output: 10, total: 133 } };
     const reason = '选区为空，请指定日期。';

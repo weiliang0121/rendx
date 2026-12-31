@@ -1,7 +1,6 @@
-import { orderChart } from './protocol';
-import { describeStep, isSession } from './session';
+import { describeStep, isSession, selectView, viewError } from './session';
 
-import type { ChartData, Detail, View } from './protocol';
+import type { Detail, View } from './protocol';
 import type { ChartAction } from './session';
 
 export interface FigureState {
@@ -25,10 +24,8 @@ function copyDetail(detail?: Detail): Detail | undefined {
 export function reduceFigure(state: FigureState, action: ChartAction): FigureState {
   const { view, table, relatedTable } = state;
   switch (action.type) {
-    case 'select': {
-      const detail: Detail | undefined = view.detail?.type === 'linked' ? { type: 'linked', focus: action.panel ?? 'main' } : view.detail;
-      return { view: { ...view, selection: [...action.labels], detail }, table, relatedTable };
-    }
+    case 'select':
+      return { view: selectView(view, action.labels, action.panel), table, relatedTable };
     case 'detail':
       // 离开联动模式时卡片会卸载副图，重新进入时默认显示图形。
       return { view: { ...view, detail: copyDetail(action.detail) }, table, relatedTable: action.detail?.type === 'linked' && relatedTable };
@@ -39,22 +36,12 @@ export function reduceFigure(state: FigureState, action: ChartAction): FigureSta
   }
 }
 
-function matchesOrders(chart: ChartData, expected: ChartData) {
-  if (chart.title !== expected.title || chart.unit !== expected.unit || chart.series.length !== expected.series.length) return false;
-  if (expected.labels.some((label, i) => label !== chart.labels[i])) return false;
-  return expected.series.every(({ name, values }, i) => {
-    const row = chart.series[i];
-    return row?.name === name && values.every((value, j) => value === row.values[j]);
-  });
-}
-
-// 只复制绘图字段。自定义图遵循绘图工具的文本限制，内置图还必须与本地订单逐项一致。
-function copyView({ source, chart, selection, detail }: View): View {
+// 只复制绘图字段，避免把对话上下文、模型记录或未知字段带进报告。
+function copyView(view: View): View {
+  const error = viewError(view);
+  if (error) throw new Error(error);
+  const { source, chart, selection, detail } = view;
   const { title, unit, mark, labels, series } = chart;
-  if (title.length > 60 || !title.trim() || unit.length > 12 || labels.some((label) => !label.trim())) throw new Error('图表标题、单位或标签无效。');
-  const names = series.map(({ name }) => name);
-  if (names.some((name) => name.length > 32 || !name.trim()) || new Set(names).size !== names.length) throw new Error('图表系列名称无效。');
-  if (source !== 'custom' && !matchesOrders(chart, orderChart(source, labels, mark))) throw new Error('图表与内置订单数据不一致。');
   const snapshot = { title, unit, mark, labels: [...labels], series: series.map(({ name, values }) => ({ name, values: [...values] })) };
   return { source, chart: snapshot, selection: [...selection], detail: copyDetail(detail) };
 }
@@ -79,19 +66,22 @@ export function projectSession(input: unknown): ReplayFrame[] {
     if (frames.length >= MAX_FRAMES || bytes > MAX_FRAME_BYTES) throw new Error('重放帧过多或数据过大。');
     frames.push(frame);
   }
-  function attach(step: number, view: View, activate: boolean) {
-    const figure = figures.length;
-    figures.push({ view: copyView(view), table: false, relatedTable: false });
+  function attach(step: number, view: View, activate: boolean, figure = figures.length, label = view.chart.title) {
+    figures[figure] = { view: copyView(view), table: false, relatedTable: false };
     if (activate) active = figure;
-    capture(step, figure, view.chart.title);
+    capture(step, figure, label);
   }
 
   if (input.initial.view) attach(0, input.initial.view, true);
   for (const [index, event] of input.events.entries()) {
     const step = index + 1;
     switch (event.type) {
+      case 'ask':
+        // 发问时记住所选图，不单独生成帧。重试沿用旧问题，不改变当前焦点。
+        if (event.target && !event.retry) active = event.target.figure;
+        break;
       case 'answer':
-        if (event.status === 'ok' && event.view) attach(step, event.view, event.activate !== false);
+        if (event.status === 'ok' && event.view) attach(step, event.view, event.activate !== false, event.replace?.figure, describeStep(event));
         break;
       case 'select':
       case 'detail':

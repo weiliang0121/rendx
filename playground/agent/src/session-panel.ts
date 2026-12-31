@@ -37,6 +37,7 @@ export function turnDetails(event: Answer) {
   summary.textContent = labels.join(' · ');
   const body = document.createElement('pre');
   const lines = [trace.model + ' · Skill ' + (trace.skill ? '开启' : '关闭')];
+  if (event.replace) lines.push('更新图 ' + (event.replace.figure + 1) + ' · 版本 ' + event.replace.revision + ' → ' + (event.replace.revision + 1));
   if (firstTextMs !== undefined) lines.push('首段文字 ' + time(firstTextMs));
   if (trace.usage) lines.push('输入 ' + trace.usage.input + ' · 输出 ' + trace.usage.output + ' tokens');
   if (event.modelText) lines.push('模型原文\n' + event.modelText);

@@ -157,6 +157,17 @@ main {
   color: var(--accent);
   border-radius: 8px;
 }
+.figure-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.figure-link {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 4px 0;
+}
 .symbol svg {
   width: 19px;
   height: 19px;
@@ -253,6 +264,27 @@ textarea::placeholder {
   align-items: center;
   font-weight: 500;
   color: var(--fg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#target {
+  max-width: min(34%, 15em);
+  text-overflow: ellipsis;
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  padding: 5px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#target:has(option:checked:not([value='new'])) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#target option {
+  color: var(--fg);
+  background: var(--bg);
 }
 #model::before {
   content: '';
@@ -532,5 +564,21 @@ textarea::placeholder {
   }
   #model {
     font-size: 11px;
+  }
+}
+@media (max-width: 480px) {
+  .composer-bottom {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  #target {
+    max-width: 48%;
+  }
+  #model {
+    flex: 1 1 45%;
+  }
+  #send,
+  #stop {
+    margin-left: auto;
   }
 }

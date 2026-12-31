@@ -246,8 +246,9 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
     },
   });
 
-  function update(next: ChartData, nextDark: boolean) {
+  function update(next: ChartData, nextDark: boolean, selection = selected) {
     const size = measure();
+    // 补丁整体替换 data、channels 和 children，切换柱图与多系列折线时不会混用字段。
     session.update(view(next, nextDark, size.width), { size });
     if (size.width !== app.cfg.width || size.height !== app.cfg.height) app.resize(size.width, size.height);
     active = Math.max(0, next.labels.indexOf(data.labels[active]));
@@ -255,7 +256,7 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
     data = next;
     dark = nextDark;
     root.setAttribute('aria-label', data.title);
-    select(selected);
+    select(selection);
     read(active, document.activeElement === root);
   }
   root.setAttribute('aria-label', data.title);

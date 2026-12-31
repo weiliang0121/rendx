@@ -115,6 +115,52 @@ test('禁用脚本和纯静态报告均能读取带选框的图、表格和分�
   }
 });
 
+test('同图更新只生成一张末态快照，回放可返回更新前的选区和表格，报告不包含对话', async (t) => {
+  const labels = ['周二', '周三'];
+  const target = { figure: 0, revision: 2 };
+  const chart = {
+    title: '分渠道订单',
+    unit: '单',
+    labels,
+    mark: 'bar',
+    series: [
+      { name: 'App', values: [68, 50] },
+      { name: 'Web', values: [44, 46] },
+    ],
+  };
+  const view = { source: 'channel', chart, selection: ['周三'], extra: '私密字段' };
+  const session = {
+    ...orders,
+    events: [
+      { type: 'select', at: 1, figure: 0, labels },
+      { type: 'table', at: 2, figure: 0, open: true },
+      { type: 'ask', at: 3, text: '私密追问', skill: false, target, view: { ...orders.initial.view, selection: labels } },
+      { type: 'export', at: 4, figure: 0 },
+      { type: 'answer', at: 5, text: '私密回复', modelText: '私密输出', status: 'ok', elapsedMs: 2, replace: target, view, activate: true, trace: { model: '私密模型', skill: false } },
+    ],
+  };
+  const original = globalThis.structuredClone(session);
+  const { html, count, lastStep } = await buildReport(session);
+  const snapshot = await buildReport(session, true);
+  assert.deepEqual(session, original);
+  assert.equal(count, 4);
+  assert.equal(lastStep, 5);
+  assert.doesNotMatch(html, /私密/);
+  assert.doesNotMatch(snapshot.html, /私密|每日订单|周一/);
+  const page = await open(t, html);
+  assert.deepEqual(await page.locator('#static h2').allTextContents(), ['分渠道订单（单）']);
+  assert.deepEqual(await page.locator('#static tr.selected').allTextContents(), ['周三5046']);
+  assert.match(await page.locator('#description').textContent(), /^图 1 .*分渠道订单/);
+  await page.locator('#previous').click();
+  assert.equal(await page.locator('#figure h2').textContent(), '每日订单');
+  assert.equal(await page.locator('#figure .data').isVisible(), true);
+  assert.deepEqual(await page.locator('#figure tr.selected').allTextContents(), ['周二112', '周三96']);
+  await page.locator('#next').click();
+  assert.equal(await page.locator('#figure h2').textContent(), '分渠道订单');
+  assert.equal(await page.locator('#figure .plot').isVisible(), true);
+  assert.deepEqual(await page.locator('#figure tr.selected').allTextContents(), ['周三5046']);
+});
+
 test('多张图分别保留末态，转义图中文字，不携带对话、工具参数或扩展字段', async (t) => {
   const title = '</script><b>季度 & 收入</b>';
   const chart = { title, unit: '元', labels: ['甲', '乙'], mark: 'bar', series: [{ name: '费用', values: [21, 19] }] };

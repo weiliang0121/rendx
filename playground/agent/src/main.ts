@@ -2,10 +2,12 @@ import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/th
 import { addChart } from './card';
 import { MAX_PROMPT, orderChart, orders, relatedChart } from './protocol';
 import { reduceFigure } from './replay';
-import { createSession } from './session';
+import { canReplaceView, createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
+import { examples, promptsFor } from './suggestions';
 import { ChatError, chat, getModel, nextRequest } from './transport';
 
+import type { ExampleAction } from './suggestions';
 import type { FigureState } from './replay';
 import type { Answer, Question, Session, SessionEvent } from './session';
 import type { ChatMessage, ChatRequest, View } from './protocol';
@@ -21,11 +23,15 @@ const suggestions = document.querySelector<HTMLElement>('#suggestions')!;
 const status = document.querySelector<HTMLElement>('#model')!;
 const disclosure = document.querySelector<HTMLElement>('#disclosure')!;
 const skill = document.querySelector<HTMLInputElement>('#skill')!;
+const target = document.querySelector<HTMLSelectElement>('#target')!;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
 
 interface Figure extends FigureState {
   card: ReturnType<typeof addChart>;
+  index: number;
+  revision: number;
+  option: HTMLOptionElement;
 }
 const figures: Figure[] = [];
 let current: Figure | undefined;
@@ -68,6 +74,7 @@ function viewLabel(view: View) {
 
 function active(figure: Figure) {
   current = figure;
+  if (target.value !== 'new') target.value = String(figure.index);
   const { view } = figure;
   context.hidden = !view.selection.length && !view.detail;
   context.textContent = viewLabel(view);
@@ -76,43 +83,68 @@ function active(figure: Figure) {
   choices();
 }
 
+function identify(article: HTMLElement, item: Figure) {
+  const name = '图 ' + (item.index + 1);
+  const label = document.createElement('span');
+  label.className = 'figure-label';
+  label.textContent = name;
+  article.querySelector('.byline')!.append(label);
+  item.option.textContent = '更新' + name + ' · ' + item.view.chart.title;
+  item.card.element.dataset.figure = String(item.index);
+}
+
 function attach(article: HTMLElement, view: View, activate = true) {
   const figure = figures.length;
   const card = addChart(article, view, (action) => record({ ...action, figure, at: Date.now() }), themeState().dark);
-  const item = { view, card, table: false, relatedTable: false };
+  const option = new Option('', String(figure));
+  const item = { view, card, table: false, relatedTable: false, index: figure, revision: 0, option };
   figures.push(item);
+  identify(article, item);
+  target.add(option);
+  target.hidden = false;
   if (activate) active(item);
 }
 
-function promptsFor(view?: View) {
-  if (!view) return ['画出本周订单趋势', '对比 App 和 Web 订单', '用柱图比较春季 32、夏季 45、秋季 38、冬季 22'];
-  const selected = view.selection.length > 0;
-  const change = view.chart.mark === 'bar' ? '改成折线图' : '改成柱状图';
-  if (view.source === 'custom') return [selected ? '只画选中的数据' : '分析这组数据', change, '回到本周订单'];
-  if (view.detail?.type === 'dispatch') return ['两个仓各分到多少单？', view.detail.percent === 70 ? '把一号仓调整到 50%' : '把一号仓调整到 70%', '恢复双图联动'];
-  if (view.detail?.type === 'linked') return ['比较两渠道的订单量', '打开分流模拟', selected ? '只看选中日期' : '改成单图'];
-  const split = selected ? '选中这几天按渠道拆分' : '按渠道拆分订单';
-  const compare = view.chart.labels.length < week.length ? '恢复整周数据' : '哪天增长最多？';
-  return [view.source === 'daily' ? split : '查看每日总量', selected ? '分析选中部分' : compare, change];
+function showChart(article: HTMLElement, question: Question, result: Answer, view: View) {
+  if (!result.replace) {
+    if (question.target) {
+      const { figure, revision } = question.target;
+      const changed = figures[figure].revision !== revision || current !== figures[figure];
+      const note = document.createElement('div');
+      note.className = 'notice';
+      note.textContent = (changed ? '等待期间图表状态已变化' : '数据来源或内容已变化') + '，保留图 ' + (figure + 1) + '，结果另存为图 ' + (figures.length + 1) + '。';
+      article.append(note);
+    }
+    attach(article, view, result.activate);
+    return;
+  }
+  const item = figures[result.replace.figure];
+  const { element } = item.card;
+  // 旧回复保留当时的说明和数据快照。所有跳转都指向同一个图表容器。
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.className = 'figure-link';
+  link.textContent = '图 ' + (item.index + 1) + ' 已更新，查看最新图 ↓';
+  link.onclick = () => element.scrollIntoView({ block: 'center' });
+  element.replaceWith(link);
+  article.append(element);
+  item.card.replace(view);
+  item.view = view;
+  item.revision++;
+  item.table = item.relatedTable = false;
+  identify(article, item);
+  if (result.activate) active(item);
 }
 
 function choices() {
   suggestions.replaceChildren();
   if (generating || previewing) return;
-  const prompts = model ? promptsFor(current?.view) : ['整周趋势', '分渠道对比', '周末订单'];
-  for (const [index, text] of prompts.entries()) {
+  const prompts = model ? promptsFor(current?.view).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : current?.view);
+  for (const { text, action } of prompts) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = text;
-    button.onclick = () => {
-      if (model) void submit(text);
-      else {
-        const source = index === 1 ? 'channel' : 'daily';
-        const chart = orderChart(source, index === 2 ? week.slice(5) : week, index === 1 ? 'bar' : 'area');
-        panel.reset();
-        replaceSession(createSession({ answer: '本地示例 · ' + text, view: { chart, source, selection: [] } }, skill.checked));
-      }
-    };
+    button.onclick = () => void submit(text, undefined, action);
     suggestions.append(button);
   }
 }
@@ -125,14 +157,15 @@ function syncInput() {
   stop.hidden = !generating;
   historyButton.disabled = !!generating || previewing;
   skill.disabled = !!generating || !model;
+  target.disabled = !!generating || previewing;
 }
 
-function addQuestion(text: string, view?: View) {
+function addQuestion({ text, view, target: requested }: Question) {
   const bubble = document.createElement('div');
   bubble.className = 'question';
-  if (view && (view.selection.length || view.detail)) {
+  if (view && (requested || view.selection.length || view.detail)) {
     const badge = document.createElement('small');
-    badge.textContent = viewLabel(view);
+    badge.textContent = (requested ? '更新图 ' + (requested.figure + 1) + ' · ' : '') + viewLabel(view);
     bubble.append(badge);
   }
   bubble.append(text);
@@ -143,7 +176,9 @@ function startQuestion(question: Question) {
   if (question.retry) messages.lastElementChild?.remove();
   else {
     messages.querySelector('.notice button')?.remove();
-    addQuestion(question.text, question.view);
+    target.value = question.target ? String(question.target.figure) : 'new';
+    if (question.target) active(figures[question.target.figure]);
+    addQuestion(question);
   }
   const article = assistant();
   const answer = article.querySelector<HTMLElement>('.answer')!;
@@ -158,7 +193,7 @@ function finishAnswer(result: Answer) {
   answer.classList.remove('loading');
   answer.textContent = result.text;
   if (result.status === 'ok') {
-    if (result.view) attach(article, result.view, result.activate);
+    if (result.view) showChart(article, question, result, result.view);
     // 回放与实时回复共用相同的历史截断规则，只向模型发送成功轮次。
     const request = nextRequest(history, question.text, question.view, { skill: question.skill, feedback });
     history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
@@ -192,14 +227,15 @@ function apply(event: SessionEvent, restoring: boolean) {
     case 'select':
     case 'detail':
     case 'table': {
-      const target = figures[event.figure];
-      Object.assign(target, reduceFigure(target, event));
+      const item = figures[event.figure];
+      Object.assign(item, reduceFigure(item, event));
+      item.revision++;
       if (event.type === 'table') {
-        target.card.showTable(event.open, event.panel);
+        item.card.showTable(event.open, event.panel);
         break;
       }
-      target.card.update(target.view, !restoring && event.type === 'select' ? event.panel : undefined);
-      active(target);
+      item.card.update(item.view, !restoring && event.type === 'select' ? event.panel : undefined);
+      active(item);
       break;
     }
     case 'skill':
@@ -223,6 +259,9 @@ function renderUntil(count?: number) {
   previewing = count !== undefined;
   if (!advance) {
     for (const { card } of figures.splice(0)) card.dispose();
+    target.length = 1;
+    target.value = 'new';
+    target.hidden = true;
     messages.replaceChildren();
     history = [];
     current = undefined;
@@ -270,14 +309,15 @@ function cancel() {
   ctl.abort();
   complete({ ...answer, status: 'stopped', error: '已停止生成。' });
 }
-async function submit(text: string, retry?: Question) {
-  if (!text.trim() || !model || generating || previewing) return;
-  const question: Question = { type: 'ask', text, at: Date.now(), view: retry ? retry.view : current?.view, skill: skill.checked, retry: retry ? true : undefined };
+async function submit(text: string, retry?: Question, example?: ExampleAction) {
+  if (!text.trim() || (!model && !example) || generating || previewing) return;
+  const requested = retry ? retry.target : current && target.value !== 'new' ? { figure: current.index, revision: current.revision } : undefined;
+  const question: Question = { type: 'ask', text, at: Date.now(), view: retry ? retry.view : current?.view, target: requested, skill: !example && skill.checked, retry: retry ? true : undefined };
   const request = nextRequest(history, text, question.view, { skill: question.skill, feedback });
   if (!retry) prompt.value = '';
   const ctl = new AbortController();
   const started = performance.now();
-  const answer: Answer = { type: 'answer', at: question.at, status: 'ok', text: '', modelText: '', trace: { model, skill: question.skill }, elapsedMs: 0 };
+  const answer: Answer = { type: 'answer', at: question.at, status: 'ok', text: '', modelText: '', trace: { model: model ?? '本地示例', skill: question.skill }, elapsedMs: 0 };
   const initialView = current?.view;
   generating = { ctl, answer, started };
   record(question);
@@ -286,28 +326,31 @@ async function submit(text: string, retry?: Question) {
   choices();
   bottom();
   try {
-    const result = await chat(
-      request,
-      ctl.signal,
-      (delta) => {
-        if (ctl !== generating?.ctl || !pending) return;
-        answer.firstTextMs ??= Math.round(performance.now() - started);
-        answer.modelText += delta;
-        answer.text = answer.modelText;
-        pending.answer.classList.remove('loading');
-        pending.answer.textContent = answer.text;
-        bottom();
-      },
-      (trace) => {
-        answer.trace = trace;
-      },
-    );
+    const result = example
+      ? (await import('./resolve-chart')).resolveChart(example, question.view)
+      : await chat(
+          request,
+          ctl.signal,
+          (delta) => {
+            if (ctl !== generating?.ctl || !pending) return;
+            answer.firstTextMs ??= Math.round(performance.now() - started);
+            answer.modelText += delta;
+            answer.text = answer.modelText;
+            pending.answer.classList.remove('loading');
+            pending.answer.textContent = answer.text;
+            bottom();
+          },
+          (trace) => {
+            answer.trace = trace;
+          },
+        );
     if (ctl !== generating?.ctl) return;
     if (result) {
       answer.text = result.caption;
-      // 新图完整保留本轮快照。等待期间用户切换了图或调整参数时，下一问仍指向最后操作的卡片。
       answer.view = result.view;
-      answer.activate = current?.view === initialView;
+      // 即使选区先变更再还原，也不能让旧回复覆盖等待期间的操作。
+      if (requested && current?.index === requested.figure && current.revision === requested.revision && canReplaceView(current.view, result.view)) answer.replace = requested;
+      answer.activate = requested ? !!answer.replace : current?.view === initialView;
     }
     complete(answer);
   } catch (error) {
@@ -332,9 +375,13 @@ prompt.onkeydown = (event) => {
 
 stop.onclick = cancel;
 window.addEventListener('pagehide', cancel);
+target.onchange = () => {
+  if (target.value === 'new') choices();
+  else active(figures[Number(target.value)]);
+};
 context.onclick = () => {
   if (current) {
-    const figure = figures.indexOf(current);
+    const figure = current.index;
     if (current.view.selection.length) record({ type: 'select', figure, labels: [], at: Date.now() });
     else record({ type: 'detail', figure, at: Date.now() });
   }

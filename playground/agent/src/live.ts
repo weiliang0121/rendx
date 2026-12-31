@@ -120,4 +120,4 @@ window.addEventListener('pagehide', (event) => {
   player.dispose();
   app?.dispose();
 });
-void player.start();
+void player.restore();

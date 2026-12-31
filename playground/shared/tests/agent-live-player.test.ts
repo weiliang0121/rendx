@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLivePlayer } from '../../agent/src/live-player';
+import { readProgress, saveProgress } from '../../agent/src/live-progress';
 import { INTERVAL_MS, orderFrames } from '../../agent/src/live-source';
 import { localTurn, TurnExpired } from '../../agent/src/live-transport';
 import { orders } from '../../agent/src/protocol';
@@ -9,7 +10,7 @@ import { orders } from '../../agent/src/protocol';
 import type { Phase } from '../../agent/src/live-player';
 import type { LiveTurn } from '../../agent/src/live-transport';
 
-const frames = [...orderFrames('orders-turn', orders)];
+const frames = [...orderFrames(crypto.randomUUID(), orders)];
 const sequences = frames.map((frame) => frame.seq);
 const lines = frames.map((frame) => JSON.stringify(frame) + '\n');
 const bytes = (start = 0, end?: number) => new TextEncoder().encode(lines.slice(start, end).join(''));
@@ -18,7 +19,7 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function createTurn(id = frames[0].turnId) {
   const read = vi.fn<LiveTurn['read']>(async (after, _, write) => write(bytes(after)));
   const close = vi.fn<LiveTurn['close']>().mockResolvedValue(undefined);
-  return { id, source: 'CAPiX' as const, read, close };
+  return { id, startedAt: Date.now(), source: 'CAPiX' as const, read, close };
 }
 
 function observe(open: () => Promise<LiveTurn>) {
@@ -41,6 +42,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('实时订单图播放与续传', () => {
@@ -180,7 +182,7 @@ describe('实时订单图播放与续传', () => {
     await vi.advanceTimersByTimeAsync(60000);
     await playing;
     expect(turn.read).toHaveBeenCalledTimes(1);
-    expect(turn.close).toHaveBeenCalledTimes(1);
+    expect(turn.close).toHaveBeenCalledTimes(reason === '已过期' ? 0 : 1);
     expect(phases).toEqual(['opening', 'running', 'failed']);
     expect(commits).toEqual(reason === '已过期' ? [] : [1]);
   });
@@ -203,5 +205,118 @@ describe('实时订单图播放与续传', () => {
     await resumed;
     expect(commits).toEqual(sequences);
     expect(phases).toEqual(['opening', 'running', 'paused', 'running', 'done']);
+  });
+});
+
+describe('同一标签页恢复流式订单', () => {
+  let raw: string | null;
+  const blocked = () => {
+    throw new Error('存储不可用');
+  };
+  beforeEach(() => {
+    raw = null;
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: () => raw,
+        setItem: (_: string, value: string) => {
+          raw = value;
+        },
+        removeItem: () => {
+          raw = null;
+        },
+      },
+    });
+  });
+
+  it('刷新仅断开旧订阅，略过未完成的半行，用同一轮次从已确认的序号续接', async () => {
+    const turn = createTurn();
+    turn.read.mockImplementationOnce(async (_, __, write) => {
+      write(bytes(0, 3).subarray(0, -1));
+      await delay(500);
+      write(bytes(2));
+    });
+    const open = vi.fn(async () => turn);
+    const first = observe(open);
+    const playing = first.player.restore();
+    await vi.advanceTimersByTimeAsync(0);
+    first.player.dispose();
+    expect(turn.close).not.toHaveBeenCalled();
+    expect(turn.read.mock.calls[0][1].aborted).toBe(true);
+    expect(JSON.parse(raw!)).toEqual({ id: turn.id, startedAt: turn.startedAt, source: turn.source, seq: 2, phase: 'running' });
+    const fetch = vi.fn(async () => new Response(lines.slice(2).join('')));
+    vi.stubGlobal('fetch', fetch);
+    const second = observe(open);
+    await second.player.restore();
+    await vi.runAllTimersAsync();
+    await playing;
+    expect(first.commits).toEqual([1, 2]);
+    expect(second.commits).toEqual(sequences);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/rendx-live/' + turn.id + '?after=2', { signal: expect.any(AbortSignal) });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(readProgress()?.phase).toBe('done');
+  });
+
+  it('静态模拟刷新后沿用开轮时刻，手动断开和完成都只回放已提交的数据', async () => {
+    const open = vi.fn(async () => localTurn());
+    const first = observe(open);
+    const playing = first.player.restore();
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+    first.player.dispose();
+    await playing;
+    await vi.advanceTimersByTimeAsync(2 * INTERVAL_MS);
+    const second = observe(open);
+    const resumed = second.player.restore();
+    expect(second.commits).toEqual([1, 2, 3, 4]);
+    second.player.pause();
+    second.player.dispose();
+    await resumed;
+    await vi.advanceTimersByTimeAsync(9 * INTERVAL_MS);
+    const paused = observe(open);
+    await paused.player.restore();
+    expect(paused.phases).toEqual(['paused']);
+    expect(paused.commits).toEqual(second.commits);
+    await paused.player.resume();
+    expect(paused.commits).toEqual(sequences);
+    const done = observe(open);
+    await done.player.restore();
+    expect(done.commits).toEqual(sequences);
+    expect(done.phases).toEqual(['done']);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('拒绝与固定样例不符的事件，刷新不会将未确认的内容显示为已收到', async () => {
+    const turn = createTurn();
+    turn.read.mockImplementationOnce(async (_, __, write) => {
+      write(bytes(0, 1));
+      write(new TextEncoder().encode(lines[1].replace('112', '120')));
+    });
+    const open = vi.fn(async () => turn);
+    await observe(open).player.start();
+    const restored = observe(open);
+    await restored.player.restore();
+    expect(restored.commits).toEqual([1]);
+    expect(restored.phases).toEqual(['failed']);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('损坏、非法轮次、未知字段、游标与状态矛盾或时间越界时忽略记录', () => {
+    const valid = { id: frames[0].turnId, startedAt: Date.now(), source: 'CAPiX', phase: 'running', seq: 1 };
+    for (const change of [{ id: '../orders' }, { id: [valid.id] }, { source: 'unknown' }, { url: '/' }, { phase: 'stale' }, { phase: 'done' }, { seq: -1 }, { seq: 1.5 }, { seq: 9 }, { seq: 10, phase: 'done' }, { startedAt: Date.now() + 1 }, { startedAt: 0 }]) {
+      raw = JSON.stringify({ ...valid, ...change });
+      expect(readProgress()).toBeUndefined();
+    }
+    for (raw of ['{', 'null', ' '.repeat(256) + JSON.stringify(valid)]) expect(readProgress()).toBeUndefined();
+  });
+
+  it('存储不可访问或写满时可继续播放，并尽量移除旧记录', async () => {
+    const turn = createTurn();
+    raw = '旧记录';
+    Object.defineProperty(window.sessionStorage, 'setItem', { value: blocked });
+    saveProgress({ id: turn.id, startedAt: turn.startedAt, source: turn.source, seq: 1, phase: 'paused' });
+    expect(raw).toBeNull();
+    Object.defineProperty(window, 'sessionStorage', { get: blocked });
+    const { player, commits } = observe(async () => turn);
+    await player.restore();
+    expect(commits).toEqual(sequences);
   });
 });

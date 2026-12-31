@@ -51,12 +51,10 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
   const toggle = card.querySelector<HTMLButtonElement>('.table-toggle')!;
   const hint = card.querySelector<HTMLElement>('.chart-hint')!;
   const legend = card.querySelector<HTMLElement>('.legend')!;
-  card.querySelector('h2')!.textContent = chart.title;
   const subtitle = card.querySelector<HTMLElement>('.subtitle')!;
-  table.append(tableOf(chart));
   parent.append(card);
   const instance = mountAgentChart(plot, chart, dark, (labels) => emit({ type: 'select', labels, panel }));
-  function colors(dark: boolean) {
+  function colors() {
     const palette = chartColors(dark);
     legend.replaceChildren(
       ...chart.series.map((s, i) => {
@@ -67,14 +65,14 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
       }),
     );
   }
+  function content() {
+    card.querySelector('h2')!.textContent = chart.title;
+    table.replaceChildren(tableOf(chart));
+    colors();
+  }
   function reflectSelection(labels: string[]) {
     hint.textContent = labels.length ? '已选 ' + labels.length + ' 项' : '点选单项，或拖动框选';
     Array.from(table.querySelectorAll('tbody tr')).forEach((row, i) => row.classList.toggle('selected', labels.includes(chart.labels[i])));
-  }
-
-  function select(labels: string[], origin?: string) {
-    if (origin !== panel) instance.select(labels);
-    reflectSelection(labels);
     if (panel === 'related') {
       const days = labels.length ? labels : chart.labels;
       const parts = chart.series.map((row) => {
@@ -84,7 +82,7 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
       subtitle.textContent = parts.join(' · ');
     }
   }
-  colors(dark);
+  content();
   function showTable(open: boolean) {
     table.hidden = !open;
     plot.hidden = !table.hidden;
@@ -101,11 +99,22 @@ function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'relat
   return {
     card,
     subtitle,
-    select,
+    select(labels: string[], origin?: 'main' | 'related') {
+      if (origin !== panel) instance.select(labels);
+      reflectSelection(labels);
+    },
+    replace(next: ChartData, labels: string[]) {
+      showTable(false);
+      instance.update(next, dark, labels);
+      chart = next;
+      content();
+      reflectSelection(labels);
+    },
     showTable,
     setTheme(next: boolean) {
-      instance.update(chart, next);
-      colors(next);
+      dark = next;
+      instance.update(chart, dark);
+      colors();
     },
     dispose() {
       instance.dispose();
@@ -163,17 +172,21 @@ function mountScene(parent: HTMLElement, view: View, percent: number, emit: Emit
   };
 }
 
+function subtitleOf({ chart, source }: View) {
+  const period = chart.labels.length === 7 ? '12 月 7 日至 13 日' : chart.labels.join('、');
+  const meta = source === 'custom' ? [] : ['示例订单', period];
+  if (chart.unit) meta.push('单位（' + chart.unit + '）');
+  return meta.join(' · ');
+}
+
 // 每张回复卡片拥有独立视图。选择用日期同步，不复用另一张图的像素坐标。
 export function addChart(parent: HTMLElement, initial: View, emit: Emit, dark: boolean) {
   const card = document.createElement('section');
   card.className = 'visual';
+  card.dataset.detail = initial.detail?.type ?? 'single';
   parent.append(card);
   const main = mountPlot(card, initial.chart, 'main', emit, dark);
-  const { chart } = initial;
-  const period = chart.labels.length === 7 ? '12 月 7 日至 13 日' : chart.labels.join('、');
-  const meta = initial.source === 'custom' ? [] : ['示例订单', period];
-  if (chart.unit) meta.push('单位（' + chart.unit + '）');
-  main.subtitle.textContent = meta.join(' · ');
+  main.subtitle.textContent = subtitleOf(initial);
   let related: ReturnType<typeof mountPlot> | undefined;
   let scene: ReturnType<typeof mountScene> | undefined;
   let lastPercent = DEFAULT_PERCENT;
@@ -191,9 +204,14 @@ export function addChart(parent: HTMLElement, initial: View, emit: Emit, dark: b
       };
   }
 
-  function update(view: View, origin?: 'main' | 'related') {
+  function sync(view: View, { origin, replace }: { origin?: 'main' | 'related'; replace?: boolean } = {}) {
     const { detail, selection } = view;
     card.dataset.detail = detail?.type ?? 'single';
+    if (replace) {
+      main.replace(view.chart, selection);
+      main.subtitle.textContent = subtitleOf(view);
+      lastPercent = DEFAULT_PERCENT;
+    } else main.select(selection, origin);
     if (view.source !== 'custom') {
       for (const b of modes) b.setAttribute('aria-pressed', String(card.dataset.detail === b.dataset.mode));
       const total = orderTotal(view);
@@ -208,18 +226,27 @@ export function addChart(parent: HTMLElement, initial: View, emit: Emit, dark: b
       scene = undefined;
     }
     if (detail?.type === 'linked') {
-      related ??= mountPlot(card, relatedChart(view), 'related', emit, dark);
-      related.select(selection, origin);
+      if (related && replace) related.replace(relatedChart(view), selection);
+      else {
+        related ??= mountPlot(card, relatedChart(view), 'related', emit, dark);
+        related.select(selection, origin);
+      }
     } else if (detail?.type === 'dispatch') {
       lastPercent = detail.percent;
       scene ??= mountScene(card, view, lastPercent, emit, dark);
       scene.update(view, lastPercent);
     }
-    main.select(selection, origin);
   }
-  update(initial);
+  sync(initial);
   return {
-    update,
+    element: card,
+    update(view: View, origin?: 'main' | 'related') {
+      sync(view, { origin });
+    },
+    /** 同一张卡片内替换订单视图或自定义数据，保留画布并返回图形模式。 */
+    replace(view: View) {
+      sync(view, { replace: true });
+    },
     showTable(open: boolean, panel?: 'main' | 'related') {
       (panel === 'related' ? related : main)?.showTable(open);
     },
