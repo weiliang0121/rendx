@@ -1,6 +1,8 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
 import { addChart } from './card';
-import { MAX_PROMPT, orderChart, orders, relatedChart } from './protocol';
+import { addDiagram } from './diagram-card';
+import { diagramNames, resolveDiagram } from './diagram-spec';
+import { MAX_PROMPT, figureTitle, orderChart, orders, relatedChart } from './protocol';
 import { createAgentFigures } from './replay';
 import { createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
@@ -8,8 +10,8 @@ import { examples, promptsFor } from './suggestions';
 import { ChatError, chat, getModel, nextRequest } from './transport';
 
 import type { ExampleAction } from './suggestions';
-import type { Answer, Question, Session, SessionEvent } from './session';
-import type { ChatMessage, ChatRequest, View } from './protocol';
+import type { Answer, ChartAction, Question, Session, SessionEvent } from './session';
+import type { ChatMessage, ChatRequest, FigureView, View } from './protocol';
 
 const thread = document.querySelector<HTMLElement>('#thread')!;
 const messages = document.querySelector<HTMLElement>('#messages')!;
@@ -27,7 +29,7 @@ const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
 
 interface Card {
-  card: ReturnType<typeof addChart>;
+  card: ReturnType<typeof addChart | typeof addDiagram>;
   option: HTMLOptionElement;
 }
 const cards: Card[] = [];
@@ -52,6 +54,8 @@ onThemeChange(({ dark }) => cards.forEach(({ card }) => card.setTheme(dark)));
 function bottom() {
   if (follow) thread.scrollTop = thread.scrollHeight;
 }
+// 按需加载的配图稍后才有实际高度。用户向上阅读历史时不要抢回滚动位置。
+new ResizeObserver(bottom).observe(messages);
 thread.onscroll = () => {
   follow = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 48;
 };
@@ -62,7 +66,8 @@ function assistant() {
   return article;
 }
 
-function viewLabel(view: View) {
+function viewLabel(view: FigureView) {
+  if (view.source === 'diagram') return diagramNames[view.diagram.kind] + ' · ' + view.diagram.title;
   const { selection, detail } = view;
   const range = selection.length > 3 ? selection[0] + ' 至 ' + selection[selection.length - 1] : selection.join('、');
   const title = detail?.type === 'dispatch' ? '一号仓 ' + detail.percent + '%' : detail?.focus === 'related' ? relatedChart(view).title : view.chart.title;
@@ -75,14 +80,14 @@ function reflectActive() {
     state: { view },
   } = figures.active!;
   if (target.value !== 'new') target.value = String(figure);
-  context.hidden = !view.selection.length && !view.detail;
+  context.hidden = view.source === 'diagram' || (!view.selection.length && !view.detail);
   context.textContent = viewLabel(view);
-  context.title = view.selection.length ? '清除选区' : '返回单图';
+  context.title = view.source !== 'diagram' && view.selection.length ? '清除选区' : '返回单图';
   context.setAttribute('aria-label', context.title + ' ' + context.textContent);
   choices();
 }
 
-function showChart(article: HTMLElement, view: View, result?: Answer, question?: Question) {
+function showChart(article: HTMLElement, view: FigureView, result?: Answer, question?: Question) {
   if (question?.target && !result?.replace) {
     const outcome = figures.preview(question.target, view);
     const incompatible = !outcome.ok && outcome.reason === 'incompatible';
@@ -110,16 +115,20 @@ function showChart(article: HTMLElement, view: View, result?: Answer, question?:
     link.onclick = () => card.element.scrollIntoView({ block: 'center' });
     card.element.replaceWith(link);
     article.append(card.element);
-    card.replace(state.view);
+    if ('update' in card && state.view.source !== 'diagram') card.replace(state.view);
+    else if (!('update' in card) && state.view.source === 'diagram') card.replace(state.view);
+    else throw new Error('图号与视图类型不匹配。');
   } else {
-    const card = addChart(article, state.view, (action) => record({ ...action, figure, at: Date.now() }), themeState().dark);
+    const emit = (action: ChartAction) => record({ ...action, figure, at: Date.now() });
+    const dark = themeState().dark;
+    const card = state.view.source === 'diagram' ? addDiagram(article, state.view, emit, dark) : addChart(article, state.view, emit, dark);
     card.element.dataset.figure = String(figure);
     const option = new Option('', String(figure));
     cards.push({ card, option });
     target.add(option);
     target.hidden = false;
   }
-  cards[figure].option.textContent = '更新' + name + ' · ' + state.view.chart.title;
+  cards[figure].option.textContent = '更新' + name + ' · ' + figureTitle(state.view);
   if (result?.activate !== false) reflectActive();
 }
 
@@ -151,7 +160,7 @@ function syncInput() {
 function addQuestion({ text, view, target: requested }: Question) {
   const bubble = document.createElement('div');
   bubble.className = 'question';
-  if (view && (requested || view.selection.length || view.detail)) {
+  if (view && (requested || view.source === 'diagram' || view.selection.length || view.detail)) {
     const badge = document.createElement('small');
     badge.textContent = (requested ? '更新图 ' + (requested.figure + 1) + ' · ' : '') + viewLabel(view);
     bubble.append(badge);
@@ -224,6 +233,7 @@ function apply(event: SessionEvent, restoring: boolean) {
         card.showTable(event.open, event.panel);
         break;
       }
+      if (!('update' in card) || state.view.source === 'diagram') throw new Error('配图不支持选区操作。');
       card.update(state.view, !restoring && event.type === 'select' ? event.panel : undefined);
       reflectActive();
       break;
@@ -272,7 +282,7 @@ function renderUntil(count?: number) {
   bottom();
 }
 function replaceSession(next?: Session) {
-  const answer = model ? '想比较什么？把数据贴在这里，或从本周订单开始。' : '选择下方的本地示例，试试框选、读数和导出。';
+  const answer = model ? '贴一组数据，或描述一段流程。我可以画图表、架构图和时序图。' : '选择一个本地示例，试试框选数据、查看流程或更新同一张图。';
   session = next ?? createSession({ answer }, skill.checked);
   prompt.value = '';
   renderUntil();
@@ -317,7 +327,9 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
   bottom();
   try {
     const result = example
-      ? (await import('./resolve-chart')).resolveChart(example, question.view)
+      ? 'kind' in example
+        ? resolveDiagram(example)
+        : (await import('./resolve-chart')).resolveChart(example, question.view?.source === 'diagram' ? undefined : question.view)
       : await chat(
           request,
           ctl.signal,
@@ -374,7 +386,7 @@ target.onchange = () => {
 };
 context.onclick = () => {
   const current = figures.active;
-  if (current) {
+  if (current && current.state.view.source !== 'diagram') {
     const { figure } = current.target;
     if (current.state.view.selection.length) record({ type: 'select', figure, labels: [], at: Date.now() });
     else record({ type: 'detail', figure, at: Date.now() });
@@ -393,7 +405,7 @@ newChat.onclick = () => {
 async function start() {
   newChat.disabled = historyButton.disabled = skill.disabled = true;
   model = await getModel();
-  const answer = model ? '这里有一周的示例订单。框选几天接着问，或者发一组自己的数据。' : '这里有一周的示例订单。试试框选几天，或切换到表格查看数据。';
+  const answer = model ? '框选几天追问订单，或描述一段业务流程，让我画出各个环节。' : '框选几天查看订单，或从下方示例切换到流程图、架构图和时序图。';
   const view: View = { source: 'daily', chart: orderChart('daily', week, 'area'), selection: [] };
   replaceSession(panel.restore() ?? createSession({ answer, view }, true));
   newChat.disabled = false;

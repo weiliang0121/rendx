@@ -23,6 +23,29 @@ export interface View {
   detail?: Detail;
 }
 
+/** 模型只能描述参与者及其关系。宿主根据受限字段生成配图语法。 */
+export interface DiagramSpec {
+  title: string;
+  kind: 'flowchart' | 'architecture' | 'sequence';
+  direction?: 'LR' | 'TD';
+  nodes: { id: string; label: string }[];
+  edges: { from: string; to: string; label?: string }[];
+}
+
+export interface DiagramView {
+  source: 'diagram';
+  diagram: DiagramSpec;
+}
+
+export type FigureView = View | DiagramView;
+
+export function figureTitle(view: FigureView) {
+  return view.source === 'diagram' ? view.diagram.title : view.chart.title;
+}
+
+// 只有宿主编写的校验反馈可以提供给浏览器和下一轮对话。
+export class ChartActionError extends Error {}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -30,7 +53,7 @@ export interface ChatMessage {
 
 export interface ChatRequest {
   messages: ChatMessage[];
-  view?: View;
+  view?: FigureView;
   skill?: boolean;
   feedback?: { question: string; reason: string };
 }
@@ -38,11 +61,11 @@ export interface ChatRequest {
 export interface ModelTrace {
   model: string;
   skill: boolean;
-  tool?: { name: 'draw_chart'; arguments: string };
+  tool?: { name: 'draw_chart' | 'draw_diagram'; arguments: string };
   usage?: { input: number; output: number; total: number };
 }
 
-export type ChatEvent = { type: 'text'; text: string } | { type: 'chart'; view: View; caption: string } | { type: 'trace'; trace: ModelTrace } | { type: 'error'; message: string; feedback?: string } | { type: 'done' };
+export type ChatEvent = { type: 'text'; text: string } | { type: 'chart'; view: FigureView; caption: string } | { type: 'trace'; trace: ModelTrace } | { type: 'error'; message: string; feedback?: string } | { type: 'done' };
 
 export const API_PATH = '/api/rendx-agent';
 export const MAX_HISTORY = 12;

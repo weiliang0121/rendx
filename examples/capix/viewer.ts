@@ -1,4 +1,5 @@
 import { addChart } from '../../playground/agent/src/card';
+import { figureTitle } from '../../playground/agent/src/protocol';
 import { reduceFigure } from '../../playground/agent/src/replay';
 
 import type { FigureState, ReplayFrame } from '../../playground/agent/src/replay';
@@ -29,29 +30,51 @@ function dispose() {
   host.replaceChildren();
 }
 
+function adjusted() {
+  reset.hidden = false;
+  get('description').textContent = '临时调整仅在当前步骤有效';
+}
+
+function showDiagram(frame: ReplayFrame) {
+  const selector = `[data-steps~="${frame.step}"]`;
+  const history = document.querySelector<HTMLTemplateElement>('#history');
+  const snapshot = get('static').querySelector(selector) ?? history?.content.querySelector(selector);
+  const copy = snapshot!.cloneNode(true) as HTMLElement;
+  const details = copy.querySelector('details')!;
+  details.open = frame.table;
+  details.ontoggle = () => {
+    if (details.isConnected && details.open !== frame.table) adjusted();
+  };
+  host.append(copy);
+}
+
+function showFigure(frame: ReplayFrame) {
+  let state: FigureState = frame;
+  if (state.view.source === 'diagram') return showDiagram(frame);
+  card = addChart(
+    host,
+    state.view,
+    (action) => {
+      if (!card || action.type === 'export') return;
+      state = reduceFigure(state, action);
+      if (action.type === 'table') card.showTable(action.open, action.panel);
+      else if (state.view.source !== 'diagram') card.update(state.view, action.type === 'select' ? action.panel : undefined);
+      adjusted();
+    },
+    scheme.matches,
+  );
+  card.showTable(state.table);
+  card.showTable(state.relatedTable, 'related');
+}
+
 function show(next: number) {
   dispose();
   index = next;
   const frame = frames[index];
-  let state: FigureState = frame;
   get('interactive').hidden = false;
   document.documentElement.classList.toggle('dark', scheme.matches);
   try {
-    card = addChart(
-      host,
-      state.view,
-      (action) => {
-        if (!card || action.type === 'export') return;
-        state = reduceFigure(state, action);
-        if (action.type === 'table') card.showTable(action.open, action.panel);
-        else card.update(state.view, action.type === 'select' ? action.panel : undefined);
-        reset.hidden = false;
-        get('description').textContent = '临时调整仅在当前步骤有效';
-      },
-      scheme.matches,
-    );
-    card.showTable(state.table);
-    card.showTable(state.relatedTable, 'related');
+    showFigure(frame);
   } catch {
     readStatic();
     return;
@@ -64,7 +87,7 @@ function show(next: number) {
   button('next').disabled = index === frames.length - 1;
   steps.forEach((step, i) => step.setAttribute('aria-current', i === index ? 'step' : 'false'));
   get('position').textContent = index + 1 + ' / ' + frames.length;
-  get('description').textContent = '图 ' + (frame.figure + 1) + ' · ' + frame.view.chart.title;
+  get('description').textContent = '图 ' + (frame.figure + 1) + ' · ' + figureTitle(frame.view);
   // 只滚动步骤列表，避免切换时把页面标题移出视口。
   const list = get('steps');
   const current = steps[index];
@@ -82,12 +105,12 @@ function readStatic() {
 button('previous').onclick = () => show(index - 1);
 button('next').onclick = () => show(index + 1);
 reset.onclick = () => show(index);
-mode.onclick = () => (card ? readStatic() : show(index));
+mode.onclick = () => (get('interactive').hidden ? show(index) : readStatic());
 mode.hidden = false;
 scheme.addEventListener('change', () => {
-  if (!card) return;
+  if (get('interactive').hidden) return;
   document.documentElement.classList.toggle('dark', scheme.matches);
-  card.setTheme(scheme.matches);
+  card?.setTheme(scheme.matches);
 });
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) dispose();

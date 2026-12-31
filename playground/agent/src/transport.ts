@@ -1,10 +1,10 @@
 import { API_PATH, MAX_BODY_BYTES, MAX_HISTORY } from './protocol';
 import { validView } from './session';
 
-import type { ChatEvent, ChatMessage, ChatRequest, View, ModelTrace } from './protocol';
+import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTrace } from './protocol';
 
 // 旧对话按问答成对移除，始终保留当前图表、选区和最新问题。
-export function nextRequest(history: ChatMessage[], text: string, view?: View, options?: Pick<ChatRequest, 'skill' | 'feedback'>): ChatRequest {
+export function nextRequest(history: ChatMessage[], text: string, view?: FigureView, options?: Pick<ChatRequest, 'skill' | 'feedback'>): ChatRequest {
   const messages: ChatMessage[] = [...history, { role: 'user', content: text }];
   const encoder = new TextEncoder();
   const request = { messages, view, ...options };

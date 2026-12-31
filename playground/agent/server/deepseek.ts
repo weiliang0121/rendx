@@ -1,14 +1,15 @@
 import type { ModelTrace } from '../src/protocol.ts';
 
+type Tool = NonNullable<ModelTrace['tool']>;
+
 interface DeepSeekOptions {
   apiKey: string;
   model: string;
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[];
-  tool: object;
+  tools: { function: { name: Tool['name'] } }[];
   signal: AbortSignal;
   onText: (text: string) => void;
   onUsage?: (usage: NonNullable<ModelTrace['usage']>) => void;
-  onToolArguments?: (args: string) => void;
 }
 
 export class DeepSeekError extends Error {}
@@ -48,7 +49,7 @@ async function* readEvents(body: NonNullable<Response['body']>, signal: AbortSig
   }
 }
 
-async function readCompletion(body: NonNullable<Response['body']>, { onText, onUsage, onToolArguments, signal }: DeepSeekOptions) {
+async function readCompletion(body: NonNullable<Response['body']>, { tools, onText, onUsage, signal }: DeepSeekOptions): Promise<{ tool: Tool; args: unknown } | undefined> {
   let hasText = false;
   let finish: string | undefined;
   let toolId: string | undefined;
@@ -66,12 +67,12 @@ async function readCompletion(body: NonNullable<Response['body']>, { onText, onU
         if (usage) onUsage?.(usage);
         return undefined;
       }
-      if (finish === 'tool_calls' && toolName === 'draw_chart') {
+      const name = tools.find((tool) => tool.function.name === toolName)?.function.name;
+      if (finish === 'tool_calls' && name) {
         const parsed: unknown = JSON.parse(args);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           if (usage) onUsage?.(usage);
-          onToolArguments?.(args);
-          return parsed;
+          return { tool: { name, arguments: args }, args: parsed };
         }
       }
       throw invalid;
@@ -87,7 +88,8 @@ async function readCompletion(body: NonNullable<Response['body']>, { onText, onU
     }
     if (finish || event.choices.length !== 1) throw invalid;
 
-    const { delta, finish_reason: reason } = event.choices[0];
+    const { index, delta, finish_reason: reason } = event.choices[0];
+    if (index !== undefined && index !== 0) throw invalid;
     if (delta?.content) {
       if (typeof delta.content !== 'string') throw invalid;
       hasText ||= !!delta.content.trim();
@@ -97,7 +99,7 @@ async function readCompletion(body: NonNullable<Response['body']>, { onText, onU
     if (!Array.isArray(calls) || calls.length > 1) throw invalid;
     if (calls.length) {
       const [call] = calls;
-      if (call.index !== 0 || (call.id && toolId && call.id !== toolId)) throw invalid;
+      if (call?.index !== 0 || (call.id != null && typeof call.id !== 'string') || (call.id && toolId && call.id !== toolId)) throw invalid;
       if (call.type && call.type !== 'function') throw invalid;
       const name = call.function?.name ?? '';
       const fragment = call.function?.arguments ?? '';
@@ -113,15 +115,15 @@ async function readCompletion(body: NonNullable<Response['body']>, { onText, onU
   throw new DeepSeekError('DeepSeek 回复中断，请重试。');
 }
 
-export async function streamDeepSeek(options: DeepSeekOptions): Promise<unknown | undefined> {
-  const { apiKey, model, messages, tool, signal } = options;
+export async function streamDeepSeek(options: DeepSeekOptions) {
+  const { apiKey, model, messages, tools, signal } = options;
   try {
     signal.throwIfAborted();
     const response = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       redirect: 'error',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages, tools: [tool], tool_choice: 'auto', thinking: { type: 'disabled' }, stream: true, stream_options: { include_usage: true }, max_tokens: 3072 }),
+      body: JSON.stringify({ model, messages, tools, tool_choice: 'auto', thinking: { type: 'disabled' }, stream: true, stream_options: { include_usage: true }, max_tokens: 3072 }),
       signal,
     });
     if (!response.ok || !response.body) {

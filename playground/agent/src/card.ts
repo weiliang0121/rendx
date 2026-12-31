@@ -10,7 +10,7 @@ import type { mountDispatch } from './dispatch';
 const templates = document.createElement('template');
 templates.innerHTML = markup;
 
-function cloneTemplate(id: 'chart-panel' | 'order-modes') {
+export function cloneTemplate(id: 'chart-panel' | 'order-modes') {
   const template = templates.content.querySelector<HTMLTemplateElement>('#' + id)!;
   return template.content.firstElementChild!.cloneNode(true) as HTMLElement;
 }

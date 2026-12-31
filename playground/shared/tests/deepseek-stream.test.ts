@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepSeekError, streamDeepSeek } from '../../agent/server/deepseek';
+import { chartTool, diagramTool } from '../../agent/server/intent';
 
 const DONE = 'data: [DONE]\n\n';
 const event = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
@@ -12,10 +13,9 @@ const request = (signal = new AbortController().signal) => ({
   apiKey: 'mock-token',
   model: 'mock-model',
   messages: [{ role: 'user' as const, content: '画图' }],
-  tool: { type: 'function', function: { name: 'draw_chart' } },
+  tools: [chartTool],
   onText: vi.fn(),
   onUsage: vi.fn(),
-  onToolArguments: vi.fn(),
   signal,
 });
 
@@ -42,14 +42,25 @@ describe('DeepSeek 流式对话', () => {
       }),
     );
     const options = request();
-    await expect(streamDeepSeek(options)).resolves.toEqual({ title: '周一' });
+    await expect(streamDeepSeek(options)).resolves.toEqual({ tool: { name: 'draw_chart', arguments: '{"title":"周一"}' }, args: { title: '周一' } });
     expect(options.onText.mock.calls).toEqual([['好'], ['的']]);
     expect(options.onUsage).not.toHaveBeenCalled();
-    expect(options.onToolArguments.mock.calls).toEqual([['{"title":"周一"}']]);
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe('https://api.deepseek.com/chat/completions');
     expect(init).toMatchObject({ method: 'POST', redirect: 'error', signal: options.signal, headers: { Authorization: 'Bearer mock-token' } });
-    expect(JSON.parse(String(init?.body))).toEqual({ model: options.model, messages: options.messages, tools: [options.tool], tool_choice: 'auto', thinking: { type: 'disabled' }, stream: true, stream_options: { include_usage: true }, max_tokens: 3072 });
+    expect(JSON.parse(String(init?.body))).toEqual({ model: options.model, messages: options.messages, tools: options.tools, tool_choice: 'auto', thinking: { type: 'disabled' }, stream: true, stream_options: { include_usage: true }, max_tokens: 3072 });
+  });
+
+  it('提供两种工具时按分片拼接名称和参数，只交付模型选中的一次调用', async () => {
+    const options = { ...request(), tools: [chartTool, diagramTool] };
+    const fetch = mockResponse(event({ tool_calls: [call('{ "kind": ', 'draw_')] }) + tools(call('"sequence" }', 'diagram')) + DONE);
+    await expect(streamDeepSeek(options)).resolves.toEqual({ tool: { name: 'draw_diagram', arguments: '{ "kind": "sequence" }' }, args: { kind: 'sequence' } });
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({ tools: options.tools, tool_choice: 'auto' });
+  });
+
+  it.each([tools(call('{}'), call('{}', 'draw_diagram', 1)), event({ tool_calls: [call('{')] }) + tools(call('}', 'draw_diagram')), event({ tool_calls: [call('{', 'draw_diagram')] }) + tools(call('}', 'draw_chart', 1))])('同时提供两种工具时仍拒绝混合调用 %#', async (frames) => {
+    mockResponse(frames + DONE);
+    await expect(streamDeepSeek({ ...request(), tools: [chartTool, diagramTool] })).rejects.toBeInstanceOf(DeepSeekError);
   });
 
   it('仅返回服务端报告的三项 token 数和工具原始参数，忽略其他上游字段', async () => {
@@ -57,8 +68,7 @@ describe('DeepSeek 流式对话', () => {
     const args = '{ "source" : "daily" }';
     mockResponse(tools(call(args)) + 'data: ' + JSON.stringify({ choices: [], usage }) + '\n\n' + DONE);
     const options = request();
-    await expect(streamDeepSeek(options)).resolves.toEqual({ source: 'daily' });
-    expect(options.onToolArguments.mock.calls).toEqual([[args]]);
+    await expect(streamDeepSeek(options)).resolves.toEqual({ tool: { name: 'draw_chart', arguments: args }, args: { source: 'daily' } });
     expect(options.onUsage.mock.calls).toEqual([[{ input: 12, output: 4, total: 16 }]]);
   });
 
@@ -75,7 +85,6 @@ describe('DeepSeek 流式对话', () => {
     await expect(streamDeepSeek(options)).resolves.toBeUndefined();
     expect(options.onText).toHaveBeenCalledWith('请提供数据');
     expect(options.onUsage.mock.calls).toEqual([[{ input: 11, output: 2, total: 13 }]]);
-    expect(options.onToolArguments).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -87,9 +96,12 @@ describe('DeepSeek 流式对话', () => {
     ['回复截断', event({ tool_calls: [call('{}')] }, 'length') + DONE],
     ['正文结束时有工具残片', event({ content: '好', tool_calls: [call('{')] }, 'stop') + DONE],
     ['未知工具', tools(call('{}', 'other')) + DONE],
+    ['本轮未提供的工具', tools(call('{}', 'draw_diagram')) + DONE],
     ['同一分片多次调用', tools(call('{}'), call('{}')) + DONE],
     ['多个分片多次调用', event({ tool_calls: [call('{')] }) + tools(call('}', '', 1)) + DONE],
     ['同一索引出现多个工具 ID', event({ tool_calls: [{ ...call('{'), id: 'id1' }] }) + tools({ ...call('}', ''), id: 'id2' }) + DONE],
+    ['工具 ID 类型错误', tools({ ...call('{}'), id: 42 }) + DONE],
+    ['跨候选答案拼接参数', event({ tool_calls: [call('{')] }) + 'data: ' + JSON.stringify({ choices: [{ index: 1, delta: { tool_calls: [call('}', '')] }, finish_reason: 'tool_calls' }] }) + '\n\n' + DONE],
     ['参数分片类型错误', tools({ index: 0, function: { name: 'draw_chart', arguments: ['{}'] } }) + DONE],
     ['参数格式错误', tools(call('{"secret":')) + DONE],
     ['参数为空', tools(call('null')) + DONE],
@@ -101,7 +113,6 @@ describe('DeepSeek 流式对话', () => {
     const result = streamDeepSeek(options);
     await expect(result).rejects.toBeInstanceOf(DeepSeekError);
     await expect(result).rejects.not.toThrow('secret');
-    expect(options.onToolArguments).not.toHaveBeenCalled();
     expect(options.onUsage).not.toHaveBeenCalled();
   });
 

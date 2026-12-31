@@ -4,9 +4,13 @@ import ordersSession from '../../../examples/capix/orders.json';
 import { dispatchData, orderChart } from '../../agent/src/protocol';
 import { projectSession, reduceFigure } from '../../agent/src/replay';
 
-import type { View } from '../../agent/src/protocol';
+import type { FigureView, View } from '../../agent/src/protocol';
 import type { Answer, Question } from '../../agent/src/session';
 
+function chartView(view: FigureView) {
+  if (view.source === 'diagram') throw new Error('预期得到数值图');
+  return view;
+}
 const question: Question = { type: 'ask', at: 1, text: '私密问题', skill: false };
 const answer: Answer = { type: 'answer', at: 2, status: 'ok', text: '私密回答', modelText: '私密原文', trace: { model: '私密模型', skill: false, tool: { name: 'draw_chart', arguments: '私密参数' } }, elapsedMs: 10 };
 const daily: View = { source: 'daily', chart: orderChart('daily', ['周一', '周二'], 'line'), selection: [] };
@@ -16,13 +20,13 @@ describe('跨宿主图表重放', () => {
     const frames = projectSession(ordersSession);
     expect(frames.map(({ step }) => step)).toEqual([0, 1, 2, 3, 4]);
     expect(frames.every(({ figure, active, table, relatedTable }) => figure === 0 && active === 0 && !table && !relatedTable)).toBe(true);
-    expect(frames[0].view.chart.mark).toBe('line');
-    expect(frames[0].view.detail).toBeUndefined();
-    expect(frames[1].view.detail).toEqual({ type: 'linked', focus: 'main' });
-    expect(frames[1].view.selection).toEqual([]);
-    expect(frames[2].view.detail).toEqual({ type: 'linked', focus: 'related' });
-    expect(frames[2].view.selection).toEqual(['周三', '周四', '周五']);
-    expect(frames.slice(3).map(({ view }) => view.detail?.type === 'dispatch' && dispatchData(view, view.detail.percent))).toEqual([
+    expect(chartView(frames[0].view).chart.mark).toBe('line');
+    expect(chartView(frames[0].view).detail).toBeUndefined();
+    expect(chartView(frames[1].view).detail).toEqual({ type: 'linked', focus: 'main' });
+    expect(chartView(frames[1].view).selection).toEqual([]);
+    expect(chartView(frames[2].view).detail).toEqual({ type: 'linked', focus: 'related' });
+    expect(chartView(frames[2].view).selection).toEqual(['周三', '周四', '周五']);
+    expect(frames.slice(3).map(({ view }) => view.source !== 'diagram' && view.detail?.type === 'dispatch' && dispatchData(view, view.detail.percent))).toEqual([
       { total: 342, percent: 60, first: 205, second: 137 },
       { total: 342, percent: 70, first: 239, second: 103 },
     ]);
@@ -39,8 +43,8 @@ describe('跨宿主图表重放', () => {
       [11, 1, 1, true],
       [12, 0, 1, true],
     ]);
-    expect(frames[4].view.selection).toEqual([]);
-    expect(frames[5].view.selection).toEqual(['周三']);
+    expect(chartView(frames[4].view).selection).toEqual([]);
+    expect(chartView(frames[5].view).selection).toEqual(['周三']);
     expect(JSON.stringify(frames)).not.toContain('私密');
   });
 
@@ -64,14 +68,14 @@ describe('跨宿主图表重放', () => {
     const linked = reduceFigure(initial, { type: 'detail', detail: { type: 'linked', focus: 'related' } });
     const opened = reduceFigure(linked, { type: 'table', panel: 'related', open: true });
     const selected = reduceFigure(opened, { type: 'select', labels: ['周二'] });
-    expect(selected.view.detail).toEqual({ type: 'linked', focus: 'main' });
+    expect(chartView(selected.view).detail).toEqual({ type: 'linked', focus: 'main' });
     expect(selected.relatedTable).toBe(true);
     expect(reduceFigure(selected, { type: 'export' })).toBe(selected);
     const single = reduceFigure(selected, { type: 'detail' });
-    expect(single.view.detail).toBeUndefined();
+    expect(chartView(single.view).detail).toBeUndefined();
     expect(single).toMatchObject({ table: true, relatedTable: false, view: { selection: ['周二'] } });
     expect(linked.relatedTable).toBe(false);
-    expect(opened.view.detail).toEqual({ type: 'linked', focus: 'related' });
+    expect(chartView(opened.view).detail).toEqual({ type: 'linked', focus: 'related' });
   });
 
   it('拒绝无图、无效事件链、错误的订单日期次序和伪造渠道数据', () => {

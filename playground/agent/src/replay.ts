@@ -1,13 +1,15 @@
 import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
+import { readDiagramView } from './diagram-spec';
+import { figureTitle } from './protocol';
 import { canReplaceView, describeStep, isSession, selectView, viewError } from './session';
 
 import type { FigureEvent, FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
-import type { Detail, View } from './protocol';
+import type { Detail, FigureView } from './protocol';
 import type { ChartAction } from './session';
 
 export interface FigureState {
-  view: View;
+  view: FigureView;
   table: boolean;
   relatedTable: boolean;
 }
@@ -26,6 +28,11 @@ function copyDetail(detail?: Detail): Detail | undefined {
 
 export function reduceFigure(state: FigureState, action: ChartAction): FigureState {
   const { view, table, relatedTable } = state;
+  if (view.source === 'diagram') {
+    if (action.type === 'table' && action.panel !== 'related') return { ...state, table: action.open };
+    if (action.type === 'export' && (!action.panel || action.panel === 'main')) return state;
+    throw new Error('配图只支持查看关系和导出。');
+  }
   switch (action.type) {
     case 'select':
       return { view: selectView(view, action.labels, action.panel), table, relatedTable };
@@ -49,7 +56,7 @@ export function createAgentFigures() {
     if (!result.ok) throw new Error('无法应用图表事件（' + result.reason + '）。');
     return result.snapshot;
   }
-  const initial = (view: View): FigureState => ({ view, table: false, relatedTable: false });
+  const initial = (view: FigureView): FigureState => ({ view, table: false, relatedTable: false });
   return {
     get active() {
       return runtime.active;
@@ -57,10 +64,10 @@ export function createAgentFigures() {
     focus(figure: number) {
       return apply({ type: 'focus', figure });
     },
-    preview(target: FigureTarget, view: View) {
+    preview(target: FigureTarget, view: FigureView) {
       return runtime.preview({ type: 'update', target, state: initial(view), requireActive: true });
     },
-    draw(view: View, activate = true, target?: FigureTarget) {
+    draw(view: FigureView, activate = true, target?: FigureTarget) {
       const state = initial(view);
       return apply(target ? { type: 'update', target, state, activate } : { type: 'append', state, activate });
     },
@@ -72,7 +79,8 @@ export function createAgentFigures() {
 }
 
 // 只复制绘图字段，避免把对话上下文、模型记录或未知字段带进报告。
-function copyView(view: View): View {
+function copyView(view: FigureView): FigureView {
+  if (view.source === 'diagram') return readDiagramView(view);
   const error = viewError(view);
   if (error) throw new Error(error);
   const { source, chart, selection, detail } = view;
@@ -94,7 +102,7 @@ export function projectSession(input: unknown): ReplayFrame[] {
   // 同一张大图反复切表也会写出完整快照，按最终 JSON 的大小限制投影。
   const encoder = new TextEncoder();
   let bytes = 2;
-  function capture(step: number, { target, state }: FigureSnapshot<FigureState>, label = state.view.chart.title) {
+  function capture(step: number, { target, state }: FigureSnapshot<FigureState>, label = figureTitle(state.view)) {
     const frame = { step, figure: target.figure, active: figures.active?.target.figure ?? null, label, ...state };
     bytes += encoder.encode(JSON.stringify(frame)).length + (frames.length ? 1 : 0);
     if (frames.length >= MAX_FRAMES || bytes > MAX_FRAME_BYTES) throw new Error('重放帧过多或数据过大。');

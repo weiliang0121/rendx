@@ -32,13 +32,27 @@ it('发送前核对选区、问题和实验分组，拦截意外请求', () => {
     selection: ['周三', '周四', '周五'],
   };
   const request: ChatRequest = { view, messages: [{ role: 'user', content: '这几天按渠道拆开看' }], skill: false };
+  const diagram = {
+    source: 'diagram' as const,
+    diagram: {
+      title: '出库',
+      kind: 'flowchart' as const,
+      nodes: [
+        { id: 'A', label: '打包' },
+        { id: 'B', label: '发货' },
+      ],
+      edges: [{ from: 'A', to: 'B' }],
+    },
+  };
   expect(matchesRequest(request, 1, false)).toBe(true);
+  expect(matchesRequest({ ...request, view: diagram }, 1, false)).toBe(false);
   expect(matchesRequest(request, 1, true)).toBe(false);
   expect(matchesRequest({ ...request, skill: undefined }, 1, false)).toBe(false);
   expect(matchesRequest({ ...request, view: { ...view, selection: ['周四'] } }, 1, false)).toBe(false);
   expect(matchesRequest(request, 2, false)).toBe(false);
   request.messages.push({ role: 'user', content: '把范围恢复到整周，保持渠道对比' });
   expect(matchesRequest(request, 2, false)).toBe(true);
+  expect(matchesRequest({ ...request, view: diagram }, 2, false)).toBe(false);
   expect(matchesRequest(request, 3, false)).toBe(false);
 });
 

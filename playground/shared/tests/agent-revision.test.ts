@@ -57,8 +57,8 @@ describe('同图多轮更新', () => {
     expect(frames[4].view).toEqual(selected);
     expect(frames[5].label).toBe(describeStep(update));
     expect(frames[5].label).toBe('更新图 1 · 分渠道订单');
-    expect(frames[9].view.selection).toEqual(['周一']);
-    expect(frames[10].view.selection).toEqual(['周一']);
+    expect(frames[9].view).toMatchObject({ selection: ['周一'] });
+    expect(frames[10].view).toMatchObject({ selection: ['周一'] });
     expect(JSON.stringify(frames)).not.toMatch(/私密|target|replace|revision/);
     view.chart.series[0].values[0]++;
     expect(frames[5].view).toEqual(channel);

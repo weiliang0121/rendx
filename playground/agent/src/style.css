@@ -20,6 +20,7 @@ body {
   height: 100vh;
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 button,
@@ -124,6 +125,44 @@ svg {
 main {
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.diagram-panel .diagram-host {
+  overflow: auto;
+  height: auto;
+  max-height: clamp(260px, 52vh, 640px);
+  border-radius: 10px;
+}
+.diagram-host:not([hidden], :has(svg)) {
+  display: grid;
+  place-items: center;
+  height: clamp(155px, 26vh, 250px);
+  font-size: 13px;
+  color: var(--muted);
+}
+/* 页面上的图标共用 svg 样式。配图保留自己的笔触和纵横比，过宽时在卡内滚动。 */
+.diagram-host > svg {
+  display: block;
+  margin-inline: auto;
+  width: clamp(calc(var(--diagram-width) * 0.88), 100%, var(--diagram-width));
+  height: auto;
+  fill: initial;
+  stroke: initial;
+  stroke-width: initial;
+  stroke-linecap: initial;
+  stroke-linejoin: initial;
+}
+.diagram-panel table {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.diagram-host.fit > svg {
+  width: min(100%, var(--diagram-width));
+}
+.chart-actions .diagram-fit {
+  width: auto;
+  padding-inline: 6px;
+  color: var(--accent);
+  font-size: 12px;
 }
 #messages {
   padding-block: clamp(18px, 4vh, 52px) 24px;

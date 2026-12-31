@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -175,4 +176,73 @@ test('多张图分别保留末态，转义图中文字，不携带对话、工�
   await page.locator('#previous').click();
   assert.equal(await page.locator('#figure h2').textContent(), title);
   assert.equal(await page.locator('#figure .order-tools').count(), 0);
+});
+
+test('离线报告预渲染三类配图，同图更新和表格切换可逐步还原', async (t) => {
+  function diagram(kind, title) {
+    const nodes = [
+      { id: 'a', label: 'App & Web' },
+      { id: 'b', label: '订单服务' },
+      { id: 'c', label: '支付服务' },
+    ];
+    const edges = [
+      { from: 'a', to: 'b', label: '下单' },
+      { from: 'b', to: 'c', label: '支付' },
+    ];
+    return { source: 'diagram', diagram: { title, kind, nodes, edges } };
+  }
+  const flow = diagram('flowchart', '下单流程');
+  const architecture = diagram('architecture', '服务架构');
+  const sequence = diagram('sequence', '下单 & 支付');
+  const target = { figure: 2, revision: 1 };
+  const ask = { type: 'ask', at: 1, text: '私密提问', skill: false };
+  const trace = { model: '私密模型', skill: false, tool: { name: 'draw_diagram', arguments: '私密参数' } };
+  const answer = { type: 'answer', at: 2, status: 'ok', text: '私密回答', modelText: '', elapsedMs: 20, activate: true, trace };
+  const session = {
+    ...orders,
+    events: [ask, { ...answer, view: flow }, { ...ask, at: 3 }, { ...answer, at: 4, view: architecture }, { type: 'table', at: 5, figure: 2, open: true }, { ...ask, at: 6, view: architecture, target }, { ...answer, at: 7, view: sequence, replace: target }, { type: 'table', at: 8, figure: 2, open: true }],
+  };
+  const { html, scriptBytes } = await buildReport(session);
+  assert.equal(scriptBytes, report.scriptBytes);
+  assert.doesNotMatch(html, /私密|Expected a Mermaid/);
+  const images = [...html.matchAll(/src="data:image\/svg\+xml;base64,([^"]+)"/g)];
+  assert.equal(images.length, 4);
+  for (const [, data] of images.slice(1)) {
+    const svg = Buffer.from(data, 'base64').toString('utf8');
+    assert.match(svg, /viewBox="0 0 /);
+    assert.match(svg, />App &amp; Web<\/text>/);
+    assert.match(svg, />支付<\/text>/);
+  }
+
+  const page = await open(t, html, { viewport: { width: 360, height: 780 } });
+  const table = page.locator('#figure table');
+  const title = page.locator('#figure h2');
+  assert.equal(await page.locator('h1').textContent(), '图表报告');
+  assert.equal(await title.textContent(), sequence.diagram.title);
+  assert.equal(await table.isVisible(), true);
+  assert.deepEqual(await table.locator('tbody tr').allTextContents(), ['1App & Web订单服务下单', '2订单服务支付服务支付']);
+  assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 360);
+  await page.locator('#figure summary').click();
+  await page.locator('#reset').click();
+  assert.equal(await table.isVisible(), true);
+  await page.locator('#previous').click();
+  assert.equal(await table.isVisible(), false);
+  await page.locator('#previous').click();
+  assert.equal(await title.textContent(), architecture.diagram.title);
+  assert.equal(await table.isVisible(), true);
+  await page.locator('#mode').click();
+  assert.deepEqual(await page.locator('#static h2').allTextContents(), ['每日订单（单）', flow.diagram.title, sequence.diagram.title]);
+  await page.locator('#mode').click();
+  assert.equal(await title.textContent(), architecture.diagram.title);
+  await page.locator('#steps button').first().click();
+  assert.equal(await page.locator('#figure canvas').first().isVisible(), true);
+  await page.locator('#next').click();
+  assert.equal(await title.textContent(), flow.diagram.title);
+  assert.equal(await page.evaluate(() => globalThis.observedCount()), 0);
+
+  const snapshot = await buildReport(session, true);
+  assert.doesNotMatch(snapshot.html, /<script|私密|服务架构/);
+  const staticPage = await open(t, snapshot.html, { javaScriptEnabled: false });
+  assert.equal(await staticPage.locator('.diagram img').evaluateAll((images) => images.filter((image) => image.naturalWidth && image.naturalHeight).length), 2);
+  assert.equal(await staticPage.locator('#static table').last().isVisible(), true);
 });

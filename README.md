@@ -83,7 +83,7 @@ const svg = renderChartSVG(spec, { ...size, title: '月度销量' });
 - **引擎**　[快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md) → [形状](./docs/api/shapes.md)、[动画](./docs/api/transforms.md)与[事件](./docs/api/events.md)。
 - **编辑器**　[插件协作](./docs/guide/plugins/index.md) → [从两张卡片开始](./docs/guide/interactive-editor.md) → [完整编辑器](./docs/graph-editor.md)。
 - **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [数据变换](./docs/chart/transforms.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md) → [更新已有图表](./docs/chart/agent-harness.md#更新已有图表) → [流式绘图](./docs/chart/streaming.md)或[自定义图形](./docs/chart/custom.md)。
-- **Agent 示例**　[连续修改同一张图](./docs/playground.md#连续修改同一张图)，[回放会话](./docs/playground.md#恢复和回放会话)，再[用 CAPiX 生成离线报告](./docs/playground.md#用-capix-生成离线报告)。[流式订单演示](./docs/playground.md#流式订单演示)可以试验断线续传、刷新恢复和取消。[多视图联动](./docs/playground.md#多视图联动)展示同一份数据如何驱动图表、迷你图、分流场景和流程图。
+- **Agent 示例**　[连续修改同一张图](./docs/playground.md#连续修改同一张图)，[绘制流程图、架构图和时序图](./docs/playground.md#用对话绘制配图)，[回放会话](./docs/playground.md#恢复和回放会话)，再[用 CAPiX 生成离线报告](./docs/playground.md#用-capix-生成离线报告)。[流式订单演示](./docs/playground.md#流式订单演示)可以试验断线续传、刷新恢复和取消。[多视图联动](./docs/playground.md#多视图联动)展示同一份数据如何驱动图表、迷你图、分流场景和流程图。
 - **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。[性能基准](./docs/benchmarks.md)说明如何评估按需渲染、空间索引与局部重绘。
 
 文档对应当前分支。使用 npm 上的已发布版本时，请核对相应包的 README、类型声明与 CHANGELOG。各包提供 ESM 和 CommonJS 入口。

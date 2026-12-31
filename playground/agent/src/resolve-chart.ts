@@ -1,4 +1,5 @@
-import { DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, orderChart, orders } from './protocol.ts';
+import { readDiagramView } from './diagram-spec.ts';
+import { ChartActionError, DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, orderChart, orders } from './protocol.ts';
 
 import type { ChartData, ChatRequest, Detail, View } from './protocol.ts';
 
@@ -9,8 +10,7 @@ const isPercent = (value: unknown): value is number => typeof value === 'number'
 const isLabels = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 48 && value.every((label) => isText(label, 32)) && new Set(value).size === value.length;
 const week = orders.map((row) => row.day);
 
-// 只有这些宿主编写的校验反馈可以提供给浏览器和下一轮对话。
-export class ChartActionError extends Error {}
+export { ChartActionError };
 
 function readChart(value: unknown): ChartData {
   if (!isObject(value) || !isMark(value.mark) || !isText(value.title, 60) || typeof value.unit !== 'string' || value.unit.length > 12) throw new ChartActionError('图表字段无效。请提供图形、标题（最多 60 字）和单位（最多 12 字，无单位用空字符串）。');
@@ -53,6 +53,10 @@ export function readRequest(body: unknown): ChatRequest {
     request.feedback = { question: feedback.question, reason: feedback.reason };
   }
   if (view === undefined) return request;
+  if (isObject(view) && view.source === 'diagram') {
+    request.view = readDiagramView(view);
+    return request;
+  }
   if (!isObject(view) || (view.source !== 'daily' && view.source !== 'channel' && view.source !== 'custom') || !isLabels(view.selection)) throw new Error('图表上下文无效');
   const parsed = readChart(view.chart);
   const chart = view.source === 'custom' ? parsed : orderChart(view.source, parsed.labels, parsed.mark);

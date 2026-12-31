@@ -1,9 +1,10 @@
 import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
-import { orderChart, orders } from './protocol';
+import { readDiagramView } from './diagram-spec';
+import { figureTitle, orderChart, orders } from './protocol';
 
 import type { FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
-import type { ChartData, Detail, ModelTrace, View } from './protocol';
+import type { ChartData, Detail, FigureView, ModelTrace, View } from './protocol';
 
 export type { FigureTarget };
 
@@ -12,7 +13,7 @@ export interface Question {
   at: number;
   text: string;
   skill: boolean;
-  view?: View;
+  view?: FigureView;
   target?: FigureTarget;
   retry?: boolean;
 }
@@ -26,7 +27,7 @@ export interface Answer {
   trace: ModelTrace;
   elapsedMs: number;
   firstTextMs?: number;
-  view?: View;
+  view?: FigureView;
   replace?: FigureTarget;
   activate?: boolean;
   error?: string;
@@ -41,7 +42,7 @@ export interface Session {
   id: string;
   createdAt: number;
   updatedAt: number;
-  initial: { answer: string; view?: View };
+  initial: { answer: string; view?: FigureView };
   skill: boolean;
   events: SessionEvent[];
 }
@@ -53,7 +54,7 @@ export function createSession(initial: Session['initial'], skill: boolean): Sess
 
 export function sessionTitle(session: Session) {
   const question = session.events.find((e): e is Question => e.type === 'ask');
-  return question?.text.trim().replace(/\s+/g, ' ').slice(0, 60) || session.initial.view?.chart.title || '新对话';
+  return question?.text.trim().replace(/\s+/g, ' ').slice(0, 60) || (session.initial.view && figureTitle(session.initial.view)) || '新对话';
 }
 
 export function describeStep(event?: SessionEvent) {
@@ -62,8 +63,8 @@ export function describeStep(event?: SessionEvent) {
     case 'ask':
       return (event.retry ? '重试 · ' : '提问 · ') + event.text;
     case 'answer':
-      if (event.replace && event.view) return '更新图 ' + (event.replace.figure + 1) + ' · ' + event.view.chart.title;
-      return event.status === 'ok' ? event.view?.chart.title || '文字回复' : event.error;
+      if (event.replace && event.view) return '更新图 ' + (event.replace.figure + 1) + ' · ' + figureTitle(event.view);
+      return event.status === 'ok' ? (event.view && figureTitle(event.view)) || '文字回复' : event.error;
     case 'select':
       return event.labels.length ? '选中 ' + event.labels.join('、') : '清除选区';
     case 'detail':
@@ -89,7 +90,15 @@ function validDetail(value: unknown): value is Detail {
   if (value.type === 'linked') return value.focus === 'main' || value.focus === 'related';
   return value.type === 'dispatch' && typeof value.percent === 'number' && Number.isInteger(value.percent) && value.percent >= 0 && value.percent <= 100;
 }
-function hasViewShape(value: unknown): value is View {
+function hasViewShape(value: unknown): value is FigureView {
+  if (record(value) && value.source === 'diagram') {
+    try {
+      readDiagramView(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (!record(value) || (value.source !== 'daily' && value.source !== 'channel' && value.source !== 'custom') || !record(value.chart) || !labels(value.selection)) return false;
   const { title, unit, labels: categories, series, mark } = value.chart;
   if (value.detail !== undefined && (value.source === 'custom' || !validDetail(value.detail))) return false;
@@ -115,7 +124,9 @@ function containsData(previous: ChartData, next: ChartData) {
 }
 
 // 旧会话按原结构读取；新回复和跨宿主重放还要核对绘图工具的文本限制与本地订单。
-export function viewError({ source, chart }: View) {
+export function viewError(view: FigureView) {
+  if (view.source === 'diagram') return;
+  const { source, chart } = view;
   const { title, unit, labels, series, mark } = chart;
   if (title.length > 60 || !title.trim() || unit.length > 12 || labels.some((label) => !label.trim())) return '图表标题、单位或标签无效。';
   const names = series.map(({ name }) => name);
@@ -123,17 +134,20 @@ export function viewError({ source, chart }: View) {
   if (source !== 'custom' && !containsData(orderChart(source, labels, mark), chart)) return '图表与内置订单数据不一致。';
 }
 
-export function validView(value: unknown): value is View {
+export function validView(value: unknown): value is FigureView {
   return hasViewShape(value) && !viewError(value);
 }
 
 /** 比较已通过 validView 校验的两张图是否属于同一份数据。 */
-export function canReplaceView(previous: View, next: View): boolean {
+export function canReplaceView(previous: FigureView, next: FigureView): boolean {
+  if (previous.source === 'diagram' || next.source === 'diagram') return previous.source === next.source;
   if ((previous.source === 'custom') !== (next.source === 'custom')) return false;
   return previous.source !== 'custom' || previous.chart === next.chart || containsData(previous.chart, next.chart);
 }
 
-function sameView(a: View, b: View) {
+function sameView(a: FigureView, b: FigureView) {
+  // 规范字段顺序，保留参与者和消息的原始顺序。
+  if (a.source === 'diagram' || b.source === 'diagram') return a.source === b.source && JSON.stringify(readDiagramView(a)) === JSON.stringify(readDiagramView(b));
   if (a.source !== b.source || a.chart.mark !== b.chart.mark || a.chart.labels.length !== b.chart.labels.length || !containsData(a.chart, b.chart)) return false;
   if (a.selection.length !== b.selection.length || a.selection.some((label, i) => label !== b.selection[i])) return false;
   if (a.detail?.type === 'linked') return b.detail?.type === 'linked' && a.detail.focus === b.detail.focus;
@@ -157,19 +171,19 @@ function sameTarget(a: FigureTarget, b: FigureTarget) {
 function validTrace(value: unknown): value is ModelTrace {
   if (!record(value) || typeof value.model !== 'string' || typeof value.skill !== 'boolean') return false;
   const { tool, usage } = value;
-  return (tool === undefined || (record(tool) && tool.name === 'draw_chart' && typeof tool.arguments === 'string')) && (usage === undefined || (record(usage) && [usage.input, usage.output, usage.total].every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)));
+  return (tool === undefined || (record(tool) && (tool.name === 'draw_chart' || tool.name === 'draw_diagram') && typeof tool.arguments === 'string')) && (usage === undefined || (record(usage) && [usage.input, usage.output, usage.total].every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)));
 }
 
 export function isSession(value: unknown): value is Session {
   if (!record(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id || !Number.isFinite(value.createdAt) || !Number.isFinite(value.updatedAt) || typeof value.skill !== 'boolean' || !record(value.initial) || typeof value.initial.answer !== 'string' || !Array.isArray(value.events)) return false;
   // v1 初始图和追加图只核对结构，指定版本的提问和更新才要求符合现行数据规则。
-  const figures = createFigureRuntime<View>({ canUpdate: canReplaceView });
+  const figures = createFigureRuntime<FigureView>({ canUpdate: canReplaceView });
   if (value.initial.view !== undefined) {
     if (!hasViewShape(value.initial.view) || !figures.apply({ type: 'append', state: value.initial.view }).ok) return false;
   }
   let waiting = false;
   let failed = false;
-  let baseline: FigureSnapshot<View> | undefined;
+  let baseline: FigureSnapshot<FigureView> | undefined;
   for (const step of value.events) {
     if (!record(step) || !Number.isFinite(step.at)) return false;
     if ((step.target !== undefined && step.type !== 'ask') || (step.replace !== undefined && step.type !== 'answer')) return false;
@@ -212,6 +226,13 @@ export function isSession(value: unknown): value is Session {
         const current = figures.get(step.figure);
         if (!current) return false;
         const { target, state: figure } = current;
+        if (figure.source === 'diagram') {
+          if (step.panel !== undefined && step.panel !== 'main') return false;
+          if (step.type === 'export') break;
+          if (step.type !== 'table' || typeof step.open !== 'boolean') return false;
+          if (!figures.apply({ type: 'update', target, state: figure, activate: false }).ok) return false;
+          break;
+        }
         // 旧记录没有 panel 字段，默认来自主图。
         if (step.type !== 'detail' && step.panel !== undefined && step.panel !== 'main') {
           const related = step.panel === 'related' && figure.detail?.type === 'linked';

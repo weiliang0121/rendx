@@ -41,10 +41,13 @@ export function turnDetails(event: Answer) {
   if (firstTextMs !== undefined) lines.push('首段文字 ' + time(firstTextMs));
   if (trace.usage) lines.push('输入 ' + trace.usage.input + ' · 输出 ' + trace.usage.output + ' tokens');
   if (event.modelText) lines.push('模型原文\n' + event.modelText);
-  if (trace.tool) lines.push('draw_chart\n' + trace.tool.arguments);
+  if (trace.tool) lines.push(trace.tool.name + '\n' + trace.tool.arguments);
   if (event.feedback) lines.push('校验反馈\n' + event.feedback);
-  if (event.view?.detail) lines.push('生成时的视图\n' + JSON.stringify(event.view.detail, null, 2));
-  if (event.view) lines.push('图表数据\n' + JSON.stringify(event.view.chart, null, 2));
+  if (event.view?.source === 'diagram') lines.push('配图数据\n' + JSON.stringify(event.view.diagram, null, 2));
+  else if (event.view) {
+    if (event.view.detail) lines.push('生成时的视图\n' + JSON.stringify(event.view.detail, null, 2));
+    lines.push('图表数据\n' + JSON.stringify(event.view.chart, null, 2));
+  }
   body.textContent = lines.join('\n\n');
   details.append(summary, body);
   return details;

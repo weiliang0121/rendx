@@ -19,6 +19,15 @@ const upstream = vi.mocked(streamDeepSeek);
 const messages = [{ role: 'user', content: '画周一的订单量' }];
 const body = JSON.stringify({ messages });
 const trace = { model: 'deepseek-test', skill: true };
+const diagram = {
+  title: '登录',
+  kind: 'sequence',
+  nodes: [
+    { id: 'client', label: '客户端' },
+    { id: 'server', label: '服务端' },
+  ],
+  edges: [{ from: 'client', to: 'server', label: '发送验证码' }],
+};
 let root: string;
 
 beforeEach(() => {
@@ -107,17 +116,50 @@ describe('Playground 本地对话服务', () => {
     const { post } = await serve();
     const raw = '{ "source":"daily", "scope":"all", "mark":"bar", "days":["周一"], "caption":"周一的订单量" }';
     const usage = { input: 11, output: 33, total: 44 };
-    upstream.mockImplementationOnce(async ({ onText, onToolArguments, onUsage }) => {
+    upstream.mockImplementationOnce(async ({ onText, onUsage }) => {
       onText('好的\n');
-      onToolArguments?.(raw);
       onUsage?.(usage);
-      return JSON.parse(raw);
+      return { tool: { name: 'draw_chart', arguments: raw }, args: JSON.parse(raw) };
     });
     const response = await post();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/x-ndjson');
     expect(await events(response)).toEqual([{ type: 'text', text: '好的\n' }, { type: 'trace', trace: { ...trace, usage, tool: { name: 'draw_chart', arguments: raw } } }, { type: 'chart', view: { source: 'daily', chart: orderChart('daily', ['周一'], 'bar'), selection: [] }, caption: '周一共有 78 单。' }, { type: 'done' }]);
-    expect(upstream.mock.calls[0][0]).toMatchObject({ model: 'deepseek-test', messages: [{ role: 'system' }, ...messages], tool: { function: { name: 'draw_chart' } } });
+    expect(upstream.mock.calls[0][0]).toMatchObject({ model: 'deepseek-test', messages: [{ role: 'system' }, ...messages], tools: [{ function: { name: 'draw_chart' } }, { function: { name: 'draw_diagram' } }] });
+  });
+
+  it('按实际工具名返回完整配图，沿用 chart 事件并保留原始参数供复查', async () => {
+    const { post } = await serve();
+    const updated = { ...diagram, edges: [...diagram.edges, { from: 'server', to: 'client', label: '登录成功' }] };
+    const tool = { name: 'draw_diagram' as const, arguments: JSON.stringify(updated, null, 2) };
+    upstream.mockResolvedValueOnce({ tool, args: updated });
+    const request = { messages: [{ role: 'user', content: '加一条登录成功的回复' }], view: { source: 'diagram', diagram } };
+    expect(await events(await post({ body: JSON.stringify(request) }))).toEqual([{ type: 'trace', trace: { ...trace, tool } }, { type: 'chart', view: { source: 'diagram', diagram: updated }, caption: expect.stringContaining('2 条消息') }, { type: 'done' }]);
+  });
+
+  it('夹带图号的配图动作只返回工具记录和校验反馈', async () => {
+    const { post } = await serve();
+    const args = { ...diagram, figure: 1 };
+    const tool = { name: 'draw_diagram' as const, arguments: JSON.stringify(args) };
+    upstream.mockResolvedValueOnce({ tool, args });
+    expect(await events(await post())).toEqual([
+      { type: 'trace', trace: { ...trace, tool } },
+      { type: 'error', message: expect.any(String), feedback: expect.stringContaining('配图') },
+    ]);
+  });
+
+  it('从配图切到数值图时允许新来源，不能按 current 复用配图', async () => {
+    const { post } = await serve();
+    const input = { body: JSON.stringify({ messages, view: { source: 'diagram', diagram } }) };
+    for (const source of ['current', 'daily']) {
+      const args = { source, mark: 'bar', scope: 'current' };
+      const tool = { name: 'draw_chart' as const, arguments: JSON.stringify(args) };
+      upstream.mockResolvedValueOnce({ tool, args });
+      const result = await events(await post(input));
+      expect(result[0]).toEqual({ type: 'trace', trace: { ...trace, tool } });
+      if (source === 'current') expect(result[1]).toMatchObject({ type: 'error', feedback: expect.stringContaining('数据来源') });
+      else expect(result[1]).toMatchObject({ type: 'chart', view: { source, selection: [] } });
+    }
   });
 
   it('只向浏览器传递已处理的上游异常，不暴露服务端错误详情', async () => {
@@ -132,16 +174,16 @@ describe('Playground 本地对话服务', () => {
   it('无效动作保留记录并返回可用于重试的本地反馈，关闭 Skill 后只传必要上下文', async () => {
     const { post } = await serve();
     const raw = '{"source":"daily","scope":"selection","mark":"bar"}';
-    upstream.mockImplementationOnce(async ({ onToolArguments }) => {
-      onToolArguments?.(raw);
-      return JSON.parse(raw);
-    });
+    upstream.mockResolvedValueOnce({ tool: { name: 'draw_chart', arguments: raw }, args: JSON.parse(raw) });
     const result = await events(await post());
     expect(result).toEqual([
       { type: 'trace', trace: { ...trace, tool: { name: 'draw_chart', arguments: raw } } },
       { type: 'error', message: expect.any(String), feedback: expect.stringMatching(/没有选区.*请/) },
     ]);
-    upstream.mockImplementationOnce(async ({ onText }) => onText('请选择范围。'));
+    upstream.mockImplementationOnce(async ({ onText }) => {
+      onText('请选择范围。');
+      return undefined;
+    });
     const feedback = { question: messages[0].content, reason: result[1].feedback };
     const retry = await events(await post({ body: JSON.stringify({ messages, skill: false, feedback }) }));
     expect(retry).toEqual([{ type: 'text', text: '请选择范围。' }, { type: 'trace', trace: { ...trace, skill: false } }, { type: 'done' }]);
@@ -159,7 +201,10 @@ describe('Playground 本地对话服务', () => {
     expect(signal.aborted).toBe(false);
     await active[0].body!.cancel();
     await vi.waitFor(() => expect(signal.aborted).toBe(true));
-    upstream.mockImplementationOnce(async ({ onText }) => onText('可继续'));
+    upstream.mockImplementationOnce(async ({ onText }) => {
+      onText('可继续');
+      return undefined;
+    });
     expect(await events(await post())).toEqual([{ type: 'text', text: '可继续' }, { type: 'trace', trace }, { type: 'done' }]);
     await Promise.all(active.slice(1).map((response) => response.body!.cancel()));
   });

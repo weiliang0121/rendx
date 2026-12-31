@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { ChartActionError, chartTool, modelMessages, readRequest, resolveChart } from '../../agent/server/intent';
+import { ChartActionError, chartTool, diagramTool, modelMessages, readRequest, resolveChart } from '../../agent/server/intent';
 import { MAX_HISTORY, MAX_PROMPT, orderChart, orders } from '../../agent/src/protocol';
 
 import type { View } from '../../agent/src/protocol';
@@ -56,6 +56,8 @@ describe('读取对话和当前图表', () => {
     expect(enabled[0].content.replace(skill + '\n', '')).toBe(baseline[0].content);
     expect(baseline[0].content).not.toContain('scope=selection');
     expect(baseline[0].content).toContain('draw_chart');
+    expect(baseline[0].content).toContain('draw_diagram');
+    expect(baseline[0].content).toContain('dispatch');
     expect(JSON.parse(baseline[0].content.slice(baseline[0].content.indexOf('{')))).toEqual({ orders, view: daily });
     expect(baseline.slice(1)).toEqual(messages);
   });
@@ -83,6 +85,45 @@ describe('读取对话和当前图表', () => {
     ['反馈原因过长', { messages, feedback: { question: '画图', reason: '字'.repeat(301) } }],
   ])('拒绝%s', (_, body) => {
     expect(() => readRequest(body)).toThrow();
+  });
+});
+
+describe('配图工具和多轮上下文', () => {
+  it('只接受受限的节点和连线，时序图单独约束人数、方向和消息', () => {
+    const { required, properties, additionalProperties, if: condition, then } = diagramTool.function.parameters;
+    expect(required).toEqual(['title', 'kind', 'nodes', 'edges']);
+    expect(additionalProperties).toBe(false);
+    expect(properties.kind.enum).toEqual(['flowchart', 'architecture', 'sequence']);
+    expect(properties.direction.enum).toEqual(['LR', 'TD']);
+    expect(properties.title).toMatchObject({ minLength: 1, maxLength: 60 });
+    expect(properties.nodes).toMatchObject({ minItems: 2, maxItems: 12, items: { required: ['id', 'label'], additionalProperties: false } });
+    expect(properties.edges).toMatchObject({ minItems: 1, maxItems: 20, items: { required: ['from', 'to'], additionalProperties: false } });
+    const { id, label } = properties.nodes.items.properties;
+    expect(label).toMatchObject({ minLength: 1, maxLength: 32 });
+    expect(properties.edges.items.properties).toEqual({ from: id, to: id, label });
+    expect(condition.properties.kind.const).toBe('sequence');
+    expect(then.properties).toEqual({ direction: false, nodes: { maxItems: 6 }, edges: { items: { required: ['label'] } } });
+  });
+
+  it.each([true, false])('修改配图时转发完整定义，禁止沿用数值图范围，Skill 开关为 %s', (skill) => {
+    const diagram = {
+      title: '登录',
+      kind: 'architecture',
+      direction: 'LR',
+      nodes: [
+        { id: 'web', label: '客户端' },
+        { id: 'api', label: '服务端' },
+      ],
+      edges: [{ from: 'web', to: 'api' }],
+    };
+    const view = { source: 'diagram', diagram };
+    const request = readRequest({ messages: [{ role: 'user', content: '加一个数据库' }], view, skill });
+    const [system] = modelMessages(request);
+    expect(system.content).toContain('view.diagram');
+    expect(system.content).toContain('重发完整定义');
+    expect(JSON.parse(system.content.slice(system.content.indexOf('{')))).toEqual({ orders, view });
+    expect(() => readRequest({ ...request, view: { ...view, selection: [] } })).toThrow();
+    expect(() => readRequest({ ...request, view: { ...view, diagram: { ...diagram, figure: 1 } } })).toThrow();
   });
 });
 

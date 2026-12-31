@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 
 import page from '../playground/agent/index.html?raw';
 import { createArchive } from '../playground/agent/src/archive';
-import { API_PATH, orderChart } from '../playground/agent/src/protocol';
+import { API_PATH, orderChart, orders } from '../playground/agent/src/protocol';
 
 import type { ChatRequest } from '../playground/agent/src/protocol';
 
@@ -342,7 +342,7 @@ it('跨轮更新指定的旧图，复用画布并保留另一张图，重开与�
   ui.choose(0);
   ui.ask('前两天的渠道，选中周二');
   await ui.finished();
-  expect(requests[1].view?.chart.labels).toHaveLength(7);
+  expect(requests[1].view).toMatchObject({ chart: { labels: orders.map(({ day }) => day) } });
   expect(requests[1]).not.toHaveProperty('target');
   expect(ui.get('#context').textContent).toContain('周二');
   expect(ui.get('.assistant:last-child canvas')).toBe(canvas);
@@ -452,6 +452,113 @@ it('本地示例可连续修改、按选区缩小范围或新增另一张图，�
   ui.target.dispatchEvent(new Event('change'));
   ui.get('#suggestions button').click();
   await ui.finished();
+  expect(ui.count()).toBe(2);
+  expect(posts).toBe(0);
+});
+
+it('对话中追加配图、切换图种和回放，数值图与配图互不覆盖', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const nodes = [
+    { id: 'app', label: '客户端' },
+    { id: 'auth', label: '登录服务' },
+  ];
+  const edges = [{ from: 'app', to: 'auth', label: '登录' }];
+  const first = { source: 'diagram', diagram: { kind: 'flowchart', title: '用户登录', nodes, edges } };
+  const second = { source: 'diagram', diagram: { kind: 'sequence', title: '登录消息', nodes, edges: [...edges, { from: 'auth', to: 'app', label: '确认' }] } };
+  const invalid = { source: 'diagram', diagram: { ...second.diagram, edges: [{ from: 'bad', to: 'app', label: '无效' }] } };
+  const views = [first, second, invalid, { source: 'daily', chart: orderChart('daily', ['周一'], 'bar'), selection: [] }];
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: 'deepseek-test' });
+    const view = views[requests.length];
+    requests.push(JSON.parse(String(init.body)));
+    const tool = { name: view.source === 'diagram' ? 'draw_diagram' : 'draw_chart', arguments: '{}' };
+    return new Response([{ type: 'trace', trace: { model: 'deepseek-test', skill: true, tool } }, { type: 'chart', view, caption: '结果' }, { type: 'done' }].map((event) => JSON.stringify(event) + '\n').join(''));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  const canvas = ui.get('canvas');
+  ui.ask('画登录流程图');
+  await ui.finished();
+  await expect.poll(() => ui.get('.diagram-host svg')?.textContent, { timeout: 5000 }).toContain('登录服务');
+  expect(ui.get('.assistant:last-child .turn-details pre').textContent).toContain('draw_diagram');
+  const card = ui.get('.diagram-panel');
+  ui.choose(1);
+  ui.get('.diagram-panel .table-toggle').click();
+  expect(ui.get('.diagram-panel .data').hidden).toBe(false);
+  ui.ask('改成时序图并增加应答');
+  await ui.finished();
+  expect(requests[1].view).toEqual(first);
+  expect(requests[1]).not.toHaveProperty('target');
+  expect(ui.get('.diagram-panel')).toBe(card);
+  expect(ui.get('.diagram-panel .data').hidden).toBe(true);
+  expect(ui.get('.diagram-host svg').textContent).toContain('确认');
+  expect(ui.target.value).toBe('1');
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 1, revision: 1 } });
+  ui.ask('改个标签');
+  await ui.finished();
+  expect(ui.count()).toBe(2);
+  expect(ui.get('.assistant:last-child .notice').textContent).toContain('保留原图');
+  ui.ask('改成周一订单');
+  await ui.finished();
+  expect(requests[3].view).toEqual(second);
+  expect(ui.count()).toBe(3);
+  expect(ui.get('[data-figure="0"] canvas')).toBe(canvas);
+  expect(ui.get('.diagram-panel')).toBe(card);
+  expect(ui.target.value).toBe('1');
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(restored.count()).toBe(3);
+  expect(restored.get('.diagram-panel h2').textContent).toBe('登录消息');
+  restored.get('#history').click();
+  Array.from(frame.contentDocument!.querySelectorAll('button'))
+    .find((b) => b.textContent === '回放')!
+    .click();
+  const step = restored.get<HTMLInputElement>('#step');
+  step.value = '3';
+  step.dispatchEvent(new Event('input'));
+  expect(restored.get('.diagram-panel h2').textContent).toBe('用户登录');
+  expect(restored.get('.diagram-panel .data').hidden).toBe(false);
+  step.value = '5';
+  step.dispatchEvent(new Event('input'));
+  await expect.poll(() => restored.get('.diagram-host svg title')?.textContent).toBe('登录消息');
+  expect(restored.get('.diagram-panel .data').hidden).toBe(true);
+  expect(requests).toHaveLength(4);
+});
+
+it('离线配图按当前定义切换方向和图种，不访问模型', async ({ onTestFinished }) => {
+  let posts = 0;
+  const frame = await mountPage(async (_url, init) => {
+    if (init) posts++;
+    return Response.json({ model: null });
+  });
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  const run = async (name: string) => {
+    await ui.finished();
+    Array.from(frame.contentDocument!.querySelectorAll('#suggestions button'))
+      .find((button) => button.textContent === name)!
+      .dispatchEvent(new MouseEvent('click'));
+    await ui.finished();
+  };
+  frame.width = '360';
+  await run('支付时序图');
+  await expect.poll(() => ui.get('.diagram-host svg')?.textContent, { timeout: 5000 }).toContain('通知结果');
+  expect(frame.contentDocument!.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+  const host = ui.get('.diagram-host');
+  expect(host.scrollWidth).toBeGreaterThan(host.clientWidth);
+  ui.choose(1);
+  await run('改成流程图');
+  await run('改为横向');
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ view: { diagram: { direction: 'LR' } } });
+  await run('改成时序图');
+  expect(ui.get('.diagram-panel .subtitle').textContent).toContain('时序图');
+  await run('改成架构图');
+  expect(ui.get('.diagram-panel .subtitle').textContent).toContain('架构图');
+  expect(ui.get('.diagram-host svg').textContent).toContain('通知结果');
   expect(ui.count()).toBe(2);
   expect(posts).toBe(0);
 });

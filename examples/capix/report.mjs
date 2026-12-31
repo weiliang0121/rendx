@@ -45,7 +45,7 @@ export async function buildReport(session, staticOnly = false) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${policy}; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>图表报告 · Rendx × CAPiX</title><style>${css}</style></head>
-<body>${renderReport(frames)}${payload}</body></html>`;
+<body>${renderReport(frames, !staticOnly)}${payload}</body></html>`;
   return { html, ...result, scriptBytes: Buffer.byteLength(script), scriptGzipBytes: script ? gzipSync(script, { level: 9 }).length : 0 };
 }
 

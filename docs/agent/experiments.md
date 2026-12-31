@@ -149,10 +149,10 @@ node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --
 
 | 生成方式     |      HTML |      脚本 | 脚本 gzip |
 | ------------ | --------: | --------: | --------: |
-| 默认交互报告 | 318,024 B | 302,674 B | 103,506 B |
-| `--static`   |  13,255 B |       0 B |       0 B |
+| 默认交互报告 | 318,859 B | 303,407 B | 103,785 B |
+| `--static`   |  13,357 B |       0 B |       0 B |
 
-CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8.0，连同传递依赖共 13 个包。负责订阅、顺序校验和释放的 `runner.mjs` 有 48 行。报告生成、快照和浏览器交互三个入口合计 241 行，另有页面样式。两处宿主共用图表状态更新、卡片和静态绘制，改动会话字段时需要一起核对导入校验、快照与回放测试。
+CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8.0，连同传递依赖共 13 个包。负责订阅、顺序校验和释放的 `runner.mjs` 有 48 行。报告生成、快照和浏览器交互三个入口合计 330 行，另有页面样式。两处宿主共用图表状态更新、卡片和静态绘制，改动会话字段时需要一起核对导入校验、快照与回放测试。
 
 ### 验证方式
 
@@ -222,9 +222,27 @@ node --test examples/capix/report.test.mjs
 - 容器变窄时，流程图中的渠道、汇总和仓库从横向排列改为纵向排列。判断方向用节点间的相对位置，两列并排的节点仍可能让画布的宽度超过高度。
 - 切换明暗主题后，图表和迷你图复用原有画布及 SVG。分别导出当前数据，检查 XML 能否解析、日期和数量是否一致。
 
-静态构建的多视图页入口和预加载的 JS 共约 301 kB，逐文件 gzip 后约 107 kB。第一次点「订单流程」才下载约 370 kB 的流程图模块，gzip 后约 133 kB。数据按十进制计量，使用第 9 级压缩，不含 CSS、主题启动脚本和缓存命中。普通对话页不请求这个流程图模块。
+静态构建的多视图页入口和预加载的 JS 共约 301 kB，逐文件 gzip 后约 107 kB。第一次点「订单流程」才下载约 370 kB 的流程图模块，gzip 后约 133 kB。数据按十进制计量，使用第 9 级压缩，不含 CSS、主题启动脚本和缓存命中。普通对话页在首次显示配图时才请求这个模块。
 
 ```sh
 pnpm test packages/runtime/tests/view.test.ts
 RENDX_BROWSER=all pnpm test:pixel pixel/agent-views-page.pixel.test.ts pixel/agent-svg-views.pixel.test.ts pixel/agent-chart.pixel.test.ts pixel/agent-dispatch.pixel.test.ts
+```
+
+## 对话中的配图
+
+在相同的 [Agent 对话页](/playground#用对话绘制配图)中分别测试模型工具回复和固定示例。前者用分片的 SSE 和预设回复检查工具名、参数、结束标记和错误处理。后者直接提供结构化声明，覆盖三种配图的实际绘制。两个测试都不访问模型服务，不能用来判断模型选择工具的准确率。
+
+| 操作                                       | 核对结果                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| 在订单图后追加登录流程，指定图号改成时序图 | 订单画布保留，配图卡片复用，第二轮带上完整的节点和连线                     |
+| 返回含未知节点、额外字段或无效消息的声明   | 拒绝绘图，先前版本仍可查看，下一轮可以带上校验反馈                         |
+| 等待时打开关系表，再收到旧版本的更新       | 旧请求不能覆盖当前图。直接导出 SVG 不影响版本                              |
+| 刷新，再前后回放                           | 图号、配图类型、关系表和消息顺序恢复，不重发模型请求                       |
+| 生成含数值图和配图的 CAPiX 报告            | 禁用脚本仍能看到最新状态，交互版可回看被替换的配图，浏览器无需加载 Mermaid |
+
+```sh
+pnpm test playground/shared/tests/agent-diagram.test.ts playground/shared/tests/agent-server.test.ts playground/shared/tests/deepseek-stream.test.ts
+RENDX_BROWSER=all pnpm test:pixel pixel/agent-page.pixel.test.ts pixel/agent-diagram-card.pixel.test.ts
+node --test examples/capix/report.test.mjs
 ```

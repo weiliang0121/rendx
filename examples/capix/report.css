@@ -197,6 +197,13 @@ button svg {
   width: 100%;
   margin: 14px auto;
 }
+.diagram {
+  overflow-x: auto;
+}
+.diagram img {
+  width: auto;
+  border-radius: 8px;
+}
 .snapshot + .snapshot {
   margin-top: 14px;
   padding: 16px 0 8px;
@@ -267,6 +274,9 @@ summary {
   }
 }
 @media print {
+  .diagram img {
+    max-width: 100%;
+  }
   #mode,
   #interactive {
     display: none !important;

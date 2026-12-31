@@ -21,7 +21,7 @@ const QUESTIONS = ['这几天按渠道拆开看', '把范围恢复到整周，�
 const VIEWPORT = { width: 1080, height: 900 };
 
 export function matchesRequest(body: ChatRequest, turn: number, skill: boolean) {
-  if ((body.skill ?? true) !== skill || body.messages.at(-1)?.content !== QUESTIONS[turn - 1]) return false;
+  if (body.view?.source === 'diagram' || (body.skill ?? true) !== skill || body.messages.at(-1)?.content !== QUESTIONS[turn - 1]) return false;
   if (turn === 2) return true;
   const selection = body.view?.selection;
   return turn === 1 && body.view?.source === 'daily' && selection?.length === SELECTED.length && selection.every((day, i) => day === SELECTED[i][0]);
