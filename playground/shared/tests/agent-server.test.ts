@@ -129,7 +129,7 @@ describe('Playground 本地对话服务', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/x-ndjson');
     expect(await events(response)).toEqual([{ type: 'text', text: '好的\n' }, { type: 'trace', trace: { ...trace, usage, tool: { name: 'draw_chart', arguments: raw } } }, { type: 'chart', view: { source: 'daily', chart: orderChart('daily', ['周一'], 'bar'), selection: [] }, caption: '周一共有 78 单。' }, { type: 'done' }]);
-    expect(upstream.mock.calls[0][0]).toMatchObject({ model: 'deepseek-test', messages: [{ role: 'system' }, ...messages], tools: [{ function: { name: 'draw_chart' } }, { function: { name: 'draw_diagram' } }] });
+    expect(upstream.mock.calls[0][0]).toMatchObject({ model: 'deepseek-test', messages: [{ role: 'system' }, ...messages], tools: [{ function: { name: 'draw_chart' } }, { function: { name: 'draw_diagram' } }, { function: { name: 'ask_clarification' } }] });
   });
 
   it('按实际工具名返回完整配图，沿用 chart 事件并保留原始参数供复查', async () => {
@@ -224,6 +224,41 @@ describe('同一轮按宿主反馈纠错', () => {
   const valid = action('draw_chart', { source: 'daily', scope: 'all', mark: 'bar', days: ['周一'] });
   const usage = { input: 11, output: 33, total: 44 };
   const secondUsage = { input: 99, output: 31, total: 130 };
+
+  it('空值需要用户确认，禁止借纠错补零或省略分类', async () => {
+    const { post } = await serve();
+    upstream.mockResolvedValueOnce(action('draw_chart', { source: 'custom', scope: 'all', mark: 'bar', title: '客流', unit: '人', labels: ['周一', '周二'], series: [{ name: '客流', values: [18, null] }] }));
+    const result = await events(await post(request));
+    expect(result.map((event) => event.type)).toEqual(['trace', 'error']);
+    expect(result[1].message).toContain('请补充');
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it('缺少数据时只追问，不改图、不自动重试，收到用户补充后再画', async () => {
+    const { post } = await serve();
+    const prompt = { role: 'user', content: '甲仓 3 箱，乙仓 29 件，统一成件画柱状图。' };
+    const question = '每箱装多少件？';
+    const ask = action('ask_clarification', { question });
+    upstream.mockImplementationOnce(async ({ onUsage }) => {
+      onUsage?.(usage);
+      return ask;
+    });
+    const result = await events(await post({ body: JSON.stringify({ messages: [prompt], repair: true }) }));
+    expect(result).toEqual([{ type: 'trace', trace: { ...trace, tool: ask.tool, usage } }, { type: 'text', text: question }, { type: 'done' }]);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const history = [prompt, { role: 'assistant', content: question }, { role: 'user', content: '每箱12件。' }];
+    upstream.mockResolvedValueOnce(action('draw_chart', { source: 'custom', scope: 'all', mark: 'bar', title: '库存', unit: '件', labels: ['甲仓', '乙仓'], series: [{ name: '库存', values: [36, 29] }] }));
+    const answer = await events(await post({ body: JSON.stringify({ messages: history }) }));
+    expect(upstream.mock.calls[1][0].messages.slice(1)).toEqual(history);
+    expect(answer[1].view.chart.series[0].values).toEqual([36, 29]);
+  });
+
+  it.each([{}, { question: ' ' }, { question: '问'.repeat(301) }, { question: '甲\n乙' }, { question: '改哪张图？', target: 0 }])('拒绝不合法的澄清参数，不能进入额外绘图调用 %#', async (args) => {
+    const { post } = await serve();
+    upstream.mockResolvedValueOnce(action('ask_clarification', args));
+    expect(await events(await post(request))).toEqual([{ type: 'error', code: 'invalid-tool', message: expect.any(String) }]);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
 
   it('框选工作日后明确改问周末，冲突参数不得提交工作日数据，纠错成功只发周末', async () => {
     const { post } = await serve();

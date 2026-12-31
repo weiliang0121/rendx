@@ -39,7 +39,10 @@ export function turnDetails(event: Answer) {
     labels.push(total + ' tokens');
   }
   if (repair) labels.push('自动纠错');
-  labels.push(trace.tool || repair ? '绘图详情' : '回复详情');
+  // 只有宿主实际接收到图，文字里的“已修改”才有对应操作。
+  if (trace.tool?.name === 'ask_clarification') labels.push('澄清详情');
+  else if (event.status === 'ok' && !event.view) labels.push('仅文字，未改图', '回复详情');
+  else labels.push(event.view || trace.tool || repair ? '绘图详情' : '回复详情');
   summary.textContent = labels.join(' · ');
   const body = document.createElement('pre');
   const lines = [trace.model + ' · Skill ' + (trace.skill ? '开启' : '关闭')];

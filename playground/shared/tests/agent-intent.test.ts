@@ -11,6 +11,7 @@ import type { View } from '../../agent/src/protocol';
 
 const messages = [{ role: 'user' as const, content: '按渠道拆开' }];
 const daily: View = { source: 'daily', chart: orderChart('daily', ['周五', '周六', '周日'], 'line'), selection: ['周日', '周五'] };
+const selectionTotals = { App: 144, Web: 76, total: 220 };
 const custom: View = {
   source: 'custom',
   chart: {
@@ -58,7 +59,9 @@ describe('读取对话和当前图表', () => {
     expect(baseline[0].content).toContain('draw_chart');
     expect(baseline[0].content).toContain('draw_diagram');
     expect(baseline[0].content).toContain('dispatch');
-    expect(JSON.parse(baseline[0].content.slice(baseline[0].content.indexOf('{')))).toEqual({ orders, view: daily });
+    expect(baseline[0].content).toContain('mark=line');
+    expect(baseline[0].content).toContain('ask_clarification');
+    expect(JSON.parse(baseline[0].content.slice(baseline[0].content.indexOf('{')))).toEqual({ orders, view: daily, selectionTotals });
     expect(baseline.slice(1)).toEqual(messages);
   });
 
@@ -162,18 +165,26 @@ describe('内置订单双图联动与分流模拟', () => {
     expect(properties.percent).toMatchObject({ type: 'integer', minimum: 0, maximum: 100 });
   });
 
+  it('不连续选区按真实订单汇总，两种渠道独立相加，不读取传入合计，不汇总自定义指标', () => {
+    const chart = orderChart('daily', ['周二', '周三', '周五'], 'line');
+    const view = { source: 'daily', chart, selection: ['周五', '周二'], selectionTotals: { App: 10000 } };
+    expect(context(view).selectionTotals).toEqual({ App: 158, Web: 65, total: 223 });
+    expect(context({ ...view, selection: [] })).not.toHaveProperty('selectionTotals');
+    expect(context(custom)).not.toHaveProperty('selectionTotals');
+  });
+
   it('双图共用日期轴，副图选区的来源随主副图交换而变化', () => {
     const linked = resolveChart({ ...modify, mode: 'linked' }, daily);
     expect(linked.view).toEqual({ ...daily, detail: { type: 'linked', focus: 'main' } });
     expect(linked.caption).toContain('220 单，其中 App 144 单，Web 76 单');
     const focused: View = { ...daily, detail: { type: 'linked', focus: 'related' } };
     const channels = orderChart('channel', daily.chart.labels, 'bar');
-    expect(context({ ...focused, related: custom.chart })).toEqual({ orders, view: focused, related: channels });
+    expect(context({ ...focused, related: custom.chart })).toEqual({ orders, view: focused, related: channels, selectionTotals });
     expect(resolveChart(modify, focused).view).toEqual(focused);
 
     const swapped = resolveChart({ ...modify, source: 'channel', mark: 'bar' }, focused).view;
     expect(swapped).toEqual({ source: 'channel', chart: channels, selection: daily.selection, detail: { type: 'linked', focus: 'main' } });
-    expect(context(swapped)).toEqual({ orders, view: swapped, related: daily.chart });
+    expect(context(swapped)).toEqual({ orders, view: swapped, related: daily.chart, selectionTotals });
     expect(resolveChart({ ...modify, mode: 'single' }, focused).view).toEqual(daily);
   });
 
@@ -184,7 +195,7 @@ describe('内置订单双图联动与分流模拟', () => {
     expect(caption).toContain('132 单');
     expect(caption).toContain('88 单');
     const chart = { ...daily.chart, series: [{ name: '伪造', values: [99, 99, 99] }] };
-    expect(context({ ...view, chart, dispatch: { first: 999 } })).toEqual({ orders, view, dispatch: { total: 220, percent: 60, first: 132, second: 88 } });
+    expect(context({ ...view, chart, dispatch: { first: 999 } })).toEqual({ orders, view, selectionTotals, dispatch: { total: 220, percent: 60, first: 132, second: 88 } });
     expect(context({ ...view, selection: [] }).dispatch).toEqual({ total: 343, percent: 60, first: 206, second: 137 });
   });
 

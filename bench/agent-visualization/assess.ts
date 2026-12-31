@@ -3,17 +3,26 @@ import { parseArgs } from 'node:util';
 
 import { readRequest } from '../../playground/agent/server/intent.ts';
 import { runTurn } from '../../playground/agent/server/repair.ts';
-import { API_PATH, totalUsage } from '../../playground/agent/src/protocol.ts';
+import { API_PATH, readClarification, totalUsage } from '../../playground/agent/src/protocol.ts';
 import { cases } from './cases.ts';
+import { complexCharts } from './complex-charts.ts';
+import { complexDiagrams } from './complex-diagrams.ts';
+import { conversation } from './conversation.ts';
 import { localAgentURL } from './evaluate.ts';
 
-import type { CaseTurn } from './cases.ts';
-import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTrace } from '../../playground/agent/src/protocol.ts';
+import type { Challenge, ChallengeTurn } from './challenges.ts';
+import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTool, ModelTrace } from '../../playground/agent/src/protocol.ts';
+
+const suites: Record<'basic' | 'complex', Challenge[]> = {
+  basic: cases,
+  complex: [...complexCharts, ...complexDiagrams, ...conversation],
+};
 
 export function assessmentPlan(args: string[]) {
   const { values } = parseArgs({
     args,
     options: {
+      suite: { type: 'string', default: 'basic' },
       live: { type: 'boolean', default: false },
       repair: { type: 'boolean', default: false },
       'no-skill': { type: 'boolean', default: false },
@@ -21,9 +30,12 @@ export function assessmentPlan(args: string[]) {
       url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' },
     },
   });
-  if (values.live && values['inject-errors']) throw new Error('注入错误只适用于离线评测。');
-  const turns = cases.reduce((n, c) => n + c.turns.length, 0);
+  const suite = values.suite;
+  if (suite !== 'basic' && suite !== 'complex') throw new Error('请选择 basic 或 complex 题集。');
+  if ((values.live || suite !== 'basic') && values['inject-errors']) throw new Error('注入错误只适用于基础题离线评测。');
+  const turns = suites[suite].reduce((n, c) => n + c.turns.length, 0);
   return {
+    suite: suite as keyof typeof suites,
     live: values.live,
     url: localAgentURL(values.url),
     skill: !values['no-skill'],
@@ -35,14 +47,22 @@ export function assessmentPlan(args: string[]) {
 }
 
 // 只替换模型输出。两类工具各注入一次首轮错误，第二次能否被调用由宿主决定。
-async function simulate(request: ChatRequest, turn: CaseTurn, inject: boolean) {
+async function simulate(request: ChatRequest, turn: ChallengeTurn, inject: boolean) {
   const events: ChatEvent[] = [];
   await runTurn(
     request,
     {
       model: 'offline',
       signal: new AbortController().signal,
-      async generate() {
+      async generate({ onText }) {
+        if (turn.tool === 'text') {
+          if (turn.intent === 'clarify') {
+            const args = { question: turn.reply };
+            return { tool: { name: 'ask_clarification', arguments: JSON.stringify(args) }, args };
+          }
+          onText(turn.reply);
+          return;
+        }
         const args = inject ? {} : turn.args;
         inject = false;
         return { tool: { name: turn.tool, arguments: JSON.stringify(args) }, args };
@@ -70,16 +90,21 @@ async function liveTurn(request: ChatRequest, url: string): Promise<ChatEvent[]>
   const end = events.at(-1);
   // 纠错中断时也会附带首次反馈。只有本次回复已收齐时才把校验失败计入样本。
   const traces = events.filter((event) => event.type === 'trace');
-  const rejected = end?.type === 'error' && end.feedback && (traces.length === 2 || traces[0]?.trace.tool);
+  const rejected = end?.type === 'error' && (end.code === 'multiple-tools' || end.code === 'invalid-tool' || (end.feedback && (traces.length === 2 || traces[0]?.trace.tool)));
   if (end?.type !== 'done' && !rejected) throw new Error('服务未返回完整的工具结果。');
   return events;
 }
 
-function grade(turn: CaseTurn, events: ChatEvent[]) {
+function grade(turn: ChallengeTurn, events: ChatEvent[]) {
   let trace: ModelTrace | undefined;
   let chart: Extract<ChatEvent, { type: 'chart' }> | undefined;
+  let text = '';
   for (const event of events) {
-    if (event.type === 'trace') trace = event.trace;
+    if (event.type === 'text') text += event.text;
+    if (event.type === 'trace') {
+      trace = event.trace;
+      if (trace.repair || trace.tool?.name === 'ask_clarification') text = '';
+    }
     if (event.type === 'chart') {
       if (chart) throw new Error('同一轮返回多张图。');
       chart = event;
@@ -87,19 +112,25 @@ function grade(turn: CaseTurn, events: ChatEvent[]) {
   }
   const tool = (trace?.repair?.tool ?? trace?.tool)?.name ?? null;
   let failure: string | null;
-  if (events.at(-1)?.type === 'error') failure = 'rejected';
-  else if (!tool) failure = 'no-tool';
+  const end = events.at(-1);
+  if (end?.type === 'error') failure = end.code ?? 'rejected';
+  else if (!trace) failure = 'no-trace';
+  else if (turn.tool === 'text') {
+    if (chart || (tool && tool !== 'ask_clarification')) failure = 'unexpected-draw';
+    else if (trace.tool && (turn.intent !== 'clarify' || readClarification(trace.tool) !== text)) failure = 'unexpected-clarification';
+    else failure = text.trim() ? turn.check(text) : 'no-text';
+  } else if (!tool) failure = 'no-tool';
   else if (tool !== turn.tool || trace?.tool?.name !== tool) failure = 'wrong-tool';
   else if (!chart) failure = 'no-chart';
   else failure = turn.check(chart.view);
-  return { trace, chart, tool, failure };
+  return { trace, chart, tool, failure, answer: chart?.caption ?? text.trim().slice(0, 6000) };
 }
 
 interface Sample {
   id: string;
   turn: number;
-  expected: CaseTurn['tool'];
-  tool: CaseTurn['tool'] | null;
+  expected: 'draw_chart' | 'draw_diagram' | 'read' | 'clarify';
+  tool: ModelTool['name'] | null;
   model: string | null;
   failure: string | null;
   repaired: boolean;
@@ -109,34 +140,48 @@ interface Sample {
 
 export async function assess(args: string[]) {
   const plan = assessmentPlan(args);
+  const scenarios = suites[plan.suite];
   const samples: Sample[] = [];
   let passedScenarios = 0;
-  for (const scenario of cases) {
-    let view: FigureView | undefined = scenario.initial;
+  for (const scenario of scenarios) {
+    const figures: FigureView[] = scenario.initial ? [scenario.initial] : [];
+    let view = scenario.initial;
     const messages: ChatMessage[] = [];
     for (const [index, turn] of scenario.turns.entries()) {
+      // 焦点在宿主侧切换。沿用真实对话历史，只向模型提供当前图。
+      if (turn.focus !== undefined) {
+        view = figures[turn.focus];
+        if (!view) throw new Error('评测引用的图尚未创建。');
+      }
       messages.push({ role: 'user', content: turn.question });
       const request = readRequest({ messages, view, skill: plan.skill, repair: plan.repair });
       const start = performance.now();
       const events = plan.live ? await liveTurn(request, plan.url) : await simulate(request, turn, plan.injectErrors && ['custom', 'flowchart'].includes(scenario.id));
       const elapsedMs = Math.round(performance.now() - start);
-      const { trace, chart, tool, failure } = grade(turn, events);
-      samples.push({ id: scenario.id, turn: index + 1, expected: turn.tool, tool, model: trace?.model ?? null, failure, repaired: !!trace?.repair, elapsedMs, usage: (trace && totalUsage(trace)) ?? null });
-      // 追问只能使用上一轮实际通过的图和图注。绝不拿夹具里的预期结果补齐失败的上下文。
-      if (failure || !chart) break;
-      view = chart.view;
-      messages.push({ role: 'assistant', content: chart.caption });
+      const { trace, chart, tool, failure, answer } = grade(turn, events);
+      const expected = turn.tool === 'text' ? turn.intent : turn.tool;
+      samples.push({ id: scenario.id, turn: index + 1, expected, tool, model: trace?.model ?? null, failure, repaired: !!trace?.repair, elapsedMs, usage: (trace && totalUsage(trace)) ?? null });
+      if (failure) break;
+      if (chart) {
+        view = chart.view;
+        figures.push(view);
+      }
+      messages.push({ role: 'assistant', content: answer });
       if (index === scenario.turns.length - 1) passedScenarios++;
     }
   }
   const passed = samples.filter((s) => !s.failure);
   const reports = samples.flatMap((s) => (s.usage ? [s.usage] : []));
   const summary = {
-    scenarios: cases.length,
+    scenarios: scenarios.length,
     passedScenarios,
     attempted: samples.length,
     skipped: plan.turns - samples.length,
     correctTool: samples.filter((s) => s.tool === s.expected).length,
+    drawTurns: samples.filter((s) => s.expected === 'draw_chart' || s.expected === 'draw_diagram').length,
+    passedRead: passed.filter((s) => s.expected === 'read').length,
+    passedClarify: passed.filter((s) => s.expected === 'clarify').length,
+    unexpectedDraw: samples.filter((s) => s.failure === 'unexpected-draw').length,
     firstPass: passed.filter((s) => !s.repaired).length,
     repairs: samples.filter((s) => s.repaired).length,
     passedAfterRepair: passed.filter((s) => s.repaired).length,
@@ -153,7 +198,7 @@ if (import.meta.main) {
     console.log(JSON.stringify(result, null, 2));
     if (result.summary.passed !== result.plan.turns) process.exitCode = 1;
   } catch {
-    console.error('评测未完成，已停止后续请求。检查本机 Playground、模型服务和命令参数。--inject-errors 只能离线使用。');
+    console.error('评测未完成，已停止后续请求。检查本机 Playground、模型服务和 --suite basic|complex。--inject-errors 只用于基础题离线评测。');
     process.exitCode = 2;
   }
 }

@@ -15,9 +15,9 @@ export interface Scenario {
 }
 
 // 独立保存订单快照。判分不调用受测的订单、分流或配图转换函数。
-const WEEK = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+export const WEEK = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-function checkChart(view: FigureView, source: View['source'], labels: string[], series: Record<string, number[]>, unit = '单') {
+export function checkChart(view: FigureView, source: View['source'], labels: string[], series: Record<string, number[]>, unit = '单') {
   if (view.source !== source) return 'source';
   const chart = view.chart;
   if (chart.unit !== unit) return 'unit';
@@ -34,7 +34,7 @@ function checkChart(view: FigureView, source: View['source'], labels: string[], 
 
 type Connection = [from: string, to: string, label?: string];
 
-function checkDiagram(kind: DiagramSpec['kind'], expected: Connection[]): CaseTurn['check'] {
+export function checkDiagram(kind: DiagramSpec['kind'], expected: Connection[]): CaseTurn['check'] {
   const names = new Set(expected.flatMap(([from, to]) => [from, to]));
   return (view) => {
     if (view.source !== 'diagram' || view.diagram.kind !== kind) return 'kind';
@@ -75,14 +75,16 @@ const sequence = {
   ],
 };
 
+export const selectedOrders: View = {
+  source: 'daily',
+  chart: { title: '每日订单', mark: 'area', unit: '单', labels: [...WEEK], series: [{ name: '订单量', values: [78, 112, 96, 135, 111, 123, 109] }] },
+  selection: ['周三', '周四', '周五'],
+};
+
 export const cases: Scenario[] = [
   {
     id: 'selection',
-    initial: {
-      source: 'daily',
-      chart: { title: '每日订单', mark: 'area', unit: '单', labels: [...WEEK], series: [{ name: '订单量', values: [78, 112, 96, 135, 111, 123, 109] }] },
-      selection: ['周三', '周四', '周五'],
-    },
+    initial: selectedOrders,
     turns: [
       {
         question: '这几天按渠道拆开看',

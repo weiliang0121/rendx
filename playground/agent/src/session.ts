@@ -1,7 +1,7 @@
 import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
 import { readDiagramView } from './diagram-spec';
-import { figureTitle, orderChart, orders } from './protocol';
+import { figureTitle, orderChart, orders, readClarification } from './protocol';
 
 import type { FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
 import type { ChartData, Detail, FigureView, ModelTrace, View } from './protocol';
@@ -64,6 +64,7 @@ export function describeStep(event?: SessionEvent) {
     case 'ask':
       return (event.retry ? '重试 · ' : '提问 · ') + event.text;
     case 'answer':
+      if (event.status === 'ok' && event.trace.tool?.name === 'ask_clarification') return '澄清问题';
       if (event.replace && event.view) return '更新图 ' + (event.replace.figure + 1) + ' · ' + figureTitle(event.view);
       return event.status === 'ok' ? (event.view && figureTitle(event.view)) || '文字回复' : event.error;
     case 'select':
@@ -169,7 +170,7 @@ function sameTarget(a: FigureTarget, b: FigureTarget) {
   return a.figure === b.figure && a.revision === b.revision;
 }
 
-function validTool(value: unknown) {
+function validDrawingTool(value: unknown) {
   return record(value) && (value.name === 'draw_chart' || value.name === 'draw_diagram') && typeof value.arguments === 'string';
 }
 
@@ -180,9 +181,13 @@ function optionalUsage(value: unknown) {
 export function validTrace(value: unknown): value is ModelTrace {
   if (!record(value) || typeof value.model !== 'string' || typeof value.skill !== 'boolean') return false;
   const { tool, usage, repair } = value;
-  if ((tool !== undefined && !validTool(tool)) || !optionalUsage(usage)) return false;
+  if (!optionalUsage(usage)) return false;
+  if (record(tool) && tool.name === 'ask_clarification') {
+    return repair === undefined && typeof tool.arguments === 'string' && !!readClarification({ name: tool.name, arguments: tool.arguments });
+  }
+  if (tool !== undefined && !validDrawingTool(tool)) return false;
   if (repair === undefined) return true;
-  return record(repair) && validTool(repair.tool) && typeof repair.reason === 'string' && !!repair.reason.trim() && repair.reason.length <= 300 && optionalUsage(repair.usage);
+  return record(repair) && validDrawingTool(repair.tool) && typeof repair.reason === 'string' && !!repair.reason.trim() && repair.reason.length <= 300 && optionalUsage(repair.usage);
 }
 
 // 纠错只能提交同一个工具生成的图。中途取消或失败可只留下首次调用。
@@ -231,6 +236,7 @@ export function isSession(value: unknown): value is Session {
         if (!waiting || (step.status !== 'ok' && step.status !== 'stopped' && step.status !== 'error') || typeof step.text !== 'string' || typeof step.modelText !== 'string' || !validTrace(step.trace) || !Number.isFinite(step.elapsedMs)) return false;
         if ((step.error !== undefined && typeof step.error !== 'string') || (step.feedback !== undefined && typeof step.feedback !== 'string') || (step.firstTextMs !== undefined && !Number.isFinite(step.firstTextMs))) return false;
         if (step.trace.repair && (!repair || (step.status === 'ok' && !matchesRepair(step.trace, step.view)))) return false;
+        if (step.trace.tool?.name === 'ask_clarification' && (step.view !== undefined || (step.status === 'ok' && (step.text !== readClarification(step.trace.tool) || step.modelText !== step.text)))) return false;
         waiting = false;
         failed = step.status !== 'ok';
         if (step.replace !== undefined) {

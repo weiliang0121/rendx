@@ -61,8 +61,21 @@ export interface ChatRequest {
 }
 
 export interface ModelTool {
-  name: 'draw_chart' | 'draw_diagram';
+  name: 'draw_chart' | 'draw_diagram' | 'ask_clarification';
   arguments: string;
+}
+
+/** 澄清只允许一句简短的问题，不能夹带绘图指令或更新目标。 */
+export function readClarification(tool: ModelTool): string | undefined {
+  if (tool.name !== 'ask_clarification') return;
+  try {
+    const args = JSON.parse(tool.arguments);
+    if (!args || typeof args.question !== 'string' || Object.keys(args).length !== 1) return;
+    const question = args.question.trim();
+    if (question && question.length <= 300 && !/[\r\n]/.test(question)) return question;
+  } catch {
+    return;
+  }
 }
 
 export interface ModelUsage {
@@ -88,7 +101,7 @@ export function totalUsage({ usage, repair }: ModelTrace): ModelUsage | undefine
   return { input: first.input + usage.input, output: first.output + usage.output, total: first.total + usage.total };
 }
 
-export type ChatEvent = { type: 'text'; text: string } | { type: 'chart'; view: FigureView; caption: string } | { type: 'trace'; trace: ModelTrace } | { type: 'error'; message: string; feedback?: string } | { type: 'done' };
+export type ChatEvent = { type: 'text'; text: string } | { type: 'chart'; view: FigureView; caption: string } | { type: 'trace'; trace: ModelTrace } | { type: 'error'; message: string; feedback?: string; code?: 'multiple-tools' | 'invalid-tool' } | { type: 'done' };
 
 export const API_PATH = '/api/rendx-agent';
 export const MAX_HISTORY = 12;

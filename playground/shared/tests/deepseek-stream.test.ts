@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepSeekError, streamDeepSeek } from '../../agent/server/deepseek';
-import { chartTool, diagramTool } from '../../agent/server/intent';
+import { chartTool, clarificationTool, diagramTool } from '../../agent/server/intent';
 
 const DONE = 'data: [DONE]\n\n';
 const event = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
@@ -77,6 +77,20 @@ describe('DeepSeek 流式对话', () => {
     const options = request();
     await expect(streamDeepSeek(options)).resolves.toBeUndefined();
     expect(options.onUsage).not.toHaveBeenCalled();
+  });
+
+  it('澄清和绘图共用单次工具约束，将混合调用与服务中断分开', async () => {
+    const args = '{"question":"每箱多少件？"}';
+    const ask = call(args, 'ask_clarification');
+    const available = [chartTool, diagramTool, clarificationTool];
+    mockResponse(tools(ask) + DONE);
+    await expect(streamDeepSeek({ ...request(), tools: available })).resolves.toMatchObject({ tool: { name: 'ask_clarification' }, args: { question: '每箱多少件？' } });
+    mockResponse(tools(ask, call('{}', 'draw_chart', 1)) + DONE);
+    await expect(streamDeepSeek({ ...request(), tools: available })).rejects.toMatchObject({ code: 'multiple-tools' });
+    mockResponse(tools(call('[')) + DONE);
+    await expect(streamDeepSeek(request())).rejects.toMatchObject({ code: 'invalid-tool' });
+    mockResponse(tools(ask));
+    await expect(streamDeepSeek({ ...request(), tools: available })).rejects.not.toHaveProperty('code');
   });
 
   it('纯文本可以正常结束，无需触发绘图', async () => {

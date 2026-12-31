@@ -12,6 +12,9 @@ const week = orders.map((row) => row.day);
 
 export { ChartActionError };
 
+// 明确的空值需要用户补充。自动修正参数可能把未知值变成 0 或删掉整个分类。
+export class MissingValueError extends ChartActionError {}
+
 function readChart(value: unknown): ChartData {
   if (!isObject(value) || !isMark(value.mark) || !isText(value.title, 60) || typeof value.unit !== 'string' || value.unit.length > 12) throw new ChartActionError('图表字段无效。请提供图形、标题（最多 60 字）和单位（最多 12 字，无单位用空字符串）。');
   if (!isLabels(value.labels) || !value.labels.length) throw new ChartActionError('分类无效。请提供 1 到 48 个不重复的非空标签，每个最多 32 字。');
@@ -19,6 +22,7 @@ function readChart(value: unknown): ChartData {
   if (!Array.isArray(value.series) || !value.series.length || value.series.length > 4) throw new ChartActionError('系列数量无效。请提供 1 到 4 条系列。');
   const series = value.series.map((row) => {
     if (!isObject(row) || !isText(row.name, 32)) throw new ChartActionError('系列名称无效。请提供非空名称，每个最多 32 字。');
+    if (Array.isArray(row.values) && row.values.includes(null)) throw new MissingValueError('有分类的数值为空，原图已保留。请补充缺失数值，确认是零时再填 0。');
     if (!Array.isArray(row.values) || row.values.length !== count || !row.values.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e15)) throw new ChartActionError('数据与分类不匹配。请为每个分类提供一个绝对值不超过 10¹⁵ 的数值。');
     return { name: row.name, values: row.values as number[] };
   });

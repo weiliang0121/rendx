@@ -133,9 +133,34 @@ function showChart(article: HTMLElement, view: FigureView, result?: Answer, ques
   if (result?.activate !== false) reflectActive();
 }
 
+// 仅文字也可能是正常的读图回复。让用户决定要不要再问一次，不能自动重试。
+function canRequestDrawing() {
+  const events = session.events;
+  let index = events.length - 1;
+  while (index >= 0 && (events[index].type === 'skill' || events[index].type === 'export')) index--;
+  const turn = events[index];
+  const ask = events[index - 1];
+  const current = figures.active?.target;
+  if (turn?.type !== 'answer' || turn.status !== 'ok' || turn.view || turn.trace.tool) return false;
+  if (ask?.type !== 'ask' || !ask.target || !current || target.value === 'new') return false;
+  return current.figure === ask.target.figure && current.revision === ask.target.revision;
+}
+
 function choices() {
   suggestions.replaceChildren();
+  messages.querySelector('#request-drawing')?.remove();
   if (generating || previewing) return;
+  if (model && canRequestDrawing()) {
+    const text = '请调用绘图工具，按上一条要求改图';
+    const draw = document.createElement('button');
+    draw.type = 'button';
+    draw.id = 'request-drawing';
+    draw.textContent = text;
+    draw.onclick = () => {
+      if (canRequestDrawing()) void submit(text);
+    };
+    messages.querySelector('.assistant:last-child .turn-details summary')?.after(draw);
+  }
   const view = figures.active?.state.view;
   const prompts = model ? promptsFor(view).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : view);
   for (const { text, action } of prompts) {
@@ -360,10 +385,10 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
           },
           (trace) => {
             if (ctl !== generating?.ctl || !pending) return;
-            if (trace.repair && !answer.trace.repair) {
+            if (trace.tool?.name === 'ask_clarification' || (trace.repair && !answer.trace.repair)) {
               answer.text = answer.modelText = '';
               pending.answer.classList.add('loading');
-              pending.answer.textContent = '绘图参数校验失败，正在自动纠错…';
+              pending.answer.textContent = trace.repair ? '绘图参数校验失败，正在自动纠错…' : '正在确认问题…';
               bottom();
             }
             answer.trace = trace;

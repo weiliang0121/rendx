@@ -14,6 +14,16 @@ interface DeepSeekOptions {
 
 export class DeepSeekError extends Error {}
 
+/** 模型给出了无法交付的工具调用，与服务不可用、回复中断分开处理。 */
+export class ModelOutputError extends DeepSeekError {
+  readonly code: 'multiple-tools' | 'invalid-tool';
+
+  constructor(code: ModelOutputError['code']) {
+    super(code === 'multiple-tools' ? '模型一次返回了多个绘图操作，请拆成两步再试。' : '模型返回的绘图操作无效，请重试。');
+    this.code = code;
+  }
+}
+
 const HTTP_ERRORS: Record<number, string> = {
   400: 'DeepSeek 无法处理请求，请检查模型配置或缩短对话。',
   401: 'DeepSeek 认证失败，请检查服务端 API 密钥。',
@@ -68,12 +78,19 @@ async function readCompletion(body: NonNullable<Response['body']>, { tools, onTe
         return undefined;
       }
       const name = tools.find((tool) => tool.function.name === toolName)?.function.name;
-      if (finish === 'tool_calls' && name) {
-        const parsed: unknown = JSON.parse(args);
+      if (finish === 'tool_calls') {
+        if (!name) throw new ModelOutputError('invalid-tool');
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(args);
+        } catch {
+          throw new ModelOutputError('invalid-tool');
+        }
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           if (usage) onUsage?.(usage);
           return { tool: { name, arguments: args }, args: parsed };
         }
+        throw new ModelOutputError('invalid-tool');
       }
       throw invalid;
     }
@@ -96,10 +113,12 @@ async function readCompletion(body: NonNullable<Response['body']>, { tools, onTe
       onText(delta.content);
     }
     const calls = delta?.tool_calls ?? [];
-    if (!Array.isArray(calls) || calls.length > 1) throw invalid;
+    if (!Array.isArray(calls)) throw invalid;
+    if (calls.length > 1) throw new ModelOutputError('multiple-tools');
     if (calls.length) {
       const [call] = calls;
-      if (call?.index !== 0 || (call.id != null && typeof call.id !== 'string') || (call.id && toolId && call.id !== toolId)) throw invalid;
+      if (call?.index === 1 || (call?.id && toolId && call.id !== toolId)) throw new ModelOutputError('multiple-tools');
+      if (call?.index !== 0 || (call.id != null && typeof call.id !== 'string')) throw invalid;
       if (call.type && call.type !== 'function') throw invalid;
       const name = call.function?.name ?? '';
       const fragment = call.function?.arguments ?? '';

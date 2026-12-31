@@ -1,4 +1,4 @@
-import { API_PATH, MAX_BODY_BYTES, MAX_HISTORY } from './protocol';
+import { API_PATH, MAX_BODY_BYTES, MAX_HISTORY, readClarification } from './protocol';
 import { matchesRepair, validTrace, validView } from './session';
 
 import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTrace } from './protocol';
@@ -58,6 +58,7 @@ export async function chat(request: ChatRequest, signal: AbortSignal, onText: (t
   let pending = '';
   let result: Extract<ChatEvent, { type: 'chart' }> | undefined;
   let hasText = false;
+  let question: string | undefined;
   let trace: ModelTrace | undefined;
   try {
     for (;;) {
@@ -75,15 +76,23 @@ export async function chat(request: ChatRequest, signal: AbortSignal, onText: (t
           if (!validTrace(event.trace) || (event.trace.repair && (!request.repair || result))) throw new ChatError('绘图记录无效，已保留原图。');
           if (trace && !continuesRepair(trace, event.trace)) throw new ChatError('绘图记录无效，已保留原图。');
           trace = event.trace;
+          if (trace.tool?.name === 'ask_clarification') {
+            if (result) throw new ChatError('澄清问题不能同时绘图，已保留原图。');
+            // 工具调用前的流式文字是草稿，不能代替随后单独发送的完整问题。
+            question = readClarification(trace.tool);
+            hasText = false;
+          }
           onTrace?.(trace);
         }
         if (event.type === 'text') {
+          if (question && (hasText || event.text !== question)) throw new ChatError('澄清问题与记录不符，已保留原图。');
           hasText ||= !!event.text.trim();
           onText(event.text);
         } else if (event.type === 'chart') {
-          if (result || !validView(event.view) || typeof event.caption !== 'string' || !event.caption.trim()) throw new ChatError('绘图回复无效，已保留原图。');
+          if (question || result || !validView(event.view) || typeof event.caption !== 'string' || !event.caption.trim()) throw new ChatError('绘图回复无效，已保留原图。');
           result = event;
-        } else if (event.type === 'done' && (hasText || result)) {
+        } else if (event.type === 'done') {
+          if (!hasText && !result) throw new ChatError('回复中断，请重试。');
           if (trace && !matchesRepair(trace, result?.view)) throw new ChatError('纠错结果无效，已保留原图。');
           return result;
         }

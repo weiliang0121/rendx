@@ -328,6 +328,121 @@ function streamEvents(...events: unknown[]) {
   return events.map((event) => JSON.stringify(event) + '\n').join('');
 }
 
+it('模型声称完成修改却只发了文字，摘要标明实际未改图', async ({ onTestFinished }) => {
+  const trace = { model: 'demo', skill: true };
+  const requests: ChatRequest[] = [];
+  const frame = await mountPage(async (_url, init) => {
+    if (!init) return Response.json(trace);
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length === 1) return new Response(streamEvents({ type: 'text', text: '已改为折线图。' }, { type: 'trace', trace }, { type: 'done' }));
+    const view = {
+      source: 'daily',
+      chart: orderChart(
+        'daily',
+        orders.map((row) => row.day),
+        'line',
+      ),
+      selection: [],
+    };
+    return new Response(streamEvents({ type: 'chart', view, caption: '每日订单' }, { type: 'done' }));
+  });
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.choose(0);
+  const canvas = ui.get('.plot canvas');
+  ui.ask('改为折线图');
+  await ui.finished();
+  expect(ui.get('.assistant:last-child .turn-details summary').textContent).toContain('仅文字，未改图');
+  expect(ui.get('.plot canvas')).toBe(canvas);
+  expect(ui.count()).toBe(1);
+  expect(createArchive().current()?.events.at(-1)).not.toHaveProperty('replace');
+  const draw = '请调用绘图工具，按上一条要求改图';
+  const follow = () => ui.get<HTMLButtonElement>('.assistant:last-child .turn-details button');
+  expect(ui.get('#suggestions').textContent).not.toContain(draw);
+  ui.get('.turn-details summary').click();
+  expect(follow().textContent).toBe(draw);
+  ui.target.value = 'new';
+  ui.target.dispatchEvent(new Event('change'));
+  expect(follow()).toBeNull();
+  ui.choose(0);
+  expect(requests).toHaveLength(1);
+  follow().click();
+  await ui.finished();
+  expect(requests).toHaveLength(2);
+  expect(requests[1].messages.at(-1)?.content).toBe(draw);
+  expect(requests[1].view).toEqual(requests[0].view);
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 0, revision: 0 }, view: { chart: { mark: 'line' } } });
+  expect(ui.get('#request-drawing')).toBeNull();
+});
+
+it('澄清替换草稿，重开不重发，补充信息后沿用原图、选区和澄清问题', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const prompt = '只看这天的明细';
+  const question = '要看哪些渠道？';
+  const follow = '对比 App 和 Web';
+  const tool = { name: 'ask_clarification', arguments: JSON.stringify({ question }) };
+  const trace = { model: 'demo', skill: true, tool, usage: { input: 20, output: 5, total: 25 } };
+  const view = { source: 'channel', chart: orderChart('channel', ['周一'], 'bar'), selection: [] };
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: trace.model });
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length > 1) return new Response(streamEvents({ type: 'chart', view, caption: '渠道明细' }, { type: 'done' }));
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          stream = controller;
+        },
+      }),
+    );
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.choose(0);
+  const canvas = ui.get('.plot canvas');
+  const plot = ui.get('[role=listbox]');
+  for (const key of ['Home', 'Enter']) plot.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  ui.ask(prompt);
+  const answer = () => ui.get('.assistant:last-child .answer').textContent;
+  const send = (...events: unknown[]) => stream.enqueue(new TextEncoder().encode(streamEvents(...events)));
+  send({ type: 'text', text: '临时草稿' });
+  await expect.poll(answer).toBe('临时草稿');
+  send({ type: 'trace', trace });
+  await expect.poll(answer).not.toContain('临时草稿');
+  send({ type: 'text', text: question }, { type: 'done' });
+  stream.close();
+  await ui.finished();
+  expect(answer()).toBe(question);
+  expect(ui.count()).toBe(1);
+  expect(ui.get('.assistant:first-child canvas')).toBe(canvas);
+  expect(ui.get('.turn-details summary').textContent).toContain('25 tokens · 澄清详情');
+  expect(ui.get('#request-drawing')).toBeNull();
+  expect(ui.get('.turn-details').textContent).not.toContain('临时草稿');
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ status: 'ok', text: question, modelText: question, trace });
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(requests).toHaveLength(1);
+  expect(restored.target.value).toBe('0');
+  expect(restored.get('tr.selected td').textContent).toBe('周一');
+  expect(restored.get('.assistant:last-child .answer').textContent).toBe(question);
+  restored.ask(follow);
+  await restored.finished();
+  expect(requests[1].messages).toEqual([
+    { role: 'user', content: prompt },
+    { role: 'assistant', content: question },
+    { role: 'user', content: follow },
+  ]);
+  expect(requests[1].view).toEqual(requests[0].view);
+  expect(requests[1].view).toMatchObject({ source: 'daily', selection: ['周一'] });
+  expect(restored.count()).toBe(1);
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 0, revision: 1 }, view });
+});
+
 it('自动纠错只提交最终图表与说明，重开后保留两次调用的详情和合计用量', async ({ onTestFinished }) => {
   const requests: ChatRequest[] = [];
   const question = '改成折线';

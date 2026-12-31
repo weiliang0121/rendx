@@ -213,7 +213,8 @@ main {
   font-size: 12px;
   font-weight: 500;
 }
-.figure-link {
+.figure-link,
+#request-drawing {
   margin-top: 8px;
   color: var(--accent);
   font-size: 13px;

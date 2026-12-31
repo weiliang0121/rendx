@@ -27,6 +27,42 @@ function mockStream(...events: ChatEvent[]) {
 }
 
 describe('Agent 本地对话传输', () => {
+  it('澄清工具只接受记录后的一条完整问题，不能混入绘图或纠错', async () => {
+    const question = '要查看哪个指标？';
+    const tool = { name: 'ask_clarification' as const, arguments: JSON.stringify({ question: ' ' + question + ' ' }) };
+    const trace = { model: 'demo', skill: true, tool };
+    const call: ChatEvent = { type: 'trace', trace };
+    const text: ChatEvent = { type: 'text', text: question };
+    const draft: ChatEvent = { type: 'text', text: '正在作图' };
+    const events: ChatEvent[] = [];
+    mockStream(draft, call, text, done);
+    const reply = await chat(
+      request,
+      new AbortController().signal,
+      (text) => events.push({ type: 'text', text }),
+      (trace) => events.push({ type: 'trace', trace }),
+    );
+    expect(reply).toBeUndefined();
+    expect(events).toEqual([draft, call, text]);
+    const repair = { tool: { name: 'draw_chart' as const, arguments: '{}' }, reason: '数据无效' };
+    const invalid: ChatEvent[][] = [
+      [draft, call],
+      [call, draft],
+      [call, text, text],
+      [chart, call, text],
+      [call, text, chart],
+      [{ type: 'trace', trace: { ...trace, tool: { ...tool, arguments: '{}' } } }, text],
+      [{ type: 'trace', trace: { ...trace, repair } }, text],
+    ];
+    for (const stream of invalid) {
+      mockStream(...stream, done);
+      await expect(chat({ ...request, repair: true }, new AbortController().signal, vi.fn())).rejects.toThrow(ChatError);
+    }
+    const ctl = new AbortController();
+    mockStream(call, text, done);
+    await expect(chat(request, ctl.signal, vi.fn(), () => ctl.abort())).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('同一轮只接受一个有效的图表和图注', async () => {
     const invalid = { ...view, chart: { ...view.chart, series: [{ name: '伪造订单', values: [1, 2] }] } };
     for (const events of [[chart, chart], [{ ...chart, caption: ' ' }], [{ ...chart, view: invalid }]]) {

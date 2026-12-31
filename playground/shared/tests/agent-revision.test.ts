@@ -20,6 +20,32 @@ function accepts(...events: unknown[]) {
 }
 
 describe('同图多轮更新', () => {
+  it('澄清只记录问题，不改变图的版本，取消或失败仍可恢复', () => {
+    const text = '需要哪个指标？';
+    const tool = { name: 'ask_clarification' as const, arguments: JSON.stringify({ question: text }) };
+    const trace = { ...answer.trace, tool };
+    const clarification = { ...answer, text, modelText: text, trace };
+    expect(accepts(ask, clarification, ask, update)).toBe(true);
+    expect(describeStep(clarification)).toBe('澄清问题');
+    expect(projectSession({ ...session, events: [ask, clarification] })).toHaveLength(1);
+    for (const status of ['stopped', 'error']) expect(accepts(ask, { ...clarification, status, text: '', modelText: '' })).toBe(true);
+    const invalid = [
+      { text: '另一条问题' },
+      { modelText: '不应保留的草稿' },
+      { view: daily, activate: true },
+      { view: channel, replace: target, activate: true },
+      { trace: { ...trace, tool: { ...tool, arguments: '{"question":""}' } } },
+      {
+        trace: { ...trace, repair: { tool: { name: 'draw_chart', arguments: '{}' }, reason: '失败' } },
+        status: 'error',
+      },
+      { trace: { ...answer.trace, repair: { tool, reason: '失败' } }, status: 'stopped' },
+    ];
+    for (const change of invalid) {
+      expect(accepts({ ...ask, repair: true }, { ...clarification, ...change })).toBe(false);
+    }
+  });
+
   it('纠错记录必须对应本轮授权和最终图形，旧会话、取消和手动重试仍可读取', () => {
     const tool = { name: 'draw_chart', arguments: '{}' };
     const repair = { tool, reason: '缺少分类' };
