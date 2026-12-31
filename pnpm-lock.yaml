@@ -350,6 +350,9 @@ importers:
       '@weiliang0121/rendx-curve':
         specifier: workspace:^
         version: link:../packages/curve
+      '@weiliang0121/rendx-diagram':
+        specifier: workspace:^
+        version: link:../packages/diagram
       '@weiliang0121/rendx-drag-plugin':
         specifier: workspace:^
         version: link:../packages/drag-plugin
@@ -365,6 +368,9 @@ importers:
       '@weiliang0121/rendx-history-plugin':
         specifier: workspace:^
         version: link:../packages/history-plugin
+      '@weiliang0121/rendx-mini-chart':
+        specifier: workspace:^
+        version: link:../packages/mini-chart
       '@weiliang0121/rendx-minimap-plugin':
         specifier: workspace:^
         version: link:../packages/minimap-plugin

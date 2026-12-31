@@ -1,5 +1,6 @@
 import { chartColors, mountAgentChart } from './chart';
 import markup from './card.html?raw';
+import { saveSvg } from './save-svg';
 import { DEFAULT_PERCENT, dispatchData, orderTotal, relatedChart } from './protocol';
 import type { ChartData, View } from './protocol';
 import type { ChartAction } from './session';
@@ -34,15 +35,6 @@ function tableOf(chart: ChartData) {
 }
 
 type Emit = (action: ChartAction) => void;
-function saveSvg(svg: string, title: string) {
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = title + '.svg';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function mountPlot(parent: HTMLElement, chart: ChartData, panel: 'main' | 'related', emit: Emit, dark: boolean) {
   const card = cloneTemplate('chart-panel');
   card.className = panel + '-panel';

@@ -22,6 +22,8 @@
     "@weiliang0121/rendx-path": "workspace:^",
     "@weiliang0121/rendx-curve": "workspace:^",
     "@weiliang0121/rendx-chart-plugin": "workspace:^",
+    "@weiliang0121/rendx-diagram": "workspace:^",
+    "@weiliang0121/rendx-mini-chart": "workspace:^",
     "@weiliang0121/rendx-runtime": "workspace:^"
   },
   "devDependencies": {

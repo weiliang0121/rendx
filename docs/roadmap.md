@@ -4,10 +4,10 @@
 
 Rendx 接下来的主要方向是 **Rendx Visualize Skill + Rendx Runtime**。目标是让 Agent 根据问题生成可操作的图形，用户直接在图上选择、筛选或调整参数，下一轮对话可以接着修改同一张图。
 
-目前已有[结构化绘图请求](./chart/agent-harness)、[图表会话](./chart/agent-harness#更新已有图表)和[流式更新](./chart/streaming)。Playground 可以试用最小版 Skill。[Runtime](./packages/runtime) 已支持跨宿主的多图状态管理和回放。
+目前已有[结构化绘图请求](./chart/agent-harness)、[图表会话](./chart/agent-harness#更新已有图表)和[流式更新](./chart/streaming)。Playground 可以试用最小版 Skill。[Runtime](./packages/runtime) 支持跨宿主管理多张图的状态、回放历史和更新视图。
 
 - **Rendx Visualize Skill** 指导 Agent 选择表达方式。数据比较优先用图表声明，架构和流程可以用 [Mermaid](./guide/mermaid)，需要拖动、动画或模拟时再组合场景图 API。配套示例和检查方法帮助 Agent 核对数据、画面与交互结果。
-- **Rendx Runtime** 记录图表的当前状态，检查更新是否基于同一版本。宿主负责挂载、尺寸、主题和资源释放。用户主动追问时，宿主把选中的对象和问题一起交给 Agent。
+- **Rendx Runtime** 记录图表的当前状态，检查更新是否基于同一版本。宿主提供绘制适配器、尺寸和主题，Runtime 负责调用适配器并在销毁时清理已登记的资源。用户主动追问时，宿主把选中的对象和问题一起交给 Agent。
 
 ### 第一阶段 · 图上追问
 
@@ -46,6 +46,10 @@ Rendx 接下来的主要方向是 **Rendx Visualize Skill + Rendx Runtime**。�
 ### 第七阶段 · 独立的图表状态管理
 
 [`@weiliang0121/rendx-runtime`](./packages/runtime) 可以独立用于浏览器和 Node.js。每段会话创建一个实例，按图号保存最新状态，拒绝过期或不兼容的更新。对话页、会话校验和离线报告已经复用这套规则。订单数据、模型请求和绘制仍由宿主处理。
+
+### 第八阶段 · 统一视图生命周期
+
+[`mountView()`](./packages/runtime#挂载与更新视图) 让宿主通过适配器管理数据、尺寸、主题、SVG 导出和销毁。[订单分流模拟](./playground#多视图联动)用同一份选区驱动图表、迷你图、分流场景和 Mermaid 流程图，切换时保留分流比例。具体渲染器及其依赖留在宿主侧。详见[多视图的加载与切换](./agent/experiments#多视图的加载与切换)。
 
 ## 第六至第十阶段
 

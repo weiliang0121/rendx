@@ -1,8 +1,10 @@
 import { App, Node, bindPointerEnd, isSecondaryTouch, matchesPointer } from '@weiliang0121/rendx-engine';
+import { mountView } from '@weiliang0121/rendx-runtime';
 
 import { splitOrders } from './protocol';
 
 import type { ShapeType } from '@weiliang0121/rendx-engine';
+import type { ViewAdapter } from '@weiliang0121/rendx-runtime';
 import type { DispatchData } from './protocol';
 
 const TRACK_INSET = 24;
@@ -100,16 +102,24 @@ function createScene(app: App, dark: boolean) {
   };
 }
 
-export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boolean, onCommit: (percent: number) => void) {
-  const measure = () => ({ width: host.clientWidth || 720, height: host.clientHeight || 210 });
-  const app = new App({ ...measure(), renderer: 'svg' }).mount(host);
+interface DispatchHost {
+  element: HTMLElement;
+  commit(percent: number): void;
+  resize(): void;
+}
+
+const dispatchAdapter: ViewAdapter<DispatchHost, DispatchData, boolean> = ({ element, commit, resize }, initial, onDispose) => {
+  let { data } = initial;
+  const app = new App({ ...initial.size, renderer: 'svg' });
+  onDispose(() => app.dispose());
+  app.mount(element);
   const root = app.container!;
   root.style.isolation = 'isolate';
   const drawing = app.getLayer('default')!.renderer.el;
   // 页面图标的 svg 样式会给文字和背景附加描边。
   drawing.style.stroke = 'none';
   drawing.setAttribute('aria-hidden', 'true');
-  let render = createScene(app, dark);
+  let render = createScene(app, initial.theme);
 
   // 仅轨道拦截垂直触摸滚动，两侧保留页面手势。
   const slider = document.createElement('div');
@@ -127,13 +137,6 @@ export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boole
     slider.setAttribute('aria-valuenow', String(current.percent));
     slider.setAttribute('aria-valuetext', `共 ${current.total} 单，一号仓 ${current.percent}%（${current.first} 单），二号仓 ${100 - current.percent}%（${current.second} 单）`);
   }
-  function commit(percent: number) {
-    if (percent === data.percent) return;
-    data = splitOrders(data.total, percent);
-    show(data);
-    onCommit(percent);
-  }
-
   const owner = 'dispatch';
   app.interaction.register(owner, { channels: ['pointer-exclusive'], priority: 10 });
   let drag: { id: number; percent: number; offset: number } | undefined;
@@ -149,6 +152,7 @@ export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boole
     release();
     show(data);
   }
+  onDispose(release);
   const unbind = bindPointerEnd(app.interaction, owner, {
     pointerId: () => drag?.id,
     cancel,
@@ -158,6 +162,10 @@ export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boole
       release();
       commit(percent);
     },
+  });
+  onDispose(unbind);
+  onDispose(() => {
+    slider.onkeydown = slider.onpointermove = slider.onpointerdown = null;
   });
   function preview(event: PointerEvent) {
     if (!drag || !matchesPointer(drag.id, event)) return;
@@ -186,29 +194,25 @@ export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boole
     commit(clampPercent(keys[event.key]));
   };
 
-  function update(next: DispatchData, nextDark: boolean) {
-    release();
-    data = next;
-    const { width, height } = measure();
-    const resize = width !== app.cfg.width || height !== app.cfg.height;
-    if (resize || dark !== nextDark) {
-      dark = nextDark;
-      app.clear();
-      if (resize) app.resize(width, height);
-      render = createScene(app, dark);
-    }
-    show(data);
-  }
-  const observer = new ResizeObserver(() => {
-    const { width, height } = measure();
-    if (width !== app.cfg.width || height !== app.cfg.height) update(data, dark);
-  });
-  observer.observe(host);
+  const observer = new ResizeObserver(resize);
+  onDispose(() => observer.disconnect());
+  observer.observe(element);
   show(data);
 
   return {
-    update,
-    svg() {
+    update(next, previous) {
+      release();
+      const { width, height } = next.size;
+      const resized = width !== previous.size.width || height !== previous.size.height;
+      if (resized || next.theme !== previous.theme) {
+        app.clear();
+        if (resized) app.resize(width, height);
+        render = createScene(app, next.theme);
+      }
+      show(next.data);
+      data = next.data;
+    },
+    exportSVG() {
       const svg = drawing.cloneNode(true) as SVGSVGElement;
       svg.removeAttribute('style');
       svg.removeAttribute('aria-hidden');
@@ -220,12 +224,26 @@ export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boole
       svg.prepend(title, desc);
       return new XMLSerializer().serializeToString(svg);
     },
-    dispose() {
-      observer.disconnect();
-      unbind();
-      release();
-      slider.onkeydown = slider.onpointermove = slider.onpointerdown = null;
-      app.dispose();
+  };
+};
+
+export function mountDispatch(host: HTMLElement, data: DispatchData, dark: boolean, onCommit: (percent: number) => void) {
+  const measure = () => ({ width: host.clientWidth || 720, height: host.clientHeight || 210 });
+  function commit(percent: number) {
+    const { data } = mounted.current;
+    if (percent === data.percent) return;
+    mounted.update({ data: splitOrders(data.total, percent) });
+    onCommit(percent);
+  }
+  function resize() {
+    if (!mounted.disposed) mounted.update({ size: measure() });
+  }
+  const mounted = mountView({ element: host, commit, resize }, dispatchAdapter, { data, size: measure(), theme: dark });
+  return {
+    update(next: DispatchData, theme: boolean) {
+      mounted.update({ data: next, size: measure(), theme });
     },
+    svg: mounted.exportSVG,
+    dispose: mounted.dispose,
   };
 }

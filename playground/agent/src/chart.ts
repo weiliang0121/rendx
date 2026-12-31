@@ -1,7 +1,9 @@
 import { createChartSession, estimateTextWidth, renderChartSVG } from '@weiliang0121/rendx-chart-plugin';
 import { App, bindPointerEnd, isSecondaryTouch } from '@weiliang0121/rendx-engine';
+import { mountView } from '@weiliang0121/rendx-runtime';
 
 import type { ChartLayerSpec, ChartRequest, ChartSession } from '@weiliang0121/rendx-chart-plugin';
+import type { ViewAdapter } from '@weiliang0121/rendx-runtime';
 import type { ChartData } from './protocol';
 
 export const chartColors = (dark: boolean): string[] => (dark ? ['#49d2bd', '#ffbc5c', '#91aaff', '#f791b2'] : ['#099b87', '#e59a30', '#5b78d5', '#ce5780']);
@@ -84,19 +86,27 @@ export function renderAgentChartSVG(chart: ChartData, selected: string[], dark =
   return exportSVG(session, chart, selectedLabels(chart, selected), dark);
 }
 
+interface PlotState {
+  chart: ChartData;
+  selected: string[];
+}
+
+interface PlotHost {
+  element: HTMLElement;
+  commit(labels: string[]): void;
+  resize(): void;
+}
+
 let chartId = 0;
-export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void) {
-  // 查看表格时图层被隐藏，导出和主题切换仍沿用最后一次可见尺寸。
-  let measured = DEFAULT_SIZE;
-  const measure = () => {
-    if (host.clientWidth && host.clientHeight) measured = { width: Math.max(160, host.clientWidth), height: Math.max(100, host.clientHeight) };
-    return measured;
-  };
-  const size = measure();
+const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commit, resize }, initial, onDispose) => {
+  const { size } = initial;
+  let { chart: data, selected } = initial.data;
+  let dark = initial.theme;
   const session = createChartSession({ ...view(data, dark, size.width), brush: { axes: 'x', fill: 'rgba(17,166,143,.10)' } }, { size });
   const { chart } = session;
-  const app = new App({ ...size, lazyLayers: true, touchAction: 'pan-y' }).mount(host);
-  app.use(chart).render();
+  const app = new App({ ...size, lazyLayers: true, touchAction: 'pan-y' });
+  onDispose(() => app.dispose());
+  app.mount(element).use(chart).render();
   const root = app.container!;
   root.style.isolation = 'isolate';
   root.style.outlineOffset = '-2px';
@@ -113,7 +123,6 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   tip.setAttribute('role', 'option');
   tip.style.cssText = 'position:absolute;z-index:100000;pointer-events:none;top:8px;max-width:75%;padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--fg);box-shadow:0 4px 18px #0001;font-size:12px;line-height:1.7;overflow-wrap:anywhere;font-variant-numeric:tabular-nums';
   root.append(tip);
-  let selected: string[] = [];
   let active = 0;
   let anchor = 0;
   let press: { id: number; previous: typeof chart.brushSelection } | undefined;
@@ -151,9 +160,16 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
     root.setAttribute('aria-activedescendant', tip.id);
   }
 
-  function select(labels: string[]) {
+  function release() {
+    if (!press) return;
+    const { id } = press;
     press = undefined;
-    selected = selectedLabels(data, labels);
+    const el = app.observer.renderer.el;
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+  }
+  onDispose(release);
+  function restoreSelection() {
+    release();
     chart.clearBrush();
     if (selected.length) {
       const { left, right, y, height } = selectionBounds(session, data.labels, selected);
@@ -166,15 +182,14 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
     tip.setAttribute('aria-selected', String(selected.includes(data.labels[active])));
     app.render();
   }
-  function commit(labels: string[]) {
-    select(labels);
-    onSelect([...selected]);
-  }
   function toggle() {
     anchor = active;
     const label = data.labels[active];
     commit(selected.length === 1 && selected[0] === label ? [] : [label]);
   }
+  onDispose(() => {
+    root.onfocus = root.onblur = root.onkeydown = root.onpointermove = root.onpointerleave = root.onpointerdown = null;
+  });
   root.onfocus = () => read(active, !press);
   root.onblur = hide;
   root.onkeydown = (event) => {
@@ -232,9 +247,7 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   // 在插件之后绑定，松手时用已提交的刷选结果区分点击和拖动。
   const unbind = bindPointerEnd(app.interaction, chart.name, {
     pointerId: () => press?.id,
-    cancel: () => {
-      press = undefined;
-    },
+    cancel: release,
     end() {
       if (!press) return;
       const { previous } = press;
@@ -245,35 +258,67 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
       commit(data.labels.filter((_, i) => indices.has(i)));
     },
   });
+  onDispose(unbind);
 
-  function update(next: ChartData, nextDark: boolean, selection = selected) {
-    const size = measure();
-    // 补丁整体替换 data、channels 和 children，切换柱图与多系列折线时不会混用字段。
-    session.update(view(next, nextDark, size.width), { size });
-    if (size.width !== app.cfg.width || size.height !== app.cfg.height) app.resize(size.width, size.height);
-    active = Math.max(0, next.labels.indexOf(data.labels[active]));
-    anchor = active;
-    data = next;
-    dark = nextDark;
-    root.setAttribute('aria-label', data.title);
-    select(selection);
-    read(active, document.activeElement === root);
-  }
   root.setAttribute('aria-label', data.title);
   read(0, false);
-  const observer = new ResizeObserver(() => {
-    const { width, height } = measure();
-    if (width !== app.cfg.width || height !== app.cfg.height) update(data, dark);
-  });
-  observer.observe(host);
+  const observer = new ResizeObserver(resize);
+  onDispose(() => observer.disconnect());
+  observer.observe(element);
   return {
-    update,
-    select,
-    svg: () => exportSVG(session, data, selected, dark),
-    dispose() {
-      observer.disconnect();
-      unbind();
-      app.dispose();
+    update(next, previous) {
+      const { chart: nextChart } = next.data;
+      const { size, theme } = next;
+      // 单独同步选区时沿用当前标度、焦点与键盘连选锚点。
+      const resized = size.width !== previous.size.width || size.height !== previous.size.height;
+      const reflow = resized || theme !== previous.theme || nextChart !== previous.data.chart;
+      if (reflow) {
+        // 补丁整体替换 data、channels 和 children，切换柱图与多系列折线时不会混用字段。
+        session.update(view(nextChart, theme, size.width), { size });
+        if (resized) app.resize(size.width, size.height);
+        active = Math.max(0, nextChart.labels.indexOf(data.labels[active]));
+        anchor = active;
+        data = nextChart;
+        dark = theme;
+        root.setAttribute('aria-label', data.title);
+      }
+      selected = next.data.selected;
+      restoreSelection();
+      if (reflow) read(active, document.activeElement === root);
     },
+    exportSVG: () => exportSVG(session, data, selected, dark),
+  };
+};
+
+export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void) {
+  // 查看表格时图层被隐藏，导出和主题切换仍沿用最后一次可见尺寸。
+  const measure = (fallback = DEFAULT_SIZE) => {
+    const { clientWidth, clientHeight } = host;
+    return clientWidth && clientHeight ? { width: Math.max(160, clientWidth), height: Math.max(100, clientHeight) } : fallback;
+  };
+
+  function select(labels: string[]) {
+    const { chart } = mounted.current.data;
+    mounted.update({ data: { chart, selected: selectedLabels(chart, labels) } });
+  }
+
+  function commit(labels: string[]) {
+    select(labels);
+    onSelect([...mounted.current.data.selected]);
+  }
+
+  function resize() {
+    if (!mounted.disposed) mounted.update({ size: measure(mounted.current.size) });
+  }
+  const state: PlotState = { chart: data, selected: [] };
+  const mounted = mountView({ element: host, commit, resize }, plotAdapter, { data: state, size: measure(), theme: dark });
+  return {
+    update(next: ChartData, theme: boolean, selection = mounted.current.data.selected) {
+      // 显式更新总是重新排版，支持调用方在原对象上修改数据。
+      mounted.update({ data: { chart: { ...next }, selected: selectedLabels(next, selection) }, size: measure(mounted.current.size), theme });
+    },
+    select,
+    svg: mounted.exportSVG,
+    dispose: mounted.dispose,
   };
 }

@@ -1,8 +1,8 @@
-# 图表状态与回放
+# 图表状态与视图管理
 
 一段对话里有两张图。用户对图 1 发出追问，等待时又把选区从一周改为三天。旧回复回来时，宿主需要知道这份结果还能不能用。
 
-`@weiliang0121/rendx-runtime` 为每张图分配编号和版本，帮助宿主判断回复是否过期。它没有运行时依赖，可用于浏览器和 Node.js。渲染一张图用 [ChartSession](/chart/agent-harness#更新已有图表)，管理多张图的更新顺序用 Runtime。
+`@weiliang0121/rendx-runtime` 为每张图分配编号和版本，帮助宿主判断回复是否过期。它没有运行时依赖，可用于浏览器和 Node.js。用 `createFigureRuntime()` 管理会话里的图号和版本。需要让图表、流程图和自定义场景共用一套更新和清理接口时，用 [`mountView()`](#挂载与更新视图)。两者可以独立使用。
 
 ## 首次绘图和追问
 
@@ -121,3 +121,57 @@ console.log(svg);
 ```
 
 使用命名数据集时，宿主还要保存相应的数据版本。只保存数据集名称无法保证将来重放得到相同结果。要处理分块到达的图表补丁，请继续看[流式绘图](/chart/streaming)。
+
+## 挂载与更新视图
+
+`mountView(host, adapter, initial)` 创建一个独立视图。`host` 是适配器需要的容器或其他资源，`initial` 包含数据、尺寸和主题。一个页面可以同时挂载多个实例。视图只处理绘制，图号、版本和可回放的事件仍由会话维护。
+
+下面的浏览器示例把 [mini-chart](/packages/mini-chart) 的进度条接入 Runtime。可以先在文档外完成挂载，导出一份 SVG，再释放资源。
+
+```ts
+import { createMiniChart } from '@weiliang0121/rendx-mini-chart';
+import { mountView } from '@weiliang0121/rendx-runtime';
+import type { ViewAdapter, ViewConfig } from '@weiliang0121/rendx-runtime';
+
+function progress({ data, theme }: ViewConfig<number>) {
+  return { type: 'progress' as const, value: data, fill: theme === 'dark' ? '#49d2bd' : '#087c6e' };
+}
+
+const adapter: ViewAdapter<HTMLElement, number> = (host, initial, onDispose) => {
+  const chart = createMiniChart(initial.size, progress(initial));
+  onDispose(() => chart.dispose());
+  host.append(chart.el);
+  return {
+    update(next, previous, patch) {
+      if ('data' in patch || next.theme !== previous.theme) chart.update(progress(next));
+      if (next.size !== previous.size) chart.resize(next.size);
+    },
+    exportSVG: () => new XMLSerializer().serializeToString(chart.el),
+  };
+};
+
+const host = document.createElement('div');
+const view = mountView(host, adapter, { data: 0.5, theme: 'light', size: { width: 160, height: 12 } });
+try {
+  view.update({ data: 0.61, theme: 'dark' });
+  view.update({ size: { width: 220, height: 12 } });
+  console.log(view.current.data, view.exportSVG());
+} finally {
+  view.dispose();
+}
+```
+
+### 更新与释放规则
+
+| 接口                 | 行为                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view.current`       | 最近一次成功的配置。Runtime 复制并冻结配置外层与尺寸，`data` 和 `theme` 按引用传递。                                                            |
+| `view.update(patch)` | 按字段替换，一次调用至多绘制一次。省略或为 `undefined` 的字段保留原值。只传相同尺寸或相同主题会跳过绘制。显式传入数据即使引用未变也会重新绘制。 |
+| `view.exportSVG()`   | 返回适配器生成的 SVG 字符串。是否包含选区、注释等内容由适配器决定。                                                                             |
+| `view.dispose()`     | 先调用适配器返回的可选 `dispose()`，再按登记的逆序执行所有清理函数。重复调用安全。`view.disposed` 为 `true` 后更新或导出会抛错。                |
+
+宽高必须是有限正数。宿主负责测量容器、监听主题变化并提交更新。`ViewTheme` 默认为 `'light' | 'dark'`。要使用自定义色板，可在 `ViewAdapter<Host, Data, Theme>` 的第三个类型参数中声明主题类型。
+
+适配器的挂载、更新和导出都同步执行，不能在操作中重入同一视图。资源创建后就用 `onDispose()` 登记清理函数，后续挂载失败也会执行。更新抛错时 `current` 保持原值。适配器如果需要保留旧画面，可以先在文档外完成新图，成功后再替换。
+
+Runtime 不依赖 DOM，也不打包具体渲染器。[多视图联动](/playground#多视图联动)里的图表、迷你图、流程图和自定义场景适配器随 Playground 提供。异步加载模块、丢弃迟到的结果和验证输入由宿主负责。

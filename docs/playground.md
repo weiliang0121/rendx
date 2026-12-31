@@ -2,14 +2,15 @@
 
 想用一句话生成图表，打开 [Agent 对话](#agent-对话)。想了解图形怎么画，打开基础示例或图表示例。修改代码后点击 Run 或按 Ctrl/Cmd + Enter 重新绘制，点击 Reset 恢复示例。
 
-| 入口                                                                            | 内容                                     |
-| ------------------------------------------------------------------------------- | ---------------------------------------- |
-| [基础示例目录](https://weiliang0121.github.io/rendx/playground/basic/)          | 形状、事件、动画以及独立插件             |
-| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/)          | 数据变换、报表图形、标度、分面与交互     |
-| [Agent 对话](https://weiliang0121.github.io/rendx/playground/agent/)            | 在线试用示例数据，本地连接 DeepSeek 对话 |
-| [流式订单演示](https://weiliang0121.github.io/rendx/playground/agent/live.html) | 按天更新订单，试验断开、续传和取消       |
-| [色卡](https://weiliang0121.github.io/rendx/playground/palette/)                | [图表配色](/chart/palette)的在线目录     |
-| [图编辑器](/graph-editor)                                                       | 插件组合及完整应用                       |
+| 入口                                                                            | 内容                                         |
+| ------------------------------------------------------------------------------- | -------------------------------------------- |
+| [基础示例目录](https://weiliang0121.github.io/rendx/playground/basic/)          | 形状、事件、动画以及独立插件                 |
+| [图表示例目录](https://weiliang0121.github.io/rendx/playground/chart/)          | 数据变换、报表图形、标度、分面与交互         |
+| [Agent 对话](https://weiliang0121.github.io/rendx/playground/agent/)            | 在线试用示例数据，本地连接 DeepSeek 对话     |
+| [多视图联动](https://weiliang0121.github.io/rendx/playground/agent/views.html)  | 选日期、调分流比例，比较两个渠道和仓库的订单 |
+| [流式订单演示](https://weiliang0121.github.io/rendx/playground/agent/live.html) | 按天更新订单，试验断开、续传和取消           |
+| [色卡](https://weiliang0121.github.io/rendx/playground/palette/)                | [图表配色](/chart/palette)的在线目录         |
+| [图编辑器](/graph-editor)                                                       | 插件组合及完整应用                           |
 
 示例 URL 使用 `example.html?id=<id>`。基础示例使用固定的浅色画布，图表示例随站点主题刷新。同一示例的显示、运行与重置使用同一份源文件。
 
@@ -73,6 +74,17 @@ pnpm --filter rendx-playground dev
 - **导出 JSON** 包含问题、模型公开回复、工具参数、图表数据和交互记录。分享前请检查内容。工具调用的参数可能包含原始业务数据。
 
 记录保存在当前浏览器的 `localStorage`，当前标签页通过 `sessionStorage` 记住会话 ID。`localhost` 和 `127.0.0.1` 的记录相互独立。服务端没有历史库，清除站点数据会删除记录。存储不足或被禁用时，页面会提示保存失败，可先导出当前会话再离开。
+
+### 多视图联动
+
+在 Agent 对话页点击「多视图」。[订单分流模拟](https://weiliang0121.github.io/rendx/playground/agent/views.html)使用一周的示例订单，所有交互都在浏览器里完成，无需密钥。
+
+1. 点击「周末」。订单从整周 764 单收窄到 232 单，其中 App 125 单，Web 107 单。也可以在「每日订单」上框选一段日期，或点击某一天。只选一天时，渠道小图会从趋势线换成占比条。
+2. 在「仓库分流」里拖动分流点，或聚焦后按方向键。把一号仓比例调到 61%，周末订单就会分成 142 单和 90 单。
+3. 点击「订单流程」，查看订单从渠道汇总到两个仓库的去向。窄屏时流程图改为从上往下读。切回「仓库分流」后仍可从 61% 继续调整。
+4. 点击各视图右上角的下载按钮，分别导出 SVG。每日订单保留整周趋势和选区，渠道和分流图展示选区内的数据。
+
+页面刷新后会恢复初始示例，不写入对话历史。实现见 [Runtime 视图接口](/packages/runtime#挂载与更新视图)。
 
 ### 流式订单演示
 

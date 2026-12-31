@@ -14,6 +14,8 @@ export function createBrowserConfig(target: string, test: Pick<TestUserConfig, '
 
   return defineConfig({
     resolve: { alias: workspaceAliases(import.meta.dirname) },
+    // 首次按需加载流程图时，避免二次预构建触发整页重载。
+    optimizeDeps: { exclude: ['@mermaid-js/core', '@mermaid-js/diagram-flowchart', '@mermaid-js/diagram-sequence'] },
     test: {
       ...test,
       browser: {

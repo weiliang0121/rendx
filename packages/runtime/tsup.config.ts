@@ -7,4 +7,9 @@ export default defineConfig({
   clean: true,
   splitting: false,
   external: [/^@weiliang0121\/rendx-/],
+  esbuildOptions(options, { format }) {
+    options.minifySyntax = true;
+    options.minifyIdentifiers = true;
+    options.minifyWhitespace = format === 'cjs';
+  },
 });

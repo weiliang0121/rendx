@@ -342,8 +342,8 @@ app.use(minimapPlugin({width: 160, height: 110}));`,
     docs: 'packages/minimap-plugin',
   },
   '@weiliang0121/rendx-runtime': {
-    summary: '为对话、报表和其他宿主管理多张图的状态、焦点与版本。支持在浏览器或 Node.js 中回放已提交的事件，无运行时依赖。',
-    api: 'createFigureRuntime replayFigures',
+    summary: '为对话和报表管理多张图的版本、焦点与回放。宿主可以通过同一接口更新视图、导出 SVG 和释放资源。无运行时依赖。',
+    api: 'createFigureRuntime replayFigures mountView',
     example: `import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
 const figures = createFigureRuntime<{ mark: 'bar' | 'line'; days: string[] }>();
@@ -355,9 +355,12 @@ const { target, state } = first.snapshot;
 const result = figures.apply({ type: 'update', target, requireActive: true, state: { ...state, mark: 'line' } });
 if (result.ok) console.log(result.snapshot.state);
 else console.warn(result.reason);`,
-    usage: '每个会话创建一个实例。用 `preview()` 预检，`apply()` 提交。旧版本会返回 `stale`，当前图保持不变。宿主保存成功事件，调用 `replayFigures()` 可重建状态。图表的绘制与导出交给渲染器。',
+    usage: '每个会话创建一个实例。用 `preview()` 预检，`apply()` 提交。旧版本会返回 `stale`，当前图保持不变。宿主保存成功事件，调用 `replayFigures()` 可重建状态。用 `mountView()` 挂载宿主提供的适配器，调用 `update()` 传入数据、尺寸或主题。移除视图时调用 `dispose()`。',
     docs: 'packages/runtime',
-    related: [['对话页如何定位目标图', 'agent/runtime']],
+    related: [
+      ['对话页如何定位目标图', 'agent/runtime'],
+      ['Playground 示例', 'playground'],
+    ],
   },
   '@weiliang0121/rendx-mini-chart': {
     usage: '`update()` 接收完整配置并复用 SVG，`resize()` 调整尺寸。回收单元格时调用 `dispose()`。绘制二维码需要宿主提供编码后的模块矩阵。',

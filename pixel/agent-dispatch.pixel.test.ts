@@ -62,6 +62,21 @@ it('分流拖动实时更新两条曲线与单数，松手只提交一次，取�
   expect(commit).toHaveBeenCalledTimes(2);
 });
 
+it('拖动中改变画布尺寸会放弃预览，保留上次提交的比例', async () => {
+  const { value, commit, send } = setup();
+  send('down', 65);
+  send('up', 65);
+  expect(commit).toHaveBeenCalledExactlyOnceWith(75);
+  send('down', 145);
+  expect(value()).toBe(25);
+  host.style.width = '380px';
+  await expect.poll(() => host.querySelector('svg')!.clientWidth).toBe(380);
+  send('up', 145);
+  expect(value()).toBe(75);
+  expect(scene.svg()).toContain('一号仓 75%（101 单）');
+  expect(commit).toHaveBeenCalledOnce();
+});
+
 it('键盘调节比例，数据、主题和尺寸变化同步到原生 SVG 导出', async () => {
   const { slider, value, commit, send } = setup();
   slider.focus();

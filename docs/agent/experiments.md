@@ -149,7 +149,7 @@ node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --
 
 | 生成方式     |      HTML |      脚本 | 脚本 gzip |
 | ------------ | --------: | --------: | --------: |
-| 默认交互报告 | 315,695 B | 300,345 B | 102,710 B |
+| 默认交互报告 | 318,024 B | 302,674 B | 103,506 B |
 | `--static`   |  13,255 B |       0 B |       0 B |
 
 CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8.0，连同传递依赖共 13 个包。负责订阅、顺序校验和释放的 `runner.mjs` 有 48 行。报告生成、快照和浏览器交互三个入口合计 241 行，另有页面样式。两处宿主共用图表状态更新、卡片和静态绘制，改动会话字段时需要一起核对导入校验、快照与回放测试。
@@ -210,4 +210,21 @@ pnpm --filter rendx-playground build
 pnpm exec vitest run playground/shared/tests/agent-revision.test.ts playground/shared/tests/agent-transport.test.ts
 RENDX_BROWSER=all pnpm test:pixel pixel/agent-page.pixel.test.ts pixel/agent-card-update.pixel.test.ts
 node --test examples/capix/report.test.mjs
+```
+
+## 多视图的加载与切换
+
+[多视图联动](/playground#多视图联动)用同一周的订单驱动四种视图。选中周末，把一号仓的比例调到 61%，切换到流程图后可以核对 125 + 107 = 142 + 90 = 232。切回分流场景时比例仍为 61%。这一组操作只依赖页面内的数据。
+
+在 Chromium、Firefox 和 WebKit 中，测试还核对了三个容易出错的场景。
+
+- 首次加载流程图的过程中切回分流场景，迟到的模块不会覆盖当前画面。模拟尺寸监听失败后重试，容器里只有一张图。
+- 容器变窄时，流程图中的渠道、汇总和仓库从横向排列改为纵向排列。判断方向用节点间的相对位置，两列并排的节点仍可能让画布的宽度超过高度。
+- 切换明暗主题后，图表和迷你图复用原有画布及 SVG。分别导出当前数据，检查 XML 能否解析、日期和数量是否一致。
+
+静态构建的多视图页入口和预加载的 JS 共约 301 kB，逐文件 gzip 后约 107 kB。第一次点「订单流程」才下载约 370 kB 的流程图模块，gzip 后约 133 kB。数据按十进制计量，使用第 9 级压缩，不含 CSS、主题启动脚本和缓存命中。普通对话页不请求这个流程图模块。
+
+```sh
+pnpm test packages/runtime/tests/view.test.ts
+RENDX_BROWSER=all pnpm test:pixel pixel/agent-views-page.pixel.test.ts pixel/agent-svg-views.pixel.test.ts pixel/agent-chart.pixel.test.ts pixel/agent-dispatch.pixel.test.ts
 ```

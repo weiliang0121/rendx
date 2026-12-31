@@ -1,13 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { chartColors, mountAgentChart } from '../playground/agent/src/chart';
+import { chartColors, mountAgentChart, renderAgentChartSVG } from '../playground/agent/src/chart';
 import { orderChart, orders } from '../playground/agent/src/protocol';
 
 const labels = orders.map((row) => row.day);
 const host = document.createElement('div');
 let plot: ReturnType<typeof mountAgentChart>;
 afterEach(() => {
+  vi.restoreAllMocks();
   plot?.dispose();
   host.remove();
 });
@@ -47,12 +48,17 @@ it('对话图按列读数、拖选和取消，换图、切换主题与恢复选�
   expect(snapshot).toContain('已选 周二');
   expect(snapshot).toContain('fill-opacity="0.1"');
   host.hidden = true;
-  plot.update(orderChart('channel', labels, 'line'), false);
-  expect(plot.svg()).toContain('已选 周二');
+  const line = orderChart('channel', labels, 'line');
+  plot.update(line, false);
+  expect(plot.svg()).toBe(renderAgentChartSVG(line, ['周二'], false, { width: 710, height: 226 }));
   host.hidden = false;
-  plot.update(orderChart('channel', labels, 'line'), true);
+  plot.update(line, true);
+  send('down', 240);
+  send('move', 505);
   host.style.width = '230px';
   await expect.poll(() => root.clientWidth).toBe(230);
+  send('up', 505);
+  expect(plot.svg()).toBe(renderAgentChartSVG(line, ['周二'], true, { width: 230, height: 226 }));
   expect(selected).toHaveBeenCalledTimes(3);
   root.focus();
   await userEvent.keyboard('{Home}{ArrowRight}');
@@ -66,6 +72,26 @@ it('对话图按列读数、拖选和取消，换图、切换主题与恢复选�
   await userEvent.keyboard('{End}{Enter}');
   expect(selected).toHaveBeenLastCalledWith(['周日']);
   for (const color of chartColors(true).slice(0, 2)) expect(plot.svg()).toContain(color);
+  plot.dispose();
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect(selected).toHaveBeenCalledTimes(6);
+  expect(host.childElementCount).toBe(0);
+});
+
+it('尺寸监听启动失败时释放画布与观察器，原宿主可以重新挂载', () => {
+  const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+  vi.spyOn(ResizeObserver.prototype, 'observe').mockImplementationOnce(() => {
+    throw new Error('observe failed');
+  });
+  const mount = () => mountAgentChart(host, orderChart('daily', labels, 'line'), false, vi.fn());
+  expect(mount).toThrow('observe failed');
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(host.childElementCount).toBe(0);
+  plot = mount();
+  plot.dispose();
+  plot.dispose();
+  expect(disconnect).toHaveBeenCalledTimes(2);
+  expect(host.childElementCount).toBe(0);
 });
 
 it('窄屏长标签只在轴上缩写，读数和追问保留原文，导出保留多系列面积与负值', async () => {

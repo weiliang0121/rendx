@@ -13,6 +13,7 @@ export default defineConfig({
   plugins: [agentPlugin()],
   base: process.env.GITHUB_PAGES ? '/rendx/playground/' : '/',
   resolve: { alias: workspaceAliases(path.resolve(root, '..')) },
+  optimizeDeps: { exclude: ['@mermaid-js/core', '@mermaid-js/diagram-flowchart', '@mermaid-js/diagram-sequence'] },
   build: {
     rollupOptions: {
       input: {
@@ -21,6 +22,7 @@ export default defineConfig({
         home: path.resolve(root, 'index.html'),
         agent: path.resolve(root, 'agent/index.html'),
         agentLive: path.resolve(root, 'agent/live.html'),
+        agentViews: path.resolve(root, 'agent/views.html'),
         basic: path.resolve(root, 'basic/index.html'),
         basicExample: path.resolve(root, 'basic/example.html'),
         editor: path.resolve(root, 'basic/editor.html'),

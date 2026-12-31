@@ -90,7 +90,11 @@ svg {
 .live-link:hover {
   text-decoration: underline;
 }
+.live-link + .live-link {
+  margin-left: 5px;
+}
 @media (max-width: 470px) {
+  .topbar .brand-tag,
   .topbar .slash,
   .topbar h1,
   .topbar .new-chat svg {
@@ -103,6 +107,14 @@ svg {
   .topbar .new-chat {
     padding-inline: 4px;
     white-space: nowrap;
+  }
+}
+@media (max-width: 370px) {
+  .topbar #history svg {
+    display: none;
+  }
+  .topbar {
+    gap: 4px;
   }
 }
 .column {
