@@ -1,0 +1,192 @@
+@import './table-controls.css';
+.relations .controls {
+  grid-template-columns: 1.25fr 1.24fr 24px 1.24fr 0.85fr 0.95fr;
+  margin-bottom: 16px;
+  align-items: end;
+  gap: 12px;
+}
+.relations .controls > div {
+  min-width: 0;
+  position: relative;
+}
+#paste,
+#reset-point,
+.relations td button {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#paste:hover,
+#reset-point:hover,
+.relations td button:hover {
+  text-decoration: underline;
+}
+.relations .controls label {
+  grid-column: auto;
+}
+.relations .controls select {
+  padding-inline: 8px;
+}
+.relations #headline,
+.relations #detail,
+.relations #caption,
+.relations #scope {
+  overflow-wrap: anywhere;
+}
+.relations .charts {
+  align-items: center;
+  margin-top: 16px;
+  gap: 22px;
+}
+.relations .primary {
+  width: 100%;
+}
+.relations #plot {
+  height: auto;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+}
+.relations #plot svg {
+  display: block;
+  max-width: none;
+}
+.relations #evidence {
+  width: 26%;
+  padding-left: 24px;
+}
+.coefficients {
+  width: 100%;
+  min-width: 0;
+}
+.coefficients p {
+  font-size: 12px;
+  line-height: 1.65;
+  margin-top: 10px;
+}
+#coefficients > div {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--fg);
+}
+#coefficients span {
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+#coefficients small {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+#coefficients span::before {
+  content: '';
+  display: inline-block;
+  width: 19px;
+  border-top: 2px solid var(--tone);
+  vertical-align: middle;
+  margin-right: 9px;
+}
+#coefficients > div:first-child span::before {
+  border-top-style: dashed;
+}
+#coefficients strong {
+  color: var(--tone);
+  font-weight: 560;
+  grid-column: 1/-1;
+  margin-left: 28px;
+  font-size: 16px;
+}
+.relations #caption {
+  margin-right: auto;
+}
+.relations tr[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
+}
+@media (max-width: 915px) {
+  .relations .controls {
+    grid-template-columns: 1fr 0.42fr 24px 0.42fr 1fr;
+    grid-template-areas:
+      'table group group group reading'
+      'x x swap y y';
+  }
+  .relations .controls > div {
+    grid-area: table;
+  }
+  .relations .controls label:has(#axis-x) {
+    grid-area: x;
+  }
+  #swap {
+    grid-area: swap;
+  }
+  .relations .controls label:has(#group) {
+    grid-area: group;
+  }
+  .relations .controls label:has(#reading) {
+    grid-area: reading;
+  }
+  .relations .controls label:has(#axis-y) {
+    grid-area: y;
+  }
+  .relations .charts {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .relations #evidence {
+    width: 100%;
+    padding: 0;
+    border: 0;
+  }
+  #coefficients {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    gap: 14px;
+  }
+}
+@media (max-width: 590px) {
+  .relations .controls {
+    grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+    grid-template-areas:
+      'table table table'
+      'x swap y'
+      'group . reading';
+    gap: 10px 6px;
+  }
+  .relations .topbar-end a:not(:last-of-type) {
+    display: none;
+  }
+  .relations .actions {
+    width: auto;
+  }
+  .relations article {
+    padding: 14px;
+  }
+  .relations #scope {
+    flex: 1;
+  }
+  .relations .figure-foot {
+    flex-wrap: wrap;
+  }
+  .relations #caption {
+    width: 100%;
+  }
+  #coefficients {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+  #coefficients > div {
+    display: block;
+    font-size: 13px;
+  }
+  #coefficients small {
+    margin-left: 6px;
+  }
+  #coefficients strong {
+    display: block;
+    margin-left: 0;
+    font-size: 14px;
+  }
+}
