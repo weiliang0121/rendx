@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
+import { skillFiles } from '../../playground/agent/server/skill.ts';
 import { suites } from './assess.ts';
 
 import type { Plan } from './assess.ts';
@@ -8,7 +9,14 @@ import type { Plan } from './assess.ts';
 const DATASETS = {
   basic: { version: 1, files: [] },
   complex: { version: 1, files: ['complex-charts.ts', 'complex-diagrams.ts', 'conversation.ts'] },
+  decision: { version: 2, files: ['decision-charts.ts', 'decision-intents.ts'] },
   holdout: { version: 1, files: ['holdout.ts'] },
+  calculations: { version: 1, files: ['calculations.ts'] },
+  transforms: { version: 1, files: ['transforms.ts'] },
+  references: { version: 1, files: ['references.ts'] },
+  scale: { version: 1, files: ['reference-scale.ts'] },
+  dataset: { version: 1, files: ['dataset.ts'] },
+  transfer: { version: 1, files: ['transfer.ts'] },
 };
 
 export function digest(value: unknown) {
@@ -28,11 +36,16 @@ export function dataset(suite: Plan['suite']) {
 
 export function sources() {
   const agent = '../../playground/agent/';
+  const materials = (variant?: Plan['skillVariant']) => skillFiles(variant).map((file) => '../../' + file);
+  const router = agent + 'server/skill.ts';
   return {
-    skill: fingerprint(['../../skills/rendx-visualize/SKILL.md']),
-    protocol: fingerprint(['server/intent.ts', 'server/deepseek.ts', 'src/protocol.ts'].map((s) => agent + s)),
-    runtime: fingerprint(['server/repair.ts', 'src/resolve-chart.ts', 'src/diagram-spec.ts'].map((s) => agent + s)),
-    evaluator: fingerprint(['assess.ts', 'diagnose.ts', 'report.ts', 'eval.ts']),
+    skill: fingerprint(materials()),
+    compact: fingerprint(materials('compact')),
+    routed: fingerprint([router, ...materials('routed')]),
+    examples: fingerprint([router, ...materials('examples')]),
+    protocol: fingerprint(['server/intent.ts', 'server/calculation-tool.ts', 'server/transform-tool.ts', 'server/dataset-tool.ts', 'server/deepseek.ts', 'src/protocol.ts'].map((s) => agent + s)),
+    runtime: fingerprint([agent + 'server/repair.ts', agent + 'src/resolve-chart.ts', agent + 'src/diagram-spec.ts', agent + 'src/calculation.ts', agent + 'src/percent.ts', agent + 'src/transform.ts', agent + 'src/references.ts', agent + 'src/dataset.ts', '../../packages/runtime/src/series.ts', '../../packages/runtime/src/transform.ts', '../../packages/runtime/src/references.ts']),
+    evaluator: fingerprint(['assess.ts', 'answer.ts', 'diagnose.ts', 'report.ts', 'eval.ts']),
   };
 }
 

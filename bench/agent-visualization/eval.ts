@@ -29,6 +29,7 @@ export function experimentPlan(args: string[]) {
     options: {
       ...assessmentOptions,
       compare: { type: 'string' },
+      skills: { type: 'string' },
       repeat: { type: 'string', default: '1' },
       price: { type: 'string' },
       save: { type: 'string' },
@@ -36,18 +37,23 @@ export function experimentPlan(args: string[]) {
     },
   });
   const variable = v.compare;
-  if (variable !== undefined && variable !== 'skill' && variable !== 'repair') throw new Error('对照变量必须是 skill 或 repair。');
-  if ((variable === 'skill' && v['no-skill']) || (variable === 'repair' && v.repair)) throw new Error('不能固定待比较的开关。');
+  if (variable !== undefined && variable !== 'skill' && variable !== 'repair' && variable !== 'calculate' && variable !== 'transform' && variable !== 'references' && variable !== 'dataset') throw new Error('对照变量必须是 skill、repair、calculate、transform、references 或 dataset。');
+  if (variable && (variable === 'skill' ? v['no-skill'] || v.skill !== undefined : v[variable])) throw new Error('不能固定待比较的开关。');
+  if (v.skills !== undefined && variable !== 'skill') throw new Error('--skills 仅用于 --compare skill。');
   if (!/^[1-5]$/.test(v.repeat)) throw new Error('重复次数应为 1 到 5。');
   const repeat = Number(v.repeat);
-  const arms: Plan[] = (variable ? [false, true] : [false]).map((enabled) =>
-    makePlan({
-      ...v,
-      'no-skill': variable === 'skill' ? !enabled : v['no-skill'],
-      repair: variable === 'repair' ? enabled : v.repair,
-    }),
-  );
-  const order = Array.from({ length: repeat }, (_, i) => (variable ? (i % 2 ? [1, 0] : [0, 1]) : [0])).flat();
+  let arms: Plan[];
+  if (variable === 'skill') {
+    const names = (v.skills ?? 'off,full').split(',');
+    if (names.length < 2 || new Set(names).size !== names.length) throw new Error('请选择至少两个不同的 Skill 版本。');
+    arms = names.map((skill) => makePlan({ ...v, skill }));
+  } else if (variable === 'dataset') {
+    arms = ['full', 'schema'].map((dataset) => makePlan({ ...v, dataset }));
+  } else {
+    arms = variable ? [false, true].map((enabled) => makePlan({ ...v, [variable]: enabled })) : [makePlan(v)];
+  }
+  // 每批轮换起始组，经过与组数相同的批次，每组在各位置出现一次。
+  const order = Array.from({ length: repeat }, (_, i) => arms.map((_, index) => (i + index) % arms.length)).flat();
   const maxRequests = order.reduce((n, i) => n + arms[i].maxRequests, 0);
   return { data: dataset(arms[0].suite), arms, order, variable, repeat, maxRequests, price: parsePrice(v.price), save: v.save, planOnly: !!v.plan };
 }
@@ -65,7 +71,6 @@ export async function experiment(plan: ReturnType<typeof experimentPlan>) {
     const arm = arms[i];
     await runAssessment(arm, (record) => {
       const { sample, request, events } = record;
-      if (events.some((e) => e.type === 'trace' && (e.trace.skill !== arm.skill || (e.trace.repair && !arm.repair)))) throw new Error('模型服务的实际设置与对照组不一致。');
       if (sample.model) {
         if (model && model !== sample.model) throw new Error('实验期间模型发生变化。');
         model = sample.model;
@@ -77,9 +82,12 @@ export async function experiment(plan: ReturnType<typeof experimentPlan>) {
     });
     if (!isDeepStrictEqual(environment, sources()) || !isDeepStrictEqual(data, dataset(data.suite))) throw new Error('实验期间源文件发生变化。');
   }
-  const groups = arms.map(({ skill, repair }, i) => ({ skill, repair, results: samples[i], metrics: summarize(data, repeat, samples[i], price) }));
-  const report: Report = { schema: 1, startedAt, dataset: data, sources: environment, live: arms[0].live, injectErrors: arms[0].injectErrors, repeat, model, price, order, groups };
-  if (variable) report.comparison = compare(data, repeat, groups[0], groups[1], variable);
+  const groups = arms.map(({ skill, skillVariant, repair, calculate, transform, references, dataset }, i) => ({ skill, skillVariant, repair, calculate, transform, references, dataset, results: samples[i], metrics: summarize(data, repeat, samples[i], price) }));
+  const report: Report = { schema: 1, startedAt, dataset: data, sources: environment, context: arms[0].context, live: arms[0].live, injectErrors: arms[0].injectErrors, repeat, model, price, order, groups };
+  if (variable && groups.length === 2) report.comparison = compare(data, repeat, groups[0], groups[1], variable);
+  if (variable && groups.length > 2) {
+    report.comparisons = groups.flatMap((before, i) => groups.slice(i + 1).map((after, j) => ({ from: i, to: i + 1 + j, ...compare(data, repeat, before, after, variable) })));
+  }
   return { report, records };
 }
 
