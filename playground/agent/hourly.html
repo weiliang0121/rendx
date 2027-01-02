@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>冷库温度 · 小时箱线图 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/hourly-page.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a class="topbar-link" href="./brief.html?mode=density">按需标注</a><a class="topbar-link" href="./">Agent 对话</a></div>
+    </header>
+    <main>
+      <header class="heading">
+        <div>
+          <h1>冷库温度 <span>小时箱线图</span></h1>
+          <p id="scope"></p>
+        </div>
+        <div class="tools">
+          <select id="day" aria-label="日期范围">
+            <option value="all">全部日期 · 同小时汇总</option></select
+          ><button id="export" class="btn">导出 SVG</button>
+        </div>
+      </header>
+      <div class="row" id="presets" role="group" aria-label="本地读图示例">
+        <button data-intent="overview">全天分布</button>
+        <button data-intent="median">中位温度最高</button>
+        <button data-intent="spread">波动最大</button>
+        <button data-intent="outliers">离群点最多</button>
+        <button data-intent="guide">怎么看箱线图？</button>
+        <button id="discover">找规律</button>
+      </div>
+      <div class="row" id="pattern-modes" hidden role="group" aria-label="按时间查找">
+        <select id="pattern-hour" aria-label="分析范围">
+          <option value="">全部小时</option>
+        </select>
+        <select id="pattern-side" aria-label="偏离方向">
+          <option value="">不限方向</option>
+          <option value="high">仅偏高</option>
+          <option value="low">仅偏低</option>
+        </select>
+        <button data-pattern="patterns">自动选重点</button>
+        <button data-pattern="isolated">孤立离群</button>
+        <button data-pattern="sustained">连续偏移</button>
+        <button data-pattern="recurring">多日重复</button>
+      </div>
+      <article aria-labelledby="headline">
+        <div class="heading">
+          <div aria-live="polite">
+            <p id="asked" hidden></p>
+            <h2 id="headline"></h2>
+          </div>
+          <button id="back" disabled>← 上一步</button>
+        </div>
+        <p id="detail"></p>
+        <p id="priority" class="note" hidden>自动选重点时，先检查孤立离群，再看多日重复，最后看连续偏移。</p>
+        <div id="review" hidden>
+          <div class="review-head">
+            <div class="row">
+              <h3 id="trace-title"></h3>
+              <button id="earlier" aria-label="上一处证据">←</button><span id="position"></span><button id="later" aria-label="下一处证据">→</button>
+            </div>
+            <div class="row" role="group" aria-label="明细图形"><button data-mark="line">折线</button><button data-mark="bar">柱形</button><button data-mark="area">面积</button></div>
+          </div>
+          <div id="trace-grid">
+            <div id="trace-scroll" class="scroll" tabindex="0" aria-label="每五分钟测温明细"><div id="trace"></div></div>
+            <div id="calendar">
+              <div id="calendar-title">对应日期 <span>每格 5 分钟</span></div>
+              <div id="dates"></div>
+            </div>
+          </div>
+          <p id="trace-note" aria-live="polite"></p>
+        </div>
+        <div class="legend row">
+          <span><i class="box"></i>中间 50%</span><span><i class="median"></i>中位数</span><span><i class="point"></i>离群点</span><span id="grouping"></span>
+        </div>
+        <div id="sheet"><div id="plot" tabindex="0" role="group" aria-label="小时箱线图，用左右键切换小时，回车选中" aria-describedby="readout"></div></div>
+        <p id="readout" role="status"></p>
+        <div class="row" id="actions">
+          <strong id="focus"></strong>
+          <button id="compare">和前一小时比较</button>
+          <select id="other" aria-label="选择要比较的小时"></select>
+          <button id="unusual">查看离群点</button>
+          <button id="analyze">分析这小时</button>
+          <button id="evidence" aria-controls="records">查看原始读数 ↓</button>
+        </div>
+      </article>
+      <form id="model-form" hidden>
+        <div class="prompt"><label for="question">继续追问</label><input id="question" required autocomplete="off" placeholder="例如，哪一小时的温度波动最大？" /><button class="btn btn-primary" id="send" type="submit">提问</button><button class="btn" type="button" id="cancel" hidden>停止</button></div>
+        <p id="feedback" role="status"></p>
+        <div class="row" id="suggestions"></div>
+      </form>
+      <p class="note"><span id="model">本地模式</span> <span id="privacy">模型只接收当轮问题、数据范围和图上焦点，读数与标注由本地计算。</span></p>
+      <section id="basis" aria-label="选中小时的计算依据">
+        <div class="heading">
+          <h3>计算依据</h3>
+          <div id="tabs" class="row" role="group" aria-label="核对小时"></div>
+        </div>
+        <dl id="stats"></dl>
+        <p id="bounds"></p>
+        <div id="timestamps"></div>
+        <details id="records">
+          <summary></summary>
+          <div class="scroll" tabindex="0"><table id="rows"></table></div>
+        </details>
+      </section>
+      <p class="note">点选箱体，或用左右键浏览后按回车。图中标注保留两位小数，依据保留插值精度。离群点按每个小时的四分位距判定。</p>
+    </main>
+    <script type="module" src="./src/hourly-page.ts"></script>
+  </body>
+</html>

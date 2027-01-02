@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>多图回答 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/brief-page.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a class="topbar-link" href="./reading.html">读图实验</a><a id="switch-mode" class="topbar-link" href="./brief.html?mode=auto">按需回答</a><a id="density-link" class="topbar-link" href="./brief.html?mode=density">按需标注</a><a class="topbar-link" href="./insight.html">图表解读</a><a class="topbar-link" href="./">Agent 对话</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>多图回答</h1>
+        <span id="model" role="status">本地模式</span>
+      </div>
+      <div class="controls" id="controls">
+        <label>结果表<select id="dataset"></select></label>
+        <label>横轴<select id="axis"></select></label>
+        <label>指标<select id="metrics"></select></label>
+        <label>主图重点<select id="reading"></select></label>
+        <label
+          >图形<select id="mark-type">
+            <option value="line">折线图</option>
+            <option value="area">面积图</option>
+            <option value="bar">柱状图</option>
+          </select></label
+        >
+        <div id="presets" hidden>
+          <span>本地示例</span>
+          <div id="examples" role="group" aria-label="本地示例"></div>
+          <a id="hourly-link" href="./hourly.html" hidden>小时箱线图 · 14 天模拟数据 ↗</a>
+        </div>
+      </div>
+      <article id="answer" aria-labelledby="headline">
+        <div class="figure-head">
+          <span id="scope"></span>
+          <div class="actions">
+            <button type="button" id="expand" aria-expanded="false" aria-controls="plot" hidden>查看图表</button>
+            <button id="verify" type="button">核对数据</button>
+            <button id="export" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5" /></svg>导出 SVG
+            </button>
+          </div>
+        </div>
+        <p id="asked" hidden></p>
+        <div class="summary" aria-live="polite" aria-atomic="true">
+          <div>
+            <h2 id="headline"></h2>
+            <div id="amount" hidden></div>
+            <p id="detail"></p>
+          </div>
+          <dl id="key-values"></dl>
+        </div>
+        <div id="density" hidden>
+          <div role="group" aria-label="标注详略">
+            <button type="button" data-density="compact">仅标位置</button>
+            <button type="button" data-density="adaptive">按问题</button>
+            <button type="button" data-density="expanded">展开依据</button>
+          </div>
+          <p id="density-reason" aria-live="polite"></p>
+        </div>
+        <div id="legend"></div>
+        <div id="plot"></div>
+        <section id="local" aria-labelledby="local-range" hidden>
+          <h3 id="local-range"></h3>
+          <div id="local-plot"></div>
+        </section>
+        <div class="secondary" id="difference">
+          <h3 id="subtitle"></h3>
+          <p id="note"></p>
+        </div>
+        <div id="companion" tabindex="0" role="group" aria-labelledby="subtitle" aria-describedby="cursor-help"></div>
+        <div class="figure-foot" id="foot">
+          <p id="caption" role="status"></p>
+          <button id="clear" hidden>清除选区</button>
+          <span id="cursor-help">方向键读数，Esc 清除选区</span>
+        </div>
+      </article>
+      <form id="model-form" hidden>
+        <label for="question">想了解什么？</label>
+        <p>模型只接收字段说明和问题，图表与读数都由本地生成。</p>
+        <div class="prompt">
+          <input id="question" placeholder="比如，线上订单整体怎么变？也看看每周的增减。" required autocomplete="off" />
+          <button class="btn btn-primary" id="send" type="submit">生成回答</button>
+          <button class="btn" id="cancel" type="button" hidden>停止</button>
+        </div>
+        <div id="suggestions"></div>
+      </form>
+      <p id="feedback" role="status"></p>
+      <section class="inspect" aria-label="核对输入与结果">
+        <details id="rows-detail">
+          <summary><b id="rows-title">原始数据与差额</b><span id="dimensions"></span></summary>
+          <div class="scroll" tabindex="0"><table id="rows" aria-labelledby="rows-title"></table></div>
+        </details>
+        <details>
+          <summary>字段说明<span>可提供给模型</span></summary>
+          <pre id="schema" tabindex="0"></pre>
+        </details>
+        <details>
+          <summary>回答计划<span>字段与解读角度</span></summary>
+          <pre id="plan" tabindex="0"></pre>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./src/brief-page.ts"></script>
+  </body>
+</html>

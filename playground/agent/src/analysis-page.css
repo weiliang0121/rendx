@@ -1,0 +1,585 @@
+.analysis {
+  --accent: #047a69;
+  --tint: color-mix(in srgb, var(--accent) 8%, var(--card));
+  font-variant-numeric: tabular-nums;
+}
+.dark .analysis {
+  --accent: #52d5bd;
+}
+.analysis [hidden] {
+  display: none !important;
+}
+.analysis .topbar h1 {
+  font-size: 14px;
+  font-weight: 550;
+}
+.analysis .slash {
+  color: var(--ring);
+}
+.analysis :is(button, textarea, select) {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  min-width: 0;
+}
+.analysis :is(button, select) {
+  cursor: pointer;
+}
+.analysis button:disabled {
+  color: var(--ring);
+  cursor: default;
+}
+.analysis button:hover:not(:disabled) {
+  color: var(--accent);
+}
+.analysis :is(button, .table-name) > svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 17px;
+  height: 17px;
+}
+.analysis button,
+.desk-head,
+.table-name,
+.tools,
+.scope,
+.chat-head,
+.chart-head,
+.scope label,
+#model-form > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk {
+  width: min(1320px, 100% - 80px);
+  margin: clamp(22px, 4.4vh, 48px) auto 44px;
+  font-size: 14px;
+}
+.desk-head,
+.chat-head,
+.chart-head,
+#model-form > div {
+  justify-content: space-between;
+}
+.desk-head {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.table-name {
+  flex-wrap: wrap;
+}
+.analysis .table-name > svg {
+  width: 23px;
+  height: 23px;
+  color: var(--accent);
+}
+.analysis #dataset {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  max-width: 100%;
+  padding-right: 4px;
+}
+#source-note,
+.scope,
+#caption,
+.privacy,
+#feedback,
+#model {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+#source-note {
+  margin-left: 7px;
+}
+.tools button,
+.scope select {
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 7px 13px;
+  font-size: 13px;
+}
+.analysis .tools button:first-child {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: transparent;
+}
+.analysis .tools button:first-child:hover,
+.analysis #send:hover {
+  background: var(--primary-hover);
+  color: var(--primary-fg);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(324px, 30%);
+  gap: 20px;
+  align-items: start;
+}
+.canvas,
+.conversation {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  min-width: 0;
+}
+.canvas {
+  padding: 22px 26px 19px;
+}
+.scope {
+  gap: 16px;
+}
+.scope label {
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.scope label:first-child {
+  margin-right: auto;
+  max-width: 220px;
+}
+.scope select {
+  width: 100%;
+  min-width: 0;
+  max-width: 205px;
+  color: var(--fg);
+  padding: 7px;
+}
+.scope button {
+  white-space: nowrap;
+}
+#strip {
+  height: 42px;
+  cursor: crosshair;
+  touch-action: none;
+  margin: 17px 0 22px;
+  background: var(--bg-soft);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.analysis article {
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+}
+.chart-head {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+}
+.choices,
+.choices label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.choices #angle {
+  border-right: 1px solid var(--border-strong);
+  padding-right: 10px;
+}
+.choices select {
+  max-width: 155px;
+  padding: 3px 2px;
+}
+.choices label {
+  color: var(--fg-muted);
+}
+.choices #other {
+  max-width: 120px;
+  color: var(--fg);
+}
+#save-chart {
+  color: var(--fg-muted);
+  font-size: 12px;
+  padding: 5px 0;
+}
+.analysis h2 {
+  font-size: clamp(21px, 2.1vw, 29px);
+  line-height: 1.35;
+  letter-spacing: -0.038em;
+  font-weight: 630;
+  text-wrap: balance;
+  margin: 8px 0;
+}
+.analysis :is(#detail, #headline, #caption, #feedback, #quick button, #turns button, td, th) {
+  overflow-wrap: anywhere;
+}
+.analysis p {
+  color: var(--fg-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.analysis #chart {
+  margin: 22px 0;
+  min-height: 230px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.analysis .plot,
+.heat,
+.scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.analysis .plot svg {
+  display: block;
+  margin: auto;
+}
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.pair.stack {
+  flex-direction: column;
+  gap: 6px;
+}
+.heat {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.analysis table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: right;
+}
+.analysis :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.analysis th {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.analysis :is(th, td):first-child {
+  text-align: left;
+}
+.pair :is(td, th) {
+  padding-inline: 5px;
+}
+.pair tr[data-part] {
+  cursor: pointer;
+}
+.pair td:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+  margin-right: 5px;
+}
+.pair tr[data-focus],
+.pair tr[data-part]:hover {
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+}
+#caption {
+  border-top: 1px solid var(--border);
+  padding-top: 13px;
+  font-size: 12px;
+}
+.conversation {
+  display: flex;
+  flex-direction: column;
+  height: clamp(605px, calc(100dvh - 185px), 710px);
+  max-height: max(640px, calc(100dvh - 185px));
+  position: sticky;
+  top: 66px;
+}
+.chat-head {
+  padding: 17px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+.chat-head button,
+.privacy {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+#turns {
+  overflow-y: auto;
+  flex: 1;
+  padding: 9px 10px;
+  overscroll-behavior: contain;
+}
+#turns button {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  gap: 5px;
+  line-height: 1.45;
+  padding: 13px 12px;
+  border-radius: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#turns button:hover {
+  background: var(--bg-soft);
+}
+#turns button[aria-pressed='true'] {
+  background: var(--tint);
+}
+#turns small {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 540;
+}
+#turns strong {
+  font-weight: 560;
+}
+#turns span {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.ask {
+  padding: 13px 17px 15px;
+  border-top: 1px solid var(--border);
+}
+#quick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#quick button {
+  color: var(--fg-muted);
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  padding: 6px 9px;
+  font-size: 12px;
+  text-align: left;
+}
+#model-form {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg);
+}
+#model-form:focus-within {
+  border-color: var(--accent);
+}
+#model-form textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 46px;
+  outline: none;
+  line-height: 1.6;
+}
+#model {
+  font-size: 12px;
+}
+.analysis #send {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  color: var(--primary-fg);
+  background: var(--primary);
+  border-radius: 50%;
+}
+.privacy,
+#feedback:not(:empty) {
+  margin-top: 10px;
+}
+.privacy summary {
+  cursor: pointer;
+}
+.privacy p {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.analysis dialog {
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  width: min(640px, 94%);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 23px;
+  font-size: 14px;
+}
+.analysis dialog::backdrop {
+  background: #05091066;
+}
+.analysis dialog h2 {
+  font-size: 20px;
+  margin-top: 0;
+}
+.analysis #source {
+  background: var(--bg-soft);
+  font: 13px/1.55 var(--font-mono);
+  padding: 14px;
+  border-radius: 8px;
+  width: 100%;
+  margin: 14px 0;
+  white-space: pre;
+  resize: vertical;
+}
+#import-table label {
+  display: block;
+  margin-bottom: 8px;
+}
+#import-table .tools {
+  justify-content: end;
+  margin-top: 20px;
+}
+.analysis #import-table #discard {
+  background: transparent;
+  color: var(--fg-muted);
+}
+.analysis #import-table [type='submit'] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.analysis #error {
+  color: var(--danger);
+}
+.analysis #raw {
+  width: min(900px, 96%);
+}
+#raw .chat-head {
+  padding: 0 0 8px;
+}
+#raw .scroll {
+  margin-top: 14px;
+  max-height: 60vh;
+}
+#raw table {
+  white-space: nowrap;
+}
+#raw th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+}
+#raw [data-excluded] {
+  opacity: 0.45;
+}
+#raw [data-evidence] {
+  background: var(--tint);
+}
+#raw [data-focus] {
+  color: var(--accent);
+  font-weight: 580;
+}
+@media (max-width: 1100px) {
+  .desk {
+    width: calc(100% - 32px);
+  }
+  .workspace {
+    gap: 12px;
+  }
+  .canvas {
+    padding: 16px;
+  }
+  .scope {
+    gap: 8px;
+  }
+  .scope label {
+    display: block;
+  }
+  .scope select {
+    display: block;
+    margin-top: 4px;
+    max-width: none;
+  }
+  .scope button {
+    margin-top: 18px;
+  }
+}
+@media (max-width: 850px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conversation {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    position: static;
+  }
+  #turns {
+    flex: auto;
+    max-height: 245px;
+  }
+  .scope label:first-child {
+    max-width: none;
+  }
+}
+@media (max-width: 560px) {
+  .desk {
+    width: calc(100% - 22px);
+    margin-top: 18px;
+  }
+  .desk-head {
+    gap: 10px;
+    margin-bottom: 13px;
+  }
+  .canvas {
+    padding: 13px;
+  }
+  .analysis #dataset {
+    font-size: 19px;
+  }
+  .table-name {
+    gap: 5px;
+  }
+  #source-note {
+    font-size: 12px;
+    margin-left: 3px;
+  }
+  .scope {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .scope label:first-child {
+    grid-area: 1/1/2/3;
+    display: flex;
+    max-width: 80%;
+    margin: 0;
+  }
+  .scope button {
+    grid-area: 1/2;
+    justify-self: end;
+    margin: 0;
+  }
+  .scope select {
+    font-size: 12px;
+  }
+  .scope label:first-child select {
+    margin: 0;
+    width: 75%;
+  }
+  #strip {
+    margin: 13px 0;
+  }
+  .analysis article {
+    padding-top: 10px;
+  }
+  .analysis #chart {
+    margin: 10px 0;
+  }
+  .analysis #detail {
+    font-size: 13px;
+  }
+  .analysis .pair :is(td, th) {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .analysis .pair.stack table {
+    table-layout: fixed;
+  }
+  .analysis dialog {
+    padding: 15px;
+  }
+}

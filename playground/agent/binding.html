@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>字段绑定 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/binding-page.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a href="./insight.html" class="topbar-link insight-link">图表解读</a><a id="switch-mode" href="./binding.html?mode=visual" class="topbar-link">视觉表达</a><a href="./" class="topbar-link">返回 Agent 对话</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>字段绑定</h1>
+        <span id="model" role="status">本地模式</span>
+      </div>
+      <p id="intro" class="intro">从宿主准备好的结果表中选择横轴和指标。切换图形时，数据和行序保持不变。</p>
+
+      <section class="workspace" aria-label="绑定与预览">
+        <div class="fields">
+          <label>数据源<select id="dataset"></select></label>
+          <label>横轴<select id="label"></select></label>
+          <fieldset>
+            <legend>指标</legend>
+            <div id="series"></div>
+            <p>可多选同单位指标。选择其他单位会替换当前指标。</p>
+          </fieldset>
+          <div id="focus-controls" hidden>
+            <label>突出指标<select id="focus-series"></select></label>
+            <label>标注位置<select id="focus-point"></select></label>
+          </div>
+        </div>
+        <div class="preview">
+          <div class="figure-head">
+            <h2 id="chart-title"></h2>
+            <div class="actions">
+              <div id="mark" role="group" aria-label="图形">
+                <button data-mark="bar">柱状</button>
+                <button data-mark="line">折线</button>
+                <button data-mark="area">面积</button>
+              </div>
+              <button id="save-chart" title="导出 SVG" aria-label="导出 SVG">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="legend"></div>
+          <div id="plot"></div>
+          <div class="figure-foot">
+            <p id="caption" role="status"></p>
+            <button id="compare" type="button" aria-pressed="false" hidden>对照原图</button>
+          </div>
+        </div>
+      </section>
+
+      <form id="model-form" hidden>
+        <label for="question" id="question-label">让模型选择字段</label>
+        <p>仅发送本次要求和字段说明给 DeepSeek，原表留在浏览器。</p>
+        <div class="prompt">
+          <input id="question" required autocomplete="off" placeholder="描述要展示的指标和图形" />
+          <button class="btn btn-primary" id="send" type="submit">应用</button>
+          <button class="btn" id="cancel" type="button" hidden>停止</button>
+        </div>
+        <div id="suggestions"></div>
+      </form>
+      <p id="feedback" role="status"></p>
+
+      <section class="inspect" aria-label="核对输入和输出">
+        <details id="schema-detail">
+          <summary>字段说明<span>可提供给模型</span></summary>
+          <pre id="schema" tabindex="0"></pre>
+        </details>
+        <details id="plan-detail">
+          <summary>当前绑定<span>图形与字段引用</span></summary>
+          <pre id="plan" tabindex="0"></pre>
+        </details>
+        <details id="rows-detail">
+          <summary>宿主原表<span id="dimensions"></span></summary>
+          <div class="scroll" tabindex="0"><table id="rows" aria-label="宿主提供的结果表"></table></div>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./src/binding-page.ts"></script>
+  </body>
+</html>

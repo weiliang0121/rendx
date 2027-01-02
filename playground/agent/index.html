@@ -5,16 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Agent · Rendx Playground</title>
     <script src="../theme-boot.js"></script>
-    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/agent-nav.css" />
   </head>
-  <body>
+  <body class="agent-loading">
     <header class="topbar">
       <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
       <span class="slash" aria-hidden="true">/</span>
       <h1>Agent</h1>
+      <nav class="agent-modes" aria-label="Agent 模式">
+        <a href="./?mode=analysis">读表分析</a>
+        <a href="./">自由绘图</a>
+      </nav>
       <div class="topbar-end">
-        <a class="live-link" href="./views.html">多视图</a>
-        <a class="live-link" href="./live.html">流式演示</a>
+        <details class="agent-more">
+          <summary aria-label="更多示例">
+            <span>更多示例</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+          </summary>
+          <nav aria-label="专项示例">
+            <a href="./brief.html?mode=auto">按需回答</a>
+            <a href="./hourly.html">小时箱线图</a>
+            <a href="./insight.html">图表解读</a>
+            <a href="./binding.html">字段绑定</a>
+            <a href="./views.html">多视图</a>
+            <a href="./live.html">流式演示</a>
+          </nav>
+        </details>
         <button id="history" type="button" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2" /></svg>历史
         </button>
@@ -110,6 +125,6 @@
       </article>
     </template>
 
-    <script type="module" src="./src/main.ts"></script>
+    <script type="module" src="./src/agent-entry.ts"></script>
   </body>
 </html>

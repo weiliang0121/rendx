@@ -2,10 +2,24 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
+import { ANALYSIS_PATH, analysisRequest } from '../src/analysis-transport.ts';
+import { BINDING_PATH, bindingRequest } from '../src/binding-transport.ts';
+import { BRIEF_PATH } from '../src/brief-transport.ts';
+import { COMPOSITION_PATH, compositionRequest } from '../src/composition-transport.ts';
+import { HOURLY_PATH, hourlyRequest } from '../src/hourly-transport.ts';
+import { INSIGHT_PATH } from '../src/insight.ts';
+import { PRESENTATION_PATH } from '../src/presentation-transport.ts';
 import { API_PATH, MAX_BODY_BYTES } from '../src/protocol.ts';
+import { RELATION_PATH, relationRequest } from '../src/relation-transport.ts';
+import { VISUAL_PATH } from '../src/visual.ts';
+import { suggestAnalysis } from './analysis.ts';
+import { suggestBinding } from './binding.ts';
+import { suggestComposition } from './composition.ts';
 import { streamDeepSeek } from './deepseek.ts';
+import { suggestHourly } from './hourly.ts';
 import { readRequest } from './intent.ts';
 import { registerLive } from './live.ts';
+import { suggestRelation } from './relation.ts';
 import { runTurn } from './repair.ts';
 
 import type { ChatEvent } from '../src/protocol.ts';
@@ -48,7 +62,19 @@ async function readBody(req: IncomingMessage) {
     if (bytes > MAX_BODY_BYTES) throw new Error('输入过长');
     chunks.push(chunk);
   }
-  return readRequest(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+  const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  // Connect 挂载中间件时会去掉 API_PATH 前缀。独立 HTTP 测试保留完整路径。
+  const path = req.url?.split('?')[0];
+  if (path === '/analysis' || path === ANALYSIS_PATH) return { analysis: analysisRequest(body) };
+  if (path === '/composition' || path === COMPOSITION_PATH) return { composition: compositionRequest(body) };
+  if (path === '/relation' || path === RELATION_PATH) return { relation: relationRequest(body) };
+  if (path === '/hourly' || path === HOURLY_PATH) return { hourly: hourlyRequest(body) };
+  if (path === '/binding' || path === BINDING_PATH) return { binding: bindingRequest(body), mode: 'binding' as const };
+  if (path === '/visual' || path === VISUAL_PATH) return { binding: bindingRequest(body), mode: 'visual' as const };
+  if (path === '/insight' || path === INSIGHT_PATH) return { binding: bindingRequest(body), mode: 'insight' as const };
+  if (path === '/brief' || path === BRIEF_PATH) return { binding: bindingRequest(body), mode: 'brief' as const };
+  if (path === '/presentation' || path === PRESENTATION_PATH) return { binding: bindingRequest(body), mode: 'presentation' as const };
+  return { chat: readRequest(body) };
 }
 
 export function agentMiddleware(root: string) {
@@ -72,17 +98,42 @@ export function agentMiddleware(root: string) {
     res.on('close', () => controller.abort());
     const timeout = AbortSignal.timeout(70000);
     const signal = AbortSignal.any([timeout, controller.signal]);
-    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
-    res.flushHeaders();
-    const emit = (event: ChatEvent) => {
-      if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
-    };
     active++;
     try {
-      await runTurn(request, { model: config.model, signal, generate: (options) => streamDeepSeek({ ...options, apiKey: config.apiKey }) }, emit);
+      if (request.analysis) {
+        const result = await suggestAnalysis(request.analysis, config, signal);
+        if (!res.destroyed) reply(result.status ?? 200, result);
+        return;
+      }
+      if (request.composition) {
+        const result = await suggestComposition(request.composition, config, signal);
+        if (!res.destroyed) reply(result.status ?? 200, result);
+        return;
+      }
+      if (request.relation) {
+        const result = await suggestRelation(request.relation, config, signal);
+        if (!res.destroyed) reply(result.status ?? 200, result);
+        return;
+      }
+      if (request.hourly) {
+        const result = await suggestHourly(request.hourly, config, signal);
+        if (!res.destroyed) reply(result.status ?? 200, result);
+        return;
+      }
+      if (request.binding) {
+        const result = await suggestBinding(request.binding, config, signal, request.mode);
+        if (!res.destroyed) reply(result.status ?? 200, result);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+      res.flushHeaders();
+      const emit = (event: ChatEvent) => {
+        if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
+      };
+      await runTurn(request.chat, { model: config.model, signal, generate: (options) => streamDeepSeek({ ...options, apiKey: config.apiKey }) }, emit);
     } finally {
       active--;
-      res.end();
+      if (!res.writableEnded) res.end();
     }
   };
 }

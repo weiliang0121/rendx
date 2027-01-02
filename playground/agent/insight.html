@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>图表解读 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/insight-page.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a href="./brief.html" class="topbar-link">多图回答</a><a id="switch-mode" href="./binding.html?mode=visual" class="topbar-link">视觉表达</a><a href="./" class="topbar-link">返回 Agent 对话</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <div class="reading-tabs">
+          <h1>图表解读</h1>
+          <nav aria-label="解读任务"><a href="./insight.html" aria-current="page">看变化</a><a href="./insight.html?view=relation">看关系</a><a href="./insight.html?view=composition">看构成</a></nav>
+        </div>
+        <span id="model" role="status">本地模式</span>
+      </div>
+      <div class="controls">
+        <label>结果表<select id="dataset"></select></label>
+        <label>横轴<select id="axis"></select></label>
+        <label>指标<select id="metrics"></select></label>
+        <label>解读角度<select id="reading"></select></label>
+        <label
+          >图形<select id="mark-type">
+            <option value="line">折线图</option>
+            <option value="bar">柱状图</option>
+            <option value="area">面积图</option>
+          </select></label
+        >
+      </div>
+      <article aria-labelledby="headline">
+        <div class="figure-head">
+          <span id="scope"></span>
+          <div class="actions">
+            <button id="goal-toggle" type="button" aria-controls="goal-editor" aria-expanded="false" hidden>设置目标线</button>
+            <button id="compare" type="button" aria-pressed="false">对照原图</button>
+            <button id="save-chart" title="导出 SVG" aria-label="导出 SVG">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <form id="goal-editor" hidden>
+          <label for="goal-input">每期目标下限</label>
+          <input type="number" step="any" min="-1000000000000000" max="1000000000000000" id="goal-input" required autocomplete="off" aria-describedby="goal-unit" />
+          <span id="goal-unit"></span>
+          <button type="submit" id="goal-apply">应用</button>
+          <button type="button" id="goal-remove">取消</button>
+          <span>仅在本地使用</span>
+        </form>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="headline"></h2>
+          <p id="detail"></p>
+        </div>
+        <div class="charts">
+          <div class="primary">
+            <div id="legend"></div>
+            <div id="plot"></div>
+          </div>
+          <aside id="evidence" aria-label="对照依据"></aside>
+        </div>
+        <nav id="steps" aria-label="按重点读图" hidden></nav>
+        <div class="figure-foot">
+          <p id="caption" role="status"></p>
+          <button id="verify" type="button">核对原始数据</button>
+        </div>
+      </article>
+
+      <form id="model-form" hidden>
+        <label for="question" id="question-label">想看什么变化？</label>
+        <p>只发送字段说明和这次的问题。数值与结论在本地生成。</p>
+        <div class="prompt">
+          <input id="question" required autocomplete="off" placeholder="说说你想比较的指标和角度" />
+          <button class="btn btn-primary" id="send" type="submit">解读</button>
+          <button class="btn" id="cancel" type="button" hidden>停止</button>
+        </div>
+        <div id="suggestions"></div>
+      </form>
+      <p id="feedback" role="status"></p>
+
+      <section class="inspect" aria-label="核对输入和输出">
+        <details id="schema-detail">
+          <summary>字段说明<span>可提供给模型</span></summary>
+          <pre id="schema" tabindex="0"></pre>
+        </details>
+        <details id="plan-detail">
+          <summary>解读计划<span>图形、字段与角度</span></summary>
+          <pre id="plan" tabindex="0"></pre>
+        </details>
+        <details id="rows-detail">
+          <summary>原始数据<span id="dimensions"></span></summary>
+          <div class="scroll" tabindex="0"><table id="rows" aria-label="当前字段的原始数据"></table></div>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./src/insight-entry.ts"></script>
+  </body>
+</html>

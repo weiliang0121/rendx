@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { DeepSeekError, streamDeepSeek } from '../../agent/server/deepseek';
 import { agentMiddleware, agentPlugin } from '../../agent/server/plugin';
 import { runTurn } from '../../agent/server/repair';
+import { briefReply } from '../../agent/src/brief-transport';
+import { presentationReply } from '../../agent/src/presentation-transport';
 import { API_PATH, orderChart } from '../../agent/src/protocol';
 
 import type { ChatEvent, ModelTool } from '../../agent/src/protocol';
@@ -439,5 +441,242 @@ describe('同一轮按宿主反馈纠错', () => {
     upstream.mockResolvedValueOnce(valid);
     expect((await events(await post(request))).at(-1)).toEqual({ type: 'done' });
     await Promise.all(active.map((response) => response.body!.cancel()));
+  });
+});
+
+describe('字段绑定服务独立于对话和查询', () => {
+  const schema = {
+    datasetId: 'weekly',
+    version: 'a',
+    fields: [
+      { id: 'week', type: 'time', name: '周次' },
+      { id: 'units', type: 'number', name: '件数', unit: '件' },
+    ],
+  } as const;
+  const question = '画周趋势';
+  const plan = { datasetId: schema.datasetId, version: schema.version, label: 'week', series: ['units'], mark: 'line' };
+  const usage = { input: 100, output: 20, total: 120 };
+  const insight = { ...plan, reading: 'auto' };
+  const brief = { ...plan, reading: 'change' };
+  const presentation = { ...plan, format: 'chart', reading: 'change' };
+  const plans = { '/binding': plan, '/visual': plan, '/insight': insight, '/brief': brief, '/presentation': presentation };
+  const paths = Object.keys(plans) as (keyof typeof plans)[];
+  const focus = { series: 'units', point: 'max' };
+  async function bindingServer(path: string) {
+    const { origin, url } = await serve();
+    return (input: unknown = { schema, question }) => fetch(url + path, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  }
+
+  it.each(paths)('%s 只向模型提供字段说明与当轮问题，只有绑定和澄清两个工具', async (path) => {
+    const send = await bindingServer(path);
+    const args = plans[path];
+    upstream.mockImplementationOnce(async ({ onUsage, onText }) => {
+      onText('草稿不转交浏览器');
+      onUsage?.(usage);
+      return { tool: { name: 'bind_chart', arguments: JSON.stringify(args) }, args };
+    });
+    const response = await send({ schema: { ...schema, rows: [{ units: 2358670 }], fields: schema.fields.map((field) => ({ ...field, internal: '仅供宿主' })) }, question });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ plan: args, model: 'deepseek-test', usage });
+    const { tools, messages } = upstream.mock.calls[0][0];
+    expect(tools.map((t) => t.function.name)).toEqual(['bind_chart', 'ask_clarification']);
+    expect(tools[0].function).toMatchObject({ parameters: { additionalProperties: false, required: Object.keys(args), properties: { label: { enum: ['week'] }, series: { maxItems: 'reading' in args ? 2 : 4, items: { enum: ['units'] } } } } });
+    expect(messages[0].content).toContain('`datasetId`');
+    if (path === '/presentation') {
+      expect(tools[0].function).toMatchObject({ parameters: { properties: { format: { enum: ['number', 'chart', 'pair'] }, mark: { enum: ['none', 'bar', 'line', 'area'] } } } });
+      expect(messages[0].content).toContain('format=number');
+      expect(messages[0].content).toContain('higher');
+    } else {
+      expect(tools[0].function).not.toHaveProperty('parameters.properties.format');
+      expect(tools[0].function).toHaveProperty('parameters.properties.mark.enum', ['bar', 'line', 'area']);
+    }
+    if (path === '/brief' || path === '/presentation') expect(tools[1].function).toMatchObject({ description: expect.stringContaining('同单位') });
+    if ('reading' in args) {
+      expect(tools[0].function).toHaveProperty('parameters.properties.reading', {
+        type: 'string',
+        enum: path === '/presentation' ? ['plain', 'latest', 'max', 'min', 'change', 'swing', 'range', 'gap', 'higher', 'turn', 'streak'] : path === '/brief' ? ['change', 'swing', 'turn', 'streak', 'gap'] : ['auto', 'swing', 'change', 'range', 'gap', 'turn', 'streak'],
+        description: expect.any(String),
+      });
+      for (const key of ['reading', 'turn', 'streak']) expect(messages[0].content).toContain('`' + key + '`');
+    } else {
+      expect(tools[0].function).not.toHaveProperty('parameters.properties.reading');
+      expect(messages[0].content).not.toContain('reading');
+    }
+    if (path === '/visual') {
+      expect(tools[0].function).toHaveProperty('parameters.properties.focus', {
+        type: 'object',
+        description: expect.any(String),
+        additionalProperties: false,
+        required: ['series', 'point'],
+        properties: {
+          series: { type: 'string', enum: ['units'] },
+          point: { type: 'string', enum: ['none', 'first', 'last', 'max', 'min'] },
+        },
+      });
+      expect(messages[0].content).toContain('focus.series');
+    } else {
+      expect(tools[0].function).not.toHaveProperty('parameters.properties.focus');
+      expect(messages[0].content).not.toContain('focus');
+    }
+    expect(JSON.parse(messages[0].content.split('\n').at(-1)!)).toEqual(schema);
+    expect(messages).toEqual([
+      { role: 'system', content: expect.any(String) },
+      { role: 'user', content: question },
+    ]);
+    expect(JSON.stringify([tools, messages])).not.toMatch(/2358670|仅供宿主|query_dataset|transform_chart/);
+  });
+
+  it.each(paths)('%s 拒绝额外请求内容，不向模型发送数据操作、历史、原表或视图', async (path) => {
+    const send = await bindingServer(path);
+    for (const extra of [{ plan }, { format: 'number' }, { focus }, { reading: 'auto' }, { goal: 300 }, { messages }, { rows: [] }, { view: {} }, { filter: {} }, { question: ' ' }, { schema: { ...schema, fields: [] } }]) {
+      expect((await send({ schema, question, ...extra })).status).toBe(400);
+    }
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each(paths)('%s 收到越界请求能转交澄清，版本不符、附加操作和纯文本不能替代有效绑定', async (path) => {
+    const send = await bindingServer(path);
+    const args = { question: '请提供排好序的结果表。' };
+    upstream.mockResolvedValueOnce({ tool: { name: 'ask_clarification', arguments: JSON.stringify(args) }, args });
+    expect(await (await send({ schema, question: '按件数倒序' })).json()).toEqual({ ...args, model: 'deepseek-test' });
+    const valid = plans[path];
+    for (const invalid of [{ ...valid, version: 'b' }, { ...valid, rows: [] }, { ...valid, limit: 1 }, { ...valid, mark: 'pie' }, undefined]) {
+      upstream.mockImplementationOnce(async ({ onUsage }) => {
+        onUsage?.(usage);
+        return invalid ? { tool: { name: 'bind_chart', arguments: JSON.stringify(invalid) }, args: invalid } : undefined;
+      });
+      const response = await send();
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ usage, model: 'deepseek-test', message: expect.any(String) });
+    }
+    upstream.mockRejectedValueOnce(new DeepSeekError('模型连接异常'));
+    expect((await send()).status).toBe(502);
+  });
+
+  it.each(['/binding', '/visual'])('%s 拒绝解读参数', async (path) => {
+    const send = await bindingServer(path);
+    upstream.mockResolvedValueOnce({ tool: { name: 'bind_chart', arguments: JSON.stringify(insight) }, args: insight });
+    expect((await send()).status).toBe(422);
+  });
+
+  it.each(['/insight', '/brief'])('%s 只接收可由宿主计算的比较方式，不接收模型的标注或结论', async (path) => {
+    const send = await bindingServer(path);
+    const fields = [...schema.fields, { id: 'region', type: 'category', name: '地区' }, { ...schema.fields[1], id: 'returns', name: '退货件数' }, { id: 'amount', type: 'number', name: '金额', unit: '元' }];
+    const compare = async (args: object) => {
+      upstream.mockResolvedValueOnce({ tool: { name: 'bind_chart', arguments: JSON.stringify(args) }, args });
+      return send({ schema: { ...schema, fields }, question });
+    };
+    const pair = { ...insight, series: ['units', 'returns'] };
+    const timeline = ['change', 'swing', 'turn', 'streak'];
+    const insightOnly = [insight, pair, { ...plan, reading: 'range', label: 'region' }, { ...plan, reading: 'range' }];
+    const gap = { ...pair, reading: 'gap' };
+    for (const args of [...(path === '/insight' ? insightOnly : []), gap, { ...gap, label: 'region', series: ['returns', 'units'], mark: 'bar' }, ...timeline.map((reading) => ({ ...plan, reading }))]) {
+      expect(await (await compare(args)).json()).toEqual({ plan: args, model: 'deepseek-test' });
+    }
+    for (const args of [
+      // 模型必须提供有效的比较方式，标注、文案和差值由宿主生成。
+      plan,
+      ...(path === '/brief' ? insightOnly : []),
+      { ...brief, focus },
+      { ...brief, headline: '销量高于预期' },
+      { ...brief, delta: 10 },
+      { ...brief, style: { color: '#333' } },
+      { ...brief, secondary: { mark: 'line', values: [10] } },
+      { ...plan, reading: 'turn', goal: 300 },
+      { ...plan, reading: 'streak', span: { from: 1, to: 4 } },
+      { ...plan, reading: 'goal' },
+      { ...plan, reading: 'anomaly' },
+      { ...plan, reading: 'forecast' },
+      // 需要时间轴或两个同单位指标的比较不能退化为自动选择。
+      ...timeline.flatMap((reading) => [
+        { ...plan, reading, label: 'region' },
+        { ...pair, reading },
+      ]),
+      { ...plan, reading: 'gap' },
+      { ...gap, series: ['units', 'units'] },
+      { ...gap, series: ['units', 'missing'] },
+      { ...plan, reading: 'gap', series: ['units', 'amount'] },
+      { ...pair, reading: 'range' },
+      { ...insight, series: ['units', 'amount'] },
+    ]) {
+      const response = await compare(args);
+      expect(response.status).toBe(422);
+      if (path === '/brief' && 'reading' in args && args.reading === 'gap' && args.series.includes('amount')) expect((await response.json()).message).toContain('同单位');
+    }
+  });
+
+  it('按需回答的每种形式只接受能表达的阅读重点，数字回答不指定图形', () => {
+    const fields = [...schema.fields, { ...schema.fields[1], id: 'returns', name: '退货件数' }];
+    const formats = {
+      number: ['latest', 'max', 'min', 'change', 'swing', 'range', 'gap'],
+      chart: ['plain', 'latest', 'max', 'min', 'change', 'swing', 'range', 'gap', 'higher', 'turn', 'streak'],
+      pair: ['change', 'swing', 'gap', 'higher', 'turn', 'streak'],
+    };
+    for (const [format, allowed] of Object.entries(formats)) {
+      for (const reading of [...formats.chart, 'auto', 'goal']) {
+        for (const mark of ['none', 'bar', 'line', 'area']) {
+          const args = { ...plan, series: reading === 'gap' || reading === 'higher' ? ['units', 'returns'] : plan.series, format, reading, mark };
+          const reply = () => presentationReply({ plan: args, model: 'test', usage }, { ...schema, fields });
+          if (allowed.includes(reading) && (format === 'number') === (mark === 'none')) expect(reply()).toEqual({ plan: args });
+          else expect(reply).toThrow();
+        }
+      }
+    }
+    expect(presentationReply({ question: '换成件数吗？', model: 'test', usage }, schema)).toEqual({ question: '换成件数吗？' });
+    for (const input of [{ plan: presentation, question }, { plan: presentation, value: 1 }, { question, rows: [] }, { question: 'A\nB' }]) expect(() => presentationReply(input, schema)).toThrow();
+  });
+
+  it('按需回答保留列序，拒绝不适用的横轴、跨单位、重复字段和代填结果', async () => {
+    const send = await bindingServer('/presentation');
+    const fields = [...schema.fields, { id: 'region', type: 'category', name: '地区' }, { ...schema.fields[1], id: 'returns', name: '退货件数' }, { id: 'amount', type: 'number', name: '金额', unit: '元' }];
+    const compare = (args: object) => {
+      upstream.mockResolvedValueOnce({ tool: { name: 'bind_chart', arguments: JSON.stringify(args) }, args });
+      return send({ schema: { ...schema, fields }, question });
+    };
+    const one = { ...presentation, label: 'region', mark: 'bar', reading: 'plain' };
+    const two = { ...one, series: ['returns', 'units'] };
+    const number = { ...one, mark: 'none', format: 'number', reading: 'max' };
+    const gap = { ...two, format: 'pair', reading: 'gap' };
+    for (const args of [one, two, number, { ...number, reading: 'range' }, gap, { ...gap, format: 'number', mark: 'none' }]) {
+      expect(await (await compare(args)).json()).toEqual({ plan: args, model: 'deepseek-test' });
+    }
+    for (const args of [brief, ...['change', 'latest', 'turn', 'streak', 'swing'].map((reading) => ({ ...one, reading })), { ...two, reading: 'max' }, { ...one, reading: 'gap' }, { ...one, label: 'units' }, { ...one, label: 'missing' }, ...[[], ['week'], ['missing'], ['units', 'units'], ['units', 'returns', 'amount']].map((series) => ({ ...one, series })), { ...number, value: 30 }, { ...number, formula: 'x + y' }, { ...number, headline: '件数' }, { ...one, focus }, { ...gap, secondary: plan }]) expect((await compare(args)).status).toBe(422);
+    for (const args of [two, gap]) {
+      const response = await compare({ ...args, series: ['units', 'amount'] });
+      expect(response.status).toBe(422);
+      expect((await response.json()).message).toContain('同单位');
+    }
+  });
+
+  it('多图回答只保留一份有效计划或澄清，额外的绘图内容不能经由外层绕过校验', () => {
+    expect(briefReply({ plan: brief, model: 'demo', usage }, schema)).toEqual({ plan: brief });
+    for (const body of [
+      { plan: brief, question: '改看趋势吗？' },
+      { plan: brief, secondary: plan },
+      { question: '改看趋势吗？', rows: [] },
+    ]) {
+      expect(() => briefReply(body, schema)).toThrow();
+    }
+  });
+
+  it('只有 /visual 能接收绑定中的突出系列与标注规则', async () => {
+    const args = { ...plan, focus };
+    upstream.mockResolvedValue({ tool: { name: 'bind_chart', arguments: JSON.stringify(args) }, args });
+    const input = { schema, question: '画周趋势，标出件数最高点' };
+    const visual = await bindingServer('/visual');
+    expect(await (await visual(input)).json()).toEqual({ plan: args, model: 'deepseek-test' });
+    const binding = await bindingServer('/binding');
+    expect((await binding(input)).status).toBe(422);
+  });
+
+  it('/visual 拒绝未选系列、未知点位以及模型提供的值、文字、颜色和坐标', async () => {
+    const send = await bindingServer('/visual');
+    const fields = [...schema.fields, { ...schema.fields[1], id: 'returns', name: '退货件数' }];
+    for (const extra of [{ series: 'returns' }, { point: 'avg' }, { value: 195 }, { text: '最高' }, { color: 'red' }, { x: 5 }]) {
+      const args = { ...plan, focus: { ...focus, ...extra } };
+      upstream.mockResolvedValueOnce({ tool: { name: 'bind_chart', arguments: JSON.stringify(args) }, args });
+      const response = await send({ schema: { ...schema, fields }, question });
+      expect(response.status).toBe(422);
+    }
   });
 });
