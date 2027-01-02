@@ -1,5 +1,5 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { answerHourly, degrees, hourLabel } from './hourly-answer';
 import { hourlyBoxes, TEMPERATURE_DAYS, TEMPERATURE_READINGS } from './hourly-data';
 import { hourlyFigure } from './hourly-figure';
@@ -45,12 +45,11 @@ const review = mountReview(
   },
 );
 
-const prompt = mountBindingPrompt<HourlyPlan>(
-  (question, signal) => requestHourly(question, { day: day.value, ...current.answer.plan }, signal),
-  (plan) => apply(plan, prompt.question.value.trim()),
-  '正在识别要看的小时和指标…',
-  '',
-);
+const prompt = mountPlanPrompt<HourlyPlan>({
+  request: (question, signal) => requestHourly(question, { day: day.value, ...current.answer.plan }, signal),
+  apply,
+  pending: '正在识别要看的小时和指标…',
+});
 
 // 由旧冷库页明确切换样例时，只带入草稿。链接和刷新均不会自动请求模型。
 if (location.hash === '#draft') {
@@ -254,7 +253,6 @@ const unwatch = onThemeChange((state) => {
   paint();
 });
 window.addEventListener('pagehide', (event) => {
-  prompt.cancel();
   if (!event.persisted) {
     resize.disconnect();
     unwatch();

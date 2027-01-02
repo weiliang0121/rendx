@@ -1,5 +1,5 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { coefficient, inspectRelation, resolveRelation } from './relation';
 import controls from './relation-controls.html?raw';
 import { relationColors, relationFigure } from './relation-figure';
@@ -42,7 +42,12 @@ let answer = resolveRelation(sample.table, initialRelation(sample.table));
 let inspected: number | undefined;
 let dark = themeState().dark;
 mountThemeToggle(document.querySelector('.topbar-end'));
-const prompt = mountBindingPrompt<RelationPlan>((text, signal) => requestRelation(sample.table.schema, answer.plan, text, signal), apply, '正在选择指标与解读方式…', '已用当前表格重新计算。');
+const prompt = mountPlanPrompt<RelationPlan>({
+  request: (text, signal) => requestRelation(sample.table.schema, answer.plan, text, signal),
+  apply,
+  pending: '正在选择指标与解读方式…',
+  success: '已用当前表格重新计算。',
+});
 prompt.question.placeholder = '例如，比较整体和各组的相关方向';
 function scope() {
   return sample.title + (sample.id === 'local' ? ' · 本地' : ' · 模拟') + '　' + answer.scope;
@@ -260,7 +265,6 @@ const off = onThemeChange((theme) => {
   draw();
 });
 window.addEventListener('pagehide', (event) => {
-  prompt.cancel();
   if (!event.persisted) {
     observer.disconnect();
     off();

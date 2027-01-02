@@ -3,7 +3,7 @@ import { renderAgentChartSVG } from './chart';
 import { compositionColors, compositionHeatmap, compositionRings } from './composition-figure';
 import { COMPARISON_HEADERS, comparisonRows, compositionSvg } from './composition-svg';
 import { inks, namespace, svgElement, text } from './figure-svg';
-import { insightSvg } from './insight-figure';
+import { insightChartFocus, insightSvg } from './insight-figure';
 import { relationFigure } from './relation-figure';
 import { relationSvg } from './relation-svg';
 
@@ -50,8 +50,8 @@ export function drawAnalysis(answer: AnalysisAnswer, width: number, dark: boolea
   container.className = 'plot';
   switch (answer.kind) {
     case 'trend': {
-      const { view, focus } = answer.result;
-      container.innerHTML = renderAgentChartSVG(view.chart, [], dark, { width, height: Math.min(330, Math.max(248, Math.round(width * 0.43))) }, focus);
+      const { view } = answer.result;
+      container.innerHTML = renderAgentChartSVG(view.chart, [], dark, { width, height: Math.min(330, Math.max(248, Math.round(width * 0.43))) }, insightChartFocus(answer.result));
       break;
     }
     case 'relation':

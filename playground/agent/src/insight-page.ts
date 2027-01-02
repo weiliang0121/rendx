@@ -1,9 +1,9 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { BINDING_SAMPLES } from './binding-samples';
 import { chartColors, mountAgentChart } from './chart';
 import { READINGS, requestInsight, resolveInsight, withGoal } from './insight';
-import { evidenceFigure, insightSvg } from './insight-figure';
+import { evidenceFigure, insightChartFocus, insightSvg } from './insight-figure';
 import { saveSvg } from './save-svg';
 
 import type { InsightFigure, InsightPlan } from './insight';
@@ -36,7 +36,12 @@ function initialPlan(): InsightPlan {
 
 mountThemeToggle(document.querySelector('.topbar-end'));
 const plot = mountAgentChart(get('plot'), figure.view.chart, dark, caption);
-const { question, cancel, suggestions } = mountBindingPrompt<InsightPlan>((text, signal) => requestInsight(sample.dataset.schema, text, signal), apply, '正在选择对比方式…', '已根据当前结果表更新解读。');
+const { question, cancel, suggestions } = mountPlanPrompt<InsightPlan>({
+  request: (text, signal) => requestInsight(sample.dataset.schema, text, signal),
+  apply: (next) => apply(next),
+  pending: '正在选择对比方式…',
+  success: '已根据当前结果表更新解读。',
+});
 
 function caption(selected: string[]) {
   selection = selected;
@@ -132,8 +137,8 @@ goalEditor.onkeydown = (event) => {
 };
 
 function paint() {
-  const { view, focus, insight } = figure;
-  const selected = original ? undefined : insight.kind === 'change' ? { ...focus, comparison: 'change' as const } : focus;
+  const { view, insight } = figure;
+  const selected = original ? undefined : insightChartFocus(figure);
   const palette = chartColors(dark, selected);
   const { chart } = view;
   plot.update(chart, dark, selection, selected);
@@ -262,7 +267,6 @@ const off = onThemeChange((theme) => {
   paint();
 });
 window.addEventListener('pagehide', (event) => {
-  cancel();
   if (event.persisted) return;
   off();
   plot.dispose();

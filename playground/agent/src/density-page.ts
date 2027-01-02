@@ -23,7 +23,7 @@ export function linkExample(datasetId: string, title?: string) {
 }
 
 // 小时分布使用另一份模拟表。由读者选择是否切换，避免悄悄换掉原来的 24 次测温。
-export function offerHourlySample(input: HTMLInputElement) {
+export function offerHourlySample(input: HTMLInputElement | HTMLTextAreaElement) {
   const link = document.getElementById('hourly-link') as HTMLAnchorElement;
   input.form!.addEventListener(
     'submit',

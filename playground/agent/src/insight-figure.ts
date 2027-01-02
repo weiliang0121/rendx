@@ -7,6 +7,12 @@ import { READINGS } from './insight';
 import { difference } from './insight-timeline';
 
 import type { InsightFigure as Figure } from './insight';
+import type { ChartFocus } from './chart-focus';
+
+// 读法可能因没有转折或连续区间而回到首尾比较。屏幕和导出都按实际解读标注。
+export function insightChartFocus({ insight, focus }: Figure): ChartFocus {
+  return insight.kind === 'change' ? { ...focus, comparison: 'change' } : focus;
+}
 
 // 转折看三次观测，两次变化。短区间展开每一行，长区间保留端点和净变化。
 function intervalEvidence({ view, focus, insight }: Figure, dark: boolean) {
@@ -86,7 +92,7 @@ export function insightSvg(figure: Figure, dark: boolean, selection: string[], s
     svg.append(svgElement('circle', { cx: left + 5, cy: 148, r: 5, fill: colors[i] }), text(label, left + 18, 153, ink, 14, 333));
     left += Math.min(333, estimateTextWidth(label, 14)) + 46;
   }
-  const rendered = renderAgentChartSVG(chart, selection, dark, { width: 731, height: 313 }, insight.kind === 'change' ? { ...focus, comparison: 'change' } : focus);
+  const rendered = renderAgentChartSVG(chart, selection, dark, { width: 731, height: 313 }, insightChartFocus(figure));
   const plot = new DOMParser().parseFromString(rendered, 'image/svg+xml').documentElement;
   if (plot.localName !== 'svg') throw new Error('主图导出失败。');
   plot.setAttribute('x', '32');

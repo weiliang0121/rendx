@@ -1,4 +1,4 @@
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { BRIEF_SAMPLES } from './brief-samples';
 import { BRIEF_READINGS, requestBrief } from './brief-transport';
 import { READINGS } from './insight';
@@ -24,12 +24,12 @@ const samples = density ? [density.DENSITY_SAMPLE, ...BRIEF_SAMPLES] : BRIEF_SAM
 const examples = get('examples');
 let sample = samples.find((item) => item.dataset.schema.datasetId === params.get('dataset')) ?? samples[0];
 let plan = sample.initial;
-const { question, cancel, suggestions } = mountBindingPrompt<BriefPlan | PresentationPlan>(
-  (text, signal) => (auto ? requestPresentation : requestBrief)(sample.dataset.schema, text, signal),
-  (next) => ('format' in next ? present(next) : apply(next)),
-  auto ? '正在选择回答方式…' : '正在选择要对照的指标…',
-  auto ? '已按问题生成回答。' : '已按当前结果表生成两张图。',
-);
+const { question, cancel, suggestions } = mountPlanPrompt<BriefPlan | PresentationPlan>({
+  request: (text, signal) => (auto ? requestPresentation : requestBrief)(sample.dataset.schema, text, signal),
+  apply: (next) => ('format' in next ? present(next) : apply(next)),
+  pending: auto ? '正在选择回答方式…' : '正在选择要对照的指标…',
+  success: auto ? '已按问题生成回答。' : '已按当前结果表生成两张图。',
+});
 
 function draw(next: PresentationPlan) {
   const { dataset } = sample;
@@ -166,4 +166,3 @@ for (const field of [metrics, axis, mark, reading]) {
     apply({ ...plan, label: axis.value, series, reading: kind, mark: mark.value as BriefPlan['mark'] });
   };
 }
-window.addEventListener('pagehide', () => cancel());

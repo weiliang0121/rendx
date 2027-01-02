@@ -7,9 +7,8 @@ import { ANALYSIS_READINGS, isCompositionReading, isRankingReading, isRelationRe
 import { MIX_READINGS } from './composition';
 import { COMPOSITION_SAMPLES } from './composition-samples';
 import { READINGS } from './insight';
-import { MAX_PROMPT } from './protocol';
+import { mountPlanPrompt } from './plan-prompt';
 import { saveSvg } from './save-svg';
-import { getModel } from './transport';
 import './analysis-page.css';
 
 import type { AnalysisAnswer, AnalysisTable } from './analysis';
@@ -36,7 +35,6 @@ const readingSelect = select('reading'),
   vertical = select('other');
 const editor = get('import') as HTMLDialogElement,
   raw = get('raw') as HTMLDialogElement;
-const question = get('question') as HTMLTextAreaElement;
 const form = get('model-form') as HTMLFormElement;
 const feedback = get('feedback');
 const samples = COMPOSITION_SAMPLES.map((s) => ({ ...s, table: analysisSample(s.table) }));
@@ -44,9 +42,19 @@ let sample = samples[0];
 let session: ReturnType<typeof createAnalysisSession>;
 let currentStrip: SVGSVGElement;
 let dark = themeState().dark;
-let pending: AbortController | undefined;
 let drag: { id: number; first: number; last: number } | undefined;
 mountThemeToggle(document.querySelector('.topbar-end'));
+const { question, cancel, ready } = mountPlanPrompt<AnalysisPlan>({
+  request: (text, signal) => requestAnalysis(session.table.schema, session.current.context, text, signal),
+  apply: (plan, text) => {
+    const { start, end } = session.current.context;
+    session.append(text, plan, start, end);
+    render();
+    question.value = '';
+  },
+  pending: '正在解读…',
+  stopped: '已停止，当前分析保留。',
+});
 const rangeName = (a: number, b: number) => session.table.labels[a] + ' – ' + session.table.labels[b];
 const scope = () => {
   const { start: a, end: b } = session.current.context;
@@ -156,13 +164,6 @@ function render() {
   history();
 }
 
-function cancel(message = '') {
-  pending?.abort();
-  pending = undefined;
-  get('cancel').hidden = true;
-  get('send').hidden = false;
-  feedback.textContent = message;
-}
 function update(change: () => void) {
   cancel();
   try {
@@ -323,41 +324,17 @@ get('inspect').onclick = () => {
 };
 get('close-raw').onclick = () => raw.close();
 get('save-chart').onclick = () => saveSvg(analysisSvg(session.current, scope(), dark), sample.title + '-' + names[session.current.plan.reading]);
-question.maxLength = MAX_PROMPT;
-question.oninput = () => cancel();
 question.onkeydown = (e) => {
   if (!e.isComposing && e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     form.requestSubmit();
   }
 };
-get('cancel').onclick = () => cancel('已停止，当前分析保留。');
-form.onsubmit = async (event) => {
-  event.preventDefault();
-  const prompt = question.value.trim();
-  if (!prompt || pending) return;
-  const controller = (pending = new AbortController());
-  get('send').hidden = true;
-  get('cancel').hidden = false;
-  feedback.textContent = '正在解读…';
-  try {
-    const reply = await requestAnalysis(session.table.schema, session.current.context, prompt, controller.signal);
-    if (controller !== pending) return;
-    if ('question' in reply) return cancel(reply.question);
-    question.value = '';
-    apply(prompt, reply.plan);
-  } catch (error) {
-    if (controller === pending) cancel((error as Error).message);
-  }
-};
 for (const item of samples) dataset.add(new Option(item.title, item.id));
 dataset.onchange = () => update(() => load(samples[dataset.selectedIndex]));
 load(sample);
 render();
-void getModel().then((model) => {
-  form.hidden = !model;
-  get('model').textContent = model ?? '本地模式';
-  get('model').dataset.ready = String(!!model);
+void ready.then((model) => {
   get('privacy-note').textContent = (model ? '快捷问题直接在本地计算。输入问题并发送时，模型仅收到列名、行数、能否相加、区间序号、当前读法与字段、本次问题。' : '当前为本地模式，可点快捷问题分析。在开发服务配置模型后可自由追问。') + '换表或刷新会清空记录。';
 });
 const observer = new ResizeObserver(draw);
@@ -367,7 +344,6 @@ const off = onThemeChange((theme) => {
   draw();
 });
 window.addEventListener('pagehide', (event) => {
-  cancel();
   if (!event.persisted) {
     off();
     observer.disconnect();

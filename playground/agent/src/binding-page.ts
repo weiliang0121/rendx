@@ -2,7 +2,7 @@ import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/th
 import { BINDING_SAMPLES } from './binding-samples';
 import { requestBinding } from './binding-transport';
 import { chartColors, mountAgentChart } from './chart';
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { saveSvg } from './save-svg';
 import { POINT_NAMES, requestVisual, resolveVisual } from './visual';
 
@@ -30,7 +30,12 @@ let comparing = false;
 let selection: string[] = [];
 let dark = themeState().dark;
 
-const { question, cancel, suggestions } = mountBindingPrompt<VisualPlan>((text, signal) => (visual ? requestVisual : requestBinding)(sample.dataset.schema, text, signal), apply, visual ? '正在选择图形和重点…' : '正在选择字段…', visual ? '已更新图形和重点。' : '已根据字段绑定更新图表。');
+const { question, cancel, suggestions } = mountPlanPrompt<VisualPlan>({
+  request: (text, signal) => (visual ? requestVisual : requestBinding)(sample.dataset.schema, text, signal),
+  apply,
+  pending: visual ? '正在选择图形和重点…' : '正在选择字段…',
+  success: visual ? '已更新图形和重点。' : '已根据字段绑定更新图表。',
+});
 
 if (visual) {
   document.title = '视觉表达 · Rendx Playground';
@@ -205,7 +210,6 @@ const off = onThemeChange((theme) => {
   refresh();
 });
 window.addEventListener('pagehide', (event) => {
-  cancel();
   if (event.persisted) return;
   off();
   chart.dispose();

@@ -1,5 +1,5 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
-import { mountBindingPrompt } from './binding-prompt';
+import { mountPlanPrompt } from './plan-prompt';
 import { initialComposition, MIX_READINGS, percentValue, quantity, resolveComposition } from './composition';
 import controls from './composition-controls.html?raw';
 import { compositionColors, compositionHeatmap, compositionRings } from './composition-figure';
@@ -49,12 +49,12 @@ let answer = resolveComposition(sample.table, initialComposition(sample.table));
 let dark = themeState().dark;
 mountThemeToggle(document.querySelector('.topbar-end'));
 const schema = () => ({ fields: sample.table.fields, count: sample.table.periods.length });
-const prompt = mountBindingPrompt<CompositionPlan>(
-  (text, signal) => requestComposition(schema(), answer.context, text, signal),
+const prompt = mountPlanPrompt<CompositionPlan>({
+  request: (text, signal) => requestComposition(schema(), answer.context, text, signal),
   apply,
-  '正在选择对照期和分项…',
-  () => answer.headline + '。' + answer.detail,
-);
+  pending: '正在选择对照期和分项…',
+  success: () => answer.headline + '。' + answer.detail,
+});
 prompt.question.placeholder = '例如，哪一项原值变化最大？';
 
 function scope() {
@@ -272,7 +272,6 @@ const off = onThemeChange((theme) => {
   draw();
 });
 window.addEventListener('pagehide', (event) => {
-  prompt.cancel();
   if (!event.persisted) {
     observer.disconnect();
     off();

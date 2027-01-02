@@ -188,6 +188,34 @@ it('切到极小数值列仍可查看首尾趋势和导出 SVG', async (context)
   expect(svg.documentElement.textContent).toContain('3e-310');
 });
 
+it('按实际读法在屏幕和导出图中同步逐期方向，截取区间后首期没有前值', async (context) => {
+  const { get, set, paste, save } = await mount(context);
+  const steps = (root: ParentNode) => Array.from(root.querySelectorAll('[data-chart-step]'), (step) => [step.getAttribute('data-chart-step'), step.getAttribute('data-direction')]);
+  async function check(expected: string[][]) {
+    expect(steps(get('chart'))).toEqual(expected);
+    expect(steps(await save())).toEqual(expected);
+  }
+  paste('期,产量\n一,8\n二,3\n三,4\n四,4');
+  await check([
+    ['2', 'up'],
+    ['1', 'down'],
+    ['3', 'equal'],
+  ]);
+  set('start', '1');
+  await check([
+    ['1', 'up'],
+    ['2', 'equal'],
+  ]);
+  set('reading', 'turn');
+  // 没有局部转折，实际回答回到首尾变化。
+  await check([
+    ['1', 'up'],
+    ['2', 'equal'],
+  ]);
+  set('reading', 'swing');
+  await check([]);
+});
+
 it('预绘失败保留旧图、字段、选区和记录，追问沿用上轮上下文', async (context) => {
   const { doc, get, state, turns, set, select, send, paste } = await mount(context, true);
   set('start', '3');
@@ -219,9 +247,17 @@ it('预绘失败保留旧图、字段、选区和记录，追问沿用上轮上�
   expect(get('error').textContent).toContain('预绘失败');
   expect(select('dataset').options).toHaveLength(2);
   get('discard').click();
+  const failed = send('看分布');
+  failure();
+  await failed.finish({ plan: { reading: 'box', field: 0 } });
+  expect(get('feedback').textContent).toContain('预绘失败');
+  expect((get('question') as HTMLTextAreaElement).value).toBe('看分布');
+  expect(turns()).toHaveLength(2);
+  expect(state()).toEqual(current);
   const retry = send('看分布');
   expect(retry.body.context).toEqual({ reading: 'change', focus: 0, start: 3, end: 27 });
   await retry.finish({ plan: { reading: 'box', field: 0 } });
+  expect((get('question') as HTMLTextAreaElement).value).toBe('');
   expect(state()).toEqual(['distribution', '0', '3', '27']);
   expect(turns()).toHaveLength(3);
 });

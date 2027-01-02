@@ -1,10 +1,18 @@
 import { MAX_PROMPT } from './protocol';
 import { getModel } from './transport';
 
-// 控件一旦切换，取消尚未完成的请求。即使底层服务迟到也不能覆盖本地视图。
-export function mountBindingPrompt<T>(suggest: (text: string, signal: AbortSignal) => Promise<{ plan: T } | { question: string }>, apply: (plan: T) => void, pending: string, success: string | (() => string)) {
+interface PlanPrompt<T> {
+  request(text: string, signal: AbortSignal): Promise<{ plan: T } | { question: string }>;
+  apply(plan: T, text: string): void;
+  pending: string;
+  success?: string | (() => string);
+  stopped?: string;
+}
+
+// 请求、澄清和取消共用一套状态。只有页面成功应用了计划，才能显示成功提示。
+export function mountPlanPrompt<T>({ request, apply, pending, success = '', stopped = '已停止，图表保持不变。' }: PlanPrompt<T>) {
   const get = (id: string) => document.getElementById(id)!;
-  const question = get('question') as HTMLInputElement;
+  const question = get('question') as HTMLInputElement | HTMLTextAreaElement;
   const feedback = get('feedback');
   // pagehide 期间 iframe 可能已经脱离文档，取消时仍然操作最初挂载的控件。
   const send = get('send');
@@ -26,33 +34,34 @@ export function mountBindingPrompt<T>(suggest: (text: string, signal: AbortSigna
 
   question.maxLength = MAX_PROMPT;
   question.oninput = () => cancel();
-  stop.onclick = () => cancel('已停止，图表保持不变。');
+  stop.onclick = () => cancel(stopped);
+  window.addEventListener('pagehide', () => cancel());
   modelForm.onsubmit = async (event) => {
     event.preventDefault();
     const text = question.value.trim();
     if (!text || controller) return;
-    const request = new AbortController();
-    controller = request;
+    const active = new AbortController();
+    controller = active;
     send.hidden = true;
     stop.hidden = false;
     feedback.textContent = pending;
     try {
-      const result = await suggest(text, request.signal);
-      if (controller !== request) return;
+      const result = await request(text, active.signal);
+      if (controller !== active) return;
       if ('question' in result) return complete(result.question);
-      apply(result.plan);
+      apply(result.plan, text);
       complete(typeof success === 'string' ? success : success());
     } catch (error) {
-      if (controller === request) complete(error instanceof Error ? error.message : '绑定失败，原图已保留。');
+      // 父窗口传来的 Error 不一定是当前窗口的 Error 实例。
+      if (controller === active) complete(error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? error.message : '解读失败，原图已保留。');
     }
   };
 
-  void getModel().then((model) => {
+  const ready = getModel().then((model) => {
     state.dataset.ready = String(!!model);
-    if (model) {
-      state.textContent = model;
-      modelForm.hidden = false;
-    }
+    state.textContent = model ?? '本地模式';
+    modelForm.hidden = !model;
+    return model;
   });
 
   function suggestions(prompts: readonly string[]) {
@@ -70,5 +79,5 @@ export function mountBindingPrompt<T>(suggest: (text: string, signal: AbortSigna
       }),
     );
   }
-  return { question, cancel, suggestions };
+  return { question, cancel, suggestions, ready };
 }
