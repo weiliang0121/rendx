@@ -1,5 +1,11 @@
 # @dye/core
 
+## 0.3.1
+
+### Patch Changes
+
+- [#20](https://github.com/weiliang0121/rendx/pull/20) [`f4fba2b`](https://github.com/weiliang0121/rendx/commit/f4fba2b618e8d0ea3230bcb7aac52fb8ae7fc7c6) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复极小数值区间的刻度步长倒数溢出，避免线性轴绘制和 SVG 导出时报数组长度错误。倒数无法表示时，`tickIncrement` 返回实际正步长，`ticks` 保留落在刻度上的端点并去除重复值，`Bin` 按实际刻度分箱。倒数仍可表示时，防止往返舍入让刻度越界或让取整区间漏掉原始端点。
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @weiliang0121/rendx-chart-plugin
 
+## 0.3.1
+
+### Patch Changes
+
+- [#20](https://github.com/weiliang0121/rendx/pull/20) [`f4fba2b`](https://github.com/weiliang0121/rendx/commit/f4fba2b618e8d0ea3230bcb7aac52fb8ae7fc7c6) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复 `boxStats()` 在小数恰好落于 1.5 倍四分位距边界时误报离群点的问题。箱须保留边界上的实际观测。
+
+- [#20](https://github.com/weiliang0121/rendx/pull/20) [`f4fba2b`](https://github.com/weiliang0121/rendx/commit/f4fba2b618e8d0ea3230bcb7aac52fb8ae7fc7c6) Thanks [@weiliang0121](https://github.com/weiliang0121)! - 修复图表会话更新时仅调整通道或标度的对象属性顺序却丢失刷选的问题。等价的图形与子层配置会复用原节点，分类域等数组仍按顺序比较。
+- Updated dependencies [[`f4fba2b`](https://github.com/weiliang0121/rendx/commit/f4fba2b618e8d0ea3230bcb7aac52fb8ae7fc7c6)]:
+  - @weiliang0121/rendx-core@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
