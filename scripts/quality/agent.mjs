@@ -36,7 +36,7 @@ function conversation(report) {
   return { ...suite, passed: results.length };
 }
 
-// 只投影可复核的计数与指纹。读者成绩、模型用量、计时与原始输入不进入离线基线。
+// 只保留可复核的计数、版本与指纹。读者成绩、模型用量、计时与原始输入不进入离线基线。
 export function offlineSummary(name, report) {
   if (name === 'reading') {
     check(report.kind === 'self-check' && positive(report.version) && positive(report.tasks) && positive(report.groups) && report.presentations === report.tasks * 3, '缺少读图题序与呈现方式自检');
@@ -64,11 +64,22 @@ export function offlineSummary(name, report) {
       ),
       '字段绑定必须对照两套字段 ID',
     );
+  const levels = new Map();
+  for (const item of report.cases) {
+    if (typeof item === 'string') continue;
+    check(typeof item.level === 'string' && item.level.length, '缺少题目分级');
+    levels.set(item.level, (levels.get(item.level) ?? 0) + 1);
+  }
+  const expected = [...levels].map(([level, attempted]) => ({ level, attempted, passed: attempted }));
   for (const group of groups) {
     check(group.attempted === suite.cases && group.passed === suite.cases && Array.isArray(group.misses) && !group.misses.length, '存在漏跑或未通过的题目');
-    if (group.levels) check(group.levels.every((row) => row.passed === row.attempted) && group.levels.reduce((n, row) => n + row.attempted, 0) === suite.cases, '分级统计与实际题数不符');
+    if (levels.size || group.levels) check(isDeepStrictEqual(group.levels, expected) && expected.reduce((n, row) => n + row.attempted, 0) === suite.cases, '分级统计与实际题数不符');
   }
   const summary = { ...suite, passed: groups.reduce((sum, group) => sum + group.passed, 0) };
+  if (name === 'hourly' || name === 'patterns') {
+    check(typeof report.dataVersion === 'string' && report.dataVersion.length > 0, '缺少冷库数据版本');
+    summary.dataVersion = report.dataVersion;
+  }
   if (['analysis', 'composition', 'relation', 'hourly', 'patterns'].includes(name)) {
     check(positive(report.chains) && report.chains <= suite.cases, '追问链数无效');
     summary.chains = report.chains;
@@ -94,7 +105,7 @@ export function offlineSummary(name, report) {
 // 新增与删除入口也要可见。失败时指出具体变化，避免把全份报告写进 CI 日志。
 export function changedFields(expected, actual, path = '') {
   if (isDeepStrictEqual(expected, actual)) return [];
-  if (!expected || !actual || typeof expected !== 'object' || typeof actual !== 'object') return [path];
+  if (!expected || !actual || typeof expected !== 'object' || typeof actual !== 'object' || Array.isArray(expected) !== Array.isArray(actual)) return [path];
   const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
   return [...keys].flatMap((key) => changedFields(expected[key], actual[key], path ? path + '.' + key : key));
 }

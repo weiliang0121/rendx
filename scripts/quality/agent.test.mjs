@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { changedFields, offlineSummary } from './agent.mjs';
@@ -48,4 +52,46 @@ test('读者成绩不能充当题序自检，布局和标注检查保留可定�
   const density = { ...report, suite: 'density', widths: [320], modes: ['compact', 'adaptive'], byMode: [mode, { ...mode, mode: 'adaptive' }] };
   assert.equal(offlineSummary('density', density).layouts['320/compact'].tooFew, 1);
   assert.throws(() => offlineSummary('density', { ...density, byMode: [mode, mode] }));
+});
+
+test('每个难度分别核对通过数，冷库题保留外部数据版本', () => {
+  const cases = [
+    { id: 'first', level: 'easy' },
+    { id: 'next', level: 'hard' },
+  ];
+  const levels = cases.map(({ level }) => ({ level, passed: 1, attempted: 1 }));
+  assert.equal(offlineSummary('example', { ...report, cases, levels }).passed, 2);
+  assert.throws(() => offlineSummary('example', { ...report, cases, levels: [levels[0], levels[0]] }));
+  const hourly = { ...report, suite: 'hourly', dataVersion: '1', chains: 1 };
+  assert.equal(offlineSummary('hourly', hourly).dataVersion, '1');
+  assert.throws(() => offlineSummary('hourly', { ...hourly, dataVersion: undefined }));
+});
+
+test('默认检查只读，显式更新也要等所有入口完整执行，失败时不输出原始内容', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'rendx-agent-check-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const bench = 'bench/agent-visualization';
+  mkdirSync(join(cwd, bench, 'baselines'), { recursive: true });
+  mkdirSync(join(cwd, 'scripts/quality'), { recursive: true });
+  copyFileSync(new URL('../check-agent.mjs', import.meta.url), join(cwd, 'scripts/check-agent.mjs'));
+  copyFileSync(new URL('./agent.mjs', import.meta.url), join(cwd, 'scripts/quality/agent.mjs'));
+  const scripts = { 'eval:example': 'node ' + bench + '/example.ts', 'eval:other': 'node ' + bench + '/other.ts' };
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts }));
+  const baseline = join(cwd, bench, 'baselines/offline-v1.json');
+  const original = JSON.stringify({ schema: 1, suites: {} });
+  writeFileSync(baseline, original);
+  const run = (...args) => spawnSync(process.execPath, ['scripts/check-agent.mjs', ...args], { cwd, encoding: 'utf8' });
+  const entry = (file, value) => writeFileSync(join(cwd, bench, file + '.ts'), 'console.log(' + JSON.stringify(JSON.stringify(value)) + ')');
+  entry('example', report);
+  entry('other', { ...plan, suite: 'other', question: '本地问题' });
+  const partial = run('--update-baseline');
+  assert.equal(partial.status, 1);
+  assert.doesNotMatch(partial.stderr + partial.stdout, /本地问题/);
+  assert.equal(readFileSync(baseline, 'utf8'), original);
+  entry('other', { ...report, suite: 'other' });
+  assert.equal(run().status, 1);
+  assert.equal(readFileSync(baseline, 'utf8'), original);
+  assert.equal(run('--update-baseline').status, 0);
+  assert.equal(JSON.parse(readFileSync(baseline, 'utf8')).suites.other.passed, 2);
+  assert.equal(run().status, 0);
 });

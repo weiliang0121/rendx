@@ -29,6 +29,7 @@ for (const [name, command] of Object.entries(scripts)) {
 }
 
 // 必须整批成功才允许显式更新，普通检查与 CI 永远只读。
+if (!process.exitCode && !Object.keys(suites).length) throw new Error('没有发现离线评测入口。');
 if (!process.exitCode) {
   const current = { schema: 1, suites };
   const expected = JSON.parse(readFileSync(baseline, 'utf8'));
