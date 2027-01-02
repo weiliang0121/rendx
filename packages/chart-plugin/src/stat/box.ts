@@ -58,6 +58,24 @@ export function quantileSorted(sorted: readonly number[], p: number): number {
   return a + (b - a) * (h - lo);
 }
 
+// 只在栅栏附近按原始十进制读数复核。R-7 的四分位插值分母为 4，
+// 栅栏再乘 1.5，统一放大 8 倍即可精确比较，包括恰好越界的相邻小数。
+function outsideFence(sorted: number[], value: number) {
+  function units(n: number) {
+    const [base, exponent = '0'] = String(n).split('e');
+    const [whole, fraction = ''] = base.split('.');
+    return BigInt(whole + fraction) * 10n ** BigInt(324 + Number(exponent) - fraction.length);
+  }
+  function quartile(position: number) {
+    const weight = BigInt(position % 4);
+    return units(sorted[Math.floor(position / 4)]) * (4n - weight) + units(sorted[Math.ceil(position / 4)]) * weight;
+  }
+  const lower = quartile(sorted.length - 1);
+  const upper = quartile(3 * (sorted.length - 1));
+  const scaled = units(value) * 8n;
+  return scaled < 5n * lower - 3n * upper || scaled > 5n * upper - 3n * lower;
+}
+
 /** 一组观测 → 五数概括。空组或全是非有限数字时返回 `undefined`（不该画一个空箱） */
 export function boxStats(values: readonly unknown[]): BoxSummary | undefined {
   const numbers: number[] = [];
@@ -74,6 +92,7 @@ export function boxStats(values: readonly unknown[]): BoxSummary | undefined {
   const iqr = q3 - q1;
   const lowFence = q1 - 1.5 * iqr;
   const highFence = q3 + 1.5 * iqr;
+  const margin = 16 * Number.EPSILON * Math.max(Math.abs(q1), Math.abs(q3)) + 8 * Number.MIN_VALUE;
 
   // 须延伸到栅栏内的最远实际观测：Tukey 的定义，也是原仓库 iqrMin / iqrMax 的
   // “取相对于理论上下界更接近的值”。栅栏本身不是数据，画到栅栏上等于编造一个观测。
@@ -82,10 +101,18 @@ export function boxStats(values: readonly unknown[]): BoxSummary | undefined {
   let sum = 0;
   let min = Number.NaN;
   let max = Number.NaN;
+  let previous = Number.NaN;
+  let outside = false;
   const outliers: number[] = [];
   for (const value of numbers) {
     sum += value;
-    if (value < lowFence || value > highFence) outliers.push(value);
+    // 已排序，相同读数只需判定一次，仍逐条保留所有离群观测。
+    if (value !== previous) {
+      previous = value;
+      const near = Math.abs(value - lowFence) <= margin || Math.abs(value - highFence) <= margin;
+      outside = near ? outsideFence(numbers, value) : value < lowFence || value > highFence;
+    }
+    if (outside) outliers.push(value);
     else {
       if (Number.isNaN(min)) min = value;
       max = value;
