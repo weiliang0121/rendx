@@ -1,4 +1,12 @@
 export { createFigureRuntime, replayFigures } from './runtime';
 export type { FigureEvent, FigureResult, FigureRuntime, FigureRuntimeOptions, FigureSnapshot, FigureTarget } from './runtime';
+export { createSeriesDataset, readDatasetSchema } from './binding';
+export type { BoundSeries, DatasetField, DatasetSchema, SeriesBinding, SeriesDataset } from './binding';
+export { calculateSeries } from './series';
+export type { SeriesData, SeriesQuery, SeriesResult } from './series';
+export { createSeriesReferences } from './references';
+export type { SeriesReferences } from './references';
+export { transformSeries } from './transform';
+export type { SeriesTransform, TransformedSeries } from './transform';
 export { mountView } from './view';
 export type { MountedView, ViewAdapter, ViewConfig, ViewInstance, ViewSize, ViewTheme } from './view';

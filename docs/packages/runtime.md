@@ -2,7 +2,7 @@
 
 一段对话里有两张图。用户对图 1 发出追问，等待时又把选区从一周改为三天。旧回复回来时，宿主需要知道这份结果还能不能用。
 
-`@weiliang0121/rendx-runtime` 为每张图分配编号和版本，帮助宿主判断回复是否过期。它没有运行时依赖，可用于浏览器和 Node.js。用 `createFigureRuntime()` 管理会话里的图号和版本。需要让图表、流程图和自定义场景共用一套更新和清理接口时，用 [`mountView()`](#挂载与更新视图)。两者可以独立使用。
+`@weiliang0121/rendx-runtime` 没有运行时依赖，可用于浏览器和 Node.js。用 `createFigureRuntime()` 管理图号和版本，判断回复是否过期。把宿主结果表交给 [`createSeriesDataset()`](#绑定结果表字段)，按字段 ID 绑定横轴和系列。读图时用 [`calculateSeries()`](#按分类计算) 核算数值。要从现有数据生成另一张图，用 [`transformSeries()`](#从现有系列生成新数据) 筛选、聚合或计算变化率。要用编号引用数据，用 [`createSeriesReferences()`](#引用数据集、分类和系列) 生成快照和名称对应的 ID。需要让图表、流程图和自定义场景共用一套更新和清理接口时，用 [`mountView()`](#挂载与更新视图)。这些入口可以独立使用。
 
 ## 首次绘图和追问
 
@@ -87,6 +87,153 @@ console.log(restored.get(0)?.state.total); // 126
 ```
 
 `replayFigures(events, options)` 接收可迭代的事件序列。应传入与原宿主一致的校验规则。遇到被拒绝的事件会立即抛出 `RangeError`，包含从 0 开始的事件位置和原因。回退到某一步可以只回放前几条。已有的业务归档也可以逐条转换后调用 `apply()`，参考 [Playground 和 CAPiX 的适配方式](/agent/runtime#从会话到独立报告)。
+
+## 按分类计算
+
+两支探头在同一阶段最多相差多少度？两个系列使用同一组分类标签，`maxGap` 逐项取绝对差，再返回最大值及全部并列标签。
+
+```ts
+import { calculateSeries } from '@weiliang0121/rendx-runtime';
+import type { SeriesData } from '@weiliang0121/rendx-runtime';
+
+const probes: SeriesData = {
+  labels: ['点火', '升温', '保温', '冷却'],
+  series: [
+    { name: '探头甲', values: [-1.5, 0, 1.25, -0.5] },
+    { name: '探头乙', values: [0.5, -0.25, -1.5, 0] },
+  ],
+};
+
+const gap = calculateSeries(probes, { operation: 'maxGap', series: '探头甲', other: '探头乙' });
+if (gap.operation === 'maxGap') console.log(gap.labels, gap.value); // ['保温'] 2.75
+```
+
+每次调用都要给出 `series` 名。输入为 `SeriesData`，查询为 `SeriesQuery`，返回的 `SeriesResult` 保留 `operation`，可据此缩小类型。
+
+| 操作         | 其他参数                   | 计算结果                                                                    |
+| ------------ | -------------------------- | --------------------------------------------------------------------------- |
+| `sum`        | 无                         | 系列所有值的合计 `value`                                                    |
+| `difference` | 分类名 `from`、`to`        | 终点减起点的有符号差值 `value`                                              |
+| `maxGap`     | 第二个系列名 `other`       | 同一分类下的最大绝对差 `value` 和对应的 `labels`                            |
+| `rank`       | `order` 为 `asc` 或 `desc` | `rows` 含分类名、数值和从 1 开始的名次。并列保持原顺序，名次按 1、1、3 排列 |
+| `share`      | 分子所在的分类名 `label`   | 该项占本系列合计的百分数 `value`，例如四分之一返回 25                       |
+
+宿主决定范围和单位。要计算选区，先按原顺序筛选标签和每条系列的对应值。输入必须至少有一个分类，分类名与系列名各自非空且唯一，数值必须有限、数量与分类一致。占比要求参与计算的值均非负且合计大于零。无效输入、找不到指定系列或分类、结果溢出时会抛错。
+
+计算不改变原数据，也不需要创建图表或推进版本。内部按输入数字的十进制表示对齐后用 `BigInt` 做加减和比较，输出仍为 JavaScript `number`，展示精度由宿主决定。对话接入见[只读计算工具](/agent/runtime#只读计算工具)。
+
+## 从现有系列生成新数据
+
+`transformSeries(data, plan)` 接受与 `calculateSeries()` 相同的 `SeriesData`。返回的 `labels` 和 `series` 是独立副本，`skipped` 只列出计算变化率时缺少基期的分类。它不会修改输入、创建视图或改变图号。
+
+下面这组月度订单缺少 3 月。计算环比时，4 月找不到上月数据，5 月仍然可以和 4 月比较。
+
+```ts
+import { transformSeries } from '@weiliang0121/rendx-runtime';
+import type { SeriesData, SeriesTransform } from '@weiliang0121/rendx-runtime';
+
+const orders: SeriesData = {
+  labels: ['2025-12', '2026-01', '2026-02', '2026-04', '2026-05'],
+  series: [{ name: '订单量', values: [80, 100, 90, 120, 150] }],
+};
+const plan: SeriesTransform = { change: 'previous' };
+const result = transformSeries(orders, plan);
+
+console.log(result.labels); // ['2026-01', '2026-02', '2026-05']
+console.log(result.series[0].values); // [25, -10, 25]
+console.log(result.skipped); // ['2025-12', '2026-04']
+```
+
+操作按下表从上到下执行，字段的书写顺序不影响结果。每步均可省略，传入 `{}` 会得到原数据的副本。
+
+| 字段                    | 规则                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `series`                | 按给定名称和顺序保留系列。后续筛选和排序只能使用保留下来的系列。                                                                         |
+| `labels`                | 按名称选取分类，保留原图顺序。分类和系列均不允许重名或引用不存在的名称。                                                                 |
+| `filter`                | 用 `{ series, op, value }` 对一个系列设置阈值，整行保留或剔除。`op` 可选 `gt`、`gte`、`lt`、`lte`、`eq`、`neq`。                         |
+| `groups` 和 `aggregate` | 同时提供。按 `{ name, labels }` 数组的顺序输出各组。组名唯一，筛选后每个分类恰好归入一组。各系列分别计算 `sum`、`mean`、`min` 或 `max`。 |
+| `change`                | `previous` 比上一个日历期，`year` 比去年同期。按时间升序返回百分数，25 表示增长 25%。                                                    |
+| `sort`                  | 用 `{ series, order }` 指定排序系列及升序 `asc` 或降序 `desc`。相等时保留上一步的顺序。                                                  |
+| `limit`                 | 正整数。保留前几项，包括并列时也按指定数量截取。                                                                                         |
+
+计算变化率时，分类或聚合后的组名须统一使用 `YYYY`、`YYYY-Qn` 或 `YYYY-MM`。先筛选再找基期，因此选取时间范围时要保留比较所需的上一期。计算公式为 `(本期值 − 基期值) / 基期值 × 100`。任何系列的基期值小于或等于零、最终没有可用分类、参数无效或数值溢出时，整次操作抛错。聚合和变化率按十进制计算。两个结果转成 `number` 后相同，排序时仍会比较原分数，只有确实相等才沿用输入顺序。截取按这一顺序执行，返回值保留 `number` 精度，单位与显示位数由宿主决定。
+
+对话中如何选择主图、保留原图和核对结果，见[数据变换工具](/agent/runtime#数据变换工具)。需要直接处理由字段组成的原始记录时，参阅图表插件的[数据变换](/chart/transforms)。
+
+## 绑定结果表字段
+
+业务系统已经算好了每周的订单量。想让模型选择展示哪些指标，可以把字段说明交给模型，原始行留在宿主。浏览器和 Node.js 均可使用以下代码。
+
+```ts
+import { createSeriesDataset } from '@weiliang0121/rendx-runtime';
+import type { SeriesBinding } from '@weiliang0121/rendx-runtime';
+
+const dataset = createSeriesDataset(
+  {
+    datasetId: 'orders',
+    version: 'report-7',
+    fields: [
+      { id: 'week', name: '周次', type: 'time' },
+      { id: 'web', name: '线上订单', type: 'number', unit: '单' },
+      { id: 'store', name: '门店订单', type: 'number', unit: '单' },
+    ],
+  },
+  [
+    { week: 'W01', web: 182, store: 96 },
+    { week: 'W02', web: 224, store: 139 },
+  ],
+);
+
+// 模型只需要 dataset.schema。下面模拟模型返回的字段引用。
+const binding: SeriesBinding = { datasetId: 'orders', version: 'report-7', label: 'week', series: ['store', 'web'] };
+const bound = dataset.bind(binding);
+console.log(bound.labels); // ['W01', 'W02']
+console.log(bound.series[0]); // { name: '门店订单', values: [96, 139] }
+console.log(bound.unit); // 单
+```
+
+| 接口                                | 行为                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readDatasetSchema(input)`          | 校验并返回冻结的 `DatasetSchema`。只保留 `datasetId`、`version` 和字段的 `id`、`name`、`type`、可选的 `unit`。可单独用于没有数据行的模型服务。 |
+| `createSeriesDataset(schema, rows)` | 创建 `SeriesDataset`。`schema` 是公开说明，`bind()` 读取创建时复制的列。每个字段 ID 对应行对象的同名自有数据属性，未声明的列不会进入快照。     |
+| `dataset.bind(input)`               | 只接受 `SeriesBinding` 的四个字段。返回 `BoundSeries`，可直接作为 `SeriesData` 使用。每次返回独立的数组，改动结果不会影响快照。                |
+
+字段 ID 在表内唯一。`category` 和 `time` 列保存宿主已格式化的非空字符串，`number` 列保存有限数值。创建时检查每一行的所有声明列。绑定时要求所选横轴的标签不重复，至少选一个数值系列，显示名称各不相同，单位一致。省略单位与空字符串都表示无单位。时间标签沿用原文和行序。
+
+宿主负责选定可访问的行列、定义指标和分配版本。数据或字段含义变化时应创建新版本并在当前快照上核对回复。复用相同 ID 和版本无法发现内容变化。版本号不授予访问权限。用户问题和字段说明也可能包含敏感信息，发送前由宿主决定公开范围。
+
+`bind()` 不接受图形、筛选、排序、计算式或内联数据。宿主单独解析图形，用返回的系列构造 [`ChartRequest`](/chart/agent-harness)。[示例](../playground#绑定结果表字段)展示了如何切换字段。
+
+## 引用数据集、分类和系列
+
+用 `createSeriesReferences(data, namespace?)` 为一份有序的 `SeriesData` 生成 `SeriesReferences`。宿主保管原始数据，向模型提供 ID 与原名的对应表。收到引用时，先核对数据集，再查本次快照的分类和系列。
+
+```ts
+import { createSeriesReferences } from '@weiliang0121/rendx-runtime';
+import type { SeriesData } from '@weiliang0121/rendx-runtime';
+
+const stock: SeriesData = {
+  labels: ['靛蓝', '靓蓝', '蓝灰'],
+  series: [{ name: '余量', values: [18, 4, 63] }],
+};
+const ids = createSeriesReferences(stock, '库存/克');
+const labels = new Map(ids.labels.map((id, i) => [id, stock.labels[i]]));
+
+function resolveLabel(datasetId: string, labelId: string) {
+  if (datasetId !== ids.datasetId) throw new Error('数据已变化');
+  const label = labels.get(labelId);
+  if (label === undefined) throw new Error('分类不存在');
+  return label;
+}
+console.log(resolveLabel(ids.datasetId, ids.labels[0])); // 靛蓝
+```
+
+- `datasetId` 绑定命名空间、分类、系列名称、各项数值和排列顺序。命名空间默认为空字符串。宿主可传入业务来源、面板、单位等信息，区分数值相同、口径不同的图。
+- `labels[i]` 对应输入的第 i 个分类，`series[i]` 对应第 i 条系列。两者都按原名生成，重排不改变名称 ID。空格、大小写和 Unicode 写法均按原文区分。
+- 分类与系列分别用 `L` 和 `S` 开头，通常接六位数字。同一组中出现短 ID 冲突时，按原名排序追加序号。筛掉冲突项后，其他成员的后缀可能变化。每次都应使用当前数据集提供的字典。
+- 输入沿用[系列校验规则](#按分类计算)，且至少需要一条系列。函数不改写输入，不保留数据，也不会分配图号。
+
+这些标识用于发现引用错误，可能发生碰撞。数据权限、快照校验和操作范围仍由宿主负责。对话接入见[按 ID 引用数据](/agent/runtime#按-id-引用数据)。
 
 ## 交给图表插件绘制
 
