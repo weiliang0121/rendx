@@ -1,0 +1,208 @@
+{
+  "suite": "density",
+  "version": 1,
+  "model": "deepseek-flash",
+  "tool": "c424b80df92fae7880067eb13c446714ac45e261a0f8e8b869af5686d1267af5",
+  "host": "4eddb0fe9a415ea37e1a4175faf8d847293979dc85de16c35e2ff00e8fa740fe",
+  "before": {
+    "skill": "68bcf48d38b3b5fd454d525a9e48c38e0fb015f69057c86595028a51a09b13ef",
+    "batches": [
+      {
+        "hash": "44a2f0db359fd06ec2860c6f803d7e9cb72dda9c23d5b4fc704e4a3ca9e80dde",
+        "repeat": 1,
+        "attempted": 12,
+        "passed": 12,
+        "misses": [],
+        "usageReports": 12,
+        "tokens": {
+          "input": 21997,
+          "output": 1679,
+          "total": 23676
+        },
+        "p50Ms": 594,
+        "p95Ms": 843,
+        "byMode": [
+          {
+            "width": 760,
+            "mode": "adaptive",
+            "checked": 12,
+            "labels": 14,
+            "steps": 14,
+            "lenses": 0,
+            "tooFew": 0,
+            "tooMany": 0
+          },
+          {
+            "width": 320,
+            "mode": "adaptive",
+            "checked": 12,
+            "labels": 14,
+            "steps": 14,
+            "lenses": 2,
+            "tooFew": 0,
+            "tooMany": 0
+          }
+        ]
+      },
+      {
+        "hash": "44a2f0db359fd06ec2860c6f803d7e9cb72dda9c23d5b4fc704e4a3ca9e80dde",
+        "repeat": 2,
+        "attempted": 24,
+        "passed": 22,
+        "misses": [
+          {
+            "round": 2,
+            "id": "change",
+            "failure": "invalid-plan"
+          },
+          {
+            "round": 2,
+            "id": "range",
+            "failure": "invalid-plan"
+          }
+        ],
+        "usageReports": 24,
+        "tokens": {
+          "input": 43994,
+          "output": 3358,
+          "total": 47352
+        },
+        "p50Ms": 723,
+        "p95Ms": 1061,
+        "byMode": [
+          {
+            "width": 760,
+            "mode": "adaptive",
+            "checked": 22,
+            "labels": 24,
+            "steps": 21,
+            "lenses": 0,
+            "tooFew": 0,
+            "tooMany": 0
+          },
+          {
+            "width": 320,
+            "mode": "adaptive",
+            "checked": 22,
+            "labels": 24,
+            "steps": 21,
+            "lenses": 4,
+            "tooFew": 0,
+            "tooMany": 0
+          }
+        ]
+      }
+    ],
+    "separateProbe": {
+      "ids": ["change", "range"],
+      "repeat": 5,
+      "attempted": 10,
+      "passed": 8,
+      "misses": [
+        {
+          "round": 3,
+          "id": "change",
+          "status": 422
+        },
+        {
+          "round": 4,
+          "id": "range",
+          "status": 422
+        }
+      ],
+      "note": "独立复测时两次命中数字回答的组合校验。原批次只记录计划无效。"
+    }
+  },
+  "current": {
+    "skill": "253ccc4cf040a22b07d64dfe726143c2c8b4bdf459547001dc191110b592c192",
+    "batches": [
+      {
+        "hash": "44a2f0db359fd06ec2860c6f803d7e9cb72dda9c23d5b4fc704e4a3ca9e80dde",
+        "repeat": 3,
+        "attempted": 36,
+        "passed": 35,
+        "misses": [
+          {
+            "round": 3,
+            "id": "swing",
+            "failure": "clarification"
+          }
+        ],
+        "usageReports": 36,
+        "tokens": {
+          "input": 69231,
+          "output": 4973,
+          "total": 74204
+        },
+        "p50Ms": 693,
+        "p95Ms": 1036,
+        "byMode": [
+          {
+            "width": 760,
+            "mode": "adaptive",
+            "checked": 35,
+            "labels": 40,
+            "steps": 42,
+            "lenses": 0,
+            "tooFew": 0,
+            "tooMany": 0
+          },
+          {
+            "width": 320,
+            "mode": "adaptive",
+            "checked": 35,
+            "labels": 40,
+            "steps": 42,
+            "lenses": 5,
+            "tooFew": 0,
+            "tooMany": 0
+          }
+        ]
+      }
+    ],
+    "presentation": {
+      "hash": "eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44",
+      "repeat": 1,
+      "attempted": 22,
+      "passed": 21,
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 22,
+      "tokens": {
+        "input": 43043,
+        "output": 2608,
+        "total": 45651
+      },
+      "p50Ms": 811,
+      "p95Ms": 1233,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 7,
+          "passed": 7
+        },
+        {
+          "level": "chart",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "pair",
+          "attempted": 3,
+          "passed": 3
+        },
+        {
+          "level": "boundary",
+          "attempted": 6,
+          "passed": 5
+        }
+      ]
+    }
+  },
+  "note": "每题请求一次模型。byMode 仅保留进入主图检查的按问题组。其他详略在本地复用同一份计划。未收集读者数据。"
+}

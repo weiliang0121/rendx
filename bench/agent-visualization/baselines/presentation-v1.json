@@ -1,0 +1,376 @@
+{
+  "suite": "presentation",
+  "version": 1,
+  "hash": "eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44",
+  "cases": [
+    {
+      "id": "net",
+      "level": "number"
+    },
+    {
+      "id": "trend",
+      "level": "chart"
+    },
+    {
+      "id": "trend-and-deltas",
+      "level": "pair"
+    },
+    {
+      "id": "gap",
+      "level": "number"
+    },
+    {
+      "id": "gap-chart",
+      "level": "chart"
+    },
+    {
+      "id": "gap-and-deltas",
+      "level": "pair"
+    },
+    {
+      "id": "latest",
+      "level": "number"
+    },
+    {
+      "id": "max",
+      "level": "number"
+    },
+    {
+      "id": "min",
+      "level": "number"
+    },
+    {
+      "id": "range",
+      "level": "number"
+    },
+    {
+      "id": "swing",
+      "level": "number"
+    },
+    {
+      "id": "swing-and-deltas",
+      "level": "pair"
+    },
+    {
+      "id": "plain",
+      "level": "chart"
+    },
+    {
+      "id": "max-chart",
+      "level": "chart"
+    },
+    {
+      "id": "turn",
+      "level": "chart"
+    },
+    {
+      "id": "streak",
+      "level": "chart"
+    },
+    {
+      "id": "lookup",
+      "level": "boundary"
+    },
+    {
+      "id": "percent",
+      "level": "boundary"
+    },
+    {
+      "id": "sum",
+      "level": "boundary"
+    },
+    {
+      "id": "units",
+      "level": "boundary"
+    },
+    {
+      "id": "filter",
+      "level": "boundary"
+    },
+    {
+      "id": "direction",
+      "level": "boundary"
+    }
+  ],
+  "model": "deepseek-flash",
+  "tool": "15ae62e687d2d4aa54d7e00fab63d001ae26d458a92993d5811703fe17ed4351",
+  "batches": [
+    {
+      "revision": "initial",
+      "skill": "c953d3c6ac38459fb7d663ef94584a325a74061dd4047a1ac6b54f117bc24621",
+      "host": "c2068515191f05e4e95eb8984cee27c52ca5c205d2797c63d73912f9ec626806",
+      "repeat": 2,
+      "attempted": 44,
+      "passed": 43,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 14,
+          "passed": 14
+        },
+        {
+          "level": "chart",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "pair",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 11
+        }
+      ],
+      "failures": {
+        "invalid-plan": 1
+      },
+      "misses": [
+        {
+          "round": 2,
+          "id": "direction",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 44,
+      "tokens": {
+        "input": 69234,
+        "output": 5305,
+        "total": 74539
+      },
+      "p50Ms": 645,
+      "p95Ms": 1036
+    },
+    {
+      "revision": "compact",
+      "skill": "218137a80420475e52957323e0d71bbac2c32b8d0eaacaf7b4ee31adffaa2fe2",
+      "host": "c2068515191f05e4e95eb8984cee27c52ca5c205d2797c63d73912f9ec626806",
+      "repeat": 3,
+      "attempted": 66,
+      "passed": 63,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 21,
+          "passed": 21
+        },
+        {
+          "level": "chart",
+          "attempted": 18,
+          "passed": 15
+        },
+        {
+          "level": "pair",
+          "attempted": 9,
+          "passed": 9
+        },
+        {
+          "level": "boundary",
+          "attempted": 18,
+          "passed": 18
+        }
+      ],
+      "failures": {
+        "too-many-charts": 3
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "gap-chart",
+          "failure": "too-many-charts"
+        },
+        {
+          "round": 2,
+          "id": "gap-chart",
+          "failure": "too-many-charts"
+        },
+        {
+          "round": 3,
+          "id": "gap-chart",
+          "failure": "too-many-charts"
+        }
+      ],
+      "usageReports": 66,
+      "tokens": {
+        "input": 88407,
+        "output": 7945,
+        "total": 96352
+      },
+      "p50Ms": 614,
+      "p95Ms": 841
+    },
+    {
+      "revision": "focus",
+      "skill": "393630ea47f63cd44f915c21611ffa0b1b985e823ef78174a6260151f634f411",
+      "host": "c2068515191f05e4e95eb8984cee27c52ca5c205d2797c63d73912f9ec626806",
+      "repeat": 3,
+      "attempted": 66,
+      "passed": 62,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 21,
+          "passed": 20
+        },
+        {
+          "level": "chart",
+          "attempted": 18,
+          "passed": 16
+        },
+        {
+          "level": "pair",
+          "attempted": 9,
+          "passed": 9
+        },
+        {
+          "level": "boundary",
+          "attempted": 18,
+          "passed": 17
+        }
+      ],
+      "failures": {
+        "series": 2,
+        "invalid-plan": 2
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "gap-chart",
+          "failure": "series"
+        },
+        {
+          "round": 1,
+          "id": "min",
+          "failure": "invalid-plan"
+        },
+        {
+          "round": 2,
+          "id": "units",
+          "failure": "invalid-plan"
+        },
+        {
+          "round": 3,
+          "id": "gap-chart",
+          "failure": "series"
+        }
+      ],
+      "usageReports": 66,
+      "tokens": {
+        "input": 93027,
+        "output": 7827,
+        "total": 100854
+      },
+      "p50Ms": 605,
+      "p95Ms": 854
+    },
+    {
+      "revision": "order",
+      "skill": "f120ebb41a8f2acb44f63899b60327d395c47d4acef9f4a18baadfb49e321036",
+      "host": "0cabef350a820198e54c415d37886a4eb6ae1cc100d715c58a56068db4b2cc29",
+      "repeat": 1,
+      "attempted": 22,
+      "passed": 22,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 7,
+          "passed": 7
+        },
+        {
+          "level": "chart",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "pair",
+          "attempted": 3,
+          "passed": 3
+        },
+        {
+          "level": "boundary",
+          "attempted": 6,
+          "passed": 6
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 22,
+      "tokens": {
+        "input": 36223,
+        "output": 2673,
+        "total": 38896
+      },
+      "p50Ms": 686,
+      "p95Ms": 830
+    },
+    {
+      "revision": "order",
+      "skill": "f120ebb41a8f2acb44f63899b60327d395c47d4acef9f4a18baadfb49e321036",
+      "host": "0cabef350a820198e54c415d37886a4eb6ae1cc100d715c58a56068db4b2cc29",
+      "repeat": 1,
+      "attempted": 22,
+      "passed": 21,
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 7,
+          "passed": 7
+        },
+        {
+          "level": "chart",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "pair",
+          "attempted": 3,
+          "passed": 3
+        },
+        {
+          "level": "boundary",
+          "attempted": 6,
+          "passed": 5
+        }
+      ],
+      "failures": {
+        "invalid-plan": 1
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "lookup",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 22,
+      "tokens": {
+        "input": 36223,
+        "output": 2625,
+        "total": 38848
+      },
+      "p50Ms": 583,
+      "p95Ms": 795
+    }
+  ],
+  "incomplete": [
+    {
+      "revision": "order",
+      "maxRequests": 88,
+      "reason": "interrupted"
+    },
+    {
+      "revision": "order",
+      "maxRequests": 88,
+      "reason": "timeout",
+      "at": 7
+    },
+    {
+      "revision": "order",
+      "maxRequests": 44,
+      "reason": "timeout",
+      "at": 36
+    }
+  ]
+}

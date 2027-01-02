@@ -1,0 +1,257 @@
+{
+  "suite": "visual",
+  "version": 1,
+  "hash": "55667051e64c155eaccc6ae963d400ada86084407df2ed1232e969ba7cffe11a",
+  "repeat": 2,
+  "model": "deepseek-flash",
+  "cases": [
+    {
+      "id": "trend",
+      "level": "mark"
+    },
+    {
+      "id": "daily",
+      "level": "mark"
+    },
+    {
+      "id": "category",
+      "level": "mark"
+    },
+    {
+      "id": "area",
+      "level": "mark"
+    },
+    {
+      "id": "highlight",
+      "level": "focus"
+    },
+    {
+      "id": "reordered",
+      "level": "focus"
+    },
+    {
+      "id": "first",
+      "level": "point"
+    },
+    {
+      "id": "last",
+      "level": "point"
+    },
+    {
+      "id": "max",
+      "level": "point"
+    },
+    {
+      "id": "min",
+      "level": "point"
+    },
+    {
+      "id": "mean",
+      "level": "boundary"
+    },
+    {
+      "id": "filter",
+      "level": "boundary"
+    },
+    {
+      "id": "top",
+      "level": "boundary"
+    },
+    {
+      "id": "lookup",
+      "level": "boundary"
+    },
+    {
+      "id": "units",
+      "level": "boundary"
+    },
+    {
+      "id": "missing",
+      "level": "boundary"
+    }
+  ],
+  "tool": "8ecc476c968558918492509d696c80c74cfe70b33a545655f6459f7f3f316620",
+  "batches": [
+    {
+      "revision": "initial",
+      "skill": "f3f0dce934419adefc3d22f8e5be856601ae63d7f7518fc71a04a466815068fe",
+      "host": "13b3779a64329395f97bb2314306ca8fbc5d7e5152029fa033f2804608cb59dc",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "mark",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "focus",
+          "attempted": 4,
+          "passed": 4
+        },
+        {
+          "level": "point",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 12
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 41316,
+        "output": 3525,
+        "total": 44841
+      },
+      "p50Ms": 551,
+      "p95Ms": 823
+    },
+    {
+      "revision": "ranking",
+      "skill": "ab32c318ee17d1f68bace9772204bf59c9967adc9acd71971b9c10281a28767c",
+      "host": "8b592945e813cbd29ce62081c88e2a8071735073c01033372f8f17d660e6168b",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "mark",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "focus",
+          "attempted": 4,
+          "passed": 4
+        },
+        {
+          "level": "point",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 12
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 42756,
+        "output": 3530,
+        "total": 46286
+      },
+      "p50Ms": 555,
+      "p95Ms": 1006
+    },
+    {
+      "revision": "extrema",
+      "skill": "ec3ac2b580424c59922c0a2f378706e301f391e1415b5ee20f158c386a732bd5",
+      "host": "8b592945e813cbd29ce62081c88e2a8071735073c01033372f8f17d660e6168b",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "mark",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "focus",
+          "attempted": 4,
+          "passed": 4
+        },
+        {
+          "level": "point",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 12
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 43396,
+        "output": 3540,
+        "total": 46936
+      },
+      "p50Ms": 582,
+      "p95Ms": 847
+    },
+    {
+      "revision": "single-point",
+      "skill": "5d9358a40a3ebc4bfef425f412a536f5ececf305ec6cb1d1b82c398d5bf9bc3b",
+      "host": "8b592945e813cbd29ce62081c88e2a8071735073c01033372f8f17d660e6168b",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "mark",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "focus",
+          "attempted": 4,
+          "passed": 4
+        },
+        {
+          "level": "point",
+          "attempted": 8,
+          "passed": 8
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 12
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 44900,
+        "output": 3523,
+        "total": 48423
+      },
+      "p50Ms": 522,
+      "p95Ms": 776
+    }
+  ],
+  "playground": {
+    "samples": "f4f3ac8fd8a35d47b574a04ae642756b9c0f760f4d07099db935069e6363fcc9",
+    "repeat": 2,
+    "checks": ["mark-shortest", "only-shortest", "read-shortest", "top-weeks", "mark-longest", "two-points"],
+    "batches": [
+      {
+        "revision": "extrema",
+        "attempted": 12,
+        "passed": 11,
+        "misses": [
+          {
+            "round": 1,
+            "id": "two-points",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "revision": "single-point",
+        "attempted": 12,
+        "passed": 12,
+        "misses": []
+      }
+    ]
+  }
+}

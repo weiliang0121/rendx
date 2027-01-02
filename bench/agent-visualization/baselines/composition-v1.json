@@ -1,0 +1,50 @@
+{
+  "suite": "composition",
+  "version": 1,
+  "skill": "49b59dbf8470f7266fd8708b2f69c4846cfb0aacabd701f521ac7367751443a4",
+  "tool": "ae0a36da8fcf4a6c0e743a3dafa554c28c34c84cfa14310742f20c3bbcd4c44f",
+  "transport": "2dd57ba97c16122a2dd34eb2fdecb55b28c8eae7eb293738318c5bf50911a30e",
+  "host": "8419b55c6895efcd37c1080ac778d956c1a50d83976c4a9a306a6635795ff2c0",
+  "stats": "dd83f0da48d9aab49b3674cb9d8ac1f5259dfc0f3fd8fe91659379473edab812",
+  "table": "599d19181e4fd3481c084322450f2e01833cc4c7beb6561e233ef6ab7165be84",
+  "current": {
+    "suite": "composition",
+    "version": 1,
+    "hash": "44cb7f71388d1cdb738b49178a4d8682c2f47212adb27fb374f959e2fdcf54e2",
+    "live": true,
+    "repeat": 3,
+    "cases": ["share", "driver", "volume", "refer", "cause", "lighting", "weekday", "period", "date", "ends", "numbered", "previous", "largest", "swap", "next"],
+    "chains": 4,
+    "maxRequests": 45,
+    "model": "deepseek-flash",
+    "attempted": 45,
+    "passed": 45,
+    "misses": [],
+    "batches": [
+      {
+        "round": 1,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 2,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 3,
+        "attempted": 15,
+        "passed": 15
+      }
+    ],
+    "interrupted": false,
+    "usageReports": 45,
+    "tokens": {
+      "input": 53130,
+      "output": 2167,
+      "total": 55297
+    },
+    "p50Ms": 639,
+    "p95Ms": 908
+  }
+}

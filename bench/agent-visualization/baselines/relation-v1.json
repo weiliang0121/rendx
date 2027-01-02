@@ -1,0 +1,110 @@
+{
+  "suite": "relation",
+  "version": 1,
+  "skill": "c4aa11164e3006ac087b1ed5620cd258121c2c91e2caf813c877da5b969650c1",
+  "tool": "d5fa10635e8fe521c7b4c9549ce48840e7b60763d126b3de4ecff76df42e462f",
+  "host": "0de205b0a37e58c99fc686bb912c00f086802ac1773a344c64bc15f3ad0c6c3e",
+  "stats": "ea66e28a36ffe231d38e4f772062233d4a9e9ad8a39038345913385ffec11f13",
+  "table": "dbac24961f8496f10810ac23dd668730109e9fc39ccea383ab1cace683b77e59",
+  "figure": "74468ff4df24d1b2e37f413a1b8e7512fe066341593b2826c4acdc2c4abea528",
+  "initial": {
+    "suite": "relation",
+    "version": 1,
+    "hash": "fa57e275acfcc2ab5fe67ab9eb36a94b22cd989182513ecb21ec69dfca3dd2f4",
+    "live": true,
+    "repeat": 3,
+    "cases": ["pooled", "split", "within", "swap-sites", "cause", "openings", "global-gap", "filter", "income", "swap-pay", "week-gap", "missing-group", "nonlinear", "missing-row", "predict"],
+    "chains": 4,
+    "maxRequests": 45,
+    "model": "deepseek-flash",
+    "attempted": 45,
+    "passed": 45,
+    "misses": [],
+    "batches": [
+      {
+        "round": 1,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 2,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 3,
+        "attempted": 15,
+        "passed": 15
+      }
+    ],
+    "usageReports": 45,
+    "tokens": {
+      "input": 47004,
+      "output": 3066,
+      "total": 50070
+    },
+    "p50Ms": 604,
+    "p95Ms": 1105
+  },
+  "interruptions": [
+    {
+      "attempted": null,
+      "reason": "未生成报告，未记录中断时的请求状态。"
+    },
+    {
+      "attempted": 15,
+      "events": [
+        {
+          "request": 12,
+          "id": "missing-group",
+          "status": 422
+        },
+        {
+          "request": 15,
+          "id": "predict",
+          "status": 502
+        }
+      ]
+    }
+  ],
+  "current": {
+    "suite": "relation",
+    "version": 1,
+    "hash": "fa57e275acfcc2ab5fe67ab9eb36a94b22cd989182513ecb21ec69dfca3dd2f4",
+    "live": true,
+    "repeat": 3,
+    "cases": ["pooled", "split", "within", "swap-sites", "cause", "openings", "global-gap", "filter", "income", "swap-pay", "week-gap", "missing-group", "nonlinear", "missing-row", "predict"],
+    "chains": 4,
+    "maxRequests": 45,
+    "model": "deepseek-flash",
+    "attempted": 45,
+    "passed": 45,
+    "misses": [],
+    "batches": [
+      {
+        "round": 1,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 2,
+        "attempted": 15,
+        "passed": 15
+      },
+      {
+        "round": 3,
+        "attempted": 15,
+        "passed": 15
+      }
+    ],
+    "usageReports": 45,
+    "tokens": {
+      "input": 47004,
+      "output": 3066,
+      "total": 50070
+    },
+    "p50Ms": 596,
+    "p95Ms": 1240
+  },
+  "note": "两次中断均未生成完整报告，未计入首批或末批。两批题目和模型配置一致。末批在调整窄屏排版、接近零的摘要措辞和缺测选列后执行。"
+}

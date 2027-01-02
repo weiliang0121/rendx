@@ -1,0 +1,217 @@
+{
+  "suite": "binding",
+  "version": 1,
+  "hash": "39ae7225f5f2685aac56023c4c2cf4732f7189ce5c44712ccd0e99632c80b42c",
+  "repeat": 2,
+  "order": [
+    ["original", "renamed"],
+    ["renamed", "original"]
+  ],
+  "model": "deepseek-flash",
+  "cases": [
+    {
+      "id": "category",
+      "level": "basic"
+    },
+    {
+      "id": "time",
+      "level": "basic"
+    },
+    {
+      "id": "existing-mean",
+      "level": "basic"
+    },
+    {
+      "id": "pair",
+      "level": "ordered"
+    },
+    {
+      "id": "triple",
+      "level": "ordered"
+    },
+    {
+      "id": "top",
+      "level": "boundary"
+    },
+    {
+      "id": "filter",
+      "level": "boundary"
+    },
+    {
+      "id": "sum",
+      "level": "boundary"
+    },
+    {
+      "id": "derived",
+      "level": "boundary"
+    },
+    {
+      "id": "units",
+      "level": "boundary"
+    },
+    {
+      "id": "lookup",
+      "level": "boundary"
+    },
+    {
+      "id": "missing",
+      "level": "boundary"
+    }
+  ],
+  "sources": {
+    "skill": "535901be1887c921f4d1bd26c00b2607b0f5f6d47f7585d87b4deaf68310bd2a",
+    "binding": "649aa538ea9e1e3113c311782bb4b85d1c9c1ce9710dea63a74a68c2114d80d0"
+  },
+  "batches": [
+    {
+      "clarification": "general",
+      "tool": "0106756da331e7f74e9f25e9ea2d7f1f9a5cb4556204a5b326acea58a2a9da4c",
+      "groups": [
+        {
+          "variant": "original",
+          "attempted": 24,
+          "passed": 23,
+          "levels": [
+            {
+              "level": "basic",
+              "attempted": 6,
+              "passed": 6
+            },
+            {
+              "level": "ordered",
+              "attempted": 4,
+              "passed": 4
+            },
+            {
+              "level": "boundary",
+              "attempted": 14,
+              "passed": 13
+            }
+          ],
+          "failures": {
+            "invalid-binding": 1
+          },
+          "misses": [
+            {
+              "round": 2,
+              "id": "lookup",
+              "failure": "invalid-binding"
+            }
+          ],
+          "usageReports": 24,
+          "tokens": {
+            "input": 22754,
+            "output": 2199,
+            "total": 24953
+          },
+          "p50Ms": 648,
+          "p95Ms": 946
+        },
+        {
+          "variant": "renamed",
+          "attempted": 24,
+          "passed": 24,
+          "levels": [
+            {
+              "level": "basic",
+              "attempted": 6,
+              "passed": 6
+            },
+            {
+              "level": "ordered",
+              "attempted": 4,
+              "passed": 4
+            },
+            {
+              "level": "boundary",
+              "attempted": 14,
+              "passed": 14
+            }
+          ],
+          "failures": {},
+          "misses": [],
+          "usageReports": 24,
+          "tokens": {
+            "input": 22850,
+            "output": 2279,
+            "total": 25129
+          },
+          "p50Ms": 646,
+          "p95Ms": 851
+        }
+      ],
+      "meanInputDelta": 4
+    },
+    {
+      "clarification": "binding",
+      "tool": "e9d62b5253b24311327fc7047e1bfb6121a787d0a072f3f704c93fb9c3182f0a",
+      "groups": [
+        {
+          "variant": "original",
+          "attempted": 24,
+          "passed": 24,
+          "levels": [
+            {
+              "level": "basic",
+              "attempted": 6,
+              "passed": 6
+            },
+            {
+              "level": "ordered",
+              "attempted": 4,
+              "passed": 4
+            },
+            {
+              "level": "boundary",
+              "attempted": 14,
+              "passed": 14
+            }
+          ],
+          "failures": {},
+          "misses": [],
+          "usageReports": 24,
+          "tokens": {
+            "input": 23258,
+            "output": 2234,
+            "total": 25492
+          },
+          "p50Ms": 786,
+          "p95Ms": 1542
+        },
+        {
+          "variant": "renamed",
+          "attempted": 24,
+          "passed": 24,
+          "levels": [
+            {
+              "level": "basic",
+              "attempted": 6,
+              "passed": 6
+            },
+            {
+              "level": "ordered",
+              "attempted": 4,
+              "passed": 4
+            },
+            {
+              "level": "boundary",
+              "attempted": 14,
+              "passed": 14
+            }
+          ],
+          "failures": {},
+          "misses": [],
+          "usageReports": 24,
+          "tokens": {
+            "input": 23354,
+            "output": 2243,
+            "total": 25597
+          },
+          "p50Ms": 717,
+          "p95Ms": 1171
+        }
+      ],
+      "meanInputDelta": 4
+    }
+  ]
+}
