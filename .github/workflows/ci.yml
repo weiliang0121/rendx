@@ -110,6 +110,10 @@ jobs:
       - name: Report browser results
         if: ${{ !cancelled() && steps.pixels.outcome != 'skipped' }}
         run: node scripts/quality/browser-report.mjs "$RENDX_BROWSER" "$RUNNER_TEMP/pixel.json" >> "$GITHUB_STEP_SUMMARY"
+      # browser 是独立检出。Node 评测与 CAPiX 启动的 Vite 配置都需要已构建的包入口。
+      - name: Build Agent dependencies and run offline evaluations
+        if: matrix.browser == 'chromium'
+        run: pnpm agent:check
       - name: Check Agent reports and live streams with CAPiX
         if: matrix.browser == 'chromium'
         run: |

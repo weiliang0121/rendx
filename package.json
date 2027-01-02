@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "build:agent": "turbo run build --filter=@weiliang0121/rendx-runtime --filter=@weiliang0121/rendx-chart-plugin --output-logs=errors-only",
+    "agent:check": "pnpm build:agent && node scripts/check-agent.mjs",
     "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
     "lint": "eslint 'packages/*/src/**/*.ts' 'packages/*/tests/**/*.ts' 'playground/*/{src,server}/**/*.ts' 'playground/shared/tests/**/*.ts' 'examples/capix/*.{ts,mjs}' 'bench/**/*.ts' 'pixel/**/*.ts'",
     "lint:fix": "pnpm lint --fix",
