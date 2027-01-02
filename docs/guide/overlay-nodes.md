@@ -21,5 +21,3 @@
 `chart.tooltipNodes` 返回正在显示的节点，隐藏时为 `[]`。`chart.brushNode` 返回显示中的刷选框或 `null`。`chart.brushSelection` 保存已选出的行和范围，低于阈值的手势保留已有选择。
 
 `app.clear()` 会摘除覆盖层里的节点。Selection 随即重建覆盖组和框选矩形，Connect 在下一次连线时重建预览。`restoreFromJSON()` 保留插件声明层；多个插件共享一层时，恢复插件只处理自己拥有的节点。
-
-相关测试位于 `packages/selection-plugin/tests/selection-plugin.test.ts`、`packages/chart-plugin/tests/interaction.test.ts` 和 `packages/connect-plugin/tests/connect-plugin.test.ts`。

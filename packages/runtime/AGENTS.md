@@ -22,4 +22,4 @@
 
 ## 验证
 
-运行 `pnpm test packages/runtime/tests playground/shared/tests/agent-revision.test.ts` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent*.pixel.test.ts`。涉及回放时，按照[离线报告说明](../../docs/playground.md#用-capix-生成离线报告)安装独立依赖并运行 `node --test examples/capix/report.test.mjs`。新增公开入口时核对包体积、打包后的双模块导入和文档示例。
+运行 `pnpm test packages/runtime/tests playground/shared/tests/agent-revision.test.ts` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent*.pixel.test.ts`。涉及回放时，按照[离线报告说明](../../maintenance/playground.md#用-capix-生成离线报告)安装独立依赖并运行 `node --test examples/capix/report.test.mjs`。新增公开入口时核对包体积、打包后的双模块导入和文档示例。

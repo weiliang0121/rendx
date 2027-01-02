@@ -358,7 +358,7 @@ else console.warn(result.reason);`,
     usage: '每个会话创建一个实例。用 `preview()` 预检，`apply()` 提交。旧版本会返回 `stale`，当前图保持不变。宿主保存成功事件，调用 `replayFigures()` 可重建状态。用 `calculateSeries()` 对指定范围内的数据求和、计算差值和占比或排名。用 `transformSeries()` 筛选、分组聚合、计算同比和环比、排序或截取，原数据保持不变。已有结果表用 `createSeriesDataset(schema, rows)` 建立快照，只把 `schema` 提供给模型。调用 `bind()` 校验版本和字段，保留宿主提供的所有行及原顺序。已有系列用 `createSeriesReferences()` 生成数据集、分类和系列 ID，在执行前核对引用。用 `mountView()` 挂载宿主提供的适配器，调用 `update()` 传入数据、尺寸或主题。移除视图时调用 `dispose()`。',
     docs: 'packages/runtime',
     related: [
-      ['对话页如何定位目标图', 'agent/runtime'],
+      ['Agent 接入与导出', 'chart/agent-harness'],
       ['Playground 示例', 'playground'],
     ],
   },

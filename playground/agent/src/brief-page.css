@@ -388,11 +388,6 @@ dd small {
     display: none;
   }
 }
-@media (max-width: 510px) {
-  .topbar-end a[href='./reading.html'] {
-    display: none;
-  }
-}
 @media (max-width: 390px) {
   .topbar-end #switch-mode {
     display: none;

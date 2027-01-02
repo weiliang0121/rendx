@@ -1,10 +1,10 @@
 # Agent 流式绘图
 
-让 Agent 先发图形、字段和首批数据。宿主收到第一行就画图，后续行可以补录、更正或切换图形。打开 [Playground 的流式绘图示例](/playground#请求更新)，点「暂停」和「下一条」，观察每条消息如何改变订单总数。
+一张图对应一个 `createChartStream()` 接收器。新图依次发送 `create`、零到多条 `patch`、`done`。续写[已有会话](./agent-harness#更新已有图表)时省略 `create`。
 
 ## 约定每行的内容
 
-为图表单独留一条 NDJSON 流。每行写一个完整 JSON 对象，用换行符分隔。`chartStreamEventSchema` 描述单条事件的结构。使用模型工具调用时，宿主要先取得完整参数，再[生成图表事件](/agent/runtime#流式传输的三道边界)。以下四行先画周一，再追加周二并更正周一。
+每行一个完整的 JSON 对象，用 LF 或 CRLF 分隔。下面四行 NDJSON 先画周一，再追加周二并更正周一。
 
 ```json
 {"op":"create","id":"sales","spec":{"key":"day","data":[{"day":"周一","n":76}],"channels":{"x":"day","y":"n"},"mark":"bar"}}
@@ -19,11 +19,43 @@
 | `patch`  | 将 `patch` 交给已有会话的 `safeUpdate()`。按键增删需要内联数据和唯一的 `key`。每张图按接收顺序更新。                                   |
 | `done`   | 完成本轮接收，保留图表和会话。之后送到同一个接收器的内容会被忽略。                                                                     |
 
-一个接收器只处理一个 `id`。标识不能为空或含有空白、冒号。若 `spec.id` 也有值，它要与外层 `id` 一致。多张图由宿主分别管理接收器和会话。
+`chartStreamEventSchema` 约束单条事件。接收器检查顺序和 `id`。同一张图始终用同一个 `id`，不能为空或含有空白、冒号。`spec.id` 如有值，须与外层 `id` 一致。
+
+### 验证接收结果
+
+下面在 Node.js 或浏览器中复现相同结果。第一轮先建空图，再把更正后的两行订单合并到一条补丁里。下一轮复用原会话切换成折线图。
+
+```ts
+import { createChartStream } from '@weiliang0121/rendx-chart-plugin';
+import type { ChartStreamError } from '@weiliang0121/rendx-chart-plugin';
+
+const errors: ChartStreamError[] = [];
+const onError = (error: ChartStreamError) => errors.push(error);
+const stream = createChartStream({ onError });
+stream.write('{"op":"create","id":"sales","spec":{"key":"day","data":[],"channels":{"x":"day","y":"n"},"mark":"bar"}}\n');
+stream.write('{"op":"patch","id":"sales","patch":{"upsert":[{"day":"周一","n":80},{"day":"周二","n":118}]}}\n');
+stream.write('{"op":"done","id":"sales"}');
+stream.end();
+
+const session = stream.session;
+if (!session || stream.status !== 'done' || errors.length) throw new Error('订单未完整接收');
+console.log(session.current.spec.data); // [{ day: '周一', n: 80 }, { day: '周二', n: 118 }]
+
+const next = createChartStream({ session, onError });
+next.write('{"op":"patch","id":"sales","patch":{"mark":"line"}}\n');
+next.write('{"op":"done","id":"sales"}\n');
+next.end();
+console.log(next.status, errors.length, session.request.mark); // done 0 line
+```
+
+`done` 只表示收到了结束事件。需要完整数据时，还要检查 `onError` 是否记录过错行。用 `session.current` 中的 `spec` 和 `size` [导出当前图](./agent-harness#导出图片)。
 
 ## 从网络分块到画面
 
-`write()` 接受字符串或 UTF-8 字节。一次调用可以包含几行，也可以只有半个汉字的字节。接收器会保留未完成的行，等到 LF 或 CRLF 才解析。若 Agent 服务通过 SSE 传输文本片段，先在宿主中取出模型生成的 NDJSON 文本，按原顺序调用 `write()`，保留原始换行。不要把 SSE 的 `data:` 前缀、解释文字或 Markdown 围栏送入接收器。
+`write()` 接受字符串或 UTF-8 字节。一块可以跨多行，也可以在汉字的字节中间截断。完整行同步生效，半行留到下一块或 `end()`。
+
+- 使用 SSE 时，宿主提取 NDJSON 文本并保留原始换行。去掉 `data:` 前缀、解释文字和 Markdown 围栏。
+- 工具参数分段返回时，按调用 ID 收集片段，等参数完整并通过校验后再生成图表事件。
 
 下面的浏览器函数接收一个已挂载的 `App`。服务端应在每批数据就绪后发送一行，避免等到整段响应结束才发出。把 `AbortController.signal` 传给函数，用户停止生成时调用同一控制器的 `abort()`。
 
@@ -99,8 +131,12 @@ export async function drawStream(url: string, app: App, signal: AbortSignal, ses
 | 下一轮继续改图   | 把上一轮返回的 `stream.session` 传给新的接收器。已有具名会话从 `active` 开始，直接发同一 `id` 的 `patch` 和 `done`，无需重新安装插件。 |
 | 关闭图表         | 停止接收后调用 `app.unuse(session.chart)`。如果整个页面都要卸载，调用 `app.dispose()`。                                                |
 
-新图在 `create` 成功前为 `pending`，成功后为 `active`。`size` 和 `datasets` 只在创建时读取。已有会话的尺寸和数据集由宿主通过 [`session.update()`](./agent-harness#更新已有图表) 更新。状态 `done` 表示收到了结束事件，宿主仍需检查 `onError` 记录，才能判断是否有行被跳过。
+新图在 `create` 成功前为 `pending`，成功后为 `active`。`size` 和 `datasets` 只在创建时读取。已有会话的尺寸和数据集由宿主通过 [`session.update()`](./agent-harness#更新已有图表) 更新。
 
-要试验 HTTP 断线续传，请打开[流式订单演示](/playground#流式订单演示)。宿主按轮次和序号过滤重传，保留已有的图表会话。外层的[续传字段](/agent/runtime#一张图如何断线续传)由宿主解析，传给图表接收器的仍是上面的三种事件。
+[流式订单演示](/playground#流式订单演示)在浏览器里模拟断线续传。接入 HTTP 服务后，重连时，宿主保留图表会话，按轮次和序号过滤重复消息，再移除外层的续传字段。图表接收器只处理 `create`、`patch` 和 `done`。
 
-在 [Playground 的「选中日期后追问」](/playground#请求更新)中，第二轮复用原会话。点击「错误字段」后，接收器会报告 `patch.channels.y`。点击「合计不符」时，宿主在发出补丁前就能发现渠道合计偏差。点击「按渠道拆分」可继续使用原图。
+在 [Playground 的流式绘图示例](/playground#请求更新)中点「暂停」和「下一条」，观察每条消息如何改变订单总数。「选中日期后追问」的第二轮复用原会话。点击「错误字段」后，接收器会报告 `patch.channels.y`。点击「合计不符」时，宿主在发出补丁前就能发现渠道合计偏差。点击「按渠道拆分」可继续使用原图。
+
+## 多图追问
+
+每张图单独保存接收器和会话。`id` 只能区分图表，同一张图的选区改变后，旧回复仍可能带着有效的 `id`。发问时用 [Runtime 保存图号和版本](/packages/runtime#首次绘图和追问)。需要整轮校验后才更新原图时，用独立会话接收并检查结果，提交成功后再替换画面。

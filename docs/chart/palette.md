@@ -56,7 +56,3 @@ const ramp = sampleRamp('mono.tw-neutral', 5);
 - `defaultSeries('dark')` 和 `defaultSeries('light')` 按底色返回七档系列色。
 - `DEFAULT_MARK_COLOR` 是常见内置 mark 的默认灰色，值为 `#7b7b7b`。
 - `DEFAULT_OUTLINE_COLOR` 用于箱线图、小提琴图和误差棒的默认描边，值为 `#484848`。
-
-## 更新色卡
-
-色值和来源位于 `packages/chart-plugin/src/palette/`，断言在 `packages/chart-plugin/tests/palette.test.ts`。构建图表包后，运行 `node scripts/palette-cards.mjs` 更新 `docs/public/palette/` 的预览图片。

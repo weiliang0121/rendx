@@ -47,6 +47,9 @@ jobs:
           mkdir -p docs/.vitepress/dist/playground
           cp -r playground/dist/* docs/.vitepress/dist/playground/
 
+      - name: Verify public pages before upload
+        run: node scripts/quality/public-site.mjs
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

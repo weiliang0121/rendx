@@ -1,12 +1,12 @@
 # 图表状态与视图管理
 
-一段对话里有两张图。用户对图 1 发出追问，等待时又把选区从一周改为三天。旧回复回来时，宿主需要知道这份结果还能不能用。
+每段对话调用一次 `createFigureRuntime()`。发问时保存图号和版本，收到回复时用原目标提交。用户切图或修改选区后，宿主可以拒绝迟到的回复。
 
-`@weiliang0121/rendx-runtime` 没有运行时依赖，可用于浏览器和 Node.js。用 `createFigureRuntime()` 管理图号和版本，判断回复是否过期。把宿主结果表交给 [`createSeriesDataset()`](#绑定结果表字段)，按字段 ID 绑定横轴和系列。读图时用 [`calculateSeries()`](#按分类计算) 核算数值。要从现有数据生成另一张图，用 [`transformSeries()`](#从现有系列生成新数据) 筛选、聚合或计算变化率。要用编号引用数据，用 [`createSeriesReferences()`](#引用数据集、分类和系列) 生成快照和名称对应的 ID。需要让图表、流程图和自定义场景共用一套更新和清理接口时，用 [`mountView()`](#挂载与更新视图)。这些入口可以独立使用。
+`@weiliang0121/rendx-runtime` 没有运行时依赖，适用于浏览器和 Node.js。只处理数据时，可直接[绑定结果表字段](#绑定结果表字段)、[核算数值](#按分类计算)或[生成新系列](#从现有系列生成新数据)。
 
 ## 首次绘图和追问
 
-每段对话创建一个实例。把要恢复的内容放入 `state`，例如图形类型、数据集引用和选区。模型收到哪些内容由宿主决定。发问时保存 `snapshot.target`，收到回复后带着这个目标提交。
+下面把城市、图形和选区存入 `state`。发问时用户正在看杭州，等待期间打开了宁波，随后又回到杭州，只选中周三。
 
 ```ts
 import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
@@ -28,14 +28,24 @@ const first = figures.apply({
 if (!first.ok) throw new Error(first.reason);
 const { target, state } = first.snapshot;
 
-// 回复到达前，用户把范围改为周三。图 0 的版本从 0 变为 1。
+const reply = { type: 'update', target, requireActive: true, state: { ...state, mark: 'bar' } } as const;
+
+// 切换到宁波，杭州图的版本未变，但已失去焦点。
+figures.apply({ type: 'append', state: { city: '宁波', mark: 'line', days: ['周一', '周二'] } });
+const check = figures.preview(reply);
+if (!check.ok) console.log(check.reason); // inactive
+
+// 回到杭州并修改选区，图 0 的版本由 0 变为 1。
+figures.apply({ type: 'focus', figure: target.figure });
 figures.apply({ type: 'update', target, state: { ...state, days: ['周三'] } });
 
-// 旧回复仍基于版本 0。保留用户刚才的修改。
-const late = figures.apply({ type: 'update', target, requireActive: true, state: { ...state, mark: 'bar' } });
+// 回复基于版本 0。即使焦点回到杭州，也要保留新的选区。
+const late = figures.apply(reply);
 if (!late.ok) console.log(late.reason); // stale
 console.log(figures.active?.state.days); // ['周三']
 ```
+
+**提交时沿用发问时的 `snapshot.target`。** 如果拿回复到达时的 `active.target` 替换它，就可能把旧结果写到新版本甚至另一张图。选区影响回答时，宿主要把选区变化也作为 `update` 提交。
 
 图号在单个实例内有效。界面可以从 1 开始展示，内部 `figure` 与 `revision` 都从 0 开始。跨对话传递结果时，宿主还要核对会话 ID。把迟到的结果另存为新图时，用 `append` 并传入 `activate: false`，避免切走用户正在看的图。
 
@@ -67,6 +77,49 @@ console.log(figures.active?.state.days); // ['周三']
 
 从外部读取数据时，先限制输入大小，核对会话归属，再用 `validate(state)` 检查每份新增或更新的状态。`canUpdate(current, next)` 用于判断同一张图能否接收这份新状态。两个回调都应同步返回布尔值，避免副作用。回调抛出的异常会交给调用方，当前操作不会提交。
 
+## 交给图表插件绘制
+
+若状态就是 [`ChartRequest`](/chart/agent-harness#约定工具输入)，用 `validate` 在提交前校验完整请求。下面的 Node.js 示例还需要 `@weiliang0121/rendx-chart-plugin`，提交成功后导出两座城市的气温柱形图。
+
+```ts
+import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
+import { renderChartSVG, safeParseChartRequest } from '@weiliang0121/rendx-chart-plugin';
+import type { ChartRequest } from '@weiliang0121/rendx-chart-plugin';
+
+const size = { width: 480, height: 260 };
+const figures = createFigureRuntime<ChartRequest>({
+  validate: (state) => safeParseChartRequest(state, { size }).success,
+});
+const result = figures.apply({
+  type: 'append',
+  state: {
+    id: 'temperature',
+    data: [
+      { city: '杭州', temperature: 21 },
+      { city: '宁波', temperature: 23 },
+    ],
+    plot: 'auto',
+    mark: 'bar',
+    channels: { x: 'city', y: 'temperature' },
+  },
+});
+if (!result.ok) throw new Error(result.reason);
+const parsed = safeParseChartRequest(result.snapshot.state, { size });
+if (!parsed.success) throw new Error('无法绘制这张图');
+const svg = renderChartSVG(parsed.data.spec, { ...size, title: '城市气温' });
+console.log(svg);
+```
+
+### 整轮流式回复成功后再更新原图
+
+[流式补丁](/chart/streaming)会直接改变传入的 `ChartSession`。要避免过期回复改动画面，先用独立会话接收。
+
+1. 发问时保存 `snapshot.target` 和完整请求。用 [`createChartSession(snapshot.state, { size })`](/chart/agent-harness#更新已有图表) 创建具名会话，再传给 `createChartStream({ session, onError })`。
+2. 确认状态为 `done` 且没有错行，用 `session.request` 作为完整新状态，连同原来的 `target` 提交 `update`。只允许更新当前图时加上 `requireActive: true`。
+3. 只有 `apply()` 成功后才把新图交给页面。若收到 `stale` 或 `inactive`，保留原图。
+
+使用命名数据集时，宿主要另存数据版本，并在校验、绘制和回放时提供对应的 `datasets`。
+
 ## 在另一个宿主回放
 
 Runtime 只保留每张图的最新快照。需要回放时，由宿主按提交顺序记录成功事件，包括切换焦点的操作。保存时复制事件数据，避免原始对象之后被修改。下面的例子在新的实例中恢复两张图和一次后台更新。
@@ -86,7 +139,54 @@ console.log(restored.active?.state.region); // 华南
 console.log(restored.get(0)?.state.total); // 126
 ```
 
-`replayFigures(events, options)` 接收可迭代的事件序列。应传入与原宿主一致的校验规则。遇到被拒绝的事件会立即抛出 `RangeError`，包含从 0 开始的事件位置和原因。回退到某一步可以只回放前几条。已有的业务归档也可以逐条转换后调用 `apply()`，参考 [Playground 和 CAPiX 的适配方式](/agent/runtime#从会话到独立报告)。
+`replayFigures(events, options)` 接收可迭代的事件序列。应传入与原宿主一致的校验规则。遇到被拒绝的事件会立即抛出 `RangeError`，包含从 0 开始的事件位置和原因。回退到某一步可以只回放前几条。已有业务归档时，可以将每条记录转换为 `FigureEvent`，按顺序调用 `apply()`。
+
+## 绑定结果表字段
+
+用户问「第二周门店订单比第一周多了多少？」宿主把字段说明交给模型，原始行留在本地。模型选出横轴和系列后，宿主绑定字段并计算两周的差值。
+
+```ts
+import { calculateSeries, createSeriesDataset } from '@weiliang0121/rendx-runtime';
+import type { SeriesBinding } from '@weiliang0121/rendx-runtime';
+
+const dataset = createSeriesDataset(
+  {
+    datasetId: 'orders',
+    version: 'report-7',
+    fields: [
+      { id: 'week', name: '周次', type: 'time' },
+      { id: 'web', name: '线上订单', type: 'number', unit: '单' },
+      { id: 'store', name: '门店订单', type: 'number', unit: '单' },
+    ],
+  },
+  [
+    { week: 'W01', web: 182, store: 96 },
+    { week: 'W02', web: 224, store: 139 },
+  ],
+);
+
+// 模型只需要 dataset.schema。下面模拟模型返回的字段引用。
+const binding: SeriesBinding = { datasetId: 'orders', version: 'report-7', label: 'week', series: ['store', 'web'] };
+const bound = dataset.bind(binding);
+console.log(bound.labels); // ['W01', 'W02']
+console.log(bound.series[0]); // { name: '门店订单', values: [96, 139] }
+console.log(bound.unit); // 单
+
+const delta = calculateSeries(bound, { operation: 'difference', series: '门店订单', from: 'W01', to: 'W02' });
+if (delta.operation === 'difference') console.log(delta.value, bound.unit); // 43 单
+```
+
+| 接口                                | 行为                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readDatasetSchema(input)`          | 校验并返回冻结的 `DatasetSchema`。只保留 `datasetId`、`version` 和字段的 `id`、`name`、`type`、可选的 `unit`。可单独用于没有数据行的模型服务。 |
+| `createSeriesDataset(schema, rows)` | 创建 `SeriesDataset`。`schema` 是公开说明，`bind()` 读取创建时复制的列。每个字段 ID 对应行对象的同名自有数据属性，未声明的列不会进入快照。     |
+| `dataset.bind(input)`               | 只接受 `SeriesBinding` 的四个字段。返回 `BoundSeries`，可直接作为 `SeriesData` 使用。每次返回独立的数组，改动结果不会影响快照。                |
+
+字段 ID 在表内唯一。`category` 和 `time` 列保存宿主已格式化的非空字符串，`number` 列保存有限数值。创建时检查每一行的所有声明列。绑定时要求所选横轴的标签不重复，至少选一个数值系列，显示名称各不相同，单位一致。省略单位与空字符串都表示无单位。时间标签沿用原文和行序。
+
+宿主负责选定可访问的行列、定义指标和分配版本。数据或字段含义变化时应创建新版本并在当前快照上核对回复。复用相同 ID 和版本无法发现内容变化。版本号不授予访问权限。用户问题和字段说明也可能包含敏感信息，发送前由宿主决定公开范围。
+
+`bind()` 不接受图形、筛选、排序、计算式或内联数据。宿主单独解析图形，用返回的系列构造 [`ChartRequest`](/chart/agent-harness)。需要缩短分类和系列名称时，可[按 ID 引用](#引用数据集、分类和系列)。[示例](../playground#绑定结果表字段)展示了如何切换字段。
 
 ## 按分类计算
 
@@ -120,7 +220,7 @@ if (gap.operation === 'maxGap') console.log(gap.labels, gap.value); // ['保温'
 
 宿主决定范围和单位。要计算选区，先按原顺序筛选标签和每条系列的对应值。输入必须至少有一个分类，分类名与系列名各自非空且唯一，数值必须有限、数量与分类一致。占比要求参与计算的值均非负且合计大于零。无效输入、找不到指定系列或分类、结果溢出时会抛错。
 
-计算不改变原数据，也不需要创建图表或推进版本。内部按输入数字的十进制表示对齐后用 `BigInt` 做加减和比较，输出仍为 JavaScript `number`，展示精度由宿主决定。对话接入见[只读计算工具](/agent/runtime#只读计算工具)。
+计算不改变原数据，也不需要创建图表或推进版本。内部按输入数字的十进制表示对齐后用 `BigInt` 做加减和比较，输出仍为 JavaScript `number`，展示精度由宿主决定。
 
 ## 从现有系列生成新数据
 
@@ -158,51 +258,7 @@ console.log(result.skipped); // ['2025-12', '2026-04']
 
 计算变化率时，分类或聚合后的组名须统一使用 `YYYY`、`YYYY-Qn` 或 `YYYY-MM`。先筛选再找基期，因此选取时间范围时要保留比较所需的上一期。计算公式为 `(本期值 − 基期值) / 基期值 × 100`。任何系列的基期值小于或等于零、最终没有可用分类、参数无效或数值溢出时，整次操作抛错。聚合和变化率按十进制计算。两个结果转成 `number` 后相同，排序时仍会比较原分数，只有确实相等才沿用输入顺序。截取按这一顺序执行，返回值保留 `number` 精度，单位与显示位数由宿主决定。
 
-对话中如何选择主图、保留原图和核对结果，见[数据变换工具](/agent/runtime#数据变换工具)。需要直接处理由字段组成的原始记录时，参阅图表插件的[数据变换](/chart/transforms)。
-
-## 绑定结果表字段
-
-业务系统已经算好了每周的订单量。想让模型选择展示哪些指标，可以把字段说明交给模型，原始行留在宿主。浏览器和 Node.js 均可使用以下代码。
-
-```ts
-import { createSeriesDataset } from '@weiliang0121/rendx-runtime';
-import type { SeriesBinding } from '@weiliang0121/rendx-runtime';
-
-const dataset = createSeriesDataset(
-  {
-    datasetId: 'orders',
-    version: 'report-7',
-    fields: [
-      { id: 'week', name: '周次', type: 'time' },
-      { id: 'web', name: '线上订单', type: 'number', unit: '单' },
-      { id: 'store', name: '门店订单', type: 'number', unit: '单' },
-    ],
-  },
-  [
-    { week: 'W01', web: 182, store: 96 },
-    { week: 'W02', web: 224, store: 139 },
-  ],
-);
-
-// 模型只需要 dataset.schema。下面模拟模型返回的字段引用。
-const binding: SeriesBinding = { datasetId: 'orders', version: 'report-7', label: 'week', series: ['store', 'web'] };
-const bound = dataset.bind(binding);
-console.log(bound.labels); // ['W01', 'W02']
-console.log(bound.series[0]); // { name: '门店订单', values: [96, 139] }
-console.log(bound.unit); // 单
-```
-
-| 接口                                | 行为                                                                                                                                           |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readDatasetSchema(input)`          | 校验并返回冻结的 `DatasetSchema`。只保留 `datasetId`、`version` 和字段的 `id`、`name`、`type`、可选的 `unit`。可单独用于没有数据行的模型服务。 |
-| `createSeriesDataset(schema, rows)` | 创建 `SeriesDataset`。`schema` 是公开说明，`bind()` 读取创建时复制的列。每个字段 ID 对应行对象的同名自有数据属性，未声明的列不会进入快照。     |
-| `dataset.bind(input)`               | 只接受 `SeriesBinding` 的四个字段。返回 `BoundSeries`，可直接作为 `SeriesData` 使用。每次返回独立的数组，改动结果不会影响快照。                |
-
-字段 ID 在表内唯一。`category` 和 `time` 列保存宿主已格式化的非空字符串，`number` 列保存有限数值。创建时检查每一行的所有声明列。绑定时要求所选横轴的标签不重复，至少选一个数值系列，显示名称各不相同，单位一致。省略单位与空字符串都表示无单位。时间标签沿用原文和行序。
-
-宿主负责选定可访问的行列、定义指标和分配版本。数据或字段含义变化时应创建新版本并在当前快照上核对回复。复用相同 ID 和版本无法发现内容变化。版本号不授予访问权限。用户问题和字段说明也可能包含敏感信息，发送前由宿主决定公开范围。
-
-`bind()` 不接受图形、筛选、排序、计算式或内联数据。宿主单独解析图形，用返回的系列构造 [`ChartRequest`](/chart/agent-harness)。[示例](../playground#绑定结果表字段)展示了如何切换字段。
+要保留原图，可以用 [`append` 事件](#事件和结果)将变换后的数据另存为一张图。需要直接处理由字段组成的原始记录时，参阅图表插件的[数据变换](/chart/transforms)。
 
 ## 引用数据集、分类和系列
 
@@ -233,41 +289,7 @@ console.log(resolveLabel(ids.datasetId, ids.labels[0])); // 靛蓝
 - 分类与系列分别用 `L` 和 `S` 开头，通常接六位数字。同一组中出现短 ID 冲突时，按原名排序追加序号。筛掉冲突项后，其他成员的后缀可能变化。每次都应使用当前数据集提供的字典。
 - 输入沿用[系列校验规则](#按分类计算)，且至少需要一条系列。函数不改写输入，不保留数据，也不会分配图号。
 
-这些标识用于发现引用错误，可能发生碰撞。数据权限、快照校验和操作范围仍由宿主负责。对话接入见[按 ID 引用数据](/agent/runtime#按-id-引用数据)。
-
-## 交给图表插件绘制
-
-下面的 Node.js 示例还需要 `@weiliang0121/rendx-chart-plugin`。宿主在接收请求时校验数据，在导出时根据输出尺寸重新排版。
-
-```ts
-import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
-import { renderChartSVG, safeParseChartRequest } from '@weiliang0121/rendx-chart-plugin';
-import type { ChartRequest } from '@weiliang0121/rendx-chart-plugin';
-
-const size = { width: 480, height: 260 };
-const figures = createFigureRuntime<ChartRequest>({
-  validate: (state) => safeParseChartRequest(state, { size }).success,
-});
-const result = figures.apply({
-  type: 'append',
-  state: {
-    data: [
-      { city: '杭州', temperature: 21 },
-      { city: '宁波', temperature: 23 },
-    ],
-    plot: 'auto',
-    mark: 'bar',
-    channels: { x: 'city', y: 'temperature' },
-  },
-});
-if (!result.ok) throw new Error(result.reason);
-const parsed = safeParseChartRequest(result.snapshot.state, { size });
-if (!parsed.success) throw new Error('无法绘制这张图');
-const svg = renderChartSVG(parsed.data.spec, { ...size, title: '城市气温' });
-console.log(svg);
-```
-
-使用命名数据集时，宿主还要保存相应的数据版本。只保存数据集名称无法保证将来重放得到相同结果。要处理分块到达的图表补丁，请继续看[流式绘图](/chart/streaming)。
+这些标识用于发现引用错误，可能发生碰撞。数据权限、快照校验和操作范围仍由宿主负责。
 
 ## 挂载与更新视图
 

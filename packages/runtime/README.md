@@ -31,7 +31,7 @@ else console.warn(result.reason);
 `createFigureRuntime`、`replayFigures`、`calculateSeries`、`transformSeries`、`createSeriesReferences`、`createSeriesDataset`、`readDatasetSchema`、`mountView`
 
 - [使用文档](https://weiliang0121.github.io/rendx/packages/runtime.html)
-- [对话页如何定位目标图](https://weiliang0121.github.io/rendx/agent/runtime.html)
+- [Agent 接入与导出](https://weiliang0121.github.io/rendx/chart/agent-harness.html)
 - [Playground 示例](https://weiliang0121.github.io/rendx/playground.html)
 - [源码](https://github.com/weiliang0121/rendx/tree/main/packages/runtime/src) · [维护指南](https://github.com/weiliang0121/rendx/blob/main/packages/runtime/AGENTS.md)
 - [版本记录](https://github.com/weiliang0121/rendx/blob/main/packages/runtime/CHANGELOG.md)

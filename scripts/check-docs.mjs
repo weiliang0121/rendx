@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 
+import { checkDocSources } from './quality/public-site.mjs';
 import { publicPackages } from './release/packages.mjs';
 
+checkDocSources();
 const packages = publicPackages();
 const read = (file) => readFileSync(file, 'utf8');
 const sources = new Map();
@@ -55,7 +57,7 @@ const errors = ts.getPreEmitDiagnostics(program);
 if (errors.length) throw new Error(ts.formatDiagnostics(errors, host));
 
 // VitePress 只处理站内链接。仓库导航及带查询参数的 Playground 入口另外核对。
-for (const file of ['README.md', 'AGENTS.md', 'playground/agent/AGENTS.md', 'CONTRIBUTING.md', ...packages.map(({ directory }) => directory + '/AGENTS.md')]) {
+for (const file of ['README.md', 'AGENTS.md', 'playground/agent/AGENTS.md', 'CONTRIBUTING.md', ...globSync('maintenance/**/*.md'), ...packages.map(({ directory }) => directory + '/AGENTS.md')]) {
   for (const [, path] of read(file).matchAll(/\]\((\.[^)\s#]+)(?:#[^)]*)?\)/g)) {
     if (!existsSync(resolve(dirname(file), path))) throw new Error(`${file} 指向不存在的路径 ${path}`);
   }

@@ -92,6 +92,6 @@ app.render();
 
 `setGuides()` 替换当前 guide 列表。分面图收到面板自己的 `ctx.plot` 和 `ctx.coord`。`ctx.scalesFor?.(child)` 可查询指定 mark 子层的标度。隐藏 guide 时让 `build()` 返回空列表。
 
-## 验证扩展
+## 检查标签和目标线的位置
 
-使用 `buildGuides()` 断言 guide 描述中的 id、坐标和属性。Mark 测试可以注册定义后调用 `chart.render()`，检查 `nodesOf()` 或 `seriesNodesOf()` 中的几何、属性与可见性。相关实现测试在 `packages/chart-plugin/tests/extend.test.ts`。
+调用 `chart.render()` 后，用 `chart.nodesOf('label')` 读取数值标签，查看节点的坐标和可见性。要单独查看目标线的几何和样式，可将当前绘图区、坐标系和标度组成 `GuideContext`，调用 `buildGuides([targetGuide], ctx)` 读取线条和文字的描述。

@@ -1,8 +1,8 @@
 # 一次图上追问的实测
 
-[技术选型](./overview)讨论 Rendx 应该做什么。本页以 [Rendx 50751e3](https://github.com/weiliang0121/rendx/tree/50751e3dc6d6a3fb4cf82e1ac11f35586acb07f4) 为测量基线，记录追问实验、模型输入规模和更新成本。第一阶段补充了属性换序的回归验证。体积与耗时表保留基线值。
+[技术选型](./overview.md)讨论 Rendx 应该做什么。本页以 [Rendx 50751e3](https://github.com/weiliang0121/rendx/tree/50751e3dc6d6a3fb4cf82e1ac11f35586acb07f4) 为测量基线，记录追问实验、模型输入规模和更新成本。第一阶段补充了属性换序的回归验证。体积与耗时表保留基线值。
 
-固定日期轴后，图表会话能完成分批绘制、刷选、错误恢复和分组追问。把日期轴交给数据自动推导，同样的刷选会悄悄改变含义。[Playground 示例](/playground#请求更新)演示了如何把用户选中的日期从图上的矩形中独立出来。
+固定日期轴后，图表会话能完成分批绘制、刷选、错误恢复和分组追问。把日期轴交给数据自动推导，同样的刷选会悄悄改变含义。[Playground 示例](../../docs/playground.md#请求更新)演示了如何把用户选中的日期从图上的矩形中独立出来。
 
 ## 追问「这三天按渠道拆开看呢？」
 
@@ -40,7 +40,7 @@ Chromium 159.0.8154.6、Firefox 159.0 和 WebKit 27.2 分别运行 Canvas 2D、S
 | 折线改成面积             | 当前刷选清空                                     | 保留宿主的日期条件，重新检查新图能否表达这个条件             |
 | 给周三的一个渠道多加一单 | `safeUpdate` 成功，渠道和已经偏离总数            | 在提交前按同一数据快照逐日核对，失败时保留原图               |
 
-[交互控制器](https://github.com/weiliang0121/rendx/blob/50751e3/packages/chart-plugin/src/interaction/controller.ts#L229-L266)在新绘图区恢复相对位置。对用户承诺的筛选条件需要由[宿主单独保留](./runtime#选区与数据)。运行 `RENDX_BROWSER=all pnpm test:pixel pixel/chart-playground.pixel.test.ts` 可以验证示例中的点选、框选、日期切换、缩放、错误恢复和回放。
+[交互控制器](https://github.com/weiliang0121/rendx/blob/50751e3/packages/chart-plugin/src/interaction/controller.ts#L229-L266)在新绘图区恢复相对位置。对用户承诺的筛选条件需要由[宿主单独保留](./runtime.md#选区与数据)。运行 `RENDX_BROWSER=all pnpm test:pixel pixel/chart-playground.pixel.test.ts` 可以验证示例中的点选、框选、日期切换、缩放、错误恢复和回放。
 
 ## 模型上下文要放多少内容
 
@@ -108,11 +108,11 @@ npm install --prefix .local/agent-visualization/tokenizer --ignore-scripts --no-
 node bench/agent-visualization/cost.mjs --tokens
 ```
 
-`follow-up.mjs` 负责六组断言，`scenario.js` 包含数据、刷选、更新及反例。`cost.mjs` 输出体积、请求大小和计时结果。当前脚本均为独立研究工具，未接入 CI。工具选择、指代与纠错的首批结果见[真实模型评测](#真实模型评测)，更多任务见[评估方案](./overview#真实-agent-评估)。
+`follow-up.mjs` 负责六组断言，`scenario.js` 包含数据、刷选、更新及反例。`cost.mjs` 输出体积、请求大小和计时结果。当前脚本均为独立研究工具，未接入 CI。工具选择、指代与纠错的首批结果见[真实模型评测](#真实模型评测)，更多任务见[评估方案](./overview.md#真实-agent-评估)。
 
 ## Skill 对照实验
 
-第二阶段在 [Agent 对话页](/playground#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。当时开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。当前版本的文件组织与对照命令见[按需加载实验](./eval#按需加载参考资料和正反例)。以下为第二阶段版本 `cff4324` 的测量记录。第三阶段增加了联动与分流参数，重新运行时输入 token 数可能不同。
+第二阶段在 [Agent 对话页](../playground.md#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。当时开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。当前版本的文件组织与对照命令见[按需加载实验](./eval.md#按需加载参考资料和正反例)。以下为第二阶段版本 `cff4324` 的测量记录。第三阶段增加了联动与分流参数，重新运行时输入 token 数可能不同。
 
 每次用独立浏览器环境打开示例，框选周三至周五，先问「这几天按渠道拆开看」，再问「把范围恢复到整周，保持渠道对比」。每轮只检查本轮新图。脚本按固定明细核对日期顺序、渠道列和每个数值，还检查视口内的画布是否画出彩色图形。整组通过要求连续两轮都通过。
 
@@ -127,7 +127,7 @@ node bench/agent-visualization/cost.mjs --tokens
 
 ### 复现对照
 
-按 [Playground 配置说明](/playground#agent-对话)启动本机服务。先查看执行计划，该命令不会调用模型。
+按 [Playground 配置说明](../playground.md#agent-对话)启动本机服务。先查看执行计划，该命令不会调用模型。
 
 ```bash
 node bench/agent-visualization/evaluate.ts --repeat 2
@@ -141,7 +141,7 @@ node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --
 
 ## 选图与自动纠错评测
 
-以下保留基础题和复杂题的实验记录。若要运行版本化评测、对照单个变量或离线回放失败，参见 [Rendx Visualize Eval](./eval)。
+以下保留基础题和复杂题的实验记录。若要运行版本化评测、对照单个变量或离线回放失败，参见 [Rendx Visualize Eval](./eval.md)。
 
 一张图能显示出来，仍可能漏掉负号、画反箭头，或在追问时丢掉原有消息。`bench/agent-visualization/assess.ts` 用六组固定问题独立检查工具选择和最终内容。题目里的离线工具参数只用于模拟模型输出。判分单独保存预期数据，模型请求不含参考答案。
 
@@ -158,7 +158,7 @@ node bench/agent-visualization/evaluate.ts --url http://127.0.0.1:5174/agent/ --
 
 ### 离线复现
 
-在仓库根目录运行。第二条命令分别让门店利润和请假流程首次返回空对象，验证[自动纠错](./runtime#自动纠错)是否只补发一次同名工具请求。
+在仓库根目录运行。第二条命令分别让门店利润和请假流程首次返回空对象，验证[自动纠错](./runtime.md#自动纠错)是否只补发一次同名工具请求。
 
 ```sh
 node bench/agent-visualization/assess.ts
@@ -175,7 +175,7 @@ node bench/agent-visualization/assess.ts --inject-errors --repair
 
 ### 真实模型评测
 
-先[连接 DeepSeek](/playground#连接-deepseek)。确认调用额度后再使用 `--live`。默认开启 Skill，最多调用 8 次。加上 `--repair` 时最多调用 16 次。`--no-skill` 可关闭额外指引。`--url` 仅接受本机的 Playground 地址。
+先[连接 DeepSeek](../playground.md#连接-deepseek)。确认调用额度后再使用 `--live`。默认开启 Skill，最多调用 8 次。加上 `--repair` 时最多调用 16 次。`--no-skill` 可关闭额外指引。`--url` 仅接受本机的 Playground 地址。
 
 ```sh
 node bench/agent-visualization/assess.ts --live --repair --url http://127.0.0.1:5174/agent/
@@ -202,7 +202,7 @@ node bench/agent-visualization/assess.ts --live --repair --url http://127.0.0.1:
 
 在初始订单图框选周三至周五，发送「这次看周末两天的 App 和 Web 订单对比，画柱状图。」修改前，开启和关闭 Skill 各试一次，模型都给出了 `scope=selection` 和 `days=["周六","周日"]`。宿主当时优先使用框选，结果仍然是周三至周五，校验没有报错。
 
-现在[工具说明](./runtime#模型如何选图)区分两种范围。如果两者冲突，宿主保留原图并给出纠错建议。复测时在 Chromium 中关闭自动纠错，分别开启和关闭 Skill，各发一次问题。两次都直接画出周末的柱状图。表格中周六 App 71 单、Web 52 单，周日 App 54 单、Web 55 单，共 232 单。这两次页面验证单独计数。
+现在[工具说明](./runtime.md#模型如何选图)区分两种范围。如果两者冲突，宿主保留原图并给出纠错建议。复测时在 Chromium 中关闭自动纠错，分别开启和关闭 Skill，各发一次问题。两次都直接画出周末的柱状图。表格中周六 App 71 单、Web 52 单，周日 App 54 单、Web 55 单，共 232 单。这两次页面验证单独计数。
 
 ## 复杂追问与澄清
 
@@ -218,7 +218,7 @@ node bench/agent-visualization/assess.ts --live --repair --url http://127.0.0.1:
 
 ### 复现复杂题
 
-第一条命令只用固定回复。第二条要求[连接 DeepSeek](/playground#连接-deepseek)，会使用模型额度。单批 `--live` 最多 27 次调用，启用 `--repair` 时上限为 54 次。追加 `--no-skill` 可关闭附加指引。`--inject-errors` 只用于离线基础题。
+第一条命令只用固定回复。第二条要求[连接 DeepSeek](../playground.md#连接-deepseek)，会使用模型额度。单批 `--live` 最多 27 次调用，启用 `--repair` 时上限为 54 次。追加 `--no-skill` 可关闭附加指引。`--inject-errors` 只用于离线基础题。
 
 ```sh
 node bench/agent-visualization/assess.ts --suite complex
@@ -256,11 +256,11 @@ node bench/agent-visualization/assess.ts --suite complex --live --repair --url h
 
 在另一段对话中，先画净出库量，再补齐两班盘点数、读合计、画收货流程，最后切回原始订单图拆分渠道。刷新后，第七次提问时首轮问答已退出请求历史，当前图的快照仍完整。模型声称已经把净出库量改成折线图，实际只返回了文字。下一次读数能答出最高和最低相差 5 吨。这次失败发生在执行改图时，数据仍可读取。
 
-给历史回复加上「宿主已执行」这样的文字前缀也没能解决问题。模型复述了前缀，仍未调用工具。页面据实际收到的图表结果标记「仅文字，未改图」，并提供[手动补发入口](/playground#连接-deepseek)。再次试验时，第七轮仍只返回文字，手动补发后才提交折线图。表格保留 D、B、C、A 库的顺序和 −1.25、3.75、0、2.5 吨的值。这次补发是用户另发一条消息，单独计费，不计作自动纠错。
+给历史回复加上「宿主已执行」这样的文字前缀也没能解决问题。模型复述了前缀，仍未调用工具。页面据实际收到的图表结果标记「仅文字，未改图」，并提供[手动补发入口](../playground.md#连接-deepseek)。再次试验时，第七轮仍只返回文字，手动补发后才提交折线图。表格保留 D、B、C、A 库的顺序和 −1.25、3.75、0、2.5 吨的值。这次补发是用户另发一条消息，单独计费，不计作自动纠错。
 
 ## 跨宿主回放
 
-用 [CAPiX 示例](/playground#用-capix-生成离线报告)分别处理两份输入。仓库的 `orders.json` 固定五个步骤，供自动测试使用。另一份从本地 Playground 实际操作后导出，包含键盘扩大选区、副图切换到表格和拖动分流点，共八个可视步骤。两份记录在独立 HTML 中都还原出周三至周五共 342 单，App 210 单、Web 132 单。一号仓设为 70% 后，两仓分别为 239 单和 103 单。全程未请求模型。
+用 [CAPiX 示例](../playground.md#用-capix-生成离线报告)分别处理两份输入。仓库的 `orders.json` 固定五个步骤，供自动测试使用。另一份从本地 Playground 实际操作后导出，包含键盘扩大选区、副图切换到表格和拖动分流点，共八个可视步骤。两份记录在独立 HTML 中都还原出周三至周五共 342 单，App 210 单、Web 132 单。一号仓设为 70% 后，两仓分别为 239 单和 103 单。全程未请求模型。
 
 ### 文件和依赖
 
@@ -275,7 +275,7 @@ CAPiX 只在生成端安装。示例独立锁定 runtime 0.9.0 和 structure 0.8
 
 ### 验证方式
 
-按[离线报告说明](/playground#用-capix-生成离线报告)安装依赖后，在仓库根目录运行以下命令。浏览器测试直接打开本地文件，检查禁用脚本、窄屏、深色、临时操作和多图末态。三次往返静态阅读后，每次卸载都将图表的 `ResizeObserver` 数量从 2 降到 0。这项检查不能代替堆内存分析。
+按[离线报告说明](../playground.md#用-capix-生成离线报告)安装依赖后，在仓库根目录运行以下命令。浏览器测试直接打开本地文件，检查禁用脚本、窄屏、深色、临时操作和多图末态。三次往返静态阅读后，每次卸载都将图表的 `ResizeObserver` 数量从 2 降到 0。这项检查不能代替堆内存分析。
 
 ```sh
 pnpm exec playwright install chromium --only-shell
@@ -284,7 +284,7 @@ node --test examples/capix/*.test.mjs
 
 ## 实时订单与断线续传
 
-[流式订单演示](/playground#流式订单演示)用固定订单测试传输与绘制。开发服务通过 CAPiX Runner 生成事件，浏览器每次只接收一个新建声明、一条补丁或一条结束消息。实验不使用模型。
+[流式订单演示](../playground.md#流式订单演示)用固定订单测试传输与绘制。开发服务通过 CAPiX Runner 生成事件，浏览器每次只接收一个新建声明、一条补丁或一条结束消息。实验不使用模型。
 
 | 观察点  | 预期和实测结果                                   |
 | ------- | ------------------------------------------------ |
@@ -303,7 +303,7 @@ Chromium 测试先断开页面的 GET 请求，再用独立订阅确认下一帧
 
 静态构建的实时页入口脚本约 10.8 kB，gzip 后约 5.2 kB。连同 HTML 中预加载的引擎、图表和其他共享脚本，合计约 285 kB，逐文件 gzip 后约 100 kB。这里按十进制计量，未计 CSS、主题启动脚本和缓存命中。静态页面在浏览器内模拟到达过程，实测断开和恢复均未请求服务端 API。
 
-按[离线报告说明](/playground#用-capix-生成离线报告)安装依赖和 Chromium 后，运行下列命令即可复现。接口与页面测试自行启动本地服务，无需预先运行 Playground。
+按[离线报告说明](../playground.md#用-capix-生成离线报告)安装依赖和 Chromium 后，运行下列命令即可复现。接口与页面测试自行启动本地服务，无需预先运行 Playground。
 
 ```sh
 pnpm exec vitest run playground/shared/tests/agent-live-*.test.ts
@@ -313,7 +313,7 @@ pnpm --filter rendx-playground build
 
 ## 多轮修改同一张图
 
-[对话页](/playground#连续修改同一张图)的浏览器测试用预设回复验证宿主行为。测试不调用模型，不能据此推断模型理解「这张图」的准确率。
+[对话页](../playground.md#连续修改同一张图)的浏览器测试用预设回复验证宿主行为。测试不调用模型，不能据此推断模型理解「这张图」的准确率。
 
 | 操作                                       | 验证结果                                                           |
 | ------------------------------------------ | ------------------------------------------------------------------ |
@@ -333,7 +333,7 @@ node --test examples/capix/report.test.mjs
 
 ## 多视图的加载与切换
 
-[多视图联动](/playground#多视图联动)用同一周的订单驱动四种视图。选中周末，把一号仓的比例调到 61%，切换到流程图后可以核对 125 + 107 = 142 + 90 = 232。切回分流场景时比例仍为 61%。这一组操作只依赖页面内的数据。
+[多视图联动](../playground.md#多视图联动)用同一周的订单驱动四种视图。选中周末，把一号仓的比例调到 61%，切换到流程图后可以核对 125 + 107 = 142 + 90 = 232。切回分流场景时比例仍为 61%。这一组操作只依赖页面内的数据。
 
 在 Chromium、Firefox 和 WebKit 中，测试还核对了三个容易出错的场景。
 
@@ -350,7 +350,7 @@ RENDX_BROWSER=all pnpm test:pixel pixel/agent-views-page.pixel.test.ts pixel/age
 
 ## 对话中的配图
 
-在相同的 [Agent 对话页](/playground#用对话绘制配图)中分别测试模型工具回复和固定示例。前者用分片的 SSE 和预设回复检查工具名、参数、结束标记和错误处理。后者直接提供结构化声明，覆盖三种配图的实际绘制。两个测试都不访问模型服务，不能用来判断模型选择工具的准确率。
+在相同的 [Agent 对话页](../playground.md#用对话绘制配图)中分别测试模型工具回复和固定示例。前者用分片的 SSE 和预设回复检查工具名、参数、结束标记和错误处理。后者直接提供结构化声明，覆盖三种配图的实际绘制。两个测试都不访问模型服务，不能用来判断模型选择工具的准确率。
 
 | 操作                                       | 核对结果                                                                   |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
@@ -368,7 +368,7 @@ node --test examples/capix/report.test.mjs
 
 ## 数据变换的包体积
 
-第十六阶段把[系列变换](/packages/runtime#从现有系列生成新数据)放进 Runtime，与只读计算共用输入检查和十进制运算。完整 ESM 文件 gzip 后从 2,678 B 增至 4,203 B，CJS 从 2,571 B 增至 3,973 B。没有新增运行时依赖。
+第十六阶段把[系列变换](../../docs/packages/runtime.md#从现有系列生成新数据)放进 Runtime，与只读计算共用输入检查和十进制运算。完整 ESM 文件 gzip 后从 2,678 B 增至 4,203 B，CJS 从 2,571 B 增至 3,973 B。没有新增运行时依赖。
 
 按需打包时，以各阶段构建的 `dist/main.js` 为入口，只导出表中的函数。使用 esbuild 0.28.2，启用 bundle 和 minify，目标为 ES2020，格式为 ESM。下表只统计产物的第 9 级 gzip 字节数，不包括 Playground、图表插件和浏览器适配器。
 
@@ -379,21 +379,21 @@ node --test examples/capix/report.test.mjs
 | 只用 `transformSeries`                              |          — |    2,022 B |
 | 同时用 `calculateSeries` 和 `transformSeries`       |          — |    2,394 B |
 
-这些数字反映特定构建设置下的结果。模型选择工具的准确性和输入用量另见[数据变换实测](./eval#数据变换实测)。
+这些数字反映特定构建设置下的结果。模型选择工具的准确性和输入用量另见[数据变换实测](./eval.md#数据变换实测)。
 
 ## 数据引用的包体积
 
-第十七阶段增加 [`createSeriesReferences()`](/packages/runtime#引用数据集、分类和系列)。沿用上一节的构建设置，完整 ESM 文件 gzip 后从 4,203 B 增至 4,580 B，CJS 从 3,973 B 增至 4,307 B。没有新增运行时依赖。
+第十七阶段增加 [`createSeriesReferences()`](../../docs/packages/runtime.md#引用数据集分类和系列)。沿用上一节的构建设置，完整 ESM 文件 gzip 后从 4,203 B 增至 4,580 B，CJS 从 3,973 B 增至 4,307 B。没有新增运行时依赖。
 
 | 按需打包的入口                                                                              | 加入引用前 | 加入引用后 |
 | ------------------------------------------------------------------------------------------- | ---------: | ---------: |
 | `createFigureRuntime`、`replayFigures`、`mountView`、`calculateSeries` 和 `transformSeries` |    3,746 B |    3,747 B |
 | 只用 `createSeriesReferences`                                                               |          — |      811 B |
 
-Playground 的引用字典和工具参数转换由宿主实现。模型输入用量随数据规模和工具变化，见[名称与 ID 对照](./eval#名称与-id-对照)。
+Playground 的引用字典和工具参数转换由宿主实现。模型输入用量随数据规模和工具变化，见[名称与 ID 对照](./eval.md#名称与-id-对照)。
 
 ## 字段绑定的包体积
 
-第十九阶段新增 [`createSeriesDataset()` 和 `readDatasetSchema()`](/packages/runtime#绑定结果表字段)。同一构建环境下，完整 Runtime 的 ESM 文件 gzip 后从 4,580 B 增至 5,312 B，CJS 从 4,307 B 增至 4,978 B。没有新增运行时依赖。
+第十九阶段新增 [`createSeriesDataset()` 和 `readDatasetSchema()`](../../docs/packages/runtime.md#绑定结果表字段)。同一构建环境下，完整 Runtime 的 ESM 文件 gzip 后从 4,580 B 增至 5,312 B，CJS 从 4,307 B 增至 4,978 B。没有新增运行时依赖。
 
 用本页相同的 esbuild 和 gzip 设置按需打包，原有六个入口（图号管理、回放、视图、计算、变换和数据引用）在改动前后均为 4,086 B。单独导出 `createSeriesDataset` 为 990 B，单独导出 `readDatasetSchema` 为 588 B。两者共享校验逻辑，单独导出的体积不能直接相加。

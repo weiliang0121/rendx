@@ -79,7 +79,7 @@ accDescr: 通道基于全量数据聚合出域，标度决定坐标映射。可�
 
 `reflow: 'follow'`（默认）在 `update.duration` 内插值标度和分面布局，guide 与 mark 共享进度。`'freeze'` 立即切换布局，通道值仍可插值。`exitOnReflow` 控制布局变化时离场节点淡出或立即摘除。
 
-引擎在场景 tick 之后和绘制之前执行 `App.onFrame()`。挂载后由 rAF 驱动；测试可以用 `app.advance(time)` 精确推进。形状几何按 `shape.from()` 或 `shape.options()` 更新，属性使用 `attrs`，使引擎同步更新标记和几何缓存。
+引擎在场景 tick 之后和绘制之前执行 `App.onFrame()`。挂载后由浏览器的 `requestAnimationFrame` 驱动。需要手动控制帧时间时，调用 [`app.advance(time)`](/api/engine#帧循环)。形状几何按 `shape.from()` 或 `shape.options()` 更新，属性使用 `attrs`，使引擎同步更新标记和几何缓存。
 
 ## 逻辑命中
 
@@ -93,28 +93,8 @@ Tooltip、刷选和 `chart.hitTest(px, py)` 按数据反查。输入是事件层
 
 - 每个 App 可安装一个默认图表和多个[具名图表](./agent-harness)。各实例独立维护图层和指针交互。卸载一个实例使用 `app.unuse(chart)`。
 - 每个实例声明五个逻辑层。默认 Canvas 配置下，单图加上默认层和事件层共七张全尺寸画布。800 × 600 CSS 像素、DPR 2 时，按每像素 4 字节折算约 51.3 MiB。每增加一个实例再分配五张画布。
-- 开启 [`lazyLayers`](/api/engine#按需创建渲染器) 后，实际画布数量取决于用到的图层。事件层始终保留，背景、坐标轴、标记、标签和交互等内容按各自所在的层分配。独立图表的实测开销见[多图基准](/benchmarks#多图的图层分配)。相同结构的小图可优先使用分面。
+- 开启 [`lazyLayers`](/api/engine#按需创建渲染器) 后，实际画布数量取决于用到的图层。事件层始终保留，背景、坐标轴、标记、标签和交互等内容按各自所在的层分配。相同结构的小图可优先使用分面。
 - `performance.maxParked` 分别限制每个子层、每个面板的停放节点数。全量域聚合仍处理全量数据，窗口过滤决定参与 mark 更新的行数。
-- 折线和面积可启用[按像素列采样](./configuration#密集折线与面积图)。mark 只压缩投影后的点列，过渡仍按行插值，每帧重新选择极值。运行 `pnpm bench:real large-series` 对比两种后端在相同数据下的更新耗时和绘制点数。
+- 折线和面积可启用[按像素列采样](./configuration#密集折线与面积图)。mark 只压缩投影后的点列，过渡仍按行插值，每帧重新选择极值。
 - `fitChartSpec()` 将自动布局的结果写入绘图区和辅助元素配置，guide 按这些显式尺寸绘制。通过 `tick.maxLabels`、间隔、旋转或格式化控制轴标签密度。
 - 图表数据、标度与运行状态由宿主持有。场景快照跳过图表声明层，持久化方式见[插件协作与持久化](./boundaries)。
-
-## 实现与验证
-
-| 契约                     | 源码                                                            | 测试入口                                                                                                                  |
-| ------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 工具输入与主题           | `spec/input.ts`、`spec/schema.ts`、`spec/theme.ts`              | `spec-input.test.ts`、`theme.test.ts`                                                                                     |
-| 数据变换与分类色         | `transform/`、`spec/request.ts`、`spec/theme.ts`                | `transform*.test.ts`、`prepared-request.test.ts`、`color-channel.test.ts`、`pixel/chart-static.pixel.test.ts`             |
-| 分组柱图、热力图与瀑布图 | `mark/bar.ts`、`mark/heatmap.ts`、`transform/stack.ts`          | `grouped-bar.test.ts`、`heatmap.test.ts`、`transform-waterfall.test.ts`                                                   |
-| 流式绘图                 | `spec/stream.ts`                                                | `chart-stream.test.ts`、`pixel/chart-stream.pixel.test.ts`、`pixel/chart-playground.pixel.test.ts`                        |
-| 局部更新与交互状态       | `spec/patch.ts`、`spec/session.ts`、`interaction/controller.ts` | `chart-patch.test.ts`、`chart-session.test.ts`、`pixel/chart-session.pixel.test.ts`                                       |
-| 数据集与自动布局         | `spec/request.ts`、`spec/fit.ts`、`guide/format.ts`             | `request.test.ts`、`fit*.test.ts`、`tick-*.test.ts`、`pixel/chart-request.pixel.test.ts`、`pixel/chart-fit.pixel.test.ts` |
-| 静态导出与多图           | `static/`、`plugin.ts`                                          | `static.test.ts`、`multi-chart.test.ts`、`pixel/chart-static.pixel.test.ts`、`pixel/chart-multi.pixel.test.ts`            |
-| 通道、域与窗口           | `internal/rows.ts`、`internal/channels.ts`、`scale/`            | `channel.test.ts`、`scale.test.ts`、`window.test.ts`                                                                      |
-| 节点复用、组合与分面     | `internal/marks.ts`、`internal/facets.ts`、`mark/`              | `chart-join.test.ts`、`compose.test.ts`、`facet.test.ts`                                                                  |
-| 系列采样                 | `mark/base.ts`、`mark/line.ts`、`mark/area.ts`                  | `large-series.test.ts`、`pixel/large-series.pixel.test.ts`                                                                |
-| 布局与过渡               | `transition/`、`guide/`                                         | `transition.test.ts`、`reflow-guides.test.ts`                                                                             |
-| 键盘与辅助技术           | `interaction/accessibility.ts`                                  | `accessibility.test.ts`、`pixel/chart-accessibility.pixel.test.ts`                                                        |
-| 交互与后端               | `interaction/`、`guide/`                                        | `interaction.test.ts`、`backends.test.ts`、`pixel/chart.pixel.test.ts`                                                    |
-
-包级路径分别以 `packages/chart-plugin/src/` 与 `packages/chart-plugin/tests/` 为根。

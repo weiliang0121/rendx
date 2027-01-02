@@ -39,7 +39,7 @@ accDescr: App 持有 Scene，Scene 组织多个 Layer。Layer 可以持有 Group
 2. 层检查节点与变换的更新标记，刷新绘制队列和需要更新的几何。
 3. 渲染器使用世界矩阵，并按形状的绘制命令执行 Canvas 2D 或 SVG 绘制。
 
-`app.render()` 同步绘制脏层，不推进动画。`app.requestRender()` 安排下一次浏览器帧。动画等待延迟时会继续请求帧，静止的图层无需重绘。测试可调用 `app.advance(time)`，用毫秒时间戳推进一帧。详见 [App API](/api/engine#帧循环) 与[动画 API](/api/transforms)。
+`app.render()` 同步绘制脏层，不推进动画。`app.requestRender()` 安排下一次浏览器帧。动画等待延迟时会继续请求帧，静止的图层无需重绘。需要手动控制播放进度时，向 `app.advance(time)` 传入毫秒时间戳来推进一帧。详见 [App API](/api/engine#帧循环) 与[动画 API](/api/transforms)。
 
 ```mermaid
 sequenceDiagram

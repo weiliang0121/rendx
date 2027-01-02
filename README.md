@@ -80,11 +80,13 @@ const svg = renderChartSVG(spec, { ...size, title: '月度销量' });
 
 ## 阅读路线
 
+从[任务指南](./docs/guide/why-rendx.md)选择绘图入口。要[把任务交给 Agent](./docs/guide/agent.md)，可以在[首页](https://weiliang0121.github.io/rendx/)追问并复制一份绘图请求，或在正文页复制整页或单节 Markdown。Agent 可以从 [llms.txt](https://weiliang0121.github.io/rendx/llms.txt) 按需读取文档。
+
 - **引擎**　[快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md) → [形状](./docs/api/shapes.md)、[动画](./docs/api/transforms.md)与[事件](./docs/api/events.md)。
 - **编辑器**　[插件协作](./docs/guide/plugins/index.md) → [从两张卡片开始](./docs/guide/interactive-editor.md) → [完整编辑器](./docs/graph-editor.md)。
 - **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [数据变换](./docs/chart/transforms.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md) → [更新已有图表](./docs/chart/agent-harness.md#更新已有图表) → [流式绘图](./docs/chart/streaming.md)或[自定义图形](./docs/chart/custom.md)。
-- **Agent 示例**　[在一张表上连续追问](./docs/playground.md#在一张表上连续追问)，[读表分析报告](./docs/agent/analysis.md)，[连续修改同一张图](./docs/playground.md#连续修改同一张图)，[让图表计算读数](./docs/playground.md#让图表计算读数)，[用现有数据生成新图](./docs/playground.md#用现有数据生成新图)，[用编号核对分类和系列](./docs/playground.md#用编号核对分类和系列)，[从已有结果表选字段](./docs/playground.md#绑定结果表字段)，[突出系列并标注数值](./docs/playground.md#突出系列和标注数据点)，[对照转折、连续走势和目标线](./docs/playground.md#图表解读)，[用自己的表格看指标关系](./docs/playground.md#看指标关系)，[对照原值和占比](./docs/playground.md#看构成)，[选择读数、单图或双图](./docs/playground.md#按需回答)，[参加读图实验](./docs/playground.md#读图实验)，[试验标注布局](./docs/playground.md#标注布局实验)，[按问题调整标注](./docs/playground.md#按需标注)，[按小时解读箱线图](./docs/playground.md#小时箱线图)，[按时段核对偏移和离群](./docs/playground.md#从箱线图追问时段)，[用两张图回答一个问题](./docs/playground.md#多图回答)，[查询门店数据](./docs/playground.md#查询门店数据)，[绘制流程图、架构图和时序图](./docs/playground.md#用对话绘制配图)，[回放会话](./docs/playground.md#恢复和回放会话)，再[用 CAPiX 生成离线报告](./docs/playground.md#用-capix-生成离线报告)。用 [Rendx Visualize Eval](./docs/agent/eval.md) 检查模型选图、对照 Skill 设置和回放失败。[流式订单演示](./docs/playground.md#流式订单演示)可以试验断线续传、刷新恢复和取消。[多视图联动](./docs/playground.md#多视图联动)展示同一份数据如何驱动图表、迷你图、分流场景和流程图。
-- **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。[性能基准](./docs/benchmarks.md)说明如何评估按需渲染、空间索引与局部重绘。
+- **Agent 示例**　[在一张表上连续追问](./docs/playground.md#在一张表上连续追问) → [更新图表](./docs/chart/agent-harness.md#更新已有图表) → [管理图表状态与视图](./docs/packages/runtime.md)。
+- **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。
 
 文档对应当前分支。使用 npm 上的已发布版本时，请核对相应包的 README、类型声明与 CHANGELOG。各包提供 ESM 和 CommonJS 入口。
 
@@ -99,7 +101,7 @@ pnpm docs:check
 pnpm --filter rendx-docs dev
 ```
 
-[本地开发](./docs/guide/development.md)列出按修改范围选择的测试。[合并前检查](./docs/guide/quality.md)说明三浏览器验证、API 兼容性、包体积预算和性能对比。仓库约定见 [AGENTS.md](./AGENTS.md)。
+[本地开发](./maintenance/guide/development.md)列出按修改范围选择的测试。[合并前检查](./maintenance/guide/quality.md)说明三浏览器验证、API 兼容性、包体积预算和性能对比。其他维护资料见[维护索引](./maintenance/README.md)，仓库约定见 [AGENTS.md](./AGENTS.md)。
 
 ## 许可证
 

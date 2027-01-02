@@ -563,7 +563,10 @@ async function start() {
   references.checked = calculate.checked = transform.checked = repair.checked = false;
   if (import.meta.env.DEV) {
     model = await getModel();
-    if (model) describeDataset();
+    if (model) {
+      describeDataset();
+      document.getElementById('reference-hint')!.textContent = '实验选项。模型用编号指定分类和系列，可在回复详情中核对原名。';
+    }
   }
   const answer = model ? '框选几天追问订单，或描述一段业务流程，让我画出各个环节。' : '框选几天查看订单，或从下方示例切换到流程图、架构图和时序图。';
   const view: View = { source: 'daily', chart: orderChart('daily', week, 'area'), selection: [] };
@@ -572,9 +575,11 @@ async function start() {
   status.dataset.ready = String(!!model);
   status.textContent = model ? model.replace(/^deepseek-/i, 'DeepSeek ').replace('flash', 'Flash') : '本地示例';
   prompt.disabled = !model;
-  if (!model) prompt.placeholder = '对话需要本地 DeepSeek 服务';
   skill.closest('label')!.hidden = !model;
-  if (!model) disclosure.textContent = '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。';
+  if (!model) {
+    prompt.placeholder = import.meta.env.DEV ? '对话需要本地 DeepSeek 服务' : '选择上方示例，试试更新图表';
+    disclosure.textContent = import.meta.env.DEV ? '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。' : '示例在浏览器中运行，可在历史记录中回放。';
+  }
   bottom();
 }
 void start();

@@ -1,12 +1,12 @@
 # Agent Playground 维护指南
 
-从[示例入口](../../docs/playground.md#agent-对话)复现操作，按[请求和更新规则](../../docs/agent/runtime.md)核对发给模型的内容、宿主计算和页面状态。下文的命令从仓库根目录运行，省略目录的源文件位于 `playground/agent/src/`。
+从[示例入口](../../docs/playground.md#agent-对话)复现操作，按[请求和更新规则](../../maintenance/agent/runtime.md)核对发给模型的内容、宿主计算和页面状态。下文的命令从仓库根目录运行，省略目录的源文件位于 `playground/agent/src/`。
 
 ## 先选验证方式
 
 - **离线评测。** 首次启动开发服务或单跑评测前执行 `pnpm build:agent`。修改 Runtime、chart-plugin 及其依赖后重新构建并重启服务。`pnpm agent:check` 会先构建，再逐项执行离线入口。离线结果只验证宿主和判分。
 - **单元和浏览器回归。** 用 `pnpm test playground/shared/tests/agent-*.test.ts` 核对协议和数据处理，使用 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-*.pixel.test.ts` 检查页面。启动本地开发站后，`pnpm eval:browser` 在 Chromium 中用预设回复复核交互与恢复。
-- **模型实测。** 修改服务端工具后重启开发服务。先加 `--live --plan` 确认调用上限，再用 `--live` 消耗模型额度。改题或改判分前阅读[评测与失败归因](../../docs/agent/eval.md)。`holdout` 与 `transfer` 单独验收。原始回放和读者记录只保存在 `.local/`。
+- **模型实测。** 修改服务端工具后重启开发服务。先加 `--live --plan` 确认调用上限，再用 `--live` 消耗模型额度。改题或改判分前阅读[评测与失败归因](../../maintenance/agent/eval.md)。`holdout` 与 `transfer` 单独验收。原始回放和读者记录只保存在 `.local/`。
 
 ## 维护评测与回归基线
 
@@ -17,7 +17,7 @@
 | [chain-suite.ts](../../bench/agent-visualization/chain-suite.ts) | 每条追问链独立初始化。合法计划选错字段也要更新实际上下文，标准答案只能用于判分。按请求计时。读表和构成保留已中断的批次，关系、小时和时段在服务中断时直接停止。 |
 | [check-agent.mjs](../../scripts/check-agent.mjs)                 | 逐项运行默认离线入口。[报告检查](../../scripts/quality/agent.mjs)核对完成情况、分组与布局。对话的流式评测、读者记录和几何实验各自保留独立口径。                |
 
-改执行器时运行 `pnpm test playground/shared/tests/agent-*-eval.test.ts playground/shared/tests/agent-*suite.test.ts` 和 `pnpm agent:check`。改检查脚本时另跑 `pnpm quality:test`。先对照调用计划和报告，再决定是否[更新离线基线](../../docs/agent/eval.md#核对离线回归基线)。历史模型实测的指纹、用量、失败记录和结论保持原样。
+改执行器时运行 `pnpm test playground/shared/tests/agent-*-eval.test.ts playground/shared/tests/agent-*suite.test.ts` 和 `pnpm agent:check`。改检查脚本时另跑 `pnpm quality:test`。先对照调用计划和报告，再决定是否[更新离线基线](../../maintenance/agent/eval.md#核对离线回归基线)。历史模型实测的指纹、用量、失败记录和结论保持原样。
 
 ## 自由绘图和会话
 
@@ -47,22 +47,22 @@
 
 ### 读表分析和专项图形
 
-- [读表分析](../../docs/agent/analysis.md) 由 `/agent/?mode=analysis` 按需加载。`analysis-transport.ts` 校验输入，`analysis.ts` 按原表下标截取连续区间，`analysis-session.ts` 用 Runtime 保存计划和区间。预绘失败要保留问题草稿、旧图与历史。运行 `pnpm eval:analysis` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-analysis.pixel.test.ts pixel/agent-page.pixel.test.ts`。改动共享解析或趋势解读时同时检查专项入口。
-- [散点图](../../docs/agent/runtime.md#比较两个数值字段) 从 `insight.html?view=relation` 加载。`relation-table.ts` 保留列号和缺测，`relation-stats.ts` 只计算已配对的点。`relation-transport.ts` 和 `server/relation.ts` 只接收字段说明、当前计划和问题。用 `pnpm eval:relation` 检查方向、拟合和偏差落点。`relationView()` 决定页面与导出核对哪条记录。
-- [构成图](../../docs/agent/runtime.md#比较分项构成) 从 `insight.html?view=composition` 加载。`/composition` 只接收分项名、期数、当前选择和问题。`composition-stats.ts` 核对分母、并列和完整自然周，`composition.ts` 计算焦点。用 `pnpm eval:composition` 核对结果，热力图失败时双环和读数也应保留。修改共用导入或绘图逻辑时运行 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-relation.pixel.test.ts pixel/agent-composition.pixel.test.ts`，覆盖粘贴、换轴和换表。
-- [小时箱线图](../../docs/agent/runtime.md#按小时追问箱线图) 使用独立冷库模拟表。`hourly-calendar.ts` 提供版本和日期，`hourly-data.ts` 生成观测并调用 `boxStats`。修改日期或生成规则要更新版本。`hourly-answer.ts` 保留实际焦点，`hourly-figure.ts` 复用图表标度。用 `pnpm eval:hourly` 和 `pixel/agent-hourly.pixel.test.ts` 验证追问、离群时间和标注。
-- [时段标注](../../docs/agent/runtime.md#在不同图形中标注同一段读数) 由 `patterns.ts` 识别连续区间，`hourly-pattern.ts` 关联小时和原始测量，`pattern-figure.ts` 绘制三种明细，`hourly-review.ts` 同步日期和标注。修改 `read_hourly` 时同时运行 `pnpm eval:patterns` 和 `pnpm eval:hourly`，检查限定方向、换图、日期切换与追问选区。
+- [读表分析](../../maintenance/agent/analysis.md) 由 `/agent/?mode=analysis` 按需加载。`analysis-transport.ts` 校验输入，`analysis.ts` 按原表下标截取连续区间，`analysis-session.ts` 用 Runtime 保存计划和区间。预绘失败要保留问题草稿、旧图与历史。运行 `pnpm eval:analysis` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-analysis.pixel.test.ts pixel/agent-page.pixel.test.ts`。改动共享解析或趋势解读时同时检查专项入口。
+- [散点图](../../maintenance/agent/runtime.md#比较两个数值字段) 从 `insight.html?view=relation` 加载。`relation-table.ts` 保留列号和缺测，`relation-stats.ts` 只计算已配对的点。`relation-transport.ts` 和 `server/relation.ts` 只接收字段说明、当前计划和问题。用 `pnpm eval:relation` 检查方向、拟合和偏差落点。`relationView()` 决定页面与导出核对哪条记录。
+- [构成图](../../maintenance/agent/runtime.md#比较分项构成) 从 `insight.html?view=composition` 加载。`/composition` 只接收分项名、期数、当前选择和问题。`composition-stats.ts` 核对分母、并列和完整自然周，`composition.ts` 计算焦点。用 `pnpm eval:composition` 核对结果，热力图失败时双环和读数也应保留。修改共用导入或绘图逻辑时运行 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-relation.pixel.test.ts pixel/agent-composition.pixel.test.ts`，覆盖粘贴、换轴和换表。
+- [小时箱线图](../../maintenance/agent/runtime.md#按小时追问箱线图) 使用独立冷库模拟表。`hourly-calendar.ts` 提供版本和日期，`hourly-data.ts` 生成观测并调用 `boxStats`。修改日期或生成规则要更新版本。`hourly-answer.ts` 保留实际焦点，`hourly-figure.ts` 复用图表标度。用 `pnpm eval:hourly` 和 `pixel/agent-hourly.pixel.test.ts` 验证追问、离群时间和标注。
+- [时段标注](../../maintenance/agent/runtime.md#在不同图形中标注同一段读数) 由 `patterns.ts` 识别连续区间，`hourly-pattern.ts` 关联小时和原始测量，`pattern-figure.ts` 绘制三种明细，`hourly-review.ts` 同步日期和标注。修改 `read_hourly` 时同时运行 `pnpm eval:patterns` 和 `pnpm eval:hourly`，检查限定方向、换图、日期切换与追问选区。
 
 ### 字段绑定、解读与回答
 
 - `binding.ts` 校验图形与数据绑定，`binding-samples.ts` 保存示例，`visual.ts` 定位重点，`chart-focus.ts` 为页面和静态 SVG 生成标注。`server/binding.ts` 只接收字段说明和本轮问题。保持绑定与门店查询、读图计算、数据变换相互独立。运行 `pnpm eval:binding`、`pnpm eval:visual` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-binding.pixel.test.ts pixel/agent-chart-focus.pixel.test.ts`。
 - `/insight` 只接收字段说明和问题。`insight.ts` 校验计划，`insight-reading.ts` 按 `reading` 计算比较结果，`insight-timeline.ts` 从原表选取转折和连续区间，`insight-figure.ts` 按实际读法生成标注、对照图和 SVG。目标值只在页面设置，模型不能指定数值、位置或结论。用 `pnpm eval:narrative` 检查区间、转折和澄清，`pnpm eval:insight` 检查比较方式、两端位置和差值。用 `pnpm eval:insight --live --repeat 2 --plan` 预览实测上限。另跑 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-insight.pixel.test.ts pixel/agent-chart*.pixel.test.ts`，核对并列、重合点、负值、窄屏和 SVG。
 - [按需回答](../../docs/playground.md#按需回答)与多图回答共用 `brief.html`。`presentation-transport.ts` 校验计划，`presentation.ts` 按字段计算，`presentation-view.ts` 与 `presentation-figure.ts` 分别显示和导出。用 `pnpm eval:presentation` 检查读数依据、字段顺序、多画或少画、标注范围和澄清。浏览器覆盖从数字展开和收起图表、移除旧选区与迟到的回复。
-- [多图回答](../../docs/playground.md#多图回答)由 `brief.ts` 从同一份绑定计划生成。保留主图行序，按主图实际横坐标绘制副图。用 `pnpm eval:brief` 核对原值、差值方向、首期留空、重点和关键数字，用 `pnpm test:pixel pixel/agent-brief*.pixel.test.ts` 检查联动与导出。实测前查看[多图回答实测](../../docs/agent/eval.md#多图回答实测)。
-- [按需标注](../../docs/agent/runtime.md#按需标注)由 `brief-page.ts` 在 `mode=density` 时加载。`density.ts` 按宿主解读和图宽选择标签、逐期方向与局部图，`density-page.ts` 处理交互。屏幕和 SVG 使用同一份决定。用 `pnpm eval:density`、`pnpm eval:presentation` 和 `pixel/agent-brief.pixel.test.ts` 核对。保留普通按需回答和第 2 版读图实验的默认行为。
+- [多图回答](../../maintenance/playground.md#多图回答)由 `brief.ts` 从同一份绑定计划生成。保留主图行序，按主图实际横坐标绘制副图。用 `pnpm eval:brief` 核对原值、差值方向、首期留空、重点和关键数字，用 `pnpm test:pixel pixel/agent-brief*.pixel.test.ts` 检查联动与导出。实测前查看[多图回答实测](../../maintenance/agent/eval.md#多图回答实测)。
+- [按需标注](../../maintenance/agent/runtime.md#按需标注)由 `brief-page.ts` 在 `mode=density` 时加载。`density.ts` 按宿主解读和图宽选择标签、逐期方向与局部图，`density-page.ts` 处理交互。屏幕和 SVG 使用同一份决定。用 `pnpm eval:density`、`pnpm eval:presentation` 和 `pixel/agent-brief.pixel.test.ts` 核对。保留普通按需回答和第 2 版读图实验的默认行为。
 
 ## 读者实验
 
-[读图实验](../../docs/agent/eval.md#读图实验)使用固定题目，独立于模型评测。`reading-tasks.ts` 定义原表、选项和答案。`chart-focus.ts` 负责点位与标签，`comparison-data.ts` 和 `chart-comparison.ts` 计算并标出相邻变化或两列的严格大小关系，`reading-stats.ts` 从视图生成短标注。`reading-order.ts` 分配呈现方式，`reading-results.ts` 校验完整记录并重新判分。用 `pnpm eval:reading` 核对 6 组、9 题与 27 种呈现，另跑 `agent-reading-*.test.ts` 和 `agent-reading-*.pixel.test.ts`。改题目、分组、呈现或判分时核对 `READING_VERSION` 和题库指纹，影响可比性时升级版本。自动作答仅验证流程，不计入读者结果。
+[读图实验](../../maintenance/agent/eval.md#读图实验)使用固定题目，独立于模型评测。`reading-tasks.ts` 定义原表、选项和答案。`chart-focus.ts` 负责点位与标签，`comparison-data.ts` 和 `chart-comparison.ts` 计算并标出相邻变化或两列的严格大小关系，`reading-stats.ts` 从视图生成短标注。`reading-order.ts` 分配呈现方式，`reading-results.ts` 校验完整记录并重新判分。用 `pnpm eval:reading` 核对 6 组、9 题与 27 种呈现，另跑 `agent-reading-*.test.ts` 和 `agent-reading-*.pixel.test.ts`。改题目、分组、呈现或判分时核对 `READING_VERSION` 和题库指纹，影响可比性时升级版本。自动作答仅验证流程，不计入读者结果。
 
-[标注布局实验](../../docs/agent/eval.md#标注布局实验)独立于正式读图实验。`local-window.ts` 从原表截取局部窗口，保留全图计算的重点。`annotation-render.ts` 从主图标度读取点、线段和柱身，`annotation-layout.ts` 联合安排最多三个标签。用 `pnpm eval:annotations` 核对遮挡、越界和外置高度，用 `pixel/agent-annotations.pixel.test.ts` 检查缩放、键盘操作与外置标签。几何统计不能代替读者成绩。
+[标注布局实验](../../maintenance/agent/eval.md#标注布局实验)独立于正式读图实验。`local-window.ts` 从原表截取局部窗口，保留全图计算的重点。`annotation-render.ts` 从主图标度读取点、线段和柱身，`annotation-layout.ts` 联合安排最多三个标签。用 `pnpm eval:annotations` 核对遮挡、越界和外置高度，用 `pixel/agent-annotations.pixel.test.ts` 检查缩放、键盘操作与外置标签。几何统计不能代替读者成绩。

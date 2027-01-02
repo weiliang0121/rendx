@@ -335,7 +335,8 @@ dataset.onchange = () => update(() => load(samples[dataset.selectedIndex]));
 load(sample);
 render();
 void ready.then((model) => {
-  get('privacy-note').textContent = (model ? '快捷问题直接在本地计算。输入问题并发送时，模型仅收到列名、行数、能否相加、区间序号、当前读法与字段、本次问题。' : '当前为本地模式，可点快捷问题分析。在开发服务配置模型后可自由追问。') + '换表或刷新会清空记录。';
+  const local = import.meta.env.DEV ? '当前为本地模式，可点快捷问题分析。在开发服务配置模型后可自由追问。' : '点击快捷问题即可在浏览器中分析，表格数据留在本地。';
+  get('privacy-note').textContent = (model ? '快捷问题直接在本地计算。输入问题并发送时，模型仅收到列名、行数、能否相加、区间序号、当前读法与字段、本次问题。' : local) + '换表或刷新会清空记录。';
 });
 const observer = new ResizeObserver(draw);
 observer.observe(chart);
