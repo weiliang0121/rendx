@@ -51,7 +51,8 @@ export class Bin {
         if (max >= x1 && isUndef(this.domain)) {
           const step = tickIncrement(x0, x1, n);
           if (isFinite(step)) {
-            if (step > 0) x1 = (Math.floor(x1 / step) + 1) * step;
+            if (step > 0 && step < 1) x1 += step;
+            else if (step > 0) x1 = (Math.floor(x1 / step) + 1) * step;
             else if (step < 0) x1 = (Math.ceil(x1 * -step) + 1) / -step;
           }
         } else {
@@ -71,7 +72,8 @@ export class Bin {
     });
 
     let v: number;
-    if (isFinite(step)) {
+    // 极小步长的商可能舍入到相邻箱，改用实际阈值二分查找。
+    if (isFinite(step) && !(step > 0 && step < 1)) {
       if (step > 0) {
         for (let i = 0; i < V.length; i += 1) {
           v = V[i];

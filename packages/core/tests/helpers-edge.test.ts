@@ -291,6 +291,16 @@ describe('Bin：三种阈值来源与两种步长方向', () => {
     expect(bins.reduce((n, b) => n + b.length, 0)).toBe(4);
   });
 
+  it('极小步长按实际刻度分箱，内部边界归右箱，域末端归末箱', () => {
+    const values = [1e-310, 1.5e-310, 2e-310, 2.5e-310, 3e-310];
+    const bins = new Bin().setDomain([1e-310, 3e-310]).setThresholds(4).bin(values);
+
+    expect(bins.map((b) => [...b])).toEqual([[], [1e-310], [1.5e-310], [2e-310], [2.5e-310, 3e-310]]);
+    const auto = new Bin().setThresholds(4).bin(values);
+    expect(auto.map((b) => [...b])).toEqual([[], ...values.map((v) => [v])]);
+    expect(auto[auto.length - 1].x1).toBeGreaterThan(3e-310);
+  });
+
   it('显式 domain 比数据更宽时，两端的空箱也保留', () => {
     const bins = new Bin().setDomain([0, 100]).setThresholds([50]).bin(data);
 

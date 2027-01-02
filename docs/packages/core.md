@@ -36,6 +36,10 @@ type GF = (...args: any[]) => any;
 
 刻度相关的是 `ticks`、`tickStep`、`tickIncrement`、`nice`、`niceForce`。`ticks` 生成刻度数组，`nice` 把区间扩到整齐的边界。图表插件在连续和时间标度的配置之上使用刻度工具。
 
+`tickIncrement` 的负返回值表示步长的负倒数，例如 `-10` 表示步长为 0.1。极小区间的倒数可能超出浮点数范围，此时直接返回正步长。例如 `ticks(1e-310, 3e-310, 4)` 会给出从 `1e-310` 到 `3e-310` 的五个刻度，步长为 `5e-311`。只需要带方向的实际步长时，使用 `tickStep`。
+
+在这类极小区间内，如果多个刻度舍入到同一个浮点数，`ticks` 只保留一次。`Bin` 按实际刻度分箱，内部边界上的值归入右侧箱，指定区间的上限归入最后一箱。
+
 ## 对象与函数
 
 `uid()` 生成 UUID v4，`uid8()` 取前 8 位——短、够用，但不保证全局唯一。`compose` 从左到右组合函数（`compose(f, g)(x)` 即 `g(f(x))`），`debounce` / `throttle` 是常规实现，`defaultsDeep(target, sources)` 按来源顺序补全默认值，`groupBy(arr, ...keys)` 支持多级分组。

@@ -211,6 +211,41 @@ describe('ticks', () => {
     values.forEach((v, i) => expect(v).toBeCloseTo(i * 0.2, 9));
   });
 
+  it('步长的倒数溢出时仍可生成正向和反向刻度，端点不丢失', () => {
+    const values = [1e-310, 1.5e-310, 2e-310, 2.5e-310, 3e-310];
+    expect(tickIncrement(1e-310, 3e-310, 4)).toBe(5e-311);
+    expect(tickStep(3e-310, 1e-310, 4)).toBe(-5e-311);
+    expect(tickSpec(1e-310, 3e-310, 4)).toEqual([2, 6, 5e-311]);
+    expect(ticks(1e-310, 3e-310, 4)).toEqual(values);
+    expect(ticks(3e-310, 1e-310, 4)).toEqual([...values].reverse());
+    expect(ticks(-1e-308, 1e-308, 4)).toEqual([-1e-308, -5e-309, 0, 5e-309, 1e-308]);
+    expect(nice(1.03e-310, 2.95e-310, 4)).toEqual([1e-310, 3e-310]);
+    expect(niceForce(1e-310, 3e-310, 4)).toEqual([1e-310, 3e-310]);
+  });
+
+  it('相邻浮点数之间不插入重复刻度，步长无法推进时停止扩展', () => {
+    const unit = Number.MIN_VALUE;
+    expect(ticks(0, unit, 5)).toEqual([0, unit]);
+    expect(ticks(-unit, unit, 10)).toEqual([-unit, 0, unit]);
+    const next = 1.0000000000000001e-307;
+    expect(ticks(1e-307, next, 5)).toEqual([1e-307, next]);
+    expect(ticks(next, 1e-307, 1)).toEqual([next, 1e-307]);
+    expect(nice(1e-307, next, 1)).toEqual([1e-307, next]);
+    expect(ticks(1e-307, 1.0000000000000005e-307, 5)).toEqual([1e-307, next, 1.0000000000000003e-307, 1.0000000000000005e-307]);
+    const values = ticks(1e-307, 1.0000000000000015e-307, 15);
+    expect(values.every((v, i) => i === 0 || v > values[i - 1])).toBe(true);
+    expect(niceForce(0, 0, 5)).toEqual([0, 0]);
+    expect(niceForce(0, unit, Infinity)).toEqual([0, unit]);
+    expect(ticks(0, unit, Infinity)).toEqual([]);
+  });
+
+  it('接近最小数时仍保留步长整数倍上的端点，排除范围外的刻度', () => {
+    expect(tickSpec(0, 1e-323, 1)).toEqual([0, 1, 1e-323]);
+    expect(ticks(0, 3e-323, 3)).toEqual([0, 1e-323, 2e-323, 3e-323]);
+    expect(ticks(-1e-323, -3e-323, 2)).toEqual([-1e-323, -2e-323, -3e-323]);
+    expect(ticks(Number.MIN_VALUE, 2.5e-323, 2)).toEqual([1e-323, 2e-323]);
+  });
+
   it('start 与 end 相同时只给一个刻度', () => {
     expect(ticks(5, 5, 3)).toEqual([5]);
   });
