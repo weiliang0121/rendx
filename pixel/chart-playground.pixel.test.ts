@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ChartPlugin } from '@weiliang0121/rendx-chart-plugin';
-import { findChartExample } from '../playground/chart/src/registry';
+import { loadChartCode } from '../playground/chart/src/source';
 import { runExample } from '../playground/shared/src/example/runtime';
 
 import '../playground/shared/src/example.css';
@@ -49,7 +49,7 @@ const cases = [
 ];
 
 it.each(cases)('Playground $id 的参数、结果表与窄屏画布使用同一请求', async ({ id, counts, choices }) => {
-  example = await mount(findChartExample(id)!.code);
+  example = await mount(await loadChartCode(id));
   const modes = [...host.querySelectorAll<HTMLButtonElement>('.chart-modes button')];
   const table = host.querySelector<HTMLButtonElement>('[data-table]')!;
   const narrow = host.querySelector<HTMLInputElement>('input')!;
@@ -121,14 +121,14 @@ it('重新排版不重复准备请求，卸载后可重新运行示例', async (
   host.querySelectorAll<HTMLButtonElement>('.chart-modes button')[1].click();
   expect(host.dataset.prepared).toBe('2');
   example.dispose();
-  example = await runExample(findChartExample('channel-sales')!.code, host);
+  example = await runExample(await loadChartCode('channel-sales'), host);
   expect(host.querySelectorAll('.chart-demo')).toHaveLength(1);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe('金额');
 });
 
 it('更新已有图表复用画布，错误补丁保留画面和导出结果，之后仍可继续更新', async () => {
   const onSize = vi.fn();
-  example = await mount(findChartExample('chart-session')!.code, onSize);
+  example = await mount(await loadChartCode('chart-session'), onSize);
   const click = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!.click();
   const total = () => host.querySelector('strong')!.textContent;
   const patch = host.querySelector('output')!;
@@ -186,7 +186,7 @@ it('更新已有图表复用画布，错误补丁保留画面和导出结果，�
 });
 
 it('Agent 分包绘图可暂停、跳过错行并重播，后续消息继续更新同一画布', async () => {
-  example = await mount(findChartExample('chart-stream')!.code);
+  example = await mount(await loadChartCode('chart-stream'));
   const pause = host.querySelector<HTMLButtonElement>('[data-pause]')!;
   const step = host.querySelector<HTMLButtonElement>('[data-step]')!;
   const replay = host.querySelector<HTMLButtonElement>('[data-replay]')!;
@@ -245,7 +245,7 @@ it('Agent 分包绘图可暂停、跳过错行并重播，后续消息继续更�
 });
 
 it('图上追问拒绝错误明细和字段，按渠道拆分后保留日期条件', async () => {
-  example = await mount(findChartExample('chart-follow-up')!.code);
+  example = await mount(await loadChartCode('chart-follow-up'));
   const click = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!.click();
   const selection = () => host.querySelector('[data-selection]')!.textContent;
   const summary = () => host.querySelector('[data-summary]')!.textContent;
@@ -290,7 +290,7 @@ it('图上拖动选择日期，缩放和窄屏重排只改变显示范围', asyn
   const brush = vi.spyOn(ChartPlugin.prototype, 'endBrush');
   const dates = () => new Map(draw.mock.calls.filter(([label]) => label.startsWith('周')).map(([label, x]) => [label, x]));
   try {
-    example = await mount(findChartExample('chart-follow-up')!.code);
+    example = await mount(await loadChartCode('chart-follow-up'));
     const chart = brush.mock.instances[0];
     if (!(chart instanceof ChartPlugin)) throw new Error('示例没有创建刷选图表');
     const selectedKeys = () => chart.brushSelection?.keys;
@@ -335,7 +335,7 @@ it('图上拖动选择日期，缩放和窄屏重排只改变显示范围', asyn
 });
 
 it('图上追问重播可以单步暂停，卸载时取消尚未到达的批次', async () => {
-  example = await mount(findChartExample('chart-follow-up')!.code);
+  example = await mount(await loadChartCode('chart-follow-up'));
   const replay = host.querySelector<HTMLButtonElement>('[data-replay]')!;
   const next = host.querySelector<HTMLButtonElement>('[data-next]')!;
   const summary = () => host.querySelector('[data-summary]')!.textContent;

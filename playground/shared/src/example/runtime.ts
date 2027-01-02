@@ -1,6 +1,3 @@
-import { mountChartDemo } from './chart-demo';
-import { chartTheme } from './chart-theme';
-
 import type { DemoOptions, PrepareDemo } from './chart-demo';
 
 /**
@@ -33,37 +30,42 @@ const IMPORT_RE = /import\s+(?:\*\s+as\s+(\w+)|\{([^}]*)\})\s*from\s*['"]([^'"]+
 /** `import type {...} from 'pkg'`：示例是 JS，类型导入只可能是错的，直接删掉 */
 const TYPE_IMPORT_RE = /import\s+type\s+[^;]*;?/g;
 
-/**
- * 示例能 import 的数据：`import rows from './data/<name>.js'`。
- *
- * 数据文件是 `shared/src/data/` 下的普通模块（默认导出一组行），但示例是 `new Function` 跑的字符串，
- * 走不了 ESM 解析，所以在这里用 `import.meta.glob` 先收齐，改写 import 时换成对 `__data` 的引用。
- * 文件名写错会在执行前抛错并列出可用的——和包名一样，不会静默变成 undefined。
- */
-const DATA = import.meta.glob('../data/*.js', { eager: true, import: 'default' }) as Record<string, unknown>;
-
-const DATA_BY_NAME = new Map<string, unknown>(Object.entries(DATA).map(([path, rows]) => [path.replace(/^.*\//, '').replace(/\.js$/, ''), rows]));
-
+// 示例以字符串执行。首次导入某份数据时，才加载对应的默认导出。
+const DATA = import.meta.glob<unknown>('../data/*.js', { import: 'default' });
+const DATA_BY_NAME = new Map(Object.entries(DATA).map(([path, load]) => [path.replace(/^.*\//, '').replace(/\.js$/, ''), load]));
 const DATA_IMPORT_RE = /import\s+([A-Za-z_$][\w$]*)\s+from\s*['"]\.\/data\/([\w-]+)\.js['"]\s*;?/g;
 
-function rewriteImports(code: string, allowed: readonly string[]): string {
+/** 先校验当前源码里的整组导入，编辑后重跑时重新选择依赖。 */
+export function planExample(code: string) {
+  const packages = new Set<PackageName>();
+  const datasets = new Set<string>();
   const withData = code.replace(DATA_IMPORT_RE, (_match, local: string, name: string) => {
     if (!DATA_BY_NAME.has(name)) {
       const names = [...DATA_BY_NAME.keys()].sort().join('、');
       throw new Error(`示例代码里不能 import './data/${name}.js'。可用的是：${names}`);
     }
+    datasets.add(name);
     return `const ${local} = __data[${JSON.stringify(name)}];`;
   });
-  return withData.replace(TYPE_IMPORT_RE, '').replace(IMPORT_RE, (_match, namespace: string | undefined, named: string | undefined, pkg: string) => {
-    if (!allowed.includes(pkg)) {
-      throw new Error(`示例代码里不能 import '${pkg}'。这里只注入：${allowed.join('、')}`);
+  const body = withData.replace(TYPE_IMPORT_RE, '').replace(IMPORT_RE, (_match, namespace: string | undefined, named: string | undefined, pkg: string) => {
+    if (!PACKAGE_NAMES.includes(pkg as PackageName)) {
+      throw new Error(`示例代码里不能 import '${pkg}'。这里只注入：${PACKAGE_NAMES.join('、')}`);
     }
+    packages.add(pkg as PackageName);
     const ref = `__modules[${JSON.stringify(pkg)}]`;
     if (namespace) return `const ${namespace} = ${ref};`;
     // `{a as b}` 是 TS 的别名写法，解构要写成 `{a: b}`
     const members = (named ?? '').replace(/\s+as\s+/g, ': ');
     return `const {${members}} = ${ref};`;
   });
+
+  // chartDemo 是宿主提供的全局函数，示例可能没有显式导入这两个包。
+  const usesDemo = /\bchartDemo\b/.test(body);
+  if (usesDemo) {
+    packages.add('@weiliang0121/rendx-engine');
+    packages.add('@weiliang0121/rendx-chart-plugin');
+  }
+  return { body, packages: [...packages], datasets: [...datasets], usesDemo, usesTheme: /\bchartTheme\b/.test(body) };
 }
 
 /** 能收掉的东西：App 有 dispose，示例也允许自己 return 一个 */
@@ -77,14 +79,7 @@ function isDisposable(value: unknown): value is Disposable {
 
 type EngineModule = typeof import('@weiliang0121/rendx-engine');
 
-/**
- * 给 engine 模块套一层，记下这次执行里 `new App()` 出来的每个实例。
- *
- * 为什么要这一步：示例代码从来不 `return app`（42 条 basic 示例一条都没有），
- * 而动画类示例靠 App 内部的 requestRender 循环自驱。只把容器清空的话，
- * 旧 App 的 rAF 循环还在跑，切几次示例就叠几个循环。
- * 与其去改 42 个文件各加一行 return，不如在执行器这一层把实例都收住。
- */
+/** 记录示例创建的所有 App，重跑或离开前停止旧实例的动画和事件。 */
 function recordApps(engine: EngineModule, created: Disposable[]): EngineModule {
   const Base = engine.App;
   const AppProxy = new Proxy(Base, {
@@ -116,18 +111,18 @@ export interface ExampleRun {
  */
 export async function runExample(code: string, container: HTMLElement, onSize?: (width: number, height: number) => void): Promise<ExampleRun> {
   const created: Disposable[] = [];
-  const modules: Record<string, unknown> = {};
+  const { body, packages, datasets, usesDemo, usesTheme } = planExample(code);
+  const [imports, rows, demoTools, theme] = await Promise.all([Promise.all(packages.map(async (name) => [name, await LOADERS[name]()] as const)), Promise.all(datasets.map(async (name) => [name, await DATA_BY_NAME.get(name)!()] as const)), usesDemo ? import('./chart-demo') : undefined, usesTheme ? import('./chart-theme') : undefined]);
+  const modules: Record<string, unknown> = Object.fromEntries(imports);
+  const data = Object.fromEntries(rows);
+  const engine = modules['@weiliang0121/rendx-engine'] as EngineModule | undefined;
+  if (engine) modules['@weiliang0121/rendx-engine'] = recordApps(engine, created);
 
-  for (const name of PACKAGE_NAMES) modules[name] = await LOADERS[name]();
-  const engine = modules['@weiliang0121/rendx-engine'] as EngineModule;
-  modules['@weiliang0121/rendx-engine'] = recordApps(engine, created);
-
-  const body = rewriteImports(code, PACKAGE_NAMES);
-  const data = Object.fromEntries(DATA_BY_NAME);
-  // 使用已加载的模块。示例不需要重复处理按钮、观察器与图表卸载。
+  // 图表面板管理自己的 App，使用原始构造函数避免重复释放。
   function chartDemo(options: DemoOptions, prepare: PrepareDemo) {
+    if (!engine || !demoTools) throw new Error('请在示例源码中直接使用 chartDemo()。');
     const charts = modules['@weiliang0121/rendx-chart-plugin'] as typeof import('@weiliang0121/rendx-chart-plugin');
-    const demo = mountChartDemo(container, options, prepare, { App: engine.App, chartFromSpec: charts.chartFromSpec, renderChartSVG: charts.renderChartSVG, onSize });
+    const demo = demoTools.mountChartDemo(container, options, prepare, { App: engine.App, chartFromSpec: charts.chartFromSpec, renderChartSVG: charts.renderChartSVG, onSize });
     created.push(demo);
     return demo;
   }
@@ -147,7 +142,7 @@ export async function runExample(code: string, container: HTMLElement, onSize?: 
 
   try {
     const fn = new Function('__modules', '__data', 'container', 'chartTheme', 'chartDemo', 'reportSize', `"use strict";\n${body}\n`);
-    const result: unknown = fn(modules, data, container, chartTheme, chartDemo, onSize);
+    const result: unknown = fn(modules, data, container, theme?.chartTheme, chartDemo, onSize);
     if (isDisposable(result) && !created.includes(result)) created.push(result);
   } catch (error) {
     dispose();

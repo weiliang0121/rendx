@@ -1,5 +1,6 @@
 import { mountExamplePage } from '../../shared/src/example/page';
 import { basicExamples } from './registry';
+import { loadBasicCode } from './source';
 
 /**
  * basic 的用例页：`example.html?id=<id>`。
@@ -11,5 +12,6 @@ mountExamplePage({
   sectionName: '基础示例',
   indexHref: './',
   entries: basicExamples,
+  loadCode: loadBasicCode,
   id: new URLSearchParams(window.location.search).get('id') ?? undefined,
 });
