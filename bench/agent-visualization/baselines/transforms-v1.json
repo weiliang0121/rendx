@@ -1,0 +1,678 @@
+{
+  "model": "deepseek-flash",
+  "skill": "full",
+  "repair": false,
+  "experiments": [
+    {
+      "version": "initial",
+      "runs": [
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "fixed",
+          "repeat": 4,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 25,
+              "completed": 19,
+              "scenarios": 48,
+              "failures": {
+                "labels": 20,
+                "invalid-tool": 1,
+                "values": 6,
+                "rejected": 1,
+                "wrong-tool": 3
+              },
+              "misses": {
+                "transform-lifts/1": {
+                  "labels": 3
+                },
+                "transform-inventory/1": {
+                  "labels": 3
+                },
+                "transform-recycling/1": {
+                  "invalid-tool": 1,
+                  "values": 3
+                },
+                "transform-broadband/1": {
+                  "values": 3
+                },
+                "transform-driving/1": {
+                  "labels": 3,
+                  "wrong-tool": 1
+                },
+                "transform-vending/1": {
+                  "rejected": 1,
+                  "labels": 3
+                },
+                "transform-laundry/1": {
+                  "labels": 4
+                },
+                "transform-maps/1": {
+                  "labels": 4
+                },
+                "transform-recycling/2": {
+                  "wrong-tool": 2
+                }
+              },
+              "tokens": null,
+              "usageReports": 55,
+              "p50Ms": 872,
+              "p95Ms": 1496
+            },
+            {
+              "enabled": true,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 55,
+              "completed": 47,
+              "scenarios": 48,
+              "failures": {
+                "order": 1
+              },
+              "misses": {
+                "transform-driving/1": {
+                  "order": 1
+                }
+              },
+              "transform": {
+                "offered": 56,
+                "called": 56,
+                "passed": 55
+              },
+              "tokens": {
+                "input": 119764,
+                "output": 8333,
+                "total": 128097
+              },
+              "usageReports": 56,
+              "p50Ms": 632,
+              "p95Ms": 991
+            }
+          ],
+          "comparison": {
+            "improved": 30,
+            "regressed": 0,
+            "changedContext": 0,
+            "onlyBefore": 0,
+            "onlyAfter": 0,
+            "bothSkipped": 0,
+            "bothPassed": 25,
+            "bothFailed": 1
+          }
+        },
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "conversation",
+          "repeat": 2,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 28,
+              "attempted": 27,
+              "passed": 9,
+              "completed": 6,
+              "scenarios": 24,
+              "failures": {
+                "labels": 14,
+                "no-tool": 1,
+                "values": 2,
+                "rejected": 1
+              },
+              "misses": {
+                "transform-lifts/1": {
+                  "labels": 2
+                },
+                "transform-inventory/1": {
+                  "labels": 2
+                },
+                "transform-recycling/2": {
+                  "no-tool": 1
+                },
+                "transform-broadband/1": {
+                  "values": 2
+                },
+                "transform-compressors/1": {
+                  "labels": 2
+                },
+                "transform-driving/1": {
+                  "labels": 2
+                },
+                "transform-vending/1": {
+                  "labels": 2
+                },
+                "transform-laundry/1": {
+                  "labels": 2
+                },
+                "transform-maps/1": {
+                  "labels": 2
+                },
+                "transform-recycling/1": {
+                  "rejected": 1
+                }
+              },
+              "tokens": {
+                "input": 76745,
+                "output": 5157,
+                "total": 81902
+              },
+              "usageReports": 27,
+              "p50Ms": 712,
+              "p95Ms": 1115
+            },
+            {
+              "enabled": true,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 26,
+              "completed": 22,
+              "scenarios": 24,
+              "failures": {
+                "order": 2
+              },
+              "misses": {
+                "transform-driving/1": {
+                  "order": 2
+                }
+              },
+              "transform": {
+                "offered": 28,
+                "called": 28,
+                "passed": 26
+              },
+              "tokens": {
+                "input": 59952,
+                "output": 4332,
+                "total": 64284
+              },
+              "usageReports": 28,
+              "p50Ms": 657,
+              "p95Ms": 923
+            }
+          ],
+          "comparison": {
+            "improved": 15,
+            "regressed": 0,
+            "changedContext": 3,
+            "onlyBefore": 0,
+            "onlyAfter": 1,
+            "bothSkipped": 0,
+            "bothPassed": 7,
+            "bothFailed": 2,
+            "meanInputDelta": -704
+          }
+        }
+      ],
+      "sources": {
+        "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+        "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+        "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+        "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+        "protocol": "640e23e65faccc43eec0df875e137a7237f952f7972e37745502ded332efe07f",
+        "runtime": "334bad8569dd739a8a78870583e7d59212eab98fc92c0a5618e87f5883474277",
+        "evaluator": "54261673ed2b750c764ed860ff232a1abfddd690196558a2cfb4e4d395dde94b"
+      }
+    },
+    {
+      "version": "chronological",
+      "runs": [
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "fixed",
+          "repeat": 4,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 20,
+              "completed": 15,
+              "scenarios": 48,
+              "failures": {
+                "labels": 25,
+                "order": 1,
+                "values": 7,
+                "wrong-tool": 2,
+                "rejected": 1
+              },
+              "misses": {
+                "transform-inventory/1": {
+                  "labels": 4
+                },
+                "transform-recycling/2": {
+                  "order": 1,
+                  "labels": 2,
+                  "wrong-tool": 1
+                },
+                "transform-broadband/1": {
+                  "values": 4
+                },
+                "transform-compressors/1": {
+                  "labels": 3
+                },
+                "transform-driving/1": {
+                  "labels": 3,
+                  "rejected": 1
+                },
+                "transform-vending/1": {
+                  "labels": 4
+                },
+                "transform-laundry/1": {
+                  "labels": 3,
+                  "wrong-tool": 1
+                },
+                "transform-maps/1": {
+                  "labels": 4
+                },
+                "transform-lifts/1": {
+                  "labels": 2
+                },
+                "transform-recycling/1": {
+                  "values": 3
+                }
+              },
+              "tokens": {
+                "input": 159188,
+                "output": 10665,
+                "total": 169853
+              },
+              "usageReports": 56,
+              "p50Ms": 845,
+              "p95Ms": 1219
+            },
+            {
+              "enabled": true,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 55,
+              "completed": 47,
+              "scenarios": 48,
+              "failures": {
+                "rejected": 1
+              },
+              "misses": {
+                "transform-recycling/2": {
+                  "rejected": 1
+                }
+              },
+              "transform": {
+                "offered": 56,
+                "called": 56,
+                "passed": 55
+              },
+              "tokens": {
+                "input": 122564,
+                "output": 8393,
+                "total": 130957
+              },
+              "usageReports": 56,
+              "p50Ms": 755,
+              "p95Ms": 1338
+            }
+          ],
+          "comparison": {
+            "improved": 35,
+            "regressed": 0,
+            "changedContext": 0,
+            "onlyBefore": 0,
+            "onlyAfter": 0,
+            "bothSkipped": 0,
+            "bothPassed": 20,
+            "bothFailed": 1,
+            "meanInputDelta": -654
+          }
+        },
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "conversation",
+          "repeat": 2,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 28,
+              "attempted": 26,
+              "passed": 7,
+              "completed": 5,
+              "scenarios": 24,
+              "failures": {
+                "labels": 14,
+                "values": 4,
+                "rejected": 1
+              },
+              "misses": {
+                "transform-lifts/1": {
+                  "labels": 2
+                },
+                "transform-inventory/1": {
+                  "labels": 2
+                },
+                "transform-recycling/1": {
+                  "values": 2
+                },
+                "transform-broadband/1": {
+                  "values": 2
+                },
+                "transform-compressors/1": {
+                  "labels": 2
+                },
+                "transform-driving/1": {
+                  "labels": 2
+                },
+                "transform-vending/1": {
+                  "labels": 2
+                },
+                "transform-laundry/1": {
+                  "labels": 2
+                },
+                "transform-maps/1": {
+                  "labels": 2
+                },
+                "transform-camping/2": {
+                  "rejected": 1
+                }
+              },
+              "tokens": {
+                "input": 73892,
+                "output": 5066,
+                "total": 78958
+              },
+              "usageReports": 26,
+              "p50Ms": 779,
+              "p95Ms": 1092
+            },
+            {
+              "enabled": true,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 28,
+              "completed": 24,
+              "scenarios": 24,
+              "failures": {},
+              "misses": {},
+              "transform": {
+                "offered": 28,
+                "called": 28,
+                "passed": 28
+              },
+              "tokens": {
+                "input": 61343,
+                "output": 4165,
+                "total": 65508
+              },
+              "usageReports": 28,
+              "p50Ms": 662,
+              "p95Ms": 1169
+            }
+          ],
+          "comparison": {
+            "improved": 18,
+            "regressed": 0,
+            "changedContext": 2,
+            "onlyBefore": 0,
+            "onlyAfter": 2,
+            "bothSkipped": 0,
+            "bothPassed": 6,
+            "bothFailed": 0,
+            "meanInputDelta": -654
+          }
+        }
+      ],
+      "sources": {
+        "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+        "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+        "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+        "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+        "protocol": "b938e7c10b3952aff15fd152863658f831672fe9bed167ad3fa7a6e8c1ccf246",
+        "runtime": "455cd60aa50a180c1f07935e0fd22292e9849ab74dc1dae23de13c7908918be4",
+        "evaluator": "54261673ed2b750c764ed860ff232a1abfddd690196558a2cfb4e4d395dde94b"
+      }
+    },
+    {
+      "version": "current-scope",
+      "runs": [
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "fixed",
+          "repeat": 4,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 19,
+              "completed": 15,
+              "scenarios": 48,
+              "failures": {
+                "labels": 21,
+                "rejected": 4,
+                "values": 7,
+                "no-tool": 1,
+                "wrong-tool": 1,
+                "order": 3
+              },
+              "misses": {
+                "transform-lifts/1": {
+                  "labels": 2,
+                  "order": 1
+                },
+                "transform-inventory/1": {
+                  "labels": 4
+                },
+                "transform-camping/2": {
+                  "rejected": 1
+                },
+                "transform-recycling/1": {
+                  "values": 4
+                },
+                "transform-recycling/2": {
+                  "no-tool": 1,
+                  "labels": 2,
+                  "order": 1
+                },
+                "transform-broadband/1": {
+                  "values": 3
+                },
+                "transform-driving/1": {
+                  "labels": 2,
+                  "rejected": 2
+                },
+                "transform-vending/1": {
+                  "wrong-tool": 1,
+                  "labels": 3
+                },
+                "transform-laundry/1": {
+                  "labels": 3,
+                  "rejected": 1
+                },
+                "transform-maps/1": {
+                  "labels": 4
+                },
+                "transform-camping/1": {
+                  "labels": 1
+                },
+                "transform-compressors/1": {
+                  "order": 1
+                }
+              },
+              "tokens": {
+                "input": 159188,
+                "output": 10740,
+                "total": 169928
+              },
+              "usageReports": 56,
+              "p50Ms": 803,
+              "p95Ms": 1051
+            },
+            {
+              "enabled": true,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 55,
+              "completed": 47,
+              "scenarios": 48,
+              "failures": {
+                "rejected": 1
+              },
+              "misses": {
+                "transform-fabric/1": {
+                  "rejected": 1
+                }
+              },
+              "transform": {
+                "offered": 56,
+                "called": 56,
+                "passed": 55
+              },
+              "tokens": {
+                "input": 125448,
+                "output": 8193,
+                "total": 133641
+              },
+              "usageReports": 56,
+              "p50Ms": 667,
+              "p95Ms": 1297
+            }
+          ],
+          "comparison": {
+            "improved": 37,
+            "regressed": 1,
+            "changedContext": 0,
+            "onlyBefore": 0,
+            "onlyAfter": 0,
+            "bothSkipped": 0,
+            "bothPassed": 18,
+            "bothFailed": 0,
+            "meanInputDelta": -602.5
+          }
+        },
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "context": "conversation",
+          "repeat": 2,
+          "groups": [
+            {
+              "enabled": false,
+              "planned": 28,
+              "attempted": 26,
+              "passed": 9,
+              "completed": 7,
+              "scenarios": 24,
+              "failures": {
+                "labels": 12,
+                "values": 4,
+                "wrong-tool": 1
+              },
+              "misses": {
+                "transform-lifts/1": {
+                  "labels": 2
+                },
+                "transform-inventory/1": {
+                  "labels": 2
+                },
+                "transform-recycling/1": {
+                  "values": 2
+                },
+                "transform-broadband/1": {
+                  "values": 2
+                },
+                "transform-driving/1": {
+                  "labels": 2
+                },
+                "transform-vending/1": {
+                  "labels": 1,
+                  "wrong-tool": 1
+                },
+                "transform-laundry/1": {
+                  "labels": 2
+                },
+                "transform-maps/1": {
+                  "labels": 2
+                },
+                "transform-compressors/1": {
+                  "labels": 1
+                }
+              },
+              "tokens": {
+                "input": 73888,
+                "output": 4996,
+                "total": 78884
+              },
+              "usageReports": 26,
+              "p50Ms": 763,
+              "p95Ms": 1892
+            },
+            {
+              "enabled": true,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 28,
+              "completed": 24,
+              "scenarios": 24,
+              "failures": {},
+              "misses": {},
+              "transform": {
+                "offered": 28,
+                "called": 28,
+                "passed": 28
+              },
+              "tokens": {
+                "input": 62782,
+                "output": 4146,
+                "total": 66928
+              },
+              "usageReports": 28,
+              "p50Ms": 629,
+              "p95Ms": 901
+            }
+          ],
+          "comparison": {
+            "improved": 17,
+            "regressed": 0,
+            "changedContext": 2,
+            "onlyBefore": 0,
+            "onlyAfter": 2,
+            "bothSkipped": 0,
+            "bothPassed": 7,
+            "bothFailed": 0,
+            "meanInputDelta": -602.5833333333334
+          }
+        }
+      ],
+      "sources": {
+        "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+        "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+        "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+        "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+        "protocol": "1b9d9a3238df03bf72a33b3b751d647130a89d315cbd0f715761496a36ba3900",
+        "runtime": "99ff892e0bd7e582e3aedf5de984038e3b30fd261db836fc13c7ee4e3ca25f5d",
+        "evaluator": "54261673ed2b750c764ed860ff232a1abfddd690196558a2cfb4e4d395dde94b"
+      }
+    }
+  ]
+}

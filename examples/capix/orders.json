@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "orders-example",
+  "createdAt": 0,
+  "updatedAt": 4000,
+  "skill": false,
+  "initial": {
+    "answer": "",
+    "view": {
+      "source": "daily",
+      "chart": {
+        "title": "每日订单",
+        "unit": "单",
+        "mark": "line",
+        "labels": ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+        "series": [{ "name": "订单量", "values": [78, 112, 96, 135, 111, 123, 109] }]
+      },
+      "selection": []
+    }
+  },
+  "events": [
+    { "type": "detail", "at": 1000, "figure": 0, "detail": { "type": "linked", "focus": "main" } },
+    { "type": "select", "at": 2000, "figure": 0, "panel": "related", "labels": ["周三", "周四", "周五"] },
+    { "type": "detail", "at": 3000, "figure": 0, "detail": { "type": "dispatch", "percent": 60 } },
+    { "type": "detail", "at": 4000, "figure": 0, "detail": { "type": "dispatch", "percent": 70 } }
+  ]
+}

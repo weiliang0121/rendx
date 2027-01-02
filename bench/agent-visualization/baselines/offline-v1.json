@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "suites": {
+    "agent": {
+      "version": 1,
+      "hash": "2d54735b5d7f9066829351acc54f6fd7cd5f6bb414b0e44f1b7178f44914bbb1",
+      "cases": 6,
+      "passed": 8
+    },
+    "binding": {
+      "version": 1,
+      "hash": "6ca609d75acdc7593e578412d62a6114e79006bd0684f1188eb63e5890cd8b91",
+      "cases": 12,
+      "passed": 24
+    },
+    "visual": {
+      "version": 1,
+      "hash": "92ed4f2565f4a2513d792a7ea33ab29d120f6eab51533c269f218e090a5eaf0c",
+      "cases": 16,
+      "passed": 16
+    },
+    "insight": {
+      "version": 1,
+      "hash": "9ff50b223bdd866c65ec55cf5f45e3bffa9cfd4c73bb92b5f6ce85d616cd583b",
+      "cases": 16,
+      "passed": 16
+    },
+    "presentation": {
+      "version": 1,
+      "hash": "11643fdbc6e7099d084dfd0846c6c5cd5b1fff14a4f5a785acba24265a4a48cc",
+      "cases": 22,
+      "passed": 22
+    },
+    "reading": {
+      "version": 2,
+      "groups": 6,
+      "tasks": 9,
+      "presentations": 27
+    },
+    "annotations": {
+      "samples": 12,
+      "comparisons": 96,
+      "auto": {
+        "labels": 168,
+        "obstructed": 0,
+        "overlaps": 0,
+        "overflow": 0,
+        "external": 20,
+        "maxExtraTop": 68
+      }
+    },
+    "density": {
+      "version": 1,
+      "hash": "a98980424de320c5262c3f3d346d911a7ed737703049df23ca82d90b51c3e7c4",
+      "cases": 12,
+      "passed": 12,
+      "layouts": {
+        "760/compact": {
+          "labels": 0,
+          "steps": 0,
+          "lenses": 0,
+          "tooFew": 8,
+          "tooMany": 0
+        },
+        "760/adaptive": {
+          "labels": 14,
+          "steps": 14,
+          "lenses": 0,
+          "tooFew": 0,
+          "tooMany": 0
+        },
+        "760/expanded": {
+          "labels": 18,
+          "steps": 14,
+          "lenses": 2,
+          "tooFew": 0,
+          "tooMany": 3
+        },
+        "320/compact": {
+          "labels": 0,
+          "steps": 0,
+          "lenses": 0,
+          "tooFew": 8,
+          "tooMany": 0
+        },
+        "320/adaptive": {
+          "labels": 14,
+          "steps": 14,
+          "lenses": 2,
+          "tooFew": 0,
+          "tooMany": 0
+        },
+        "320/expanded": {
+          "labels": 18,
+          "steps": 14,
+          "lenses": 2,
+          "tooFew": 0,
+          "tooMany": 2
+        }
+      }
+    },
+    "hourly": {
+      "version": 1,
+      "hash": "d34f4cf82e584e54dfe87553eb10635bbd176f66165b0b6f272788cf5f5bc780",
+      "cases": 15,
+      "passed": 15,
+      "dataVersion": "1",
+      "chains": 5
+    },
+    "patterns": {
+      "version": 1,
+      "hash": "b1e28678590dbdfefd5e85524220b83803770d6bd854966f74acd27225198cc9",
+      "cases": 14,
+      "passed": 14,
+      "dataVersion": "1",
+      "chains": 5
+    },
+    "relation": {
+      "version": 1,
+      "hash": "8fde1e89523db72ed482bbb4b10bdf4001246d13f9f73d264d44b959842a5e78",
+      "cases": 15,
+      "passed": 15,
+      "chains": 4
+    },
+    "composition": {
+      "version": 1,
+      "hash": "a43cd650a5e97cf9a42c448957f962c668be179d905e1317ba77ec074f4b2d50",
+      "cases": 15,
+      "passed": 15,
+      "chains": 4
+    },
+    "analysis": {
+      "version": 1,
+      "hash": "15e599b1c5da22e8049210ed6f6a99f92539a4ec56387e657f08c5f8df1a0db3",
+      "cases": 20,
+      "passed": 20,
+      "chains": 4
+    },
+    "brief": {
+      "version": 1,
+      "hash": "1dbab57ba63ff751d29a878d536cf6e154d2c8123f72d5d06a544fe6d0aabf37",
+      "cases": 14,
+      "passed": 14
+    },
+    "narrative": {
+      "version": 1,
+      "hash": "18ef8297ac7464578cc0dfcbb4cac11499563c7ef5ebfeda82dde11648704fd7",
+      "cases": 12,
+      "passed": 12
+    }
+  }
+}

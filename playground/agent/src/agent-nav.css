@@ -1,0 +1,117 @@
+@import '../../shared/src/base.css';
+.agent-loading > :not(header) {
+  visibility: hidden;
+}
+.agent-modes {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-soft);
+  border-radius: 10px;
+}
+.agent-modes a,
+.agent-more summary,
+.agent-more a {
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  padding: 5px 12px;
+  border-radius: 7px;
+}
+.agent-modes [aria-current] {
+  color: var(--fg);
+  background: var(--card);
+  box-shadow: 0 1px 4px #0001;
+  font-weight: 560;
+}
+.agent-modes a:hover,
+.agent-more summary:hover,
+.agent-more a:hover {
+  color: var(--fg);
+}
+.agent-more {
+  position: relative;
+}
+.agent-more summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  gap: 4px;
+}
+.agent-more summary::-webkit-details-marker {
+  display: none;
+}
+.agent-more summary svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.agent-more nav {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  box-shadow: 0 8px 24px #0001;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 6px;
+  border-radius: 11px;
+  min-width: 155px;
+}
+.agent-more a {
+  display: block;
+  padding: 8px 12px;
+}
+.agent-more a:hover {
+  background: var(--bg-soft);
+}
+@media (max-width: 830px) {
+  .topbar .brand-tag,
+  .topbar .slash,
+  .topbar h1 {
+    display: none;
+  }
+  .topbar:has(.agent-modes) {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .agent-more summary span {
+    display: none;
+  }
+  .agent-more summary {
+    padding: 4px;
+  }
+  .agent-modes a {
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 580px) {
+  .topbar:has(.agent-modes) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 7px;
+    gap: 5px;
+  }
+  .topbar .agent-modes {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .agent-modes a {
+    flex: 1;
+    text-align: center;
+  }
+  .agent-more nav {
+    right: -48px;
+  }
+}
+@media (max-width: 390px) {
+  .agent-more nav {
+    right: -90px;
+  }
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>流式演示 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/live.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end">
+        <a href="./" class="topbar-link">返回 Agent 对话</a>
+      </div>
+    </header>
+    <main>
+      <h1>流式订单演示</h1>
+      <p class="intro">订单按天到达。收到周三的订单后，试试暂时断开、刷新页面，再继续接收，看看 Web 补报如何更新周三的柱子。</p>
+      <section class="controls" aria-label="控制接收">
+        <div class="status"><strong role="status" id="state" data-phase="opening">连接中</strong><span id="source"></span></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="connection" disabled>暂时断开</button>
+          <button class="btn" id="cancel" disabled>取消本轮</button>
+          <button class="btn" id="restart" disabled>重新开始</button>
+        </div>
+      </section>
+      <div class="live-grid">
+        <section class="panel chart">
+          <div class="heading">
+            <div>
+              <h2>已收到的订单</h2>
+              <div class="number"><strong id="total">—</strong> 单</div>
+            </div>
+            <div class="legend"><span>已到齐</span><span>待补报</span></div>
+          </div>
+          <div id="plot"></div>
+          <p id="message" role="status">正在创建新一轮。</p>
+        </section>
+        <section class="panel ledger">
+          <div class="heading">
+            <h2>接收记录</h2>
+            <span>图表版本 <strong id="revision">0</strong></span>
+          </div>
+          <ol id="events" aria-label="已提交的事件"></ol>
+          <p class="cursor">已确认序号 <strong id="seq">0</strong></p>
+        </section>
+      </div>
+      <details>
+        <summary>查看最近一条 NDJSON 事件</summary>
+        <pre id="raw" tabindex="0">等待第一条事件</pre>
+      </details>
+    </main>
+    <script type="module" src="./src/live.ts"></script>
+  </body>
+</html>

@@ -44,6 +44,15 @@ describe('chart-plugin / box 统计', () => {
     expect(stats.count).toBe(10);
   });
 
+  it('十进制栅栏包含两端，紧邻栅栏外的实测值仍属离群点', () => {
+    expect(boxStats([0.1, 0.4, 0.5, 0.6, 0.9])).toMatchObject({ min: 0.1, max: 0.9, outliers: [] });
+    expect(boxStats([0.09999999999999999, 0.4, 0.5, 0.6, 0.9000000000000001])?.outliers).toEqual([0.09999999999999999, 0.9000000000000001]);
+    // 六条记录需插值，Q1 = 0.425，Q3 = 0.575。
+    expect(boxStats([0.2, 0.4, 0.5, 0.5, 0.6, 0.8])?.outliers).toEqual([]);
+    expect(boxStats([-9e-8, -6e-8, -5e-8, -4e-8, -1e-8])?.outliers).toEqual([]);
+    expect(boxStats([1, 1, 1, 1, 1 + Number.EPSILON])?.outliers).toEqual([1 + Number.EPSILON]);
+  });
+
   it('非数值被剔除；空组返回 undefined；IQR 为 0 时不把须端和异常点画重', () => {
     expect(boxStats([])).toBeUndefined();
     expect(boxStats(['N/A', null, undefined, ''])).toBeUndefined();

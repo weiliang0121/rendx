@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>读图实验 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/reading-page.css" />
+    <link rel="stylesheet" href="./src/reading-figure.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a class="topbar-link" href="./brief.html?mode=auto">按需回答</a><a class="topbar-link" href="./">Agent 对话</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>读图实验</h1>
+        <span id="group"></span>
+        <div id="progress" role="progressbar" aria-label="已完成的正式题" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0"></div>
+      </div>
+      <div id="intro" hidden>
+        <p>先做一道练习，再完成 9 道正式题。按平时的速度读图，尽量答对。</p>
+        <p>悬停、点选或用方向键查看原值。点击选项或按数字键即提交。</p>
+      </div>
+      <section id="trial" aria-labelledby="question" hidden>
+        <div class="trial-head">
+          <span id="step"></span>
+          <button type="button" id="pause" hidden>暂停</button>
+        </div>
+        <h2 id="question" tabindex="-1"></h2>
+        <div class="work">
+          <div id="figure"></div>
+          <div class="responses">
+            <div id="choices" role="group" aria-labelledby="question"></div>
+            <button type="button" id="skip" hidden>不确定，跳过</button>
+          </div>
+        </div>
+      </section>
+      <section id="break" hidden>
+        <span id="status"></span>
+        <h2 id="notice" tabindex="-1"></h2>
+        <p id="guidance"></p>
+        <button type="button" class="btn btn-primary" id="continue"></button>
+      </section>
+      <p id="policy" hidden>答题记录只保留在本页，刷新后清除。完成后可下载 JSON，自行决定是否分享。</p>
+      <section id="results" hidden>
+        <div class="result-head">
+          <h2 id="score" tabindex="-1"></h2>
+          <button type="button" class="btn" id="download">下载本次记录</button>
+        </div>
+        <p id="summary"></p>
+        <table aria-label="按呈现方式汇总">
+          <thead>
+            <tr>
+              <th>呈现方式</th>
+              <th>答对</th>
+              <th>计时题数</th>
+              <th>用时中位数</th>
+            </tr>
+          </thead>
+          <tbody id="stats"></tbody>
+        </table>
+        <p class="note">计时只统计答对且未中断的题。每种方式只有 3 题，题目难度各异，这次结果仅供个人回顾。</p>
+      </section>
+      <section id="review" hidden>
+        <div class="review-head">
+          <label for="review-question" id="review-label">逐题复盘</label>
+          <select id="review-question"></select>
+          <span id="original"></span>
+        </div>
+        <h2 id="review-title"></h2>
+        <p id="answers"></p>
+        <p id="reason"></p>
+        <div id="compare" role="group" aria-label="切换同一道题的呈现方式"></div>
+        <div id="comparison"></div>
+      </section>
+    </main>
+    <script type="module" src="./src/reading-page.ts"></script>
+  </body>
+</html>

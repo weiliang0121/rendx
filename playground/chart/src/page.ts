@@ -1,5 +1,6 @@
 import { mountExamplePage } from '../../shared/src/example/page';
 import { chartExamples } from './registry';
+import { loadChartCode } from './source';
 
 /**
  * chart 的用例页：`example.html?id=<id>`。
@@ -10,5 +11,6 @@ mountExamplePage({
   sectionName: '图表示例',
   indexHref: './',
   entries: chartExamples,
+  loadCode: loadChartCode,
   id: new URLSearchParams(window.location.search).get('id') ?? undefined,
 });

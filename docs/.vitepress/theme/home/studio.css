@@ -1,0 +1,618 @@
+.studio {
+  --line: #dfe4ea;
+  --ink: #121921;
+  --secondary: #485766;
+  --muted: #647180;
+  --paper: #fff;
+  --wash: #f6f8fb;
+  --stage: #fcfdff;
+  --dots: #19254214;
+  --blue: #2262d4;
+  --blue-ink: #165cca;
+  --blue-soft: #eaf2ff;
+  --green: #0c9977;
+  --tint: #318bff0c;
+  --pad: clamp(20px, 2.4vw, 32px);
+  width: min(1120px, 100% - 80px);
+  margin-inline: auto;
+  padding-block: clamp(40px, 6.2vh, 78px) 52px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.dark .studio {
+  --line: #2a2e35;
+  --ink: #f5f7fa;
+  --secondary: #bac1cc;
+  --muted: #979fab;
+  --paper: #121316;
+  --wash: #1a1c21;
+  --stage: #0c0e12;
+  --dots: #8798b226;
+  --blue: #3f81f7;
+  --blue-ink: #83b8ff;
+  --blue-soft: #1b2b43;
+  --green: #46d6b0;
+  --tint: #1875ff12;
+}
+.studio button,
+.studio a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.4;
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms;
+}
+.studio button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.studio :is(button, a):focus-visible {
+  outline-color: var(--blue-ink);
+  outline-offset: 2px;
+}
+.studio svg {
+  flex-shrink: 0;
+}
+.studio-lead {
+  text-align: center;
+  margin-bottom: clamp(28px, 4.8vh, 57px);
+}
+.studio-lead h1 {
+  font-size: clamp(42px, 4.4vw, 62px);
+  font-weight: 650;
+  line-height: 1.23;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.studio-lead h1 span {
+  margin-inline: 0.05em;
+  font-weight: 720;
+  background: linear-gradient(110deg, #3779ee 2%, #0393ad 98%);
+  color: transparent;
+  background-clip: text;
+}
+.dark .studio-lead h1 span {
+  background-image: linear-gradient(110deg, #648eff, #5cd7ed);
+}
+.studio-lead p {
+  margin: 14px auto 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+.studio-panel {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow:
+    0 14px 58px -25px rgb(18 54 100 / 16%),
+    0 1px 3px rgb(18 54 100 / 4%);
+}
+.dark .studio-panel {
+  box-shadow:
+    0 20px 70px -36px #000,
+    0 1px 0 #ffffff05 inset;
+}
+.studio-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 0 20px 0 var(--pad);
+}
+.studio-tabs,
+.studio-status,
+.studio-status span,
+.responder,
+.stage-info,
+.stage-tools,
+.stage-data > div,
+.studio-handoff {
+  display: flex;
+  align-items: center;
+}
+.studio-tabs {
+  gap: 32px;
+}
+.studio-tabs button {
+  position: relative;
+  gap: 9px;
+  padding: 0 2px;
+  height: 58px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.studio-tabs button[aria-pressed='true'] {
+  color: var(--blue-ink);
+}
+.studio-tabs button[aria-pressed='true']::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--blue);
+  content: '';
+}
+.studio-tabs button[aria-pressed='false']:hover {
+  color: var(--ink);
+}
+.studio-status {
+  gap: 18px;
+}
+.studio-status span {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 8px;
+}
+.studio-status span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 9%, transparent);
+}
+.studio-status button,
+.stage-tools button,
+.stage-data button {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--secondary);
+}
+.studio-status button:hover,
+.stage-tools button:hover,
+.stage-data button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.studio-work {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+}
+.studio-chat {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 24px;
+  padding: var(--pad);
+  min-width: 0;
+  min-height: clamp(356px, 45vh, 426px);
+  border-right: 1px solid var(--line);
+}
+.exchange {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.question {
+  align-self: flex-end;
+  padding: 12px 16px;
+  max-width: 94%;
+  background: var(--wash);
+  line-height: 1.6;
+  border-radius: 15px 15px 4px 15px;
+  text-wrap: pretty;
+}
+.responder {
+  margin-top: 24px;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.responder img {
+  width: 21px;
+  height: 21px;
+}
+.studio .operation {
+  gap: 7px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  margin: 12px 0 0;
+  background: var(--wash);
+  color: var(--secondary);
+  font-size: 12px;
+}
+.studio .operation > svg:first-child {
+  color: var(--green);
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+.studio .operation > svg:last-child {
+  color: var(--muted);
+  width: 13px;
+  height: 13px;
+}
+.studio .operation:hover,
+.studio .operation[aria-expanded='true'] {
+  color: var(--blue-ink);
+  background: var(--blue-soft);
+}
+.studio .answer {
+  margin: 12px 0 0;
+  color: var(--secondary);
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+.studio .follow {
+  gap: 10px;
+  padding: 11px 12px 11px 15px;
+  min-height: 52px;
+  justify-content: space-between;
+  text-align: left;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.6;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background-color: var(--stage);
+}
+.follow span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+}
+.studio .follow:hover {
+  border-color: var(--blue-ink);
+  background-color: var(--blue-soft);
+}
+.studio-stage {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  background: var(--stage);
+  overflow: hidden;
+}
+.studio-panel:not([data-scene='chart']) .studio-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 47% 58%, var(--tint), transparent 75%),
+    radial-gradient(var(--dots) 0.85px, transparent 1px) center / 20px 20px;
+}
+.studio-stage .visual {
+  position: absolute;
+  inset: 36px 15px 36px;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.visual.revealed {
+  opacity: 1;
+}
+.inspecting .visual {
+  visibility: hidden;
+}
+.studio-panel[data-scene='chart'] .visual {
+  inset: 46px 26px 53px;
+}
+.stage-tools {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  gap: 4px;
+}
+.stage-tools button {
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.stage-tools svg,
+.stage-data svg {
+  width: 16px;
+  height: 16px;
+}
+.stage-tools button:first-child:not(:last-child) svg {
+  stroke-width: 2.7px;
+}
+.stage-info {
+  position: absolute;
+  left: 24px;
+  bottom: 16px;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.stage-info small {
+  display: none;
+}
+.stage-info span {
+  font-family: var(--vp-font-family-mono);
+}
+.stage-info span::after {
+  content: '';
+  display: inline-block;
+  height: 11px;
+  width: 1px;
+  background: var(--line);
+  vertical-align: -1px;
+  margin-left: 12px;
+}
+.stage-data {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage);
+}
+.stage-data > div {
+  padding: 12px 16px 12px 24px;
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+.stage-data strong {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--secondary);
+}
+.stage-data pre {
+  overflow: auto;
+  padding: 20px 24px;
+  line-height: 1.8;
+  font-size: 13px;
+  color: var(--blue-ink);
+  tab-size: 2;
+}
+.studio-handoff {
+  margin: 30px auto 0;
+  justify-content: center;
+  gap: 24px;
+}
+.studio .agent-copy {
+  min-width: 155px;
+  background: var(--ink);
+  color: var(--stage);
+  font-weight: 600;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+}
+.studio .agent-copy:hover {
+  opacity: 0.9;
+}
+.studio .agent-copy svg {
+  width: 16px;
+  height: 16px;
+}
+.studio-handoff a {
+  font-family: var(--vp-font-family-mono);
+  font-size: 14px;
+  color: var(--secondary);
+}
+.studio-handoff a svg {
+  width: 15px;
+  height: 15px;
+}
+.studio-handoff a:hover {
+  color: var(--blue-ink);
+}
+.studio-links {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  border-top: 1px solid var(--line);
+  padding: 24px 0 0;
+  margin-top: clamp(40px, 7vh, 78px);
+}
+.studio-links a {
+  padding: 6px 12px;
+  justify-content: flex-start;
+  font-weight: 550;
+}
+.studio-links a svg:first-child {
+  color: var(--muted);
+  margin-right: 4px;
+}
+.studio-links a svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  width: 15px;
+}
+.studio-links a:hover {
+  color: var(--blue-ink);
+}
+.studio dialog {
+  max-width: min(90vw, 600px);
+  width: 100%;
+  margin: auto;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+.studio dialog::backdrop {
+  background: #0007;
+}
+.studio dialog textarea {
+  margin: 16px 0;
+  width: 100%;
+  height: 200px;
+  font: 14px/1.6 var(--vp-font-family-mono);
+}
+.studio dialog button {
+  color: var(--blue-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exchange {
+    animation: studio-in 280ms ease-out both;
+  }
+  .visual.revealed {
+    animation: studio-in 380ms ease-out both;
+  }
+  @keyframes studio-in {
+    from {
+      opacity: 0;
+      translate: 0 5px;
+    }
+    to {
+      opacity: 1;
+      translate: 0;
+    }
+  }
+}
+@media (max-width: 980px) {
+  .studio {
+    width: calc(100% - 48px);
+  }
+  .studio-work {
+    grid-template-columns: minmax(310px, 37%) 1fr;
+  }
+  .studio-links {
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .studio {
+    width: min(100% - 32px, 620px);
+    padding: 28px 0;
+    --pad: 18px;
+  }
+  .studio-lead {
+    margin-bottom: 23px;
+  }
+  .studio-lead h1 {
+    font-size: clamp(31px, 8.5vw, 45px);
+  }
+  .studio-lead p {
+    font-size: 14px;
+    margin-top: 10px;
+    padding: 0 4px;
+  }
+  .studio-lead p span {
+    display: block;
+  }
+  .studio-panel {
+    border-radius: 16px;
+  }
+  .studio-controls {
+    padding: 0 10px 0 16px;
+  }
+  .studio-tabs {
+    gap: clamp(9px, 4vw, 24px);
+  }
+  .studio-tabs button {
+    font-size: 13px;
+    gap: 5px;
+    height: 48px;
+    padding: 0;
+  }
+  .studio-tabs svg {
+    width: 15px;
+  }
+  .studio-status span {
+    display: none;
+  }
+  .studio-work {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .studio-stage {
+    height: clamp(231px, 59vw, 305px);
+    border-bottom: 1px solid var(--line);
+  }
+  .studio-stage .visual {
+    inset: 28px 4px;
+  }
+  .studio-panel[data-scene='diagram'] .studio-stage {
+    height: 344px;
+  }
+  .studio-panel[data-scene='chart'] .visual {
+    inset: 41px 12px 34px;
+  }
+  .stage-tools {
+    top: 8px;
+    right: 10px;
+    gap: 6px;
+  }
+  .stage-tools button {
+    width: 28px;
+    height: 28px;
+  }
+  .stage-info {
+    left: 14px;
+    bottom: 6px;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .stage-info span::after {
+    margin-left: 8px;
+  }
+  .stage-info {
+    right: 14px;
+  }
+  .stage-info small {
+    display: inline;
+    margin-left: auto;
+    font-size: inherit;
+  }
+  .studio-chat {
+    min-height: 0;
+    border: 0;
+    gap: 16px;
+    padding: 16px var(--pad) var(--pad);
+  }
+  .question {
+    padding: 9px 12px;
+    font-size: 14px;
+    max-width: 100%;
+  }
+  .responder {
+    margin-top: 14px;
+    font-size: 14px;
+  }
+  .studio .operation {
+    align-self: flex-end;
+    margin-top: -25px;
+  }
+  .studio .answer {
+    font-size: 14px;
+    margin: 10px 0 0;
+  }
+  .studio .follow {
+    min-height: 46px;
+    padding: 8px 10px 8px 12px;
+    font-size: 13px;
+  }
+  .studio-handoff {
+    margin-top: 22px;
+  }
+  .studio-links {
+    margin-top: 32px;
+    gap: 12px;
+    padding-top: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-links a {
+    font-size: 13px;
+    padding: 6px 2px;
+    gap: 5px;
+  }
+}
+@media (max-width: 375px) {
+  .studio {
+    --pad: 12px;
+  }
+  .studio-tabs button svg {
+    display: none;
+  }
+  .studio-links a svg:first-child {
+    display: none;
+  }
+}

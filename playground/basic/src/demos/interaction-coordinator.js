@@ -339,7 +339,7 @@ app.bus.on('selection:change', (e) => {
 
 // ── 提示 ──
 const hint = Node.create('text', { fill: '#888', fontSize: 11, fontFamily: 'sans-serif' });
-hint.shape.from('🟢 可拖拽+连线  🟡 可拖拽  🔴 固定 | Shift多选 | 端口连线 | 滚轮缩放 | 控制台查看 Trait/Lock', 20, 530);
+hint.shape.from('🟢 可拖拽+连线  🟡 可拖拽  🔴 固定 | Shift 多选 | 端口连线 | 滚轮平移 | Ctrl/⌘ + 滚轮缩放 | 控制台查看 Trait/Lock', 20, 530);
 app.scene.add(hint);
 app.render();
 

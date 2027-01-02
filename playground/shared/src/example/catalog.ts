@@ -1,6 +1,6 @@
 import { mountShell } from './layout';
 
-import type { Example, SectionKey } from './types';
+import type { ExampleMeta, SectionKey } from './types';
 
 /**
  * 目录页：两节共用。
@@ -15,7 +15,7 @@ export interface CatalogOptions {
   eyebrow: string;
   title: string;
   summary: string;
-  entries: readonly Example[];
+  entries: readonly ExampleMeta[];
   /** 用例页文件名；与目录页同目录，所以是 './example.html' */
   pageHref: string;
 }
@@ -23,7 +23,7 @@ export interface CatalogOptions {
 export function mountCatalog(options: CatalogOptions): void {
   const main = mountShell(options.section);
 
-  const groups = new Map<string, Example[]>();
+  const groups = new Map<string, ExampleMeta[]>();
   for (const entry of options.entries) {
     const list = groups.get(entry.group);
     if (list) list.push(entry);

@@ -1,0 +1,207 @@
+@import './table-controls.css';
+.compositions .controls {
+  grid-template-columns: 1.1fr 1fr 24px 1fr 1.05fr 0.85fr;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.compositions .controls > div {
+  position: relative;
+  min-width: 0;
+}
+.compositions .controls label {
+  grid-column: auto;
+}
+.compositions .controls select {
+  padding-inline: 8px;
+}
+.compositions :is(#headline, #detail, #scope, #caption, #feedback) {
+  overflow-wrap: anywhere;
+}
+.compositions :is(#paste, #weekly, #hits button, td button) {
+  color: var(--accent);
+  font-size: 13px;
+}
+.compositions :is(#paste, #weekly, #hits button, td button):hover {
+  text-decoration: underline;
+}
+.compositions .charts {
+  align-items: center;
+  gap: 24px;
+  margin-top: 18px;
+}
+.compositions .primary {
+  width: 100%;
+}
+.compositions #plot {
+  height: auto;
+}
+.compositions #plot svg {
+  display: block;
+  margin: auto;
+}
+.compositions #evidence {
+  display: block;
+  width: 51%;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+.compositions #evidence > * {
+  display: grid;
+  grid-template-columns: 1.06fr 0.8fr 0.8fr 0.8fr 1.42fr;
+  align-items: center;
+  column-gap: 6px;
+  padding: 13px 12px;
+  width: 100%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.compositions #evidence > div {
+  font-size: 12px;
+  color: var(--fg-muted);
+  padding-bottom: 8px;
+}
+.compositions #evidence button {
+  color: var(--fg);
+  border-radius: 7px;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.compositions #evidence :is(button:hover, button[aria-pressed='true']) {
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.compositions #evidence :is([aria-pressed='true'], [data-tied] span:last-child) {
+  font-weight: 650;
+}
+.compositions #evidence span:first-child {
+  text-align: left;
+}
+.compositions #evidence button span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tone);
+  margin-right: 8px;
+}
+.matrix {
+  border-top: 1px solid var(--border);
+  margin-top: 19px;
+  padding-top: 16px;
+}
+.matrix h3 {
+  font-size: 16px;
+}
+.matrix > div:first-child,
+.matrix #hits {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+#weekly {
+  margin-left: auto;
+}
+.matrix p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+#heatmap {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  margin-top: 7px;
+}
+#heatmap svg {
+  display: block;
+  max-width: none;
+}
+#hits:not(:empty) {
+  margin-top: 10px;
+}
+#hits:not(:empty)::before {
+  content: '周峰值';
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.compositions #caption {
+  margin-right: auto;
+}
+@media (max-width: 955px) {
+  .compositions .controls {
+    grid-template-columns: 1fr minmax(0, 0.46fr) 24px minmax(0, 0.46fr) 1fr;
+    grid-template-areas: 'table part part part reading' 'from from swap to to';
+  }
+  .compositions .controls > div {
+    grid-area: table;
+  }
+  .compositions label:has(#from) {
+    grid-area: from;
+  }
+  .compositions #swap {
+    grid-area: swap;
+  }
+  .compositions label:has(#to) {
+    grid-area: to;
+  }
+  .compositions label:has(#part) {
+    grid-area: part;
+  }
+  .compositions label:has(#reading) {
+    grid-area: reading;
+  }
+  .compositions #evidence > * {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 800px) {
+  .compositions .charts {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .compositions #evidence {
+    width: 100%;
+  }
+}
+@media (max-width: 590px) {
+  .compositions .controls {
+    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+    grid-template-areas: 'table table table' 'from swap to' 'reading . part';
+    gap: 10px 5px;
+  }
+  .compositions .topbar-end a:not(:last-of-type) {
+    display: none;
+  }
+  .compositions .figure-head .actions {
+    width: auto;
+  }
+  .compositions #scope {
+    flex: 1;
+  }
+  .compositions article {
+    padding: 13px;
+  }
+  .compositions .figure-foot {
+    flex-wrap: wrap;
+  }
+  .compositions #evidence {
+    font-size: 13px;
+  }
+  .compositions #evidence > div span:last-child {
+    text-wrap: balance;
+  }
+  .compositions #evidence > * {
+    grid-template-columns: 1.2fr 0.89fr 0.89fr 0.95fr 1.36fr;
+    gap: 3px;
+    padding: 10px 4px;
+  }
+  .compositions #evidence button span:first-child::before {
+    margin-right: 4px;
+    width: 7px;
+    height: 7px;
+  }
+  .compositions #caption {
+    width: 100%;
+  }
+}

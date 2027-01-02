@@ -1,0 +1,30 @@
+<section class="controls" aria-label="选择配对字段">
+  <div>
+    <label>结果表<select id="dataset"></select></label>
+    <button type="button" id="paste" aria-controls="import-table" aria-expanded="false">粘贴表格</button>
+  </div>
+  <label>横轴<select id="axis-x"></select></label>
+  <button type="button" id="swap" aria-label="交换横纵轴" title="交换横纵轴">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true"><path d="M2 6h15l-4-4M18 14H3l4 4" /></svg>
+  </button>
+  <label>纵轴<select id="axis-y"></select></label>
+  <label>分组<select id="group"></select></label>
+  <label
+    >解读角度<select id="reading">
+      <option value="overall">整体相关</option>
+      <option value="groups">对照各组</option>
+      <option value="deviation">最大偏差</option>
+    </select></label
+  >
+</section>
+<form id="import-table" hidden>
+  <label for="source">从电子表格复制含表头的区域，或粘贴 CSV</label>
+  <p>3 至 500 行，最多 12 列。至少两列数值，单位写在表头。空白按所选列跳过，有 2 至 6 个重复类别的文本列可分组。</p>
+  <textarea id="source" spellcheck="false" rows="6" placeholder="记录&#9;班次&#9;件数&#9;用时（分）" required></textarea>
+  <div>
+    <button type="submit" class="btn btn-primary">读取表格</button>
+    <button type="button" id="discard" class="btn">取消</button>
+    <span id="error" role="alert"></span>
+  </div>
+  <p>仅在本页内存中使用，刷新后清除。点击「解读」时才会把可选列名、类型、当前字段选择和问题发给模型。</p>
+</form>

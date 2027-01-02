@@ -13,6 +13,7 @@ Rendx 是一个 2D 场景图引擎。你可以在浏览器里用 Canvas 2D 或 S
 | 绘制带坐标轴、图例、提示和刷选的图表             | `@weiliang0121/rendx-chart-plugin`            | [图表快速开始](./docs/chart/getting-started.md)           |
 | 比较多组数据、查看二维分布或追踪累计收支         | `@weiliang0121/rendx-chart-plugin`            | [分组柱图、热力图与瀑布图](./docs/playground.md#报表图形) |
 | 让 Agent 用 JSON 绘图、更新数据，导出 SVG 或 PNG | `@weiliang0121/rendx-chart-plugin`            | [绘图请求与导出](./docs/chart/agent-harness.md)           |
+| 绑定结果表字段，管理图号和版本、回放及挂载视图   | `@weiliang0121/rendx-runtime`                 | [图表状态与视图管理](./docs/packages/runtime.md)          |
 | 在表格里嵌入趋势、进度或分布                     | `@weiliang0121/rendx-mini-chart`              | [复用行内 SVG](./docs/packages/mini-chart.md)             |
 | 将 Mermaid 源码绘制为架构图、流程图或时序图      | `@weiliang0121/rendx-diagram`                 | [文档配图](./docs/guide/mermaid.md)                       |
 
@@ -79,10 +80,13 @@ const svg = renderChartSVG(spec, { ...size, title: '月度销量' });
 
 ## 阅读路线
 
+从[任务指南](./docs/guide/why-rendx.md)选择绘图入口。要[把任务交给 Agent](./docs/guide/agent.md)，可以在[首页](https://weiliang0121.github.io/rendx/)追问并复制一份绘图请求，或在正文页复制整页或单节 Markdown。Agent 可以从 [llms.txt](https://weiliang0121.github.io/rendx/llms.txt) 按需读取文档。
+
 - **引擎**　[快速开始](./docs/guide/getting-started.md) → [场景图、坐标与帧](./docs/guide/concepts.md) → [形状](./docs/api/shapes.md)、[动画](./docs/api/transforms.md)与[事件](./docs/api/events.md)。
 - **编辑器**　[插件协作](./docs/guide/plugins/index.md) → [从两张卡片开始](./docs/guide/interactive-editor.md) → [完整编辑器](./docs/graph-editor.md)。
 - **图表**　[第一张柱状图](./docs/chart/getting-started.md) → [数据变换](./docs/chart/transforms.md) → [组合、分面与交互](./docs/chart/configuration.md) → [Agent 接入](./docs/chart/agent-harness.md) → [更新已有图表](./docs/chart/agent-harness.md#更新已有图表) → [流式绘图](./docs/chart/streaming.md)或[自定义图形](./docs/chart/custom.md)。
-- **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。[性能基准](./docs/benchmarks.md)说明如何评估按需渲染、空间索引与局部重绘。
+- **Agent 示例**　[在一张表上连续追问](./docs/playground.md#在一张表上连续追问) → [更新图表](./docs/chart/agent-harness.md#更新已有图表) → [管理图表状态与视图](./docs/packages/runtime.md)。
+- **查阅**　[参考索引](./docs/reference.md)按任务定位公开 API 和包。
 
 文档对应当前分支。使用 npm 上的已发布版本时，请核对相应包的 README、类型声明与 CHANGELOG。各包提供 ESM 和 CommonJS 入口。
 
@@ -97,7 +101,7 @@ pnpm docs:check
 pnpm --filter rendx-docs dev
 ```
 
-[本地开发](./docs/guide/development.md)列出按修改范围选择的测试。[合并前检查](./docs/guide/quality.md)说明三浏览器验证、API 兼容性、包体积预算和性能对比。仓库约定见 [AGENTS.md](./AGENTS.md)。
+[本地开发](./maintenance/guide/development.md)列出按修改范围选择的测试。[合并前检查](./maintenance/guide/quality.md)说明三浏览器验证、API 兼容性、包体积预算和性能对比。其他维护资料见[维护索引](./maintenance/README.md)，仓库约定见 [AGENTS.md](./AGENTS.md)。
 
 ## 许可证
 

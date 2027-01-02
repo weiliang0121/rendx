@@ -1,0 +1,87 @@
+{
+  "suite": "hourly",
+  "version": 1,
+  "model": "deepseek-flash",
+  "dataVersion": "1",
+  "skill": "b685008fb50bcfa1a58f92e68c48df2f99cd38dd08ef4a8b2521560d4a2683cd",
+  "before": {
+    "tool": "d15d25980ae4bf91e29c3fe8c712d5fe4e9a363964b72a2dfb0606ac7f270bf3",
+    "batches": [
+      {
+        "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+        "repeat": 1,
+        "attempted": 15,
+        "passed": 15,
+        "misses": [],
+        "usageReports": 15,
+        "tokens": {
+          "input": 16215,
+          "output": 687,
+          "total": 16902
+        },
+        "p50Ms": 395,
+        "p95Ms": 665
+      },
+      {
+        "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+        "repeat": 3,
+        "attempted": 45,
+        "passed": 44,
+        "misses": [
+          {
+            "round": 3,
+            "id": "no-previous",
+            "failure": "intent"
+          }
+        ],
+        "usageReports": 45,
+        "tokens": {
+          "input": 48645,
+          "output": 2013,
+          "total": 50658
+        },
+        "p50Ms": 497,
+        "p95Ms": 779
+      }
+    ],
+    "midnight": {
+      "attempted": 10,
+      "passed": 9,
+      "unexpectedPlans": [
+        {
+          "intent": "compare",
+          "hour": 0,
+          "other": 23
+        }
+      ]
+    }
+  },
+  "current": {
+    "tool": "595e4f51bbd9250f4376016a04a08707d2fd0662816508682b8c8045f01d9d73",
+    "protocol": "86f091318fcb145ec0e6ecd40f37d7df5839b5f3d968b4cfeec5405727a098b2",
+    "host": "6f8cae4363a8a595116ae2af33b64b26b1c82298d6205f8992401c1de10596ce",
+    "batches": [
+      {
+        "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+        "repeat": 3,
+        "attempted": 45,
+        "passed": 45,
+        "misses": [],
+        "usageReports": 45,
+        "tokens": {
+          "input": 48645,
+          "output": 2013,
+          "total": 50658
+        },
+        "p50Ms": 494,
+        "p95Ms": 724
+      }
+    ],
+    "midnight": {
+      "attempted": 10,
+      "passed": 10,
+      "unexpectedPlans": []
+    }
+  },
+  "note": "每批各链从指定日期范围的概览开始。midnight 为单独复测，每次固定选中 0 时，十次提问包含一次原问法重复，未计入题集成绩。"
+}

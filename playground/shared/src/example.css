@@ -120,8 +120,32 @@ main {
 }
 
 #editor-pane {
+  position: relative;
   min-width: 0;
   overflow: hidden;
+}
+
+#editor-pane > div,
+#example-source {
+  position: absolute;
+  inset: 0;
+}
+
+#example-source {
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px;
+  font: 12px/18px var(--font-mono);
+  color: var(--fg);
+  tab-size: 2;
+  resize: none;
+  background: var(--card);
+  border: none;
+  outline-offset: -2px;
+}
+
+#btn-edit {
+  display: none;
 }
 
 #preview-pane {
@@ -288,7 +312,7 @@ body[data-ready] #hint {
     padding: 20px 18px 72px;
   }
 
-  /* 窄屏改成上下：编辑器在上、画布在下。
+  /* 窄屏默认只看预览，展开源码后编辑器在上、画布在下。
    * 两栏的高度改成显式值——workbench 在这个断点里不再撑满视口，
    * 继续用 grid 百分比会让两栏都塌成 0（这正是第一版在 820px 下的样子）。
    * 分栏条在竖排里没有意义，直接收掉；拖动写在 body 上的 inline grid 也一并失效。 */
@@ -301,6 +325,19 @@ body[data-ready] #hint {
     flex-direction: column;
   }
 
+  #btn-edit {
+    display: inline-flex;
+  }
+
+  .workbench .pane-bar {
+    flex-wrap: wrap;
+    flex-basis: auto;
+    height: auto;
+    padding: 8px;
+  }
+
+  .workbench .pane-label,
+  #editor-pane:not(.expanded),
   #divider {
     display: none;
   }
@@ -459,9 +496,88 @@ body[data-section='chart'] #canvas-container .chart-plot canvas {
 }
 
 .chart-session,
+.chart-follow-up,
 .chart-stream {
   grid-template-rows: auto minmax(120px, 1fr) auto;
   gap: 12px;
+}
+
+.chart-follow-up [data-summary],
+.follow-range,
+.follow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-follow-up [data-summary] {
+  gap: 14px;
+}
+
+.chart-follow-up [data-summary] span::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 2px 0;
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.follow-tools {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--chart-muted);
+  border-top: 1px solid var(--border);
+}
+
+.follow-range strong {
+  margin-left: auto;
+  font-weight: 550;
+  color: var(--fg);
+}
+
+.follow-range select {
+  padding: 5px;
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+}
+
+.follow-actions [data-field] {
+  margin-left: auto;
+}
+
+.follow-tools output {
+  min-height: 1.5em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.follow-tools output[data-error='true'] {
+  color: var(--danger);
+}
+
+@container (max-width: 405px) {
+  .chart-follow-up .btn {
+    padding-inline: 7px;
+  }
+
+  .follow-actions [data-field] {
+    margin-left: 0;
+  }
+
+  .follow-range strong {
+    order: 1;
+    width: 100%;
+    margin: 0;
+  }
 }
 
 .stream-controls {
@@ -524,6 +640,22 @@ body[data-section='chart'] #canvas-container .chart-plot canvas {
   }
   .chart-patch {
     min-height: 3.2em;
+  }
+}
+
+@container (max-width: 305px) {
+  .chart-follow-up [data-summary] {
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .follow-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .follow-actions .btn {
+    justify-content: center;
   }
 }
 

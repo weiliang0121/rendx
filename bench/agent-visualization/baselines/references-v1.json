@@ -1,0 +1,545 @@
+{
+  "model": "deepseek-flash",
+  "context": "fixed",
+  "skill": "full",
+  "repair": false,
+  "experiments": [
+    {
+      "version": "initial",
+      "sources": {
+        "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+        "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+        "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+        "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+        "protocol": "a1a280637b403dca65322ae422e593ad4c0ae506eb4f6a9b9644c781110b2874",
+        "runtime": "85b888bacb4e5aacc7d221e4f1c11a6969a8917088e9e6afb244f8631212a26c",
+        "evaluator": "bc6c187ed6012faf71d247b8d8044a7a3467c8292b0213ad2d2eb36af3737c0b"
+      },
+      "runs": [
+        {
+          "dataset": {
+            "suite": "references",
+            "version": 1,
+            "hash": "197ac96afd6b69fa67cd04a5c246519cd2a3822257607e3f59e9ca85b4334a8f"
+          },
+          "repeat": 4,
+          "tool": "transform",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 55,
+              "failures": {
+                "order": 1
+              },
+              "tokens": {
+                "input": 127148,
+                "output": 8812,
+                "total": 135960
+              },
+              "p50Ms": 628,
+              "p95Ms": 1012,
+              "misses": [
+                {
+                  "round": 2,
+                  "id": "reference-tenders",
+                  "turn": 1,
+                  "failure": "order"
+                }
+              ]
+            },
+            {
+              "enabled": true,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 53,
+              "failures": {
+                "labels": 2,
+                "wrong-tool": 1
+              },
+              "tokens": {
+                "input": 130964,
+                "output": 9372,
+                "total": 140336
+              },
+              "p50Ms": 644,
+              "p95Ms": 1161,
+              "references": {
+                "offered": 56,
+                "called": 55,
+                "passed": 53,
+                "invalid": 0
+              },
+              "misses": [
+                {
+                  "round": 1,
+                  "id": "reference-tenders",
+                  "turn": 1,
+                  "failure": "labels"
+                },
+                {
+                  "round": 2,
+                  "id": "reference-tickets",
+                  "turn": 2,
+                  "failure": "wrong-tool"
+                },
+                {
+                  "round": 3,
+                  "id": "reference-tickets",
+                  "turn": 2,
+                  "failure": "labels"
+                }
+              ]
+            }
+          ],
+          "comparison": {
+            "improved": 1,
+            "regressed": 3,
+            "bothPassed": 52,
+            "bothFailed": 0,
+            "meanInputDelta": 68.14285714285714
+          },
+          "replayed": 4
+        },
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "repeat": 2,
+          "tool": "transform",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 28,
+              "failures": {},
+              "tokens": {
+                "input": 62724,
+                "output": 4072,
+                "total": 66796
+              },
+              "p50Ms": 672,
+              "p95Ms": 1016,
+              "misses": []
+            },
+            {
+              "enabled": true,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 28,
+              "failures": {},
+              "tokens": {
+                "input": 64934,
+                "output": 4832,
+                "total": 69766
+              },
+              "p50Ms": 644,
+              "p95Ms": 1378,
+              "references": {
+                "offered": 28,
+                "called": 28,
+                "passed": 28,
+                "invalid": 0
+              },
+              "misses": []
+            }
+          ],
+          "comparison": {
+            "improved": 0,
+            "regressed": 0,
+            "bothPassed": 28,
+            "bothFailed": 0,
+            "meanInputDelta": 78.92857142857143
+          },
+          "replayed": 0
+        },
+        {
+          "dataset": {
+            "suite": "calculations",
+            "version": 1,
+            "hash": "c7538b681628b1653bb0df3bc99546be8f66af4423b7eebb703d6863ef9dfa02"
+          },
+          "repeat": 2,
+          "tool": "calculate",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 30,
+              "attempted": 30,
+              "passed": 30,
+              "failures": {},
+              "tokens": {
+                "input": 58920,
+                "output": 3122,
+                "total": 62042
+              },
+              "p50Ms": 559,
+              "p95Ms": 774,
+              "misses": []
+            },
+            {
+              "enabled": true,
+              "planned": 30,
+              "attempted": 30,
+              "passed": 28,
+              "failures": {
+                "invalid-reference": 2
+              },
+              "tokens": {
+                "input": 63914,
+                "output": 3808,
+                "total": 67722
+              },
+              "p50Ms": 540,
+              "p95Ms": 1071,
+              "references": {
+                "offered": 30,
+                "called": 30,
+                "passed": 28,
+                "invalid": 2
+              },
+              "misses": [
+                {
+                  "round": 1,
+                  "id": "calc-darkroom",
+                  "turn": 1,
+                  "failure": "invalid-reference"
+                },
+                {
+                  "round": 2,
+                  "id": "calc-darkroom",
+                  "turn": 1,
+                  "failure": "invalid-reference"
+                }
+              ]
+            }
+          ],
+          "comparison": {
+            "improved": 0,
+            "regressed": 2,
+            "bothPassed": 28,
+            "bothFailed": 0,
+            "meanInputDelta": 166.46666666666667
+          },
+          "replayed": 2
+        }
+      ]
+    },
+    {
+      "version": "typed-fields",
+      "sources": {
+        "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+        "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+        "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+        "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+        "protocol": "7ec410c6fa6b523808582d24101973b79323c4e9a2a7442102ae41d789f88eb9",
+        "runtime": "85b888bacb4e5aacc7d221e4f1c11a6969a8917088e9e6afb244f8631212a26c",
+        "evaluator": "c47d3608277f978ec338bef0fb0635f90861f74aed5a4ae03d4e95298818f39f"
+      },
+      "runs": [
+        {
+          "dataset": {
+            "suite": "references",
+            "version": 1,
+            "hash": "197ac96afd6b69fa67cd04a5c246519cd2a3822257607e3f59e9ca85b4334a8f"
+          },
+          "repeat": 4,
+          "tool": "transform",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 54,
+              "failures": {
+                "rejected": 2
+              },
+              "tokens": {
+                "input": 127148,
+                "output": 8930,
+                "total": 136078
+              },
+              "p50Ms": 648,
+              "p95Ms": 1020,
+              "misses": [
+                {
+                  "round": 1,
+                  "id": "reference-parcels",
+                  "turn": 1,
+                  "failure": "rejected"
+                },
+                {
+                  "round": 2,
+                  "id": "reference-parcels",
+                  "turn": 1,
+                  "failure": "rejected"
+                }
+              ]
+            },
+            {
+              "enabled": true,
+              "planned": 56,
+              "attempted": 56,
+              "passed": 53,
+              "failures": {
+                "rejected": 1,
+                "labels": 2
+              },
+              "tokens": {
+                "input": 132308,
+                "output": 9562,
+                "total": 141870
+              },
+              "p50Ms": 683,
+              "p95Ms": 925,
+              "references": {
+                "offered": 56,
+                "called": 56,
+                "passed": 53,
+                "invalid": 0
+              },
+              "misses": [
+                {
+                  "round": 2,
+                  "id": "reference-tenders",
+                  "turn": 1,
+                  "failure": "rejected"
+                },
+                {
+                  "round": 3,
+                  "id": "reference-tenders",
+                  "turn": 1,
+                  "failure": "labels"
+                },
+                {
+                  "round": 3,
+                  "id": "reference-parcels",
+                  "turn": 2,
+                  "failure": "labels"
+                }
+              ]
+            }
+          ],
+          "comparison": {
+            "improved": 2,
+            "regressed": 3,
+            "bothPassed": 51,
+            "bothFailed": 0,
+            "meanInputDelta": 92.14285714285714
+          },
+          "replayed": 5
+        },
+        {
+          "dataset": {
+            "suite": "transforms",
+            "version": 1,
+            "hash": "028093ad521ccebd0a48cd2c3fd7e7dc2c8cddd2e4231e818c3937d8d9f41327"
+          },
+          "repeat": 2,
+          "tool": "transform",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 28,
+              "failures": {},
+              "tokens": {
+                "input": 62724,
+                "output": 4153,
+                "total": 66877
+              },
+              "p50Ms": 643,
+              "p95Ms": 955,
+              "misses": []
+            },
+            {
+              "enabled": true,
+              "planned": 28,
+              "attempted": 28,
+              "passed": 27,
+              "failures": {
+                "wrong-tool": 1
+              },
+              "tokens": {
+                "input": 65606,
+                "output": 4802,
+                "total": 70408
+              },
+              "p50Ms": 704,
+              "p95Ms": 1032,
+              "references": {
+                "offered": 28,
+                "called": 27,
+                "passed": 27,
+                "invalid": 0
+              },
+              "misses": [
+                {
+                  "round": 2,
+                  "id": "transform-recycling",
+                  "turn": 2,
+                  "failure": "wrong-tool"
+                }
+              ]
+            }
+          ],
+          "comparison": {
+            "improved": 0,
+            "regressed": 1,
+            "bothPassed": 27,
+            "bothFailed": 0,
+            "meanInputDelta": 102.92857142857143
+          },
+          "replayed": 1
+        },
+        {
+          "dataset": {
+            "suite": "calculations",
+            "version": 1,
+            "hash": "c7538b681628b1653bb0df3bc99546be8f66af4423b7eebb703d6863ef9dfa02"
+          },
+          "repeat": 2,
+          "tool": "calculate",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 30,
+              "attempted": 30,
+              "passed": 30,
+              "failures": {},
+              "tokens": {
+                "input": 58920,
+                "output": 3122,
+                "total": 62042
+              },
+              "p50Ms": 519,
+              "p95Ms": 862,
+              "misses": []
+            },
+            {
+              "enabled": true,
+              "planned": 30,
+              "attempted": 30,
+              "passed": 30,
+              "failures": {},
+              "tokens": {
+                "input": 64514,
+                "output": 3810,
+                "total": 68324
+              },
+              "p50Ms": 637,
+              "p95Ms": 1199,
+              "references": {
+                "offered": 30,
+                "called": 30,
+                "passed": 30,
+                "invalid": 0
+              },
+              "misses": []
+            }
+          ],
+          "comparison": {
+            "improved": 0,
+            "regressed": 0,
+            "bothPassed": 30,
+            "bothFailed": 0,
+            "meanInputDelta": 186.46666666666667
+          },
+          "replayed": 0
+        },
+        {
+          "dataset": {
+            "suite": "scale",
+            "version": 1,
+            "hash": "af97319989724f45226e31b341cd3851b2d6c87ba9ed40487f80ea4c86e2cb71"
+          },
+          "repeat": 2,
+          "tool": "transform",
+          "arms": [
+            {
+              "enabled": false,
+              "planned": 12,
+              "attempted": 12,
+              "passed": 12,
+              "failures": {},
+              "tokens": {
+                "input": 30750,
+                "output": 1558,
+                "total": 32308
+              },
+              "p50Ms": 613,
+              "p95Ms": 849,
+              "misses": []
+            },
+            {
+              "enabled": true,
+              "planned": 12,
+              "attempted": 12,
+              "passed": 12,
+              "failures": {},
+              "tokens": {
+                "input": 29312,
+                "output": 1927,
+                "total": 31239
+              },
+              "p50Ms": 680,
+              "p95Ms": 981,
+              "references": {
+                "offered": 12,
+                "called": 12,
+                "passed": 12,
+                "invalid": 0
+              },
+              "misses": []
+            }
+          ],
+          "comparison": {
+            "improved": 0,
+            "regressed": 0,
+            "bothPassed": 12,
+            "bothFailed": 0,
+            "meanInputDelta": -119.83333333333333
+          },
+          "replayed": 0,
+          "meanInputByCase": [
+            {
+              "id": "scale-8x1",
+              "names": 2203,
+              "ids": 2303
+            },
+            {
+              "id": "scale-8x4",
+              "names": 2344,
+              "ids": 2321
+            },
+            {
+              "id": "scale-24x1",
+              "names": 2331,
+              "ids": 2415
+            },
+            {
+              "id": "scale-24x4",
+              "names": 2712,
+              "ids": 2433
+            },
+            {
+              "id": "scale-48x1",
+              "names": 2523,
+              "ids": 2583
+            },
+            {
+              "id": "scale-48x4",
+              "names": 3262,
+              "ids": 2601
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

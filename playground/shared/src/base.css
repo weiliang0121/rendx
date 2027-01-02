@@ -1,16 +1,7 @@
 /*
- * Playground 的公共外观：入口页、basic/、chart/ 三处都先引这一份，再叠各自的页面布局。
- *
- * 配色不是自己定的一套：逐条抄 docs 站点（docs/.vitepress/theme/style.css）的中性色——
- * 纸上画图，界面不抢内容，只有黑白灰，另加两个只用于状态提示的色。明暗两份都抄，
- * 切换器、storage 键名与默认值也跟 docs 同一套（见 shared/src/theme.ts），
- * 所以「跟随文档网站」不是一句形容：在 docs 里点过浅色，进来这里就是浅色。
- * 深色那几个值有测试对着 docs 的 CSS 逐条比，两边都不许单独改（shared/tests/theme.test.ts）。
- *
- * 画布分两档：basic 的示例是深色的图，画布当白纸（--paper，两档都是白底）；
- * chart 的示例跟着界面明暗走（--chart-* 一组，见下面的「图表画布」段）。
- *
- * 顺序：变量 → 基础排版 → 顶栏 → 侧栏 → 按钮与状态 → 工作区小件 → 卡片。
+ * 入口页、basic 和 chart 共用界面样式。明暗配色与文档站保持一致，
+ * shared/tests/theme.test.ts 核对两套色值、默认主题和本地存储键。
+ * basic 画布固定为白底，chart 画布随主题切换。
  */
 
 :root {
@@ -20,7 +11,7 @@
   --bg-soft: #f5f5f5;
   --card: #fff;
   --fg: #0a0a0a;
-  --fg-muted: #737373;
+  --fg-muted: #616b79;
   --border: #e5e5e5;
   --border-strong: #d4d4d4;
   --primary: #171717;
@@ -78,7 +69,7 @@
   --bg-soft: #262626;
   --card: #171717;
   --fg: #fafafa;
-  --fg-muted: #a1a1a1;
+  --fg-muted: #a5acb7;
   --border: rgb(255 255 255 / 10%);
   --border-strong: rgb(255 255 255 / 15%);
   --primary: #e5e5e5;

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>标注布局实验 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/annotations-page.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a class="topbar-link" href="./brief.html?mode=auto">按需回答</a><a id="density-link" class="topbar-link" href="./brief.html?mode=density">按需标注</a><a class="topbar-link" href="./reading.html?review=1">读图预览</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>标注布局实验</h1>
+        <button class="btn" id="export">导出主图 SVG</button>
+      </div>
+      <div class="controls">
+        <label>样例<select id="sample"></select></label>
+        <label
+          >图宽<select id="width">
+            <option value="">自适应</option>
+            <option value="640">640 px</option>
+            <option value="360">360 px</option>
+            <option value="260">260 px</option>
+          </select></label
+        >
+        <div class="modes" role="group" aria-label="主图与局部图的标注方式"><button data-mode="plain">原图</button><button data-mode="legacy">原标注</button><button data-mode="auto">自动布局</button></div>
+      </div>
+      <section class="paper" aria-labelledby="question">
+        <div class="intro">
+          <h2 id="question"></h2>
+          <div id="legend"></div>
+        </div>
+        <p id="answer" aria-live="polite"></p>
+        <div id="sheet"><div id="plot" class="plot"></div></div>
+        <div class="foot">
+          <details>
+            <summary id="metrics"></summary>
+            <p id="diagnostics"></p>
+            <p>只统计标签框覆盖的数据点中心、折线段和柱身。引导线、箭头和坐标轴文字不计入。</p>
+          </details>
+          <button id="zoom" aria-expanded="true" aria-controls="lens">收起局部图</button>
+        </div>
+      </section>
+      <section class="paper" id="lens" aria-labelledby="zoom-title">
+        <div class="side">
+          <h2 id="zoom-title">局部放大</h2>
+          <p id="range" aria-live="polite"></p>
+          <div class="navigation">
+            <button id="prev" aria-label="向前移动一项">←</button>
+            <button id="reset">回到重点</button>
+            <button id="next" aria-label="向后移动一项">→</button>
+          </div>
+          <p id="scale"></p>
+        </div>
+        <div class="detail"><div id="detail" class="plot"></div></div>
+      </section>
+      <p class="note">点选主图定位局部，或用左右键浏览后按回车。局部图沿用全图结论。全部样例使用模拟数据。</p>
+    </main>
+    <script type="module" src="./src/annotations-page.ts"></script>
+  </body>
+</html>

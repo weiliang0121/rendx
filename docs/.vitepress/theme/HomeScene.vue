@@ -1,313 +1,225 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useData } from 'vitepress';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, ref } from 'vue';
+import { useData, withBase } from 'vitepress';
+
+import Icon from './home/Icon.vue';
+import { flowSource } from './home/flow';
+import { orderRequest, orderSummary, PEAK_INDEX } from './home/orders';
+import { particles } from './home/particles';
+
+const ParticleScene = defineAsyncComponent(() => import('./home/ParticleScene.vue'));
+const OrderChart = defineAsyncComponent(() => import('./home/OrderChart.vue'));
+const OrderFlow = defineAsyncComponent(() => import('./home/OrderFlow.vue'));
+
+const demos = {
+  motion: {
+    label: '动态图形',
+    icon: 'wave',
+    api: 'app.onFrame',
+    format: '动画示例参数 · JSON',
+    guide: 'api/engine',
+    tip: '用 app.onFrame() 更新圆节点。以下是本例的参数，速度单位为弧度每秒。',
+    engine: 'Canvas 2D',
+    questions: ['用蓝绿粒子画一片起伏的海浪。', '把这些粒子聚成一个旋转的圆环。'],
+    answers: ['让波峰从左向右移动，远处的粒子更小、更淡。', '保留原来的粒子和渐变色，把波面卷成一个缓慢旋转的圆环。'],
+  },
+  chart: {
+    label: '数据图表',
+    icon: 'chart',
+    api: 'chartFromSpec',
+    format: 'ChartRequest · JSON',
+    guide: 'chart/agent-harness',
+    tip: '先用 parseChartRequest 校验数据和配置，再用 chartFromSpec 绘制。峰值标注和渐变由宿主补绘。',
+    engine: 'Canvas 2D',
+    questions: ['画出最近 14 天的订单趋势，标出峰值。', '对比前 14 天，订单量增长了多少？'],
+    answers: [orderSummary(0), orderSummary(1)],
+  },
+  diagram: {
+    label: 'Mermaid',
+    icon: 'nodes',
+    api: 'renderDiagram',
+    format: 'Mermaid',
+    guide: 'guide/mermaid',
+    tip: '用 renderDiagram() 把 Mermaid 渲染为 SVG。设置 kind 为 architecture，主路径是 A、B、C、D，按页面主题选择亮色或暗色。',
+    engine: 'SVG',
+    questions: ['画出从提交订单到确认收货的支付流程。', '再补上支付失败后的处理流程。'],
+    answers: ['支付成功后，仓库安排发货，买家确认收货。', '支付失败时关闭订单并释放库存，成功的订单继续发货。'],
+  },
+} as const;
+type Scenario = keyof typeof demos;
 
 const { isDark } = useData();
-const surface = ref<HTMLCanvasElement | null>(null);
+const scene = ref<Scenario>('motion');
+const turn = ref<0 | 1>(0);
+const current = computed(() => demos[scene.value]);
+const prompt = computed(() => current.value.questions[turn.value]);
+const visual = ref<HTMLElement>();
+const width = ref(0);
+const chartRequest = computed(() => orderRequest(turn.value, width.value < 280));
+const compactFlow = computed(() => width.value < 500);
+const mermaid = computed(() => flowSource(turn.value, compactFlow.value));
+const payload = computed(() => {
+  if (scene.value === 'diagram') return mermaid.value;
+  return JSON.stringify(scene.value === 'chart' ? chartRequest.value : particles[turn.value], null, 2);
+});
+const details = computed(() => {
+  if (scene.value === 'motion') return (particles[0].columns * particles[0].rows).toLocaleString('en-US') + ' 个粒子';
+  if (scene.value === 'chart') return turn.value ? '两期订单对比' : '每日订单量';
+  return turn.value ? '支付与库存' : '订单流程';
+});
+
+const active = ref(false);
+const paused = ref(false);
+const inspect = ref(false);
+const codeButton = ref<HTMLButtonElement>();
+const sourceBox = ref<HTMLPreElement>();
 const ready = ref(false);
+const failed = ref(false);
+const revision = ref(0);
+const copied = ref('');
+const manual = ref('');
+const sheet = ref<HTMLDialogElement>();
+let clearCopy: ReturnType<typeof setTimeout> | undefined;
+let media: MediaQueryList;
+let observer: ResizeObserver | undefined;
 
-type Side = 'left' | 'right' | 'top' | 'bottom';
-type NodeSpec = { id: string; x: number; y: number; w: number; h: number; title: string; kind: string };
-type EdgeSpec = { from: string; to: string; fromSide: Side; toSide: Side };
-
-// 四个卡片沿用图编辑器里的元素形态：圆角矩形、标题、类型行。左右端口走横向连接，上下端口走纵向连接。
-const NODES: NodeSpec[] = [
-  { id: 'n1', x: 28, y: 30, w: 176, h: 80, title: '读取材料', kind: 'start' },
-  { id: 'n2', x: 316, y: 30, w: 176, h: 80, title: '判断条件', kind: 'condition' },
-  { id: 'n3', x: 316, y: 230, w: 176, h: 80, title: '写入结果', kind: 'process' },
-  { id: 'n4', x: 28, y: 230, w: 176, h: 80, title: '交付', kind: 'end' },
-];
-
-const EDGES: EdgeSpec[] = [
-  { from: 'n1', to: 'n2', fromSide: 'right', toSide: 'left' },
-  { from: 'n2', to: 'n3', fromSide: 'bottom', toSide: 'top' },
-  { from: 'n3', to: 'n4', fromSide: 'left', toSide: 'right' },
-];
-
-const SELECTED = 'n2';
-
-// 画布按 520×340 的世界坐标绘制，显示时整体等比缩放，所以节点比例与字号在任何宽度下都一致。
-const WIDTH = 520;
-const HEIGHT = 340;
-
-// 每个节点至少有左右端口，被连线用到的其他方向再补上。
-const PORT_SIDES = new Map<string, Side[]>(NODES.map((node) => [node.id, ['left', 'right'] as Side[]] as [string, Side[]]));
-for (const edge of EDGES) {
-  for (const [id, side] of [
-    [edge.from, edge.fromSide],
-    [edge.to, edge.toSide],
-  ] as [string, Side][]) {
-    const sides = PORT_SIDES.get(id)!;
-    if (!sides.includes(side)) sides.push(side);
-  }
+function motionPreference() {
+  paused.value = media.matches;
 }
-
-let frame = 0;
-let resize: ResizeObserver | null = null;
-let intersection: IntersectionObserver | null = null;
-let visible = true;
-let reduced = false;
-let start = 0;
-let last = 0;
-
-function palette(dark: boolean) {
-  return dark
-    ? {
-        dot: 'rgba(255,255,255,0.10)',
-        card: '#171717',
-        cardAlt: '#1f1f1f',
-        border: 'rgba(255,255,255,0.16)',
-        ink: '#fafafa',
-        muted: '#a1a1a1',
-        line: '#737373',
-        accent: '#e5e5e5',
-        select: 'rgba(255,255,255,0.42)',
-        selectFill: 'rgba(255,255,255,0.03)',
-      }
-    : {
-        dot: 'rgba(0,0,0,0.08)',
-        card: '#ffffff',
-        cardAlt: '#fafafa',
-        border: '#e5e5e5',
-        ink: '#0a0a0a',
-        muted: '#737373',
-        line: '#a1a1a1',
-        accent: '#171717',
-        select: 'rgba(0,0,0,0.45)',
-        selectFill: 'rgba(0,0,0,0.02)',
-      };
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function portPoint(node: NodeSpec, side: Side) {
-  if (side === 'top') return { x: node.x + node.w / 2, y: node.y };
-  if (side === 'bottom') return { x: node.x + node.w / 2, y: node.y + node.h };
-  return { x: side === 'left' ? node.x : node.x + node.w, y: node.y + node.h / 2 };
-}
-
-// 三次贝塞尔的把手：横向距离大就沿 x 弯，纵向距离大就沿 y 弯，方向取两端点的相对位置。
-function curve(a: { x: number; y: number }, b: { x: number; y: number }) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    const d = Math.max(36, Math.abs(dx) * 0.5) * Math.sign(dx || 1);
-    return { c1: { x: a.x + d, y: a.y }, c2: { x: b.x - d, y: b.y } };
-  }
-  const d = Math.max(30, Math.abs(dy) * 0.5) * Math.sign(dy || 1);
-  return { c1: { x: a.x, y: a.y + d }, c2: { x: b.x, y: b.y - d } };
-}
-
-function draw(time: number) {
-  const canvas = surface.value;
-  const ctx = canvas?.getContext('2d');
-  if (!canvas || !ctx) return;
-
-  const ratio = window.devicePixelRatio || 1;
-  const cssWidth = canvas.clientWidth || WIDTH;
-  const cssHeight = (cssWidth * HEIGHT) / WIDTH;
-  if (canvas.width !== Math.round(cssWidth * ratio) || canvas.height !== Math.round(cssHeight * ratio)) {
-    canvas.width = Math.round(cssWidth * ratio);
-    canvas.height = Math.round(cssHeight * ratio);
-  }
-
-  const scale = cssWidth / WIDTH;
-  const c = palette(isDark.value);
-  const map = new Map(NODES.map((n) => [n.id, n]));
-
-  ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
-  ctx.clearRect(0, 0, WIDTH, HEIGHT);
-
-  // 点阵：和 grid-plugin 的默认点间距一致，只是画在文档里。
-  ctx.fillStyle = c.dot;
-  for (let x = 10; x < WIDTH; x += 20) {
-    for (let y = 10; y < HEIGHT; y += 20) {
-      ctx.beginPath();
-      ctx.arc(x, y, 0.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // 选中框：贴在需要说明的节点外面，四角带控制点。
-  const focus = map.get(SELECTED)!;
-  const pad = 9;
-  const box = { x: focus.x - pad, y: focus.y - pad, w: focus.w + pad * 2, h: focus.h + pad * 2 };
-  ctx.save();
-  ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = c.select;
-  ctx.lineWidth = 1;
-  ctx.fillStyle = c.selectFill;
-  ctx.beginPath();
-  ctx.rect(box.x, box.y, box.w, box.h);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // 连线：从源端口到目标端口的三次贝塞尔，与图编辑器的边同一种画法。
-  const phase = reduced ? 0 : ((time - start) / 26) % 12;
-  for (const edge of EDGES) {
-    const a = portPoint(map.get(edge.from)!, edge.fromSide);
-    const b = portPoint(map.get(edge.to)!, edge.toSide);
-    const { c1, c2 } = curve(a, b);
-
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, b.x, b.y);
-    ctx.strokeStyle = c.line;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    // 流动的虚线：表示方向，不表示执行状态。
-    ctx.save();
-    ctx.setLineDash([2, 10]);
-    ctx.lineDashOffset = -phase;
-    ctx.strokeStyle = c.accent;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.restore();
-
-    const angle = Math.atan2(b.y - c2.y, b.x - c2.x);
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(-1, 0);
-    ctx.lineTo(-8, 3.4);
-    ctx.lineTo(-8, -3.4);
-    ctx.closePath();
-    ctx.fillStyle = c.line;
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 节点：卡片 + 标题 + 类型行 + 端口。
-  for (const node of NODES) {
-    const isSelected = node.id === SELECTED;
-    ctx.save();
-    ctx.shadowColor = isDark.value ? 'rgba(0,0,0,0.5)' : 'rgba(15,23,42,0.06)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = node.kind === 'start' || node.kind === 'end' ? c.cardAlt : c.card;
-    roundRect(ctx, node.x, node.y, node.w, node.h, 9);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = isSelected ? c.accent : c.border;
-    ctx.lineWidth = isSelected ? 1.6 : 1;
-    roundRect(ctx, node.x, node.y, node.w, node.h, 9);
-    ctx.stroke();
-
-    ctx.fillStyle = c.ink;
-    ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(node.title, node.x + 18, node.y + node.h / 2 - 9);
-
-    ctx.fillStyle = c.muted;
-    ctx.font = '500 9px "SFMono-Regular", Menlo, Monaco, Consolas, monospace';
-    ctx.fillText(node.kind.toUpperCase(), node.x + 18, node.y + node.h / 2 + 13);
-
-    for (const side of PORT_SIDES.get(node.id)!) {
-      const p = portPoint(node, side);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = c.card;
-      ctx.fill();
-      ctx.strokeStyle = isSelected ? c.accent : c.line;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
-  }
-
-  // 选中框的四个角，画在节点之上。
-  ctx.fillStyle = c.card;
-  ctx.strokeStyle = c.select;
-  ctx.lineWidth = 1;
-  for (const [x, y] of [
-    [box.x, box.y],
-    [box.x + box.w, box.y],
-    [box.x, box.y + box.h],
-    [box.x + box.w, box.y + box.h],
-  ]) {
-    ctx.beginPath();
-    ctx.rect(x - 3, y - 3, 6, 6);
-    ctx.fill();
-    ctx.stroke();
-  }
-}
-
-// 帧率压到 30：流动虚线够用，也不为一个装饰图表占满一整个 60Hz 循环。
-function loop(time: number) {
-  frame = requestAnimationFrame(loop);
-  if (time - last < 1000 / 30) return;
-  last = time;
-  draw(time);
-}
-
-function play() {
-  if (frame || reduced || !visible || document.hidden) return;
-  start = performance.now();
-  last = 0;
-  frame = requestAnimationFrame(loop);
-}
-
-function pause() {
-  if (frame) cancelAnimationFrame(frame);
-  frame = 0;
-}
-
-function onVisibilityChange() {
-  if (document.hidden) pause();
-  else play();
-}
-
 onMounted(() => {
-  reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  draw(0);
-  ready.value = true;
-  if (!reduced) {
-    // 示意图滚出视口就停掉循环，回到可见范围再继续。
-    if ('IntersectionObserver' in window && surface.value) {
-      intersection = new IntersectionObserver(
-        (entries) => {
-          visible = entries.some((entry) => entry.isIntersecting);
-          if (visible) play();
-          else pause();
-        },
-        { rootMargin: '120px' },
-      );
-      intersection.observe(surface.value);
-    } else {
-      play();
-    }
-    document.addEventListener('visibilitychange', onVisibilityChange);
-  }
-  if ('ResizeObserver' in window && surface.value) {
-    resize = new ResizeObserver(() => draw(performance.now()));
-    resize.observe(surface.value);
-  }
+  media = matchMedia('(prefers-reduced-motion: reduce)');
+  motionPreference();
+  media.addEventListener('change', motionPreference);
+  const measure = () => (width.value = visual.value!.clientWidth);
+  measure();
+  observer = new ResizeObserver(measure);
+  observer.observe(visual.value!);
+  active.value = true;
 });
-
-watch(isDark, () => draw(performance.now()));
-
 onBeforeUnmount(() => {
-  pause();
-  resize?.disconnect();
-  intersection?.disconnect();
-  document.removeEventListener('visibilitychange', onVisibilityChange);
+  clearTimeout(clearCopy);
+  observer?.disconnect();
+  media?.removeEventListener('change', motionPreference);
 });
+onErrorCaptured(() => {
+  failed.value = true;
+  return false;
+});
+
+function start(id: Scenario) {
+  scene.value = id;
+  turn.value = 0;
+  inspect.value = ready.value = failed.value = false;
+  copied.value = '';
+  revision.value++;
+}
+function follow() {
+  turn.value = turn.value === 0 ? 1 : 0;
+  inspect.value = false;
+  copied.value = '';
+}
+async function showSource(show: boolean) {
+  inspect.value = show;
+  await nextTick();
+  const target = show ? sourceBox.value : codeButton.value;
+  target?.focus({ preventScroll: true });
+}
+async function copy(text: string, action: 'agent' | 'data') {
+  try {
+    await navigator.clipboard.writeText(text);
+    clearTimeout(clearCopy);
+    copied.value = action;
+    clearCopy = setTimeout(() => (copied.value = ''), 2100);
+  } catch {
+    manual.value = text;
+    sheet.value?.showModal();
+  }
+}
+function share() {
+  const base = new URL(withBase('/'), location.href);
+  const guide = new URL('markdown/' + current.value.guide + '.md', base);
+  const task = current.value.questions.slice(0, turn.value + 1).join(' ');
+  const first = scene.value === 'motion' && turn.value ? '第一轮参数\n' + JSON.stringify(particles[0], null, 2) + '\n\n第二轮参数\n' : '';
+  const instructions = ['请用 Rendx 实现下面的可视化，在当前项目中运行并验证效果。', task, '先阅读 ' + new URL('llms.txt', base) + ' 和 ' + guide + '，按文档选择依赖和公开 API。', current.value.answers[turn.value], current.value.tip, current.value.format, first + payload.value];
+  void copy(instructions.join('\n\n'), 'agent');
+}
 </script>
 
 <template>
-  <figure class="home-scene">
-    <canvas ref="surface" :class="{ 'is-ready': ready }" role="img" aria-label="流程图示意：读取材料 → 判断条件 → 写入结果 → 交付，判断条件处于选中状态"></canvas>
-    <figcaption>示意图：卡片与连线取自图编辑器的形态，由本页用 Canvas 2D 绘制。</figcaption>
-  </figure>
+  <main class="studio">
+    <header class="studio-lead">
+      <h1>让 <span>Agent</span> 画出答案</h1>
+      <p><span>Rendx 是面向 Agent 的 2D 图形引擎，</span><span>用对话生成图表、图解和动画。</span></p>
+    </header>
+    <section class="studio-panel" aria-label="离线绘图演示" :data-scene="scene" :data-turn="turn">
+      <div class="studio-controls">
+        <div role="group" aria-label="绘图场景" class="studio-tabs">
+          <button v-for="(item, id) in demos" :key="id" type="button" :data-demo="id" :aria-pressed="scene === id" @click="scene !== id && start(id)"><Icon :name="item.icon" />{{ item.label }}</button>
+        </div>
+        <div class="studio-status">
+          <span title="使用预设请求，在浏览器中实时绘制，无需 API Key">离线演示</span>
+          <button title="重新演示" aria-label="重新演示" @click="start(scene)"><Icon name="replay" /></button>
+        </div>
+      </div>
+      <div class="studio-work">
+        <div class="studio-chat">
+          <div :key="scene + revision + turn" class="exchange" aria-live="polite">
+            <p class="question">{{ prompt }}</p>
+            <div class="responder"><img :src="withBase('/rendx.svg')" alt="" width="21" height="21" />Rendx</div>
+            <button class="operation" :aria-expanded="inspect" aria-controls="call-data" @click="showSource(!inspect)">
+              <Icon v-if="ready && !failed" name="check" /><code>{{ current.api }}()</code><Icon name="more" />
+            </button>
+            <p class="answer">{{ failed ? '绘制失败。可以查看请求或重新演示。' : ready ? current.answers[turn] : '正在绘制…' }}</p>
+          </div>
+          <button class="follow" :disabled="!ready && !failed" @click="failed ? start(scene) : follow()">
+            {{ failed ? '重新演示' : turn ? '回到第一轮' : current.questions[1] }}
+            <span><Icon :name="turn || failed ? 'replay' : 'up'" /></span>
+          </button>
+        </div>
+        <div class="studio-stage" :data-ready="ready && !failed" :class="{ inspecting: inspect }">
+          <div ref="visual" class="visual" :class="{ revealed: ready }" :aria-hidden="inspect" :inert="inspect">
+            <template v-if="active && !failed">
+              <ParticleScene v-if="scene === 'motion'" :key="revision" :dark="isDark" :variant="turn" :particles="particles" :paused="paused || inspect" @ready="ready = true" />
+              <OrderChart v-else-if="scene === 'chart'" :key="revision" :dark="isDark" :request="chartRequest" :peak-index="PEAK_INDEX" @ready="ready = true" />
+              <OrderFlow v-else :key="revision" :dark="isDark" :source="mermaid" :compact="compactFlow" @ready="ready = true" />
+            </template>
+          </div>
+          <div v-if="!inspect" class="stage-tools">
+            <button v-if="scene === 'motion'" :aria-label="paused ? '播放动画' : '暂停动画'" :title="paused ? '播放动画' : '暂停动画'" :disabled="!ready" @click="paused = !paused"><Icon :name="paused ? 'play' : 'pause'" /></button>
+            <button ref="codeButton" aria-label="查看调用参数" title="查看调用参数" aria-controls="call-data" @click="showSource(true)"><Icon name="code" /></button>
+          </div>
+          <div v-if="!inspect" class="stage-info">
+            <span>{{ current.engine }}</span> {{ details }} <small>离线演示</small>
+          </div>
+          <div v-show="inspect" id="call-data" class="stage-data" @keydown.esc="showSource(false)">
+            <div>
+              <strong>{{ current.format }}</strong>
+              <button aria-label="复制调用内容" title="复制调用内容" @click="copy(payload, 'data')"><Icon :name="copied === 'data' ? 'check' : 'copy'" /></button>
+              <button aria-label="返回画面" title="返回画面" @click="showSource(false)"><Icon name="close" /></button>
+            </div>
+            <pre ref="sourceBox" tabindex="0" :aria-label="current.format"><code>{{ payload }}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="studio-handoff">
+      <button class="agent-copy" title="复制当前任务、绘图参数和文档地址" @click="share">
+        <Icon :name="copied === 'agent' ? 'check' : 'copy'" /><span aria-live="polite">{{ copied === 'agent' ? '已复制任务和文档地址' : '复制给 Agent' }}</span>
+      </button>
+      <a :href="withBase('/llms.txt')" target="_blank" rel="noopener">llms.txt <Icon name="out" /></a>
+    </div>
+    <nav class="studio-links" aria-label="阅读入口">
+      <a :href="withBase('/guide/getting-started.html')"><Icon name="book" />快速开始<Icon name="arrow" /></a>
+      <a :href="withBase('/guide/mermaid.html')"><Icon name="nodes" />Mermaid 图解<Icon name="arrow" /></a>
+      <a :href="withBase('/chart/agent-harness.html')"><Icon name="prompt" />Agent 接入<Icon name="arrow" /></a>
+      <a :href="withBase('/reference.html')"><Icon name="box" />API 参考<Icon name="arrow" /></a>
+    </nav>
+    <dialog ref="sheet" aria-label="手动复制" @click.self="sheet?.close()">
+      <p>浏览器未允许复制，请选中以下内容手动复制。</p>
+      <textarea :value="manual" readonly aria-label="待复制内容" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
+      <button @click="sheet?.close()">关闭</button>
+    </dialog>
+  </main>
 </template>
+
+<style src="./home/studio.css"></style>

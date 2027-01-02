@@ -45,6 +45,7 @@ function topbarHtml(section: SectionKey): string {
       <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
       <nav class="topnav">
         ${items}
+        <a href="../agent/">Agent</a>
       </nav>
       <div class="topbar-end"><a class="topbar-link" href="${editor}">图编辑器 →</a></div>
     </header>`;

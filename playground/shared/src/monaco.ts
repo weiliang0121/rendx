@@ -1,6 +1,12 @@
-import * as monaco from 'monaco-editor';
+// 使用独立入口，保留编辑命令，只注册示例用的 JavaScript 语法和提供补全的 TypeScript 服务。
+import * as monaco from 'monaco-editor/editor';
+import 'monaco-editor/features/register.all';
+import 'monaco-editor/languages/definitions/javascript/register';
+import * as typescript from 'monaco-editor/languages/features/typescript/register';
 import editorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
+
+import { onThemeChange, themeState } from './theme';
 
 /**
  * Monaco 的一次性环境配置，`basic/` 与 `chart/` 共用。
@@ -17,12 +23,12 @@ self.MonacoEnvironment = {
 
 // `checkJs: false` 是刻意的：示例代码 import 的是 `rendx-*` 包名，
 // 而 Monaco 里没有这些包的类型定义，开着检查会让每行 import 都标红。
-monaco.typescript.javascriptDefaults.setCompilerOptions({
+typescript.javascriptDefaults.setCompilerOptions({
   allowNonTsExtensions: true,
   checkJs: false,
-  target: monaco.typescript.ScriptTarget.ESNext,
-  module: monaco.typescript.ModuleKind.ESNext,
-  moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
+  target: typescript.ScriptTarget.ESNext,
+  module: typescript.ModuleKind.ESNext,
+  moduleResolution: typescript.ModuleResolutionKind.NodeJs,
 });
 
 /**
@@ -63,14 +69,39 @@ function ensureThemes(): void {
 }
 
 /** 当前该用的主题名；顺手保证已定义——`editor.create` 那一刻名字就得存在 */
-export function editorTheme(dark: boolean): string {
+function editorTheme(dark: boolean): string {
   ensureThemes();
   return dark ? NAMES.dark : NAMES.light;
 }
 
-/** 运行中换主题：编辑器是画在 canvas 上的，不跟 CSS 走，必须显式通知 */
-export function applyEditorTheme(dark: boolean): void {
-  monaco.editor.setTheme(editorTheme(dark));
+/** 读取加载结束时的内容和选区，避免覆盖等待期间的输入。 */
+export function createExampleEditor(host: HTMLElement, source: HTMLTextAreaElement, run: () => void): monaco.editor.IStandaloneCodeEditor {
+  const editor = monaco.editor.create(host, {
+    value: source.value,
+    language: 'javascript',
+    ariaLabel: '示例源码',
+    theme: editorTheme(themeState().dark),
+    minimap: { enabled: false },
+    automaticLayout: true,
+    fontSize: 12,
+    lineHeight: 18,
+    lineNumbers: 'on',
+    scrollBeyondLastLine: false,
+    padding: { top: 12 },
+    tabSize: 2,
+  });
+  editor.addAction({
+    id: 'run-example-code',
+    label: 'Run',
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+    run,
+  });
+  const model = editor.getModel()!;
+  const start = model.getPositionAt(source.selectionStart);
+  const end = model.getPositionAt(source.selectionEnd);
+  editor.setSelection(source.selectionDirection === 'backward' ? monaco.Selection.fromPositions(end, start) : monaco.Selection.fromPositions(start, end));
+  editor.setScrollPosition({ scrollTop: source.scrollTop, scrollLeft: source.scrollLeft });
+  const unsubscribe = onThemeChange(({ dark }) => monaco.editor.setTheme(editorTheme(dark)));
+  editor.onDidDispose(unsubscribe);
+  return editor;
 }
-
-export { monaco };

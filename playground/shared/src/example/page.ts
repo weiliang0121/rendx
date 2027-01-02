@@ -1,10 +1,10 @@
-import { applyEditorTheme, editorTheme, monaco } from '../monaco';
-import { onThemeChange, themeState } from '../theme';
+import { onThemeChange } from '../theme';
 import { mountShell } from './layout';
 import { runExample } from './runtime';
 
+import type { createExampleEditor } from '../monaco';
 import type { ExampleRun } from './runtime';
-import type { Example, SectionKey } from './types';
+import type { ExampleMeta, SectionKey } from './types';
 
 /**
  * 用例页：两节共用。
@@ -22,7 +22,9 @@ export interface ExamplePageOptions {
   /** 目录页链接；同目录下就是 './' */
   indexHref: string;
   /** 这一节的全部示例，用来排上一/下一 */
-  entries: readonly Example[];
+  entries: readonly ExampleMeta[];
+  /** 只加载选中的示例，首次运行和 Reset 共用这份源码。 */
+  loadCode: (id: string) => Promise<string>;
   /** URL 里的 id；缺省或找不到时落到第一条 */
   id: string | undefined;
 }
@@ -72,13 +74,16 @@ export function mountExamplePage(options: ExamplePageOptions): void {
       <section class="workbench">
         <div class="pane-bar">
           <span class="pane-label">示例源码</span>
+          <button id="btn-edit" class="btn" type="button" aria-expanded="false" aria-controls="editor-pane" disabled>编辑源码</button>
           <button id="btn-run" class="btn btn-primary" type="button" title="Run (Ctrl/Cmd+Enter)">▶ Run</button>
-          <button id="btn-reset" class="btn" type="button" title="Reset：把编辑器恢复成这一页的原始示例">↺ Reset</button>
+          <button id="btn-reset" disabled class="btn" type="button" title="Reset：把编辑器恢复成这一页的原始示例">↺ Reset</button>
           <kbd class="kbd-hint">Ctrl/Cmd ↵</kbd>
-          <span id="status" class="pane-status">就绪</span>
+          <span id="status" class="pane-status" role="status"></span>
         </div>
         <div class="workbench-body" id="workbench-body">
-          <div id="editor-pane"></div>
+          <div id="editor-pane">
+            <textarea id="example-source" aria-label="示例源码" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" disabled></textarea>
+          </div>
           <div id="divider" role="separator" aria-orientation="vertical"></div>
           <div id="preview-pane">
             <div id="canvas-container"></div>
@@ -104,6 +109,8 @@ export function mountExamplePage(options: ExamplePageOptions): void {
   };
 
   const editorPane = byId('editor-pane');
+  const source = byId('example-source') as HTMLTextAreaElement;
+  const btnEdit = byId('btn-edit') as HTMLButtonElement;
   const workbenchBody = byId('workbench-body');
   const canvasContainer = byId('canvas-container');
   const consoleOutput = byId('console-output');
@@ -113,33 +120,51 @@ export function mountExamplePage(options: ExamplePageOptions): void {
   const divider = byId('divider');
 
   let current: ExampleRun | null = null;
+  let original: string | undefined;
+  let editor: ReturnType<typeof createExampleEditor> | undefined;
 
-  const editor = monaco.editor.create(editorPane, {
-    value: entry.code,
-    language: 'javascript',
-    theme: editorTheme(themeState().dark),
-    minimap: { enabled: false },
-    automaticLayout: true,
-    fontSize: 12,
-    lineNumbers: 'on',
-    scrollBeyondLastLine: false,
-    padding: { top: 12 },
-    tabSize: 2,
+  // 中文输入法正在组字时，等候选文字提交后再替换文本框。
+  let composition: Promise<void> | undefined;
+  source.addEventListener('compositionstart', () => {
+    composition = new Promise((resolve) => source.addEventListener('compositionend', () => resolve(), { once: true }));
   });
 
-  // 主题切换：编辑器画在 canvas 上，CSS 换了它不知道，得再告诉它一次。
-  // 示例的画布同理——颜色是重建时从 CSS 读出来的字面值，所以整页重跑一遍才会换。
-  // 只在「上一次跑成功了」时重跑：编辑器里改坏了代码，切主题不该顺手把报错刷成新的一份。
-  onThemeChange((state) => {
-    applyEditorTheme(state.dark);
+  // 浏览和运行示例只需文本框。首次聚焦才启动 Monaco，加载失败仍能编辑和运行。
+  source.addEventListener(
+    'focus',
+    async () => {
+      const host = document.createElement('div');
+      try {
+        const { createExampleEditor } = await import('../monaco');
+        if (composition) await composition;
+        editorPane.append(host);
+        editor = createExampleEditor(host, source, () => void run());
+        if (document.activeElement === source) editor.focus();
+        source.remove();
+      } catch {
+        host.remove();
+        log('代码补全加载失败，仍可编辑和运行示例。', 'console-warn');
+      }
+    },
+    { once: true },
+  );
+
+  source.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+    event.preventDefault();
+    void run();
+  });
+
+  btnEdit.addEventListener('click', () => {
+    const expanded = editorPane.classList.toggle('expanded');
+    btnEdit.setAttribute('aria-expanded', String(expanded));
+    btnEdit.textContent = expanded ? '收起源码' : '编辑源码';
+    if (expanded) (editor ?? source).focus();
+  });
+
+  // 画布颜色在创建时读取。只重跑上一次执行成功的示例，保留报错现场。
+  onThemeChange(() => {
     if (current) void run();
-  });
-
-  editor.addAction({
-    id: 'run-example-code',
-    label: 'Run',
-    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
-    run: () => void run(),
   });
 
   function log(text: string, cls = ''): void {
@@ -178,19 +203,39 @@ export function mountExamplePage(options: ExamplePageOptions): void {
   }
 
   async function run(): Promise<void> {
-    if (statusEl.dataset.state === 'running') return;
-    setStatus('运行中…', 'running');
+    if (btnRun.disabled) return;
+    btnRun.disabled = true;
+    btnReset.disabled = true;
     current?.dispose();
     current = null;
     consoleOutput.innerHTML = '';
 
+    if (original === undefined) {
+      setStatus('加载中…', 'running');
+      try {
+        original = await options.loadCode(entry.id);
+        source.value = original;
+        source.setSelectionRange(0, 0);
+        source.disabled = false;
+        btnEdit.disabled = false;
+        btnRun.textContent = '▶ Run';
+      } catch (error) {
+        setStatus('加载失败', 'error');
+        log(`示例源码加载失败，请重试。${String(error)}`, 'console-error');
+        btnRun.textContent = '重试';
+        btnRun.disabled = false;
+        return;
+      }
+    }
+
+    setStatus('运行中…', 'running');
     const restore = captureConsole();
     try {
       const reportSize = (width: number, height: number) => {
         if (canvasContainer.querySelector('[role="alert"]:not([hidden])')) setStatus('出错', 'error');
         else setStatus(`${width} × ${height}`, 'ok');
       };
-      current = await runExample(editor.getValue(), canvasContainer, reportSize);
+      current = await runExample(editor?.getValue() ?? source.value, canvasContainer, reportSize);
       reportSize(current.width, current.height);
     } catch (error) {
       const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -199,12 +244,16 @@ export function mountExamplePage(options: ExamplePageOptions): void {
       setStatus('出错', 'error');
     } finally {
       restore();
+      btnRun.disabled = false;
+      btnReset.disabled = false;
     }
   }
 
   btnRun.addEventListener('click', () => void run());
   btnReset.addEventListener('click', () => {
-    editor.setValue(entry.code);
+    if (original === undefined) return;
+    if (editor) editor.setValue(original);
+    else source.value = original;
     void run();
   });
 

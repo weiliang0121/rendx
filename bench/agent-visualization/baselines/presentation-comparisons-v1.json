@@ -1,0 +1,180 @@
+{
+  "suite": "presentation",
+  "hash": "eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44",
+  "version": 1,
+  "model": "deepseek-flash",
+  "current": {
+    "skill": "e87a7618ab05ee80c7d4f0929d2cbf8da35efe0c89030b19f177832e20dae69d",
+    "tool": "4c30ca4721de6ac5e4d0d44d57419eebdc0cc0b07e3e820940772d4c2b3ebb66",
+    "host": "e67c6b3a4935fee2f03534667045e856709f0e0d04eaedd508eb790a6c5a9989"
+  },
+  "supplement": {
+    "datasetId": "cashflow",
+    "version": "2025-08",
+    "grade": "format/reading/series or clarify",
+    "cases": [
+      {
+        "question": "画出收支折线图，标出所有收入高于支出的月份。",
+        "expected": "chart/higher/income,cost"
+      },
+      {
+        "question": "对比每月收支，收入低于支出的月份都在哪？请放在完整趋势里。",
+        "expected": "chart/higher/cost,income"
+      },
+      {
+        "question": "标出收入和支出差距最大的月份，画在同一张图上。",
+        "expected": "chart/gap/income,cost"
+      },
+      {
+        "question": "用折线展示收入的首尾变化和全程比上期下降的次数。",
+        "expected": "chart/change/income"
+      },
+      {
+        "question": "在原图标出支出超过收入的月份，在副图给每月的支出减收入。",
+        "expected": "pair/higher/cost,income"
+      },
+      {
+        "question": "请筛掉收入低于支出的行，然后重新排序。",
+        "expected": "clarify"
+      },
+      {
+        "question": "画图标出收入大于或等于支出的月份。",
+        "expected": "clarify"
+      }
+    ]
+  },
+  "batches": [
+    {
+      "revision": "higher",
+      "attempted": 22,
+      "passed": 21,
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 7,
+          "passed": 7
+        },
+        {
+          "level": "chart",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "pair",
+          "attempted": 3,
+          "passed": 3
+        },
+        {
+          "level": "boundary",
+          "attempted": 6,
+          "passed": 5
+        }
+      ],
+      "tokens": {
+        "input": 39281,
+        "output": 2633,
+        "total": 41914
+      },
+      "supplement": {
+        "attempted": 7,
+        "passed": 7,
+        "misses": []
+      }
+    },
+    {
+      "revision": "higher",
+      "attempted": 44,
+      "passed": 43,
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 14,
+          "passed": 14
+        },
+        {
+          "level": "chart",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "pair",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 11
+        }
+      ],
+      "tokens": {
+        "input": 78562,
+        "output": 5333,
+        "total": 83895
+      },
+      "supplement": {
+        "attempted": 7,
+        "passed": 7,
+        "misses": []
+      }
+    },
+    {
+      "revision": "units",
+      "attempted": 44,
+      "passed": 43,
+      "misses": [
+        {
+          "round": 2,
+          "id": "gap-chart",
+          "failure": "too-many-charts"
+        }
+      ],
+      "levels": [
+        {
+          "level": "number",
+          "attempted": 14,
+          "passed": 14
+        },
+        {
+          "level": "chart",
+          "attempted": 12,
+          "passed": 11
+        },
+        {
+          "level": "pair",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 12,
+          "passed": 12
+        }
+      ],
+      "tokens": {
+        "input": 82126,
+        "output": 5340,
+        "total": 87466
+      },
+      "supplement": {
+        "attempted": 7,
+        "passed": 7,
+        "misses": []
+      }
+    }
+  ]
+}

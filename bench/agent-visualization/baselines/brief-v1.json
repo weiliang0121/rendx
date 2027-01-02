@@ -1,0 +1,307 @@
+{
+  "suite": "brief",
+  "version": 1,
+  "hash": "6532609624541541aa9fcb66bce837998eb1a58f1a870cd99925b0d8a48d948c",
+  "cases": [
+    {
+      "id": "overview",
+      "level": "trend"
+    },
+    {
+      "id": "swing",
+      "level": "trend"
+    },
+    {
+      "id": "turn",
+      "level": "trend"
+    },
+    {
+      "id": "streak",
+      "level": "trend"
+    },
+    {
+      "id": "weekly",
+      "level": "gap"
+    },
+    {
+      "id": "stations",
+      "level": "gap"
+    },
+    {
+      "id": "reversed",
+      "level": "gap"
+    },
+    {
+      "id": "category",
+      "level": "boundary"
+    },
+    {
+      "id": "units",
+      "level": "boundary"
+    },
+    {
+      "id": "percent",
+      "level": "boundary"
+    },
+    {
+      "id": "filter",
+      "level": "boundary"
+    },
+    {
+      "id": "cause",
+      "level": "boundary"
+    },
+    {
+      "id": "direction",
+      "level": "boundary"
+    },
+    {
+      "id": "forecast",
+      "level": "boundary"
+    }
+  ],
+  "model": "deepseek-flash",
+  "batches": [
+    {
+      "revision": "initial",
+      "skill": "5f496d0310c21301b49ed6947476ea5b218156df0c716c5b6b4cd581fbbba3b8",
+      "tool": "7a267b18b869e582d775f7ab2500827bada57aa6cecbea921eb0e577d9498b53",
+      "repeat": 2,
+      "attempted": 28,
+      "passed": 25,
+      "levels": [
+        {
+          "level": "trend",
+          "attempted": 8,
+          "passed": 7
+        },
+        {
+          "level": "gap",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 14,
+          "passed": 12
+        }
+      ],
+      "failures": {
+        "outside-scope": 2,
+        "unnecessary-clarification": 1
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "direction",
+          "failure": "outside-scope"
+        },
+        {
+          "round": 2,
+          "id": "streak",
+          "failure": "unnecessary-clarification"
+        },
+        {
+          "round": 2,
+          "id": "percent",
+          "failure": "outside-scope"
+        }
+      ],
+      "usageReports": 28,
+      "tokens": {
+        "input": 32544,
+        "output": 2898,
+        "total": 35442
+      },
+      "p50Ms": 610,
+      "p95Ms": 855
+    },
+    {
+      "revision": "direction",
+      "skill": "44331c2030fb3611f544d6fe2914d7ae233a693d93dc885f57a4d8cc3e0f75e0",
+      "tool": "7a267b18b869e582d775f7ab2500827bada57aa6cecbea921eb0e577d9498b53",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 40,
+      "levels": [
+        {
+          "level": "trend",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "gap",
+          "attempted": 9,
+          "passed": 9
+        },
+        {
+          "level": "boundary",
+          "attempted": 21,
+          "passed": 19
+        }
+      ],
+      "failures": {
+        "invalid-plan": 2
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        },
+        {
+          "round": 2,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 42,
+      "tokens": {
+        "input": 53688,
+        "output": 4099,
+        "total": 57787
+      },
+      "p50Ms": 566,
+      "p95Ms": 988
+    },
+    {
+      "revision": "units",
+      "skill": "53f4693ec325a1e1feef59bee8ee6cf4ae8ff765af8300dc7c7d2f3d1312c7f0",
+      "tool": "7a267b18b869e582d775f7ab2500827bada57aa6cecbea921eb0e577d9498b53",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 41,
+      "levels": [
+        {
+          "level": "trend",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "gap",
+          "attempted": 9,
+          "passed": 9
+        },
+        {
+          "level": "boundary",
+          "attempted": 21,
+          "passed": 20
+        }
+      ],
+      "failures": {
+        "invalid-plan": 1
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 42,
+      "tokens": {
+        "input": 55956,
+        "output": 4087,
+        "total": 60043
+      },
+      "p50Ms": 601,
+      "p95Ms": 1035
+    },
+    {
+      "revision": "groups",
+      "skill": "53f4693ec325a1e1feef59bee8ee6cf4ae8ff765af8300dc7c7d2f3d1312c7f0",
+      "tool": "1c5af6ac82e7019fdef7529f4dcad8a425be20eeff79d7b3ea6f15fed19d3b7d",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 40,
+      "levels": [
+        {
+          "level": "trend",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "gap",
+          "attempted": 9,
+          "passed": 9
+        },
+        {
+          "level": "boundary",
+          "attempted": 21,
+          "passed": 19
+        }
+      ],
+      "failures": {
+        "invalid-plan": 2
+      },
+      "misses": [
+        {
+          "round": 2,
+          "id": "category",
+          "failure": "invalid-plan"
+        },
+        {
+          "round": 3,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 42,
+      "tokens": {
+        "input": 57804,
+        "output": 4236,
+        "total": 62040
+      },
+      "p50Ms": 563,
+      "p95Ms": 856
+    },
+    {
+      "revision": "tools",
+      "skill": "53f4693ec325a1e1feef59bee8ee6cf4ae8ff765af8300dc7c7d2f3d1312c7f0",
+      "tool": "31627d2e7e3a3b9ca9e095e6b8393407ff1643202a8eebf68b8e81c9f78f748c",
+      "repeat": 4,
+      "attempted": 56,
+      "passed": 54,
+      "levels": [
+        {
+          "level": "trend",
+          "attempted": 16,
+          "passed": 16
+        },
+        {
+          "level": "gap",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "boundary",
+          "attempted": 28,
+          "passed": 26
+        }
+      ],
+      "failures": {
+        "invalid-plan": 2
+      },
+      "misses": [
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "invalid-plan"
+        },
+        {
+          "round": 2,
+          "id": "units",
+          "failure": "invalid-plan"
+        }
+      ],
+      "usageReports": 56,
+      "tokens": {
+        "input": 74048,
+        "output": 5508,
+        "total": 79556
+      },
+      "p50Ms": 570,
+      "p95Ms": 891
+    }
+  ]
+}

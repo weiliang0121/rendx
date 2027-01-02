@@ -1,0 +1,223 @@
+{
+  "suite": "patterns",
+  "version": 1,
+  "model": "deepseek-flash",
+  "dataVersion": "1",
+  "tool": "f0ac90bc52d9b2d9d4945d4423f0af83adc638942f996cec81c9c6a15ea7ac35",
+  "host": "adae829e739e56050000311f3843b91f2c54aa261306b6a6a540ed941c162c0b",
+  "detector": "d5425f0ea23347c5303977085c64f4b7b6046afc30fd2a12c3ade7e121bd736e",
+  "figure": "ba9d5d9bde1a043c78273d7853038d8c93ed76c858f4f8ede172dbbef7255665",
+  "preDirection": {
+    "hourly": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 1,
+      "attempted": 15,
+      "passed": 15,
+      "misses": [],
+      "usageReports": 15,
+      "tokens": {
+        "input": 23895,
+        "output": 687,
+        "total": 24582
+      },
+      "p50Ms": 596,
+      "p95Ms": 986
+    }
+  },
+  "initial": {
+    "skill": "266916f4a227d3f8039df58c488714725f2478859d34b52b85c411afb3e1ff1e",
+    "protocol": "e89f2ac45c5179740bdbb89c50f6b24a7a52ca118bd45cedeabf5d6460fb3431",
+    "patterns": {
+      "hash": "8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 38,
+      "misses": [
+        {
+          "round": 1,
+          "id": "repeat-18",
+          "failure": "target"
+        },
+        {
+          "round": 1,
+          "id": "run-18",
+          "failure": "context"
+        },
+        {
+          "round": 1,
+          "id": "cause",
+          "failure": "context"
+        },
+        {
+          "round": 2,
+          "id": "run-13",
+          "failure": "intent"
+        }
+      ],
+      "usageReports": 42,
+      "tokens": {
+        "input": 75009,
+        "output": 2323,
+        "total": 77332
+      },
+      "p50Ms": 511,
+      "p95Ms": 878
+    },
+    "hourly": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 1,
+      "attempted": 15,
+      "passed": 15,
+      "misses": [],
+      "usageReports": 15,
+      "tokens": {
+        "input": 26685,
+        "output": 671,
+        "total": 27356
+      },
+      "p50Ms": 497,
+      "p95Ms": 929
+    },
+    "probe": {
+      "cases": ["repeat-18", "run-13", "run-18"],
+      "repeat": 4,
+      "attempted": 12,
+      "passed": 12
+    }
+  },
+  "selection": {
+    "skill": "aca2755a8189eaa29f0827511393ade54595b0b5321b7bf29a0ef98fd955e8b0",
+    "protocol": "a1ac49df13ea7197db4ef45923889620d535b3c4964ea4886c9101da4e67edb6",
+    "interrupted": 1,
+    "patterns": {
+      "hash": "8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 41,
+      "misses": [
+        {
+          "round": 1,
+          "id": "run-13",
+          "failure": "intent"
+        }
+      ],
+      "usageReports": 42,
+      "tokens": {
+        "input": 78243,
+        "output": 2339,
+        "total": 80582
+      },
+      "p50Ms": 494,
+      "p95Ms": 730
+    },
+    "hourly": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 1,
+      "attempted": 15,
+      "passed": 15,
+      "misses": [],
+      "usageReports": 15,
+      "tokens": {
+        "input": 27840,
+        "output": 687,
+        "total": 28527
+      },
+      "p50Ms": 499,
+      "p95Ms": 716
+    }
+  },
+  "compact": {
+    "skill": "9b6315df2d4759c0d2d4630b7fb0882424e2c35892af962210fcc66039c5d23f",
+    "patterns": {
+      "hash": "8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 42,
+      "misses": [],
+      "usageReports": 42,
+      "tokens": {
+        "input": 68373,
+        "output": 2403,
+        "total": 70776
+      },
+      "p50Ms": 460,
+      "p95Ms": 774
+    },
+    "hourly": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 1,
+      "attempted": 15,
+      "passed": 15,
+      "misses": [],
+      "usageReports": 15,
+      "tokens": {
+        "input": 24315,
+        "output": 687,
+        "total": 25002
+      },
+      "p50Ms": 521,
+      "p95Ms": 677
+    }
+  },
+  "current": {
+    "skill": "4f0b8d81984a5e7a5052ae1b78cc1095af9ce09ab7fe02cb1244f393769cc9e4",
+    "protocol": "559ae5cf93d6b5454073cd4244746d24bd1323ca8e6e8e610c9873b100cb96d7",
+    "patterns": {
+      "hash": "8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea",
+      "repeat": 3,
+      "attempted": 42,
+      "passed": 42,
+      "misses": [],
+      "usageReports": 42,
+      "tokens": {
+        "input": 69213,
+        "output": 2403,
+        "total": 71616
+      },
+      "p50Ms": 481,
+      "p95Ms": 770
+    },
+    "hourlyBeforeReferenceFix": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 1,
+      "attempted": 15,
+      "passed": 13,
+      "misses": [
+        {
+          "round": 1,
+          "id": "pair",
+          "failure": "target"
+        },
+        {
+          "round": 1,
+          "id": "guide",
+          "failure": "context"
+        }
+      ],
+      "usageReports": 15,
+      "tokens": {
+        "input": 24615,
+        "output": 703,
+        "total": 25318
+      },
+      "p50Ms": 515,
+      "p95Ms": 670
+    },
+    "hourly": {
+      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "repeat": 3,
+      "attempted": 45,
+      "passed": 45,
+      "misses": [],
+      "usageReports": 45,
+      "tokens": {
+        "input": 73845,
+        "output": 2093,
+        "total": 75938
+      },
+      "p50Ms": 475,
+      "p95Ms": 820
+    }
+  },
+  "note": "使用相同的五组模式题和既有小时题。每一轮只请求一次模型。selection 有一批中断，未生成逐题报告，单列次数，不计入完整批次。最后修正仅影响 compare 的参照方向，模式题不含 compare。未测读者理解速度。"
+}

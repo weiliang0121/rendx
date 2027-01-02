@@ -1,0 +1,283 @@
+{
+  "suite": "narrative",
+  "version": 1,
+  "hash": "d3edfc5b2c26832a4399b72dee0c0196958217da6cedb0ac3e29237f2a38f686",
+  "cases": [
+    {
+      "id": "valley",
+      "level": "turn"
+    },
+    {
+      "id": "tied-peaks",
+      "level": "turn"
+    },
+    {
+      "id": "decimal-turn",
+      "level": "turn"
+    },
+    {
+      "id": "tied-runs",
+      "level": "streak"
+    },
+    {
+      "id": "fall",
+      "level": "streak"
+    },
+    {
+      "id": "plateau",
+      "level": "streak"
+    },
+    {
+      "id": "outlier",
+      "level": "boundary"
+    },
+    {
+      "id": "cause",
+      "level": "boundary"
+    },
+    {
+      "id": "goal",
+      "level": "boundary"
+    },
+    {
+      "id": "forecast",
+      "level": "boundary"
+    },
+    {
+      "id": "category",
+      "level": "boundary"
+    },
+    {
+      "id": "one-direction",
+      "level": "boundary"
+    }
+  ],
+  "insightHash": "bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da",
+  "tool": "c16df537e27c6d4de8d2e8e91bcb7dc4895eae274fc62cc720d0a64cd4d825ea",
+  "model": "deepseek-flash",
+  "batches": [
+    {
+      "revision": "initial",
+      "skill": "f08946ab4513b4ca8442bd5f3202ec3791acce5f12851ec1900193a57c5320ce",
+      "host": "e535b87888b83b568d4436192fc2cbf485b4199966d3036670c2fb767b1aeadd",
+      "narrative": {
+        "repeat": 2,
+        "attempted": 24,
+        "passed": 23,
+        "levels": [
+          {
+            "level": "turn",
+            "attempted": 6,
+            "passed": 6
+          },
+          {
+            "level": "streak",
+            "attempted": 6,
+            "passed": 6
+          },
+          {
+            "level": "boundary",
+            "attempted": 12,
+            "passed": 11
+          }
+        ],
+        "failures": {
+          "invalid-plan": 1
+        },
+        "misses": [
+          {
+            "round": 2,
+            "id": "category",
+            "failure": "invalid-plan"
+          }
+        ],
+        "usageReports": 24,
+        "tokens": {
+          "input": 38410,
+          "output": 2446,
+          "total": 40856
+        },
+        "p50Ms": 571,
+        "p95Ms": 951
+      },
+      "insight": {
+        "repeat": 2,
+        "attempted": 32,
+        "passed": 32,
+        "levels": [
+          {
+            "level": "explicit",
+            "attempted": 12,
+            "passed": 12
+          },
+          {
+            "level": "auto",
+            "attempted": 6,
+            "passed": 6
+          },
+          {
+            "level": "boundary",
+            "attempted": 14,
+            "passed": 14
+          }
+        ],
+        "failures": {},
+        "misses": [],
+        "usageReports": 32,
+        "tokens": {
+          "input": 51440,
+          "output": 3352,
+          "total": 54792
+        },
+        "p50Ms": 562,
+        "p95Ms": 990
+      }
+    },
+    {
+      "revision": "axis",
+      "skill": "6b11f26869c167607115d9e33e8a211b5d15e5900a112f369f8a8cb39bdc5800",
+      "host": "e535b87888b83b568d4436192fc2cbf485b4199966d3036670c2fb767b1aeadd",
+      "narrative": {
+        "repeat": 3,
+        "attempted": 36,
+        "passed": 36,
+        "levels": [
+          {
+            "level": "turn",
+            "attempted": 9,
+            "passed": 9
+          },
+          {
+            "level": "streak",
+            "attempted": 9,
+            "passed": 9
+          },
+          {
+            "level": "boundary",
+            "attempted": 18,
+            "passed": 18
+          }
+        ],
+        "failures": {},
+        "misses": [],
+        "usageReports": 36,
+        "tokens": {
+          "input": 59415,
+          "output": 3588,
+          "total": 63003
+        },
+        "p50Ms": 661,
+        "p95Ms": 1333
+      },
+      "insight": {
+        "repeat": 2,
+        "attempted": 32,
+        "passed": 31,
+        "levels": [
+          {
+            "level": "explicit",
+            "attempted": 12,
+            "passed": 12
+          },
+          {
+            "level": "auto",
+            "attempted": 6,
+            "passed": 6
+          },
+          {
+            "level": "boundary",
+            "attempted": 14,
+            "passed": 13
+          }
+        ],
+        "failures": {
+          "outside-scope": 1
+        },
+        "misses": [
+          {
+            "round": 1,
+            "id": "claim",
+            "failure": "outside-scope"
+          }
+        ],
+        "usageReports": 32,
+        "tokens": {
+          "input": 53040,
+          "output": 3401,
+          "total": 56441
+        },
+        "p50Ms": 604,
+        "p95Ms": 796
+      }
+    },
+    {
+      "revision": "intent",
+      "skill": "f5058a1034b11f8d354df2d46bf94425a7b1b76724510b75c85ef68844a2c624",
+      "host": "b7ad20f1d31029c38daeaee50d1741bca1d307e7e41c76e43d2edb9c44e56acc",
+      "narrative": {
+        "repeat": 3,
+        "attempted": 36,
+        "passed": 36,
+        "levels": [
+          {
+            "level": "turn",
+            "attempted": 9,
+            "passed": 9
+          },
+          {
+            "level": "streak",
+            "attempted": 9,
+            "passed": 9
+          },
+          {
+            "level": "boundary",
+            "attempted": 18,
+            "passed": 18
+          }
+        ],
+        "failures": {},
+        "misses": [],
+        "usageReports": 36,
+        "tokens": {
+          "input": 61071,
+          "output": 3617,
+          "total": 64688
+        },
+        "p50Ms": 600,
+        "p95Ms": 913
+      },
+      "insight": {
+        "repeat": 3,
+        "attempted": 48,
+        "passed": 48,
+        "levels": [
+          {
+            "level": "explicit",
+            "attempted": 18,
+            "passed": 18
+          },
+          {
+            "level": "auto",
+            "attempted": 9,
+            "passed": 9
+          },
+          {
+            "level": "boundary",
+            "attempted": 21,
+            "passed": 21
+          }
+        ],
+        "failures": {},
+        "misses": [],
+        "usageReports": 48,
+        "tokens": {
+          "input": 81768,
+          "output": 5058,
+          "total": 86826
+        },
+        "p50Ms": 610,
+        "p95Ms": 858
+      }
+    }
+  ]
+}

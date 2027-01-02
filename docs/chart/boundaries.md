@@ -31,4 +31,4 @@
 
 窗口控制参与当前更新的行数；`performance.maxParked` 控制离开窗口后缓存的节点数。`fitChartSpec()` 可从画布尺寸推导轴带和标签密度。固定布局的密集标签可通过 `tick.interval`、`tick.maxLabels` 和 `label.rotate` 调整。
 
-图表的图层开销与基准入口分别见[图表架构](./architecture#成本与限制)和[性能基准](/benchmarks)。
+同一页面需要多张图时，可根据[每张图的画布开销](./architecture#成本与限制)决定是否[按需创建渲染器](/api/engine#按需创建渲染器)。

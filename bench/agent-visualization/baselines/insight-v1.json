@@ -1,0 +1,144 @@
+{
+  "suite": "insight",
+  "version": 1,
+  "hash": "bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da",
+  "repeat": 2,
+  "model": "deepseek-flash",
+  "cases": [
+    {
+      "id": "change",
+      "level": "explicit"
+    },
+    {
+      "id": "swing",
+      "level": "explicit"
+    },
+    {
+      "id": "weekly-range",
+      "level": "explicit"
+    },
+    {
+      "id": "store-range",
+      "level": "explicit"
+    },
+    {
+      "id": "gap",
+      "level": "explicit"
+    },
+    {
+      "id": "reversed",
+      "level": "explicit"
+    },
+    {
+      "id": "auto-time",
+      "level": "auto"
+    },
+    {
+      "id": "auto-category",
+      "level": "auto"
+    },
+    {
+      "id": "auto-pair",
+      "level": "auto"
+    },
+    {
+      "id": "cause",
+      "level": "boundary"
+    },
+    {
+      "id": "forecast",
+      "level": "boundary"
+    },
+    {
+      "id": "claim",
+      "level": "boundary"
+    },
+    {
+      "id": "lookup",
+      "level": "boundary"
+    },
+    {
+      "id": "filter",
+      "level": "boundary"
+    },
+    {
+      "id": "percent",
+      "level": "boundary"
+    },
+    {
+      "id": "units",
+      "level": "boundary"
+    }
+  ],
+  "tool": "7b79aeb1513b8cae0c84d8ef516f37409f814e4d7fabcf41bd371145f94c6be0",
+  "batches": [
+    {
+      "revision": "initial",
+      "skill": "f4691262a35de41c7c665224cc9f64846445b79c576740fd406c189ea1a8408e",
+      "host": "aed8d17163fc367ef70be2a1703477b75092932a960f3b5ee352b4e22e4dd664",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "explicit",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "auto",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 14,
+          "passed": 14
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 43312,
+        "output": 3315,
+        "total": 46627
+      },
+      "p50Ms": 620,
+      "p95Ms": 970
+    },
+    {
+      "revision": "clarification",
+      "skill": "c1a9a0eafe602984b6f797797f664b80ff5725a76d0b665bf52b37ec050453f2",
+      "host": "25e525f0cee3d9ca360e65ca4d87e21ca8a135f6a0eb6ed0ca853cbb13219cbf",
+      "attempted": 32,
+      "passed": 32,
+      "levels": [
+        {
+          "level": "explicit",
+          "attempted": 12,
+          "passed": 12
+        },
+        {
+          "level": "auto",
+          "attempted": 6,
+          "passed": 6
+        },
+        {
+          "level": "boundary",
+          "attempted": 14,
+          "passed": 14
+        }
+      ],
+      "failures": {},
+      "misses": [],
+      "usageReports": 32,
+      "tokens": {
+        "input": 44848,
+        "output": 3370,
+        "total": 48218
+      },
+      "p50Ms": 582,
+      "p95Ms": 1110
+    }
+  ]
+}

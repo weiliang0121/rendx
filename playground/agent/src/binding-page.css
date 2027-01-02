@@ -1,0 +1,391 @@
+@import '../../shared/src/base.css';
+
+:root {
+  --accent: #087c70;
+}
+.dark {
+  --accent: #49d2bd;
+}
+[hidden] {
+  display: none;
+}
+.topbar .topbar-link {
+  display: inline;
+}
+main {
+  width: min(1080px, 100% - 48px);
+  margin: clamp(24px, 5vh, 52px) auto 45px;
+  font-variant-numeric: tabular-nums;
+}
+.heading,
+.figure-head,
+.actions,
+#mark,
+#legend,
+.prompt,
+#suggestions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.heading,
+.figure-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+h1 {
+  font-size: 26px;
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+p,
+#model,
+#legend,
+#series span,
+summary span {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+#model[data-ready='true'],
+#feedback {
+  color: var(--accent);
+}
+.intro {
+  margin: 4px 0 22px;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.fields,
+.preview {
+  padding: 22px 24px;
+}
+.fields {
+  border-right: 1px solid var(--border);
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+fieldset,
+button {
+  border: 0;
+  min-width: 0;
+}
+button,
+select,
+#series label,
+summary {
+  cursor: pointer;
+}
+button {
+  background: transparent;
+}
+select,
+#question {
+  min-width: 0;
+  width: 100%;
+  height: 38px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0 10px;
+  font: inherit;
+}
+select {
+  margin-top: 6px;
+}
+.fields > label,
+#focus-controls label,
+legend,
+#model-form label {
+  font-weight: 550;
+}
+#series label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 0;
+}
+#series input {
+  accent-color: var(--accent);
+  height: 15px;
+  width: 15px;
+}
+#series span {
+  margin-left: auto;
+}
+fieldset p {
+  margin-top: 7px;
+  font-size: 12px;
+}
+#mark {
+  background: var(--bg-soft);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+#mark button,
+#save-chart {
+  color: var(--fg-muted);
+  height: 30px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+#mark button {
+  padding: 0 14px;
+}
+#mark button:hover,
+#save-chart:hover {
+  color: var(--fg);
+}
+#mark button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #0001;
+}
+#save-chart {
+  display: grid;
+  place-items: center;
+  width: 30px;
+}
+#save-chart:hover {
+  background: var(--bg-soft);
+}
+#save-chart svg {
+  width: 17px;
+}
+#legend {
+  margin: 8px 0 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+}
+#legend span {
+  color: var(--fg);
+}
+#legend span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--series);
+}
+#plot {
+  height: clamp(240px, 33vh, 332px);
+  overflow: clip;
+}
+#focus-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-column: 1/-1;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+#focus-controls[hidden] {
+  display: none;
+}
+#focus-controls label {
+  min-width: 0;
+  font-size: 13px;
+}
+#focus-controls select {
+  padding-inline: 6px;
+  font-weight: 400;
+}
+#focus-point:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#legend span[data-focus] {
+  font-weight: 650;
+}
+.figure-foot {
+  margin-top: 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+#caption,
+#compare {
+  font-size: 12px;
+}
+#compare {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+#compare:hover {
+  text-decoration: underline;
+}
+@media (min-width: 791px) {
+  .workspace:has(#focus-controls:not([hidden])) {
+    grid-template-columns: 274px minmax(0, 1fr);
+  }
+}
+#model-form,
+.inspect {
+  margin-top: 24px;
+}
+#model-form p {
+  display: inline;
+  margin-left: 10px;
+}
+.prompt {
+  margin-top: 10px;
+}
+.prompt button {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+  flex: none;
+}
+#suggestions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+}
+#suggestions button {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+#suggestions button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+#feedback:not(:empty) {
+  margin-top: 10px;
+}
+.inspect {
+  border-top: 1px solid var(--border);
+}
+details {
+  border-bottom: 1px solid var(--border);
+}
+summary {
+  padding: 14px 0;
+}
+summary::marker {
+  color: var(--fg-muted);
+}
+summary span {
+  float: right;
+}
+.scroll,
+pre {
+  max-height: 330px;
+  overflow: auto;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+pre {
+  background: var(--bg-soft);
+  padding: 14px 18px;
+  border-radius: 8px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  text-align: right;
+}
+th,
+td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-soft);
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+tbody tr:hover {
+  background: var(--bg-soft);
+}
+@media (max-width: 790px) {
+  main {
+    width: calc(100% - 28px);
+    margin-top: 22px;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .workspace {
+    display: block;
+  }
+  .fields,
+  .preview {
+    padding: 15px 16px;
+  }
+  .fields {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  fieldset {
+    grid-column: span 2;
+  }
+  #series {
+    display: flex;
+    gap: 0 16px;
+    flex-wrap: wrap;
+  }
+  #series label {
+    font-size: 13px;
+    gap: 5px;
+  }
+  #series span {
+    font-size: 12px;
+  }
+  fieldset p {
+    margin-top: 2px;
+  }
+  .intro {
+    margin-bottom: 14px;
+  }
+  #plot {
+    height: 210px;
+  }
+  #mark button {
+    padding-inline: 10px;
+  }
+  #model-form p {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+@media (max-width: 445px) {
+  .topbar-end {
+    gap: 10px;
+  }
+  .figure-foot {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .brand-tag {
+    display: none;
+  }
+  .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #legend {
+    margin-top: 12px;
+  }
+}

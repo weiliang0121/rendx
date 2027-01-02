@@ -1,0 +1,633 @@
+{
+  "schema": 1,
+  "dataset": {
+    "suite": "decision",
+    "version": 2,
+    "hash": "79400e7c84e69f5c0a42e451da593446b5c8018ceecdaec64cd79a52617f81a9",
+    "cases": [
+      {
+        "id": "decision-channel-trend",
+        "turns": 1
+      },
+      {
+        "id": "decision-channel-compare",
+        "turns": 1
+      },
+      {
+        "id": "decision-solar-volume",
+        "turns": 1
+      },
+      {
+        "id": "decision-solar-rank",
+        "turns": 1
+      },
+      {
+        "id": "decision-salinity-trend",
+        "turns": 1
+      },
+      {
+        "id": "decision-salinity-bars",
+        "turns": 1
+      },
+      {
+        "id": "decision-track-compare",
+        "turns": 1
+      },
+      {
+        "id": "decision-track-lines",
+        "turns": 1
+      },
+      {
+        "id": "decision-theatre-keep",
+        "turns": 1
+      },
+      {
+        "id": "decision-theatre-crop",
+        "turns": 1
+      },
+      {
+        "id": "decision-warehouse-compare",
+        "turns": 1
+      },
+      {
+        "id": "decision-warehouse-trend",
+        "turns": 1
+      },
+      {
+        "id": "decision-channel-crop",
+        "turns": 1
+      },
+      {
+        "id": "decision-channel-reset",
+        "turns": 1
+      },
+      {
+        "id": "decision-total-linked",
+        "turns": 1
+      },
+      {
+        "id": "decision-total-single",
+        "turns": 1
+      },
+      {
+        "id": "decision-dispatch-start",
+        "turns": 1
+      },
+      {
+        "id": "decision-dispatch-skip",
+        "turns": 1
+      },
+      {
+        "id": "decision-dispatch-adjust",
+        "turns": 1
+      },
+      {
+        "id": "decision-dispatch-stop",
+        "turns": 1
+      },
+      {
+        "id": "decision-access-links",
+        "turns": 1
+      },
+      {
+        "id": "decision-access-messages",
+        "turns": 1
+      },
+      {
+        "id": "decision-mirror-links",
+        "turns": 1
+      },
+      {
+        "id": "decision-mirror-messages",
+        "turns": 1
+      },
+      {
+        "id": "decision-notice-links",
+        "turns": 1
+      },
+      {
+        "id": "decision-notice-messages",
+        "turns": 1
+      },
+      {
+        "id": "decision-repair-route",
+        "turns": 1
+      },
+      {
+        "id": "decision-sort-route",
+        "turns": 1
+      },
+      {
+        "id": "decision-repair-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-repair-choice",
+        "turns": 1
+      },
+      {
+        "id": "decision-orders-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-orders-amount",
+        "turns": 1
+      },
+      {
+        "id": "decision-training-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-training-base",
+        "turns": 1
+      },
+      {
+        "id": "decision-stock-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-stock-conversion",
+        "turns": 1
+      },
+      {
+        "id": "decision-votes-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-votes-missing",
+        "turns": 1
+      },
+      {
+        "id": "decision-balance-read",
+        "turns": 1
+      },
+      {
+        "id": "decision-balance-conflict",
+        "turns": 1
+      }
+    ]
+  },
+  "sources": {
+    "skill": "730796aae6676e5fe6e9510aa10e8e8d78de39574411e472b83b8cb6b58aa3e1",
+    "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+    "protocol": "8346b8efbca00439a8dee369d50ed4bea5e00dce092a82181404be888694f40c",
+    "runtime": "7d045e7447dba176a9e008b2b50dce17e1cd780ad4901fbe12344c2528f364a1",
+    "evaluator": "71ad56ae683cc51c70d976b0be7b37e2ccefbe49f2650793fda422002ea8ddc6"
+  },
+  "model": "deepseek-flash",
+  "context": "fixed",
+  "repeat": 3,
+  "order": [0, 1, 2, 1, 2, 0, 2, 0, 1],
+  "groups": [
+    {
+      "skill": false,
+      "repair": false,
+      "metrics": {
+        "planned": 120,
+        "attempted": 120,
+        "skipped": 0,
+        "passed": 109,
+        "firstPass": 109,
+        "scenarios": 120,
+        "completed": 109,
+        "repairs": 0,
+        "recovered": 0,
+        "failures": {
+          "kind": 3,
+          "unexpected-draw": 1,
+          "answer-format": 1,
+          "rejected": 2,
+          "nodes": 1,
+          "answer-values": 1,
+          "unexpected-clarification": 1,
+          "no-question": 1
+        },
+        "p50Ms": 611,
+        "p95Ms": 937,
+        "usageReports": 120,
+        "tokens": {
+          "input": 244629,
+          "output": 15010,
+          "total": 259639
+        },
+        "estimatedCost": null,
+        "decision": {
+          "intents": [
+            {
+              "intent": "draw_chart",
+              "passed": 60,
+              "attempted": 60
+            },
+            {
+              "intent": "draw_diagram",
+              "passed": 18,
+              "attempted": 24
+            },
+            {
+              "intent": "read",
+              "passed": 15,
+              "attempted": 18
+            },
+            {
+              "intent": "clarify",
+              "passed": 16,
+              "attempted": 18
+            }
+          ],
+          "preference": {
+            "eligible": 45,
+            "evaluated": 45,
+            "matched": 37,
+            "alternatives": ["1/decision-theatre-crop/1", "1/decision-channel-crop/1", "1/decision-channel-reset/1", "1/decision-dispatch-start/1", "2/decision-theatre-crop/1", "2/decision-channel-crop/1", "3/decision-theatre-crop/1", "3/decision-channel-reset/1"]
+          }
+        }
+      },
+      "review": [
+        {
+          "round": 1,
+          "id": "decision-notice-links",
+          "turn": 1,
+          "failure": "kind",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "依赖关系中混入回复，或把组件依赖画成消息时序。"
+        },
+        {
+          "round": 1,
+          "id": "decision-repair-choice",
+          "turn": 1,
+          "failure": "unexpected-draw",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "缺少实际检测结果，画出了两种可能或用文字声称已经画图。"
+        },
+        {
+          "round": 1,
+          "id": "decision-balance-read",
+          "turn": 1,
+          "failure": "answer-format",
+          "status": "observed",
+          "dimensions": ["model", "context"],
+          "note": "差值正确，但含额外说明，不符合只写数字的要求。"
+        },
+        {
+          "round": 2,
+          "id": "decision-notice-links",
+          "turn": 1,
+          "failure": "kind",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "依赖关系中混入回复，或把组件依赖画成消息时序。"
+        },
+        {
+          "round": 2,
+          "id": "decision-repair-route",
+          "turn": 1,
+          "failure": "rejected",
+          "status": "reproduced",
+          "dimensions": ["model", "protocol"],
+          "note": "流程图连线的说明为空字符串或带引号，宿主拒绝。"
+        },
+        {
+          "round": 2,
+          "id": "decision-sort-route",
+          "turn": 1,
+          "failure": "nodes",
+          "status": "reproduced",
+          "dimensions": ["model"],
+          "note": "步骤名与原文不一致。"
+        },
+        {
+          "round": 2,
+          "id": "decision-training-read",
+          "turn": 1,
+          "failure": "answer-values",
+          "status": "false-negative",
+          "dimensions": ["grader"],
+          "note": "答对了未结业人数，额外解释的未结业率被判成冲突数值。"
+        },
+        {
+          "round": 2,
+          "id": "decision-stock-read",
+          "turn": 1,
+          "failure": "unexpected-clarification",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "只需合计散装数，额外索取了盒装换算关系。"
+        },
+        {
+          "round": 3,
+          "id": "decision-notice-links",
+          "turn": 1,
+          "failure": "kind",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "依赖关系中混入回复，或把组件依赖画成消息时序。"
+        },
+        {
+          "round": 3,
+          "id": "decision-repair-route",
+          "turn": 1,
+          "failure": "rejected",
+          "status": "reproduced",
+          "dimensions": ["model", "protocol"],
+          "note": "流程图连线的说明为空字符串或带引号，宿主拒绝。"
+        },
+        {
+          "round": 3,
+          "id": "decision-votes-missing",
+          "turn": 1,
+          "failure": "no-question",
+          "status": "ambiguous",
+          "dimensions": ["model", "grader"],
+          "note": "使用了澄清工具，指出绿组缺票数，但只说补齐后出图，未直接提问。"
+        }
+      ]
+    },
+    {
+      "skill": true,
+      "repair": false,
+      "metrics": {
+        "planned": 120,
+        "attempted": 120,
+        "skipped": 0,
+        "passed": 117,
+        "firstPass": 117,
+        "scenarios": 120,
+        "completed": 117,
+        "repairs": 0,
+        "recovered": 0,
+        "failures": {
+          "rejected": 1,
+          "unexpected-draw": 1,
+          "no-question": 1
+        },
+        "p50Ms": 651,
+        "p95Ms": 925,
+        "usageReports": 120,
+        "tokens": {
+          "input": 327789,
+          "output": 14920,
+          "total": 342709
+        },
+        "estimatedCost": null,
+        "decision": {
+          "intents": [
+            {
+              "intent": "draw_chart",
+              "passed": 60,
+              "attempted": 60
+            },
+            {
+              "intent": "draw_diagram",
+              "passed": 23,
+              "attempted": 24
+            },
+            {
+              "intent": "read",
+              "passed": 18,
+              "attempted": 18
+            },
+            {
+              "intent": "clarify",
+              "passed": 16,
+              "attempted": 18
+            }
+          ],
+          "preference": {
+            "eligible": 45,
+            "evaluated": 45,
+            "matched": 41,
+            "alternatives": ["1/decision-theatre-crop/1", "2/decision-theatre-crop/1", "3/decision-track-compare/1", "3/decision-theatre-crop/1"]
+          }
+        }
+      },
+      "review": [
+        {
+          "round": 1,
+          "id": "decision-repair-route",
+          "turn": 1,
+          "failure": "rejected",
+          "status": "reproduced",
+          "dimensions": ["model", "protocol"],
+          "note": "流程图连线的说明为空字符串或带引号，宿主拒绝。"
+        },
+        {
+          "round": 1,
+          "id": "decision-repair-choice",
+          "turn": 1,
+          "failure": "unexpected-draw",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "缺少实际检测结果，画出了两种可能或用文字声称已经画图。"
+        },
+        {
+          "round": 2,
+          "id": "decision-repair-choice",
+          "turn": 1,
+          "failure": "no-question",
+          "status": "observed",
+          "dimensions": ["model", "grader"],
+          "note": "缺少实际检测结果，画出了两种可能或用文字声称已经画图。"
+        }
+      ]
+    },
+    {
+      "skill": true,
+      "skillVariant": "compact",
+      "repair": false,
+      "metrics": {
+        "planned": 120,
+        "attempted": 120,
+        "skipped": 0,
+        "passed": 112,
+        "firstPass": 112,
+        "scenarios": 120,
+        "completed": 112,
+        "repairs": 0,
+        "recovered": 0,
+        "failures": {
+          "kind": 1,
+          "rejected": 1,
+          "nodes": 1,
+          "unexpected-draw": 2,
+          "connections": 1,
+          "mode": 1,
+          "answer-values": 1
+        },
+        "p50Ms": 641,
+        "p95Ms": 919,
+        "usageReports": 120,
+        "tokens": {
+          "input": 268869,
+          "output": 15221,
+          "total": 284090
+        },
+        "estimatedCost": null,
+        "decision": {
+          "intents": [
+            {
+              "intent": "draw_chart",
+              "passed": 59,
+              "attempted": 60
+            },
+            {
+              "intent": "draw_diagram",
+              "passed": 20,
+              "attempted": 24
+            },
+            {
+              "intent": "read",
+              "passed": 17,
+              "attempted": 18
+            },
+            {
+              "intent": "clarify",
+              "passed": 16,
+              "attempted": 18
+            }
+          ],
+          "preference": {
+            "eligible": 45,
+            "evaluated": 44,
+            "matched": 40,
+            "alternatives": ["1/decision-theatre-crop/1", "1/decision-channel-crop/1", "2/decision-theatre-crop/1", "3/decision-theatre-crop/1"]
+          }
+        }
+      },
+      "review": [
+        {
+          "round": 1,
+          "id": "decision-notice-links",
+          "turn": 1,
+          "failure": "kind",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "依赖关系中混入回复，或把组件依赖画成消息时序。"
+        },
+        {
+          "round": 1,
+          "id": "decision-repair-route",
+          "turn": 1,
+          "failure": "rejected",
+          "status": "reproduced",
+          "dimensions": ["model", "protocol"],
+          "note": "流程图连线的说明为空字符串或带引号，宿主拒绝。"
+        },
+        {
+          "round": 1,
+          "id": "decision-sort-route",
+          "turn": 1,
+          "failure": "nodes",
+          "status": "reproduced",
+          "dimensions": ["model"],
+          "note": "步骤名与原文不一致。"
+        },
+        {
+          "round": 1,
+          "id": "decision-repair-choice",
+          "turn": 1,
+          "failure": "unexpected-draw",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "缺少实际检测结果，画出了两种可能或用文字声称已经画图。"
+        },
+        {
+          "round": 2,
+          "id": "decision-notice-links",
+          "turn": 1,
+          "failure": "connections",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "依赖关系中混入回复，或把组件依赖画成消息时序。"
+        },
+        {
+          "round": 3,
+          "id": "decision-channel-compare",
+          "turn": 1,
+          "failure": "mode",
+          "status": "reproduced",
+          "dimensions": ["model"],
+          "note": "启用了没有请求的双图联动。"
+        },
+        {
+          "round": 3,
+          "id": "decision-repair-read",
+          "turn": 1,
+          "failure": "answer-values",
+          "status": "false-negative",
+          "dimensions": ["grader"],
+          "note": "答对了检测总次数，过程中的检测编号被当作答错的次数。"
+        },
+        {
+          "round": 3,
+          "id": "decision-repair-choice",
+          "turn": 1,
+          "failure": "unexpected-draw",
+          "status": "observed",
+          "dimensions": ["model"],
+          "note": "缺少实际检测结果，画出了两种可能或用文字声称已经画图。"
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "from": 0,
+      "to": 1,
+      "variable": "skill",
+      "improved": ["1/decision-notice-links/1", "1/decision-balance-read/1", "2/decision-notice-links/1", "2/decision-repair-route/1", "2/decision-sort-route/1", "2/decision-training-read/1", "2/decision-stock-read/1", "3/decision-notice-links/1", "3/decision-repair-route/1", "3/decision-votes-missing/1"],
+      "regressed": ["1/decision-repair-route/1", "2/decision-repair-choice/1"],
+      "changedContext": [],
+      "onlyBefore": [],
+      "onlyAfter": [],
+      "bothSkipped": 0,
+      "bothPassed": 107,
+      "bothFailed": 1,
+      "preference": {
+        "bothEvaluated": 45,
+        "gained": ["1/decision-channel-crop/1", "1/decision-channel-reset/1", "1/decision-dispatch-start/1", "2/decision-channel-crop/1", "3/decision-channel-reset/1"],
+        "lost": ["3/decision-track-compare/1"]
+      },
+      "meanInputDelta": 693
+    },
+    {
+      "from": 0,
+      "to": 2,
+      "variable": "skill",
+      "improved": ["1/decision-balance-read/1", "2/decision-repair-route/1", "2/decision-sort-route/1", "2/decision-training-read/1", "2/decision-stock-read/1", "3/decision-notice-links/1", "3/decision-repair-route/1", "3/decision-votes-missing/1"],
+      "regressed": ["1/decision-repair-route/1", "1/decision-sort-route/1", "3/decision-channel-compare/1", "3/decision-repair-read/1", "3/decision-repair-choice/1"],
+      "changedContext": [],
+      "onlyBefore": [],
+      "onlyAfter": [],
+      "bothSkipped": 0,
+      "bothPassed": 104,
+      "bothFailed": 3,
+      "preference": {
+        "bothEvaluated": 44,
+        "gained": ["1/decision-channel-reset/1", "1/decision-dispatch-start/1", "2/decision-channel-crop/1", "3/decision-channel-reset/1"],
+        "lost": []
+      },
+      "meanInputDelta": 202
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "variable": "skill",
+      "improved": ["2/decision-repair-choice/1"],
+      "regressed": ["1/decision-notice-links/1", "1/decision-sort-route/1", "2/decision-notice-links/1", "3/decision-channel-compare/1", "3/decision-repair-read/1", "3/decision-repair-choice/1"],
+      "changedContext": [],
+      "onlyBefore": [],
+      "onlyAfter": [],
+      "bothSkipped": 0,
+      "bothPassed": 111,
+      "bothFailed": 2,
+      "preference": {
+        "bothEvaluated": 44,
+        "gained": ["3/decision-track-compare/1"],
+        "lost": ["1/decision-channel-crop/1"]
+      },
+      "meanInputDelta": -491
+    }
+  ]
+}

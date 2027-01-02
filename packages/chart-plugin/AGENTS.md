@@ -33,6 +33,7 @@
 - `ChartRequest` 由宿主提供数据集和画布尺寸。通过数据集名称引用 `prepareChartDataset()` 生成的深冻结快照时可跨请求复用，仍逐图校验字段和行键。两种 JSON 入口共用 `validateReferences()`，按完整数据集校验 `tooltip.hit.panel`，空分面允许后续加载。
 - `transform` 只属于 `ChartRequest`。先解析数据集，顺序变换，再按结果行校验字段、行键和面板。`prepareChartRequest()` 冻结变换结果，`layout(size)` 每次从原始布局声明计算，避免沿用上一次的角度和密度。
 - `createChartSession()` 在 `spec/session.ts` 中维护冻结的原始请求和排版结果。`spec/patch.ts` 按变换前的行键合并，校验和编译成功后才更新插件。修改会话时对照完整重建，核对同键节点、系列、配色、键盘焦点和刷选结果。
+- 判断刷选是否失效、子层能否复用时，绘图配置按字段值比较。对象的键顺序无关，分类域和调色板等数组保留顺序。原始请求只做浅比较，避免逐次遍历数据行。
 - `spec/stream.ts` 以换行分隔事件，复用 `ChartSession`。一个接收器绑定一张图。修改协议时同步 `ChartStreamEvent`、`chartStreamEventSchema` 和运行时校验。核对跨块 UTF-8、末行、跳过错行和取消后续写。
 - `channels.color` 对柱和点按类别填色，数字类别也不参与插值。折线和面积优先使用显式系列。核对 `theme.colorDomain`、同名图例和标记显式颜色的优先级。
 - 分组柱图在分类带宽内按 `color` 的单位带状标度分配槽位，缺报保留空位。热力图按两个类别轴定位格子，`value` 映射到 `[0, 1]`，缺测格不参与命中。末步 `waterfall` 复用柱图基线，合计行不改变余额。

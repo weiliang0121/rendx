@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { findChartExample } from '../playground/chart/src/registry';
+import { ChartPlugin } from '@weiliang0121/rendx-chart-plugin';
+import { loadChartCode } from '../playground/chart/src/source';
 import { runExample } from '../playground/shared/src/example/runtime';
 
 import '../playground/shared/src/example.css';
@@ -25,7 +26,11 @@ afterEach(() => {
 it('图表示例目录可从报表图形锚点进入三个示例', async () => {
   const frame = document.createElement('iframe');
   frame.src = '/playground/chart/index.html#报表图形';
+  const loaded = new Promise<void>((resolve) => {
+    frame.onload = () => resolve();
+  });
   host = document.body.appendChild(frame);
+  await loaded;
   await expect.poll(() => frame.contentDocument?.querySelector('.summary a[href="#报表图形"]')).toBeTruthy();
   await expect.poll(() => frame.contentDocument?.querySelector(':target')?.id).toBe('报表图形');
   const cards = frame.contentDocument!.querySelectorAll<HTMLAnchorElement>('#报表图形 .card');
@@ -44,7 +49,7 @@ const cases = [
 ];
 
 it.each(cases)('Playground $id 的参数、结果表与窄屏画布使用同一请求', async ({ id, counts, choices }) => {
-  example = await mount(findChartExample(id)!.code);
+  example = await mount(await loadChartCode(id));
   const modes = [...host.querySelectorAll<HTMLButtonElement>('.chart-modes button')];
   const table = host.querySelector<HTMLButtonElement>('[data-table]')!;
   const narrow = host.querySelector<HTMLInputElement>('input')!;
@@ -116,14 +121,14 @@ it('重新排版不重复准备请求，卸载后可重新运行示例', async (
   host.querySelectorAll<HTMLButtonElement>('.chart-modes button')[1].click();
   expect(host.dataset.prepared).toBe('2');
   example.dispose();
-  example = await runExample(findChartExample('channel-sales')!.code, host);
+  example = await runExample(await loadChartCode('channel-sales'), host);
   expect(host.querySelectorAll('.chart-demo')).toHaveLength(1);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe('金额');
 });
 
 it('更新已有图表复用画布，错误补丁保留画面和导出结果，之后仍可继续更新', async () => {
   const onSize = vi.fn();
-  example = await mount(findChartExample('chart-session')!.code, onSize);
+  example = await mount(await loadChartCode('chart-session'), onSize);
   const click = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!.click();
   const total = () => host.querySelector('strong')!.textContent;
   const patch = host.querySelector('output')!;
@@ -181,7 +186,7 @@ it('更新已有图表复用画布，错误补丁保留画面和导出结果，�
 });
 
 it('Agent 分包绘图可暂停、跳过错行并重播，后续消息继续更新同一画布', async () => {
-  example = await mount(findChartExample('chart-stream')!.code);
+  example = await mount(await loadChartCode('chart-stream'));
   const pause = host.querySelector<HTMLButtonElement>('[data-pause]')!;
   const step = host.querySelector<HTMLButtonElement>('[data-step]')!;
   const replay = host.querySelector<HTMLButtonElement>('[data-replay]')!;
@@ -237,6 +242,129 @@ it('Agent 分包绘图可暂停、跳过错行并重播，后续消息继续更�
   expect(total()).toContain('194 单');
   example.dispose();
   expect(host.childElementCount).toBe(0);
+});
+
+it('图上追问拒绝错误明细和字段，按渠道拆分后保留日期条件', async () => {
+  example = await mount(await loadChartCode('chart-follow-up'));
+  const click = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!.click();
+  const selection = () => host.querySelector('[data-selection]')!.textContent;
+  const summary = () => host.querySelector('[data-summary]')!.textContent;
+  const error = () => host.querySelector('output[data-error="true"]');
+  const pixels = () => [...host.querySelectorAll('canvas')].map((canvas) => canvas.toDataURL()).join('');
+  const start = host.querySelector<HTMLSelectElement>('[data-start]')!;
+  const end = host.querySelector<HTMLSelectElement>('[data-end]')!;
+  const canvas = host.querySelector('canvas')!;
+  const initial = selection();
+  const daily = pixels();
+  expect([start.value, end.value]).toEqual(['2026-12-09', '2026-12-11']);
+  expect(initial).toContain('342 单');
+
+  for (const [button, reason] of [
+    ['[data-invalid]', '应为 96 单'],
+    ['[data-field]', 'patch.channels.y'],
+  ]) {
+    click(button);
+    expect(error()?.textContent).toContain(reason);
+    expect(selection()).toBe(initial);
+    expect(pixels()).toBe(daily);
+  }
+  click('[data-split]');
+  expect(error()).toBeNull();
+  expect(summary()).toMatch(/App\s*210.*Web\s*132/);
+  expect(selection()).toBe(initial);
+  expect(pixels()).not.toBe(daily);
+  click('[data-week]');
+  expect(selection()).toBe(initial);
+  start.value = '2026-12-07';
+  start.dispatchEvent(new Event('change', { bubbles: true }));
+  end.value = '2026-12-08';
+  end.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(selection()).toContain('190 单');
+  click('[data-split]');
+  expect(summary()).toMatch(/App\s*108.*Web\s*82/);
+  expect(host.querySelector('canvas')).toBe(canvas);
+});
+
+it('图上拖动选择日期，缩放和窄屏重排只改变显示范围', async () => {
+  const draw = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+  const brush = vi.spyOn(ChartPlugin.prototype, 'endBrush');
+  const dates = () => new Map(draw.mock.calls.filter(([label]) => label.startsWith('周')).map(([label, x]) => [label, x]));
+  try {
+    example = await mount(await loadChartCode('chart-follow-up'));
+    const chart = brush.mock.instances[0];
+    if (!(chart instanceof ChartPlugin)) throw new Error('示例没有创建刷选图表');
+    const selectedKeys = () => chart.brushSelection?.keys;
+    expect(selectedKeys()).toEqual(['2026-12-09', '2026-12-10', '2026-12-11']);
+    const week = dates();
+    expect([...week.keys()]).toEqual(['周一', '周二', '周三', '周四', '周五', '周六', '周日']);
+    // 以横轴刻度定位，不依赖示例的边距或像素比。
+    const surface = host.querySelector('canvas:last-of-type')!;
+    const bounds = surface.getBoundingClientRect();
+    const fire = (type: string, x: number) => surface.dispatchEvent(new PointerEvent(type, { clientX: bounds.left + x, clientY: bounds.top + bounds.height / 2, bubbles: true }));
+    const selection = () => host.querySelector('[data-selection]')!.textContent;
+    fire('pointerdown', week.get('周四')!);
+    fire('pointerup', week.get('周四')!);
+    expect(selection()).toContain('135 单');
+    expect(selectedKeys()).toEqual(['2026-12-10']);
+    fire('pointerdown', week.get('周二')! - 5);
+    fire('pointermove', week.get('周三')! + 5);
+    fire('pointerup', week.get('周三')! + 5);
+    expect(selection()).toContain('208 单');
+    host.querySelector<HTMLButtonElement>('[data-split]')!.click();
+    const detail = ['2026-12-08|App', '2026-12-08|Web', '2026-12-09|App', '2026-12-09|Web'];
+    expect(selectedKeys()).toEqual(detail);
+    const zoom = host.querySelector<HTMLButtonElement>('[data-zoom]')!;
+    draw.mockClear();
+    zoom.click();
+    expect(zoom.getAttribute('aria-pressed')).toBe('true');
+    expect([...dates().keys()]).toEqual(['周二', '周三']);
+    expect(selectedKeys()).toEqual(detail);
+    host.style.width = '320px';
+    await expect.poll(() => surface.clientWidth).toBe(320);
+    expect(selection()).toContain('208 单');
+    expect(selectedKeys()).toEqual(detail);
+    expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+    zoom.click();
+    expect(zoom.getAttribute('aria-pressed')).toBe('false');
+    expect(selection()).toContain('208 单');
+    expect(selectedKeys()).toEqual(detail);
+  } finally {
+    brush.mockRestore();
+    draw.mockRestore();
+  }
+});
+
+it('图上追问重播可以单步暂停，卸载时取消尚未到达的批次', async () => {
+  example = await mount(await loadChartCode('chart-follow-up'));
+  const replay = host.querySelector<HTMLButtonElement>('[data-replay]')!;
+  const next = host.querySelector<HTMLButtonElement>('[data-next]')!;
+  const summary = () => host.querySelector('[data-summary]')!.textContent;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  try {
+    replay.click();
+    expect(summary()).toContain('2 / 7 天');
+    vi.advanceTimersToNextTimer();
+    expect(summary()).toContain('5 / 7 天');
+    next.click();
+    expect(summary()).toContain('764 单');
+    expect(vi.getTimerCount()).toBe(0);
+    expect(replay.textContent).toBe('继续');
+    replay.click();
+    expect(host.querySelector('[data-selection]')?.textContent).toContain('342 单');
+    vi.advanceTimersToNextTimer();
+    expect(host.querySelector('output')?.textContent).toContain('patch.channels.y');
+    vi.advanceTimersToNextTimer();
+    expect(host.querySelector('output')?.textContent).toContain('应为 96 单');
+    vi.runAllTimers();
+    expect(summary()).toMatch(/App\s*210.*Web\s*132/);
+    replay.click();
+    expect(vi.getTimerCount()).toBe(1);
+    example.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(host.childElementCount).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('运行出错时清理已挂载的预览和监听，保留可用的编辑区', async () => {

@@ -1,0 +1,204 @@
+{
+  "suite": "analysis",
+  "version": 1,
+  "transport": "49b7d14491d89310e829d7325c41b1d805c1aff8592cd4a66e7ba2aa21b59789",
+  "host": "e5f6f3c60e6ad7c9909c767a8697bae99476b6abc6ae0d6cf1705c555d6f1fd4",
+  "initial": {
+    "tool": "f70983f72b298cc5339c7456538b3be0acbaa85e449408a6e18b216aa1b91670",
+    "skill": "968ce645bb3f26f3f2514f9e6a9071b9366726f142ebb87486023a3e369ec2d5",
+    "result": {
+      "suite": "analysis",
+      "version": 1,
+      "hash": "80c0f8b8b8e3a0b651677005381fd5212f98081e8c411ae2369d67953506d254",
+      "live": true,
+      "repeat": 3,
+      "cases": ["swing", "pair", "box", "part", "date", "deviation", "swap", "median", "units", "cause", "gain", "streak", "subset", "loss", "range", "largest", "reselect", "filter", "predict", "resume"],
+      "chains": 4,
+      "maxRequests": 60,
+      "model": "deepseek-flash",
+      "attempted": 60,
+      "passed": 48,
+      "misses": [
+        {
+          "round": 1,
+          "id": "swap",
+          "failure": "reading"
+        },
+        {
+          "round": 1,
+          "id": "median",
+          "failure": "context"
+        },
+        {
+          "round": 1,
+          "id": "units",
+          "failure": "context"
+        },
+        {
+          "round": 1,
+          "id": "cause",
+          "failure": "context"
+        },
+        {
+          "round": 2,
+          "id": "swap",
+          "failure": "reading"
+        },
+        {
+          "round": 2,
+          "id": "median",
+          "failure": "context"
+        },
+        {
+          "round": 2,
+          "id": "units",
+          "failure": "context"
+        },
+        {
+          "round": 2,
+          "id": "cause",
+          "failure": "context"
+        },
+        {
+          "round": 3,
+          "id": "median",
+          "failure": "field"
+        },
+        {
+          "round": 3,
+          "id": "units",
+          "failure": "context"
+        },
+        {
+          "round": 3,
+          "id": "cause",
+          "failure": "context"
+        },
+        {
+          "round": 3,
+          "id": "resume",
+          "failure": "service"
+        }
+      ],
+      "batches": [
+        {
+          "round": 1,
+          "passedChains": 3,
+          "attempted": 20,
+          "passed": 16
+        },
+        {
+          "round": 2,
+          "passedChains": 3,
+          "attempted": 20,
+          "passed": 16
+        },
+        {
+          "round": 3,
+          "passedChains": 2,
+          "attempted": 20,
+          "passed": 16
+        }
+      ],
+      "interrupted": true,
+      "usageReports": 59,
+      "tokens": null,
+      "p50Ms": 518,
+      "p95Ms": 1211
+    }
+  },
+  "current": {
+    "tool": "d0adcbc22a4e7f8f116d61d177d77730f74997b3ae70925894acc0f7905ea90f",
+    "skill": "e636754ff346396a5859d49e7346de08367f5b7221be4900d463dda0b05b2629",
+    "result": {
+      "suite": "analysis",
+      "version": 1,
+      "hash": "80c0f8b8b8e3a0b651677005381fd5212f98081e8c411ae2369d67953506d254",
+      "live": true,
+      "repeat": 3,
+      "cases": ["swing", "pair", "box", "part", "date", "deviation", "swap", "median", "units", "cause", "gain", "streak", "subset", "loss", "range", "largest", "reselect", "filter", "predict", "resume"],
+      "chains": 4,
+      "maxRequests": 60,
+      "model": "deepseek-flash",
+      "attempted": 60,
+      "passed": 60,
+      "misses": [],
+      "batches": [
+        {
+          "round": 1,
+          "passedChains": 4,
+          "attempted": 20,
+          "passed": 20
+        },
+        {
+          "round": 2,
+          "passedChains": 4,
+          "attempted": 20,
+          "passed": 20
+        },
+        {
+          "round": 3,
+          "passedChains": 4,
+          "attempted": 20,
+          "passed": 20
+        }
+      ],
+      "interrupted": false,
+      "usageReports": 60,
+      "tokens": {
+        "input": 95691,
+        "output": 2805,
+        "total": 98496
+      },
+      "p50Ms": 508,
+      "p95Ms": 922
+    }
+  },
+  "browserSpotCheck": {
+    "model": "deepseek-flash",
+    "attempted": 8,
+    "passed": 7,
+    "turns": [
+      {
+        "reading": "gain",
+        "got": "gain",
+        "pass": true
+      },
+      {
+        "reading": "part",
+        "got": "change",
+        "pass": false
+      },
+      {
+        "reading": "box",
+        "got": "box",
+        "pass": true
+      },
+      {
+        "reading": "overall",
+        "got": "overall",
+        "pass": true
+      },
+      {
+        "reading": "deviation",
+        "got": "deviation",
+        "pass": true
+      },
+      {
+        "reading": "clarify",
+        "got": "clarify",
+        "pass": true
+      },
+      {
+        "reading": "swing",
+        "got": "swing",
+        "pass": true
+      },
+      {
+        "reading": "range",
+        "got": "range",
+        "pass": true
+      }
+    ]
+  }
+}

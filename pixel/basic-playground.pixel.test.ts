@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 
-import { findBasicExample } from '../playground/basic/src/registry';
+import { loadBasicCode } from '../playground/basic/src/source';
 import { runExample } from '../playground/shared/src/example/runtime';
 
 it('Canvas 局部重绘示例在同一张画布上切换模式，显示清除范围并保留画面', async () => {
   const host = document.body.appendChild(document.createElement('div'));
   host.style.cssText = 'width:560px; height:340px';
-  const example = await runExample(findBasicExample('dirty-regions')!.code, host);
+  const example = await runExample(await loadBasicCode('dirty-regions'), host);
   try {
     const canvas = host.querySelector('canvas')!;
     const report = () => host.querySelector('output')!.textContent!;

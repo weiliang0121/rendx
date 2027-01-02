@@ -6,7 +6,7 @@ import path from 'node:path';
  * 消费者：`playground`（示例页）、`bench/browser`（浏览器性能页）、`.local/lab`（本地实验页）。
  * 一律指向 `packages/<name>/src/main.ts` 而不是 dist —— 改完源码刷新就生效。
  */
-const PACKAGE_NAMES = ['engine', 'canvas', 'svg', 'shape', 'path', 'bounding', 'ease', 'curve', 'interpolate', 'core', 'gradient', 'dom', 'graph-plugin', 'selection-plugin', 'drag-plugin', 'connect-plugin', 'history-plugin', 'grid-plugin', 'minimap-plugin', 'zoom-plugin', 'chart-plugin', 'diagram', 'mini-chart'] as const;
+const PACKAGE_NAMES = ['engine', 'canvas', 'svg', 'shape', 'path', 'bounding', 'ease', 'curve', 'interpolate', 'core', 'gradient', 'dom', 'graph-plugin', 'selection-plugin', 'drag-plugin', 'connect-plugin', 'history-plugin', 'grid-plugin', 'minimap-plugin', 'zoom-plugin', 'chart-plugin', 'diagram', 'mini-chart', 'runtime'] as const;
 
 /** 以仓库根为基准，返回 `@weiliang0121/rendx-*` → 源码入口 的 alias 表。 */
 export function workspaceAliases(repoRoot: string): Record<string, string> {

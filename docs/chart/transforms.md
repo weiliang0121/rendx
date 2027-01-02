@@ -16,7 +16,7 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
   <ChartHarness initial="retail" />
 </ClientOnly>
 
-想直接修改源码，可以打开 [Playground 数据变换示例](/playground#数据变换)，切换堆叠方式、排名指标、窗口长度或分箱宽度，查看绘图使用的结果表。
+打开 [Playground 数据变换示例](/playground#数据变换)，切换堆叠方式、排名指标、窗口长度或分箱宽度，查看绘图使用的结果表。
 
 ## 按月比较各地区的销售额
 
@@ -68,7 +68,7 @@ export const report = renderChartSVG(large.spec, large.size);
 - **配置基线**　最后一步是 `stack` 时，单个柱图或面积图的数值轴若引用堆叠终点，解析器会把起点接到 `y0`。横向柱图的 `valueAxis: 'x'` 对应 `x0`。自动堆叠从零开始，不能使用对数轴。已有相应基线通道或设置了 `mark.options.baselineChannel` 时保留原配置。使用 `children` 组合图形，或在堆叠后继续变换时，需显式配置基线通道。
 - **固定颜色**　`channels.color` 选取地区，`theme.colorDomain` 按顺序把地区对应到 `theme.palette`。即使只画二月，华南和同名图例项仍用第二种颜色。色域不改变绘制顺序。要控制每个月内的堆叠顺序，先对聚合结果排序。
 
-`prepareChartRequest(input, { datasets })` 只读取并变换一次数据。容器尺寸变化时再次调用 `prepared.layout(size)`，每次都从原始布局声明出发，两次结果共用同一份只读数据。订单或变换规则变化时，需要重新准备请求。可对照[三种尺寸的排版基准](/benchmarks#同一份订单在三种尺寸下排版)估算重复绘图时节省的计算。
+`prepareChartRequest(input, { datasets })` 只读取并变换一次数据。容器尺寸变化时再次调用 `prepared.layout(size)`，每次都从原始布局声明出发，两次结果共用同一份只读数据。订单或变换规则变化时，需要重新准备请求。具体用法见[在容器尺寸变化时重新排版](./agent-harness#在容器尺寸变化时重新排版)。
 
 ## 用瀑布图拆解门店利润
 

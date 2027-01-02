@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Agent · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/agent-nav.css" />
+  </head>
+  <body class="agent-loading">
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <span class="slash" aria-hidden="true">/</span>
+      <h1>Agent</h1>
+      <nav class="agent-modes" aria-label="Agent 模式">
+        <a href="./?mode=analysis">读表分析</a>
+        <a href="./">自由绘图</a>
+      </nav>
+      <div class="topbar-end">
+        <details class="agent-more">
+          <summary aria-label="更多示例">
+            <span>更多示例</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+          </summary>
+          <nav aria-label="专项示例">
+            <a href="./brief.html?mode=auto">按需回答</a>
+            <a href="./hourly.html">小时箱线图</a>
+            <a href="./insight.html">图表解读</a>
+            <a href="./binding.html">字段绑定</a>
+            <a href="./views.html">多视图</a>
+            <a href="./live.html">流式演示</a>
+          </nav>
+        </details>
+        <button id="history" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2" /></svg>历史
+        </button>
+        <button class="new-chat" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M10 14l.5-3.5L19 2a2.1 2.1 0 0 1 3 3l-8.5 8.5z" /></svg>
+          新对话
+        </button>
+      </div>
+    </header>
+    <main id="thread" aria-label="对话记录">
+      <div class="column" id="messages" role="log" aria-live="polite"></div>
+    </main>
+    <footer class="column">
+      <p id="archive-notice" role="alert" hidden></p>
+      <section id="replay" aria-label="回放会话" hidden>
+        <div class="replay-head">
+          <strong>本地回放</strong>
+          <span id="step-name"></span>
+          <button type="button" id="exit-replay">返回对话</button>
+        </div>
+        <div class="replay-controls">
+          <button type="button" id="previous-step" aria-label="上一步">
+            <svg viewBox="0 0 24 24"><path d="M7 5v14m11-14-8 7 8 7" /></svg>
+          </button>
+          <button type="button" id="play-pause">播放</button>
+          <button type="button" id="next-step" aria-label="下一步">
+            <svg viewBox="0 0 24 24"><path d="M17 5v14M6 5l8 7-8 7" /></svg>
+          </button>
+          <input type="range" min="0" step="1" value="0" id="step" aria-label="选择回放步骤" />
+          <span id="step-count"></span>
+        </div>
+      </section>
+      <div id="input-area">
+        <details id="dataset-hint" hidden>
+          <summary></summary>
+          <dl></dl>
+        </details>
+        <div id="suggestions" aria-label="试着问"></div>
+        <form id="composer">
+          <button id="context" type="button" hidden title="清除选区"></button>
+          <textarea autofocus rows="1" id="prompt" aria-label="发送消息" placeholder="粘贴数据、描述流程，或追问当前图…"></textarea>
+          <div class="composer-bottom">
+            <span id="model" role="status">正在连接</span>
+            <select id="target" aria-label="绘图方式或数据源" hidden>
+              <option value="new">新增图表</option>
+              <option value="dataset">门店经营 · 1,200 行</option>
+            </select>
+            <label class="model-toggle" title="为模型提供 Rendx 绘图和理解选区的指引"
+              ><input type="checkbox" id="skill" checked /><span><span class="skill-prefix">Visualize </span>Skill</span></label
+            >
+            <label class="model-toggle" hidden title="允许模型调用只读工具，按当前数值图或选区计算"><input type="checkbox" id="calculate" autocomplete="off" />读图计算</label>
+            <label class="model-toggle" hidden title="按当前图或选区筛选、排序或汇总，结果另存为新图"><input type="checkbox" id="transform" autocomplete="off" aria-describedby="transform-hint" />数据变换</label>
+            <label class="model-toggle" hidden><input type="checkbox" id="repair" autocomplete="off" aria-describedby="repair-hint" />自动纠错</label>
+            <span class="key-hint">Shift + Enter 换行</span>
+            <button type="submit" id="send" aria-label="发送" title="发送" disabled>
+              <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+            </button>
+            <button type="button" id="stop" aria-label="停止生成" title="停止生成" hidden>
+              <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none" /></svg>
+            </button>
+          </div>
+        </form>
+        <div id="reference-option" hidden>
+          <label class="model-toggle"><input type="checkbox" id="references" autocomplete="off" aria-describedby="reference-hint" />按 ID 引用数据</label>
+          <span id="reference-hint"></span>
+        </div>
+        <p id="disclosure"></p>
+        <p id="transform-hint" hidden>按主图数据生成新图，保留原图。副图选区只决定范围。变换时无法使用自动纠错。</p>
+        <p id="repair-hint" hidden>自动纠错默认关闭。开启后，绘图参数校验失败时最多额外调用一次模型，可能增加费用。</p>
+      </div>
+    </footer>
+
+    <dialog id="sessions" aria-labelledby="history-heading">
+      <div class="dialog-heading">
+        <h2 id="history-heading">对话历史</h2>
+        <button id="close-sessions" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+        </button>
+      </div>
+      <p>仅保存在当前浏览器。回放不调用模型。导出的 JSON 包含对话和图表数据。</p>
+      <div id="session-list"></div>
+    </dialog>
+
+    <template id="assistant">
+      <article class="assistant">
+        <div class="byline">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 16V9m5 11V4m5 13V7m5 7V5" /></svg>
+          </span>
+          Rendx Agent
+        </div>
+        <div class="answer"></div>
+      </article>
+    </template>
+
+    <script type="module" src="./src/agent-entry.ts"></script>
+  </body>
+</html>

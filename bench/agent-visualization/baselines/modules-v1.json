@@ -1,0 +1,617 @@
+{
+  "model": "deepseek-flash",
+  "repair": false,
+  "sources": {
+    "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+    "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+    "routed": "f04f877077db6f5a0a4117ce8a4c70cb1c02a59e1d68c3d0aa7d72b2f3af4820",
+    "examples": "436531dd29951eea07ee414a0e5f73bf8f03abadefb945abf01dc5c359da9349",
+    "protocol": "93e2d2870b8b8e2808ebfd9fb4fbb79598d0edf36633f76cec7aba533005600b",
+    "runtime": "3ef43248f92d679a82c0c49fb2a6e77351de70201d173531908582ae1c4976b5",
+    "evaluator": "4cc1539eb4206284b435ae9d131e1df14d23049367c41b21d840a9985176b78a"
+  },
+  "runs": [
+    {
+      "dataset": {
+        "suite": "decision",
+        "version": 2,
+        "hash": "79400e7c84e69f5c0a42e451da593446b5c8018ceecdaec64cd79a52617f81a9"
+      },
+      "context": "fixed",
+      "repeat": 3,
+      "groups": [
+        {
+          "variant": "compact",
+          "planned": 120,
+          "attempted": 120,
+          "skipped": 0,
+          "passed": 115,
+          "scenarios": 120,
+          "completed": 115,
+          "tokens": {
+            "input": 268869,
+            "output": 15247,
+            "total": 284116
+          },
+          "failures": {
+            "unexpected-draw": 3,
+            "nodes": 2
+          },
+          "failureKeys": ["1/decision-repair-choice/1", "2/decision-repair-choice/1", "3/decision-repair-route/1", "3/decision-sort-route/1", "3/decision-repair-choice/1"],
+          "preference": {
+            "matched": 43,
+            "evaluated": 45
+          }
+        },
+        {
+          "variant": "routed",
+          "planned": 120,
+          "attempted": 120,
+          "skipped": 0,
+          "passed": 112,
+          "scenarios": 120,
+          "completed": 112,
+          "tokens": {
+            "input": 284445,
+            "output": 14784,
+            "total": 299229
+          },
+          "failures": {
+            "answer-values": 2,
+            "no-question": 2,
+            "mode": 3,
+            "rejected": 1
+          },
+          "failureKeys": ["1/decision-stock-read/1", "1/decision-balance-conflict/1", "2/decision-channel-compare/1", "2/decision-repair-route/1", "2/decision-balance-conflict/1", "3/decision-channel-trend/1", "3/decision-channel-compare/1", "3/decision-repair-read/1"],
+          "preference": {
+            "matched": 37,
+            "evaluated": 42
+          },
+          "modules": {
+            "chart": 51,
+            "diagram": 27,
+            "interaction": 21,
+            "data": 30
+          }
+        },
+        {
+          "variant": "examples",
+          "planned": 120,
+          "attempted": 120,
+          "skipped": 0,
+          "passed": 115,
+          "scenarios": 120,
+          "completed": 115,
+          "tokens": {
+            "input": 295218,
+            "output": 14706,
+            "total": 309924
+          },
+          "failures": {
+            "mode": 2,
+            "rejected": 1,
+            "no-question": 2
+          },
+          "failureKeys": ["1/decision-channel-trend/1", "1/decision-repair-route/1", "1/decision-balance-conflict/1", "2/decision-channel-compare/1", "2/decision-balance-conflict/1"],
+          "preference": {
+            "matched": 40,
+            "evaluated": 43
+          },
+          "modules": {
+            "chart": 51,
+            "diagram": 27,
+            "interaction": 21,
+            "data": 30
+          }
+        }
+      ],
+      "pairs": [
+        {
+          "from": 0,
+          "to": 1,
+          "bothPassed": 107,
+          "bothFailed": 0,
+          "improved": 5,
+          "regressed": 8,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 129.8
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "bothPassed": 110,
+          "bothFailed": 0,
+          "improved": 5,
+          "regressed": 5,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 219.575
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "bothPassed": 110,
+          "bothFailed": 3,
+          "improved": 5,
+          "regressed": 2,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 89.775
+        }
+      ]
+    },
+    {
+      "dataset": {
+        "suite": "transfer",
+        "version": 1,
+        "hash": "c5063b856d4624f8dfae1755065121b2137263a99d588ae59d27aec51427a76e"
+      },
+      "context": "fixed",
+      "repeat": 4,
+      "groups": [
+        {
+          "variant": "full",
+          "planned": 64,
+          "attempted": 64,
+          "skipped": 0,
+          "passed": 58,
+          "scenarios": 32,
+          "completed": 26,
+          "tokens": {
+            "input": 177564,
+            "output": 8596,
+            "total": 186160
+          },
+          "failures": {
+            "answer": 2,
+            "rejected": 2,
+            "mark": 1,
+            "nodes": 1
+          },
+          "failureKeys": ["1/transfer-kiln/2", "1/transfer-pottery/2", "2/transfer-kiln/2", "3/transfer-audiobook/1", "3/transfer-pottery/2", "4/transfer-pottery/2"]
+        },
+        {
+          "variant": "compact",
+          "planned": 64,
+          "attempted": 64,
+          "skipped": 0,
+          "passed": 60,
+          "scenarios": 32,
+          "completed": 28,
+          "tokens": {
+            "input": 146140,
+            "output": 8488,
+            "total": 154628
+          },
+          "failures": {
+            "rejected": 2,
+            "wrong-tool": 1,
+            "nodes": 1
+          },
+          "failureKeys": ["1/transfer-radio/1", "2/transfer-audiobook/2", "3/transfer-pottery/2", "4/transfer-pottery/2"]
+        },
+        {
+          "variant": "routed",
+          "planned": 64,
+          "attempted": 64,
+          "skipped": 0,
+          "passed": 57,
+          "scenarios": 32,
+          "completed": 25,
+          "tokens": {
+            "input": 153448,
+            "output": 8734,
+            "total": 162182
+          },
+          "failures": {
+            "answer": 3,
+            "rejected": 2,
+            "nodes": 2
+          },
+          "failureKeys": ["1/transfer-kiln/2", "2/transfer-kiln/2", "2/transfer-radio/1", "2/transfer-pottery/2", "3/transfer-radio/1", "3/transfer-pottery/2", "4/transfer-kiln/2"],
+          "modules": {
+            "chart": 28,
+            "diagram": 16,
+            "interaction": 8,
+            "data": 4
+          }
+        },
+        {
+          "variant": "examples",
+          "planned": 64,
+          "attempted": 64,
+          "skipped": 0,
+          "passed": 60,
+          "scenarios": 32,
+          "completed": 28,
+          "tokens": {
+            "input": 157956,
+            "output": 8563,
+            "total": 166519
+          },
+          "failures": {
+            "answer": 1,
+            "nodes": 1,
+            "values": 1,
+            "rejected": 1
+          },
+          "failureKeys": ["1/transfer-kiln/2", "1/transfer-pottery/2", "2/transfer-audiobook/2", "4/transfer-radio/1"],
+          "modules": {
+            "chart": 28,
+            "diagram": 16,
+            "interaction": 8,
+            "data": 4
+          }
+        }
+      ],
+      "pairs": [
+        {
+          "from": 0,
+          "to": 1,
+          "bothPassed": 56,
+          "bothFailed": 2,
+          "improved": 4,
+          "regressed": 2,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": -491
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "bothPassed": 54,
+          "bothFailed": 3,
+          "improved": 3,
+          "regressed": 4,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": -376.8125
+        },
+        {
+          "from": 0,
+          "to": 3,
+          "bothPassed": 56,
+          "bothFailed": 2,
+          "improved": 4,
+          "regressed": 2,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": -306.375
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "bothPassed": 54,
+          "bothFailed": 1,
+          "improved": 3,
+          "regressed": 6,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 114.1875
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "bothPassed": 57,
+          "bothFailed": 1,
+          "improved": 3,
+          "regressed": 3,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 184.625
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "bothPassed": 54,
+          "bothFailed": 1,
+          "improved": 6,
+          "regressed": 3,
+          "changedContext": 0,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 70.4375
+        }
+      ]
+    },
+    {
+      "dataset": {
+        "suite": "complex",
+        "version": 1,
+        "hash": "7ec0a73eeb27a0eb16fc927a2b66dbf2259506f87e583d43667f1cd38f2bee98"
+      },
+      "context": "conversation",
+      "repeat": 2,
+      "groups": [
+        {
+          "variant": "full",
+          "planned": 54,
+          "attempted": 52,
+          "skipped": 2,
+          "passed": 44,
+          "scenarios": 24,
+          "completed": 16,
+          "tokens": {
+            "input": 148243,
+            "output": 6533,
+            "total": 154776
+          },
+          "failures": {
+            "mark": 2,
+            "no-tool": 4,
+            "no-question": 1,
+            "source": 1
+          },
+          "failureKeys": ["1/selection-dates/3", "1/dispatch-linked/4", "1/expense-flow/3", "1/conversion/1", "2/selection-dates/3", "2/dispatch-linked/3", "2/expense-flow/3", "2/pickup-sequence/3"]
+        },
+        {
+          "variant": "compact",
+          "planned": 54,
+          "attempted": 54,
+          "skipped": 0,
+          "passed": 51,
+          "scenarios": 24,
+          "completed": 21,
+          "tokens": {
+            "input": 127486,
+            "output": 7321,
+            "total": 134807
+          },
+          "failures": {
+            "no-tool": 2,
+            "mark": 1
+          },
+          "failureKeys": ["1/dispatch-linked/4", "2/selection-dates/3", "2/dispatch-linked/4"]
+        },
+        {
+          "variant": "routed",
+          "planned": 54,
+          "attempted": 54,
+          "skipped": 0,
+          "passed": 54,
+          "scenarios": 24,
+          "completed": 24,
+          "tokens": {
+            "input": 134973,
+            "output": 7428,
+            "total": 142401
+          },
+          "failures": {},
+          "failureKeys": [],
+          "modules": {
+            "chart": 26,
+            "diagram": 14,
+            "interaction": 10,
+            "data": 10
+          }
+        },
+        {
+          "variant": "examples",
+          "planned": 54,
+          "attempted": 54,
+          "skipped": 0,
+          "passed": 53,
+          "scenarios": 24,
+          "completed": 23,
+          "tokens": {
+            "input": 139927,
+            "output": 7421,
+            "total": 147348
+          },
+          "failures": {
+            "mark": 1
+          },
+          "failureKeys": ["2/selection-dates/3"],
+          "modules": {
+            "chart": 26,
+            "diagram": 14,
+            "interaction": 10,
+            "data": 10
+          }
+        }
+      ],
+      "pairs": [
+        {
+          "from": 0,
+          "to": 1,
+          "bothPassed": 35,
+          "bothFailed": 2,
+          "improved": 4,
+          "regressed": 0,
+          "changedContext": 11,
+          "onlyBefore": 0,
+          "onlyAfter": 2,
+          "bothSkipped": 0,
+          "meanInputDelta": -491
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "bothPassed": 35,
+          "bothFailed": 0,
+          "improved": 7,
+          "regressed": 0,
+          "changedContext": 10,
+          "onlyBefore": 0,
+          "onlyAfter": 2,
+          "bothSkipped": 0,
+          "meanInputDelta": -357.95238095238096
+        },
+        {
+          "from": 0,
+          "to": 3,
+          "bothPassed": 35,
+          "bothFailed": 1,
+          "improved": 6,
+          "regressed": 0,
+          "changedContext": 10,
+          "onlyBefore": 0,
+          "onlyAfter": 2,
+          "bothSkipped": 0,
+          "meanInputDelta": -273.76190476190476
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "bothPassed": 39,
+          "bothFailed": 0,
+          "improved": 3,
+          "regressed": 0,
+          "changedContext": 12,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 132.26190476190476
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "bothPassed": 38,
+          "bothFailed": 1,
+          "improved": 2,
+          "regressed": 0,
+          "changedContext": 13,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 216.90243902439025
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "bothPassed": 40,
+          "bothFailed": 0,
+          "improved": 0,
+          "regressed": 1,
+          "changedContext": 13,
+          "onlyBefore": 0,
+          "onlyAfter": 0,
+          "bothSkipped": 0,
+          "meanInputDelta": 86.53658536585365
+        }
+      ]
+    }
+  ],
+  "review": {
+    "falseNegatives": {
+      "decision": {
+        "routed": ["1/decision-stock-read/1", "3/decision-repair-read/1", "1/decision-balance-conflict/1", "2/decision-balance-conflict/1"],
+        "examples": ["1/decision-balance-conflict/1", "2/decision-balance-conflict/1"]
+      },
+      "complex": {
+        "full": ["1/conversion/1"]
+      }
+    },
+    "notes": ["决策题的两条读数正确，附带的包装数量和检测序号触发了误判。四条冲突澄清和一条换算追问未匹配规则。", "独立题首次运行中断，只记录完整重跑。电台依赖题中局部的「不用画」使路由遗漏了图解资料。"]
+  },
+  "replay": {
+    "runtime": "78e8f4d2a9e7fb6122b5c72317ffb19d1225dc5745494646ed5bfd6a34f08aae",
+    "checked": 51,
+    "changes": [
+      {
+        "variant": "full",
+        "key": "1/transfer-pottery/2",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "compact",
+        "key": "1/transfer-radio/1",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "routed",
+        "key": "2/transfer-radio/1",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "routed",
+        "key": "3/transfer-radio/1",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "compact",
+        "key": "3/transfer-pottery/2",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "examples",
+        "key": "4/transfer-radio/1",
+        "original": "rejected",
+        "current": null
+      },
+      {
+        "variant": "full",
+        "key": "4/transfer-pottery/2",
+        "original": "rejected",
+        "current": null
+      }
+    ]
+  },
+  "regression": {
+    "dataset": {
+      "suite": "transfer",
+      "version": 1,
+      "hash": "c5063b856d4624f8dfae1755065121b2137263a99d588ae59d27aec51427a76e"
+    },
+    "context": "fixed",
+    "repeat": 2,
+    "sources": {
+      "skill": "b8a8e7977d3bcbb8eb8cfbdcd2c853281e8e0697f7e36be918d17f8a53c5d89b",
+      "compact": "a49753eb87bb1e5b1c91b948f079a1e05df5229ce8d09d3da14f3b5eb59cda69",
+      "routed": "41594f2d7176c32b66cc67ca1e3b304f6edfcd783ea717e0e2467cafaa5e3f34",
+      "examples": "69e2bdba2e264a7b1424b7d0f97d499191dd9c3169de8852a8540bfb4ed7e724",
+      "protocol": "93e2d2870b8b8e2808ebfd9fb4fbb79598d0edf36633f76cec7aba533005600b",
+      "runtime": "78e8f4d2a9e7fb6122b5c72317ffb19d1225dc5745494646ed5bfd6a34f08aae",
+      "evaluator": "f57a430b9eff19eef8bcc13b6772a317dbcf3eed7794b11e03bb8b32edb030a9"
+    },
+    "groups": [
+      {
+        "variant": "routed",
+        "attempted": 32,
+        "passed": 31,
+        "tokens": {
+          "input": 77032,
+          "output": 4370,
+          "total": 81402
+        },
+        "radioDependenciesPassed": 2,
+        "failureKeys": ["2/transfer-pottery/2"]
+      },
+      {
+        "variant": "examples",
+        "attempted": 32,
+        "passed": 31,
+        "tokens": {
+          "input": 79470,
+          "output": 4223,
+          "total": 83693
+        },
+        "radioDependenciesPassed": 2,
+        "failureKeys": ["2/transfer-kiln/2"]
+      }
+    ]
+  }
+}

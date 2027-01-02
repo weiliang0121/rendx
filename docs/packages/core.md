@@ -34,7 +34,11 @@ type GF = (...args: any[]) => any;
 
 角度与弧度互换是 `r2d` / `d2r`，还有 `normalizeRadian`、`calcCenter`、`inRange`，以及返回钳位函数的 `clamper`。
 
-刻度相关的是 `ticks`、`tickStep`、`tickIncrement`、`nice`、`niceForce`。`ticks` 生成刻度数组，`nice` 把区间扩到整齐的边界。图表插件在连续和时间标度的配置之上使用刻度工具。
+刻度相关的是 `ticks`、`tickStep`、`tickIncrement`、`nice`、`niceForce`。`ticks` 生成刻度数组，`nice` 把区间扩到整齐的边界。取整时保留原始数据范围，生成的刻度落在传入的区间内。图表插件在连续和时间标度的配置之上使用刻度工具。
+
+`tickIncrement` 的负返回值表示步长的负倒数，例如 `-10` 表示步长为 0.1。极小区间的倒数可能超出浮点数范围，此时直接返回正步长。例如 `ticks(1e-310, 3e-310, 4)` 会给出从 `1e-310` 到 `3e-310` 的五个刻度，步长为 `5e-311`。只需要带方向的实际步长时，使用 `tickStep`。
+
+在这类极小区间内，如果多个刻度舍入到同一个浮点数，`ticks` 只保留一次。`Bin` 按实际刻度分箱，内部边界上的值归入右侧箱，指定区间的上限归入最后一箱。
 
 ## 对象与函数
 

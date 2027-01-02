@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>多视图联动 · Rendx Playground</title>
+    <script src="../theme-boot.js"></script>
+    <link rel="stylesheet" href="./src/views.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="../">Rendx<span class="brand-tag">Playground</span></a>
+      <div class="topbar-end"><a href="./" class="topbar-link">返回 Agent 对话</a></div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <h1>订单分流模拟</h1>
+          <p>12 月 7 日至 13 日 · 示例订单</p>
+        </div>
+        <div class="switch" role="group" aria-label="日期范围" id="period">
+          <button data-period="week" aria-pressed="true">整周</button>
+          <button data-period="work" aria-pressed="false">工作日</button>
+          <button data-period="weekend" aria-pressed="false">周末</button>
+        </div>
+      </div>
+      <div class="summary">
+        <section class="trend">
+          <div class="head">
+            <h2>每日订单</h2>
+            <button class="save" id="save-chart" aria-label="导出每日订单 SVG"></button>
+          </div>
+          <div class="metrics" aria-live="polite"><strong id="total"></strong><span>单</span><span id="range"></span></div>
+          <div id="plot"></div>
+          <p class="hint">点击或框选日期，查看对应的渠道和分流结果。按 Esc 清除选区。</p>
+        </section>
+        <section class="channel app">
+          <div class="head">
+            <h2>App</h2>
+            <button class="save" id="save-app" aria-label="导出 App 渠道 SVG"></button>
+          </div>
+          <div class="metrics"><strong id="app-total"></strong><span>单</span><span id="app-share"></span></div>
+          <div id="app-chart" class="spark"></div>
+        </section>
+        <section class="channel web">
+          <div class="head">
+            <h2>Web</h2>
+            <button class="save" id="save-web" aria-label="导出 Web 渠道 SVG"></button>
+          </div>
+          <div class="metrics"><strong id="web-total"></strong><span>单</span><span id="web-share"></span></div>
+          <div id="web-chart" class="spark"></div>
+        </section>
+      </div>
+      <section class="route">
+        <div class="head">
+          <div class="switch" role="group" aria-label="下方视图" id="mode">
+            <button data-mode="dispatch" aria-pressed="true">仓库分流</button>
+            <button data-mode="diagram" aria-pressed="false">订单流程</button>
+          </div>
+          <button id="save-route" class="save" aria-label="导出当前分流视图 SVG"></button>
+        </div>
+        <div id="route"></div>
+        <p id="hint" class="hint" role="status"></p>
+      </section>
+    </main>
+    <template id="download-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+      </svg>
+    </template>
+    <script type="module" src="./src/views.ts"></script>
+  </body>
+</html>

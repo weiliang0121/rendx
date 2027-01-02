@@ -1,0 +1,50 @@
+#swap {
+  color: var(--fg-muted);
+  display: grid;
+  height: 38px;
+  place-items: center;
+  align-self: end;
+}
+#swap:hover {
+  color: var(--accent);
+}
+#paste {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+#import-table {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+#import-table p {
+  margin: 6px 0 0;
+  line-height: 1.7;
+}
+#import-table textarea {
+  display: block;
+  padding: 12px;
+  margin: 10px 0;
+  resize: vertical;
+  width: 100%;
+  background: var(--bg-soft);
+  color: var(--fg);
+  font: 13px/1.6 var(--font-mono);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  tab-size: 12;
+  white-space: pre;
+}
+#import-table > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#error {
+  color: var(--danger);
+  font-size: 13px;
+}
