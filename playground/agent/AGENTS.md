@@ -8,6 +8,17 @@
 - **单元和浏览器回归。** 用 `pnpm test playground/shared/tests/agent-*.test.ts` 核对协议和数据处理，使用 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-*.pixel.test.ts` 检查页面。启动本地开发站后，`pnpm eval:browser` 在 Chromium 中用预设回复复核交互与恢复。
 - **模型实测。** 修改服务端工具后重启开发服务。先加 `--live --plan` 确认调用上限，再用 `--live` 消耗模型额度。改题或改判分前阅读[评测与失败归因](../../docs/agent/eval.md)。`holdout` 与 `transfer` 单独验收。原始回放和读者记录只保存在 `.local/`。
 
+## 维护评测与回归基线
+
+| 入口                                                             | 边界与验证                                                                                                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [suite.ts](../../bench/agent-visualization/suite.ts)             | 专项共用本机地址校验、请求、用量、耗时、退出码和指纹。HTTP 422 交给题集判分。缺少用量时整批总数为 `null`。离线与 `--live --plan` 都不能发请求。                |
+| [level-suite.ts](../../bench/agent-visualization/level-suite.ts) | 单轮题由各入口提供预设回复和判分，按题目首次出现的层级顺序汇总。计时包含请求与宿主判分。绑定的两套字段交替执行，分组报告用量。                                 |
+| [chain-suite.ts](../../bench/agent-visualization/chain-suite.ts) | 每条追问链独立初始化。合法计划选错字段也要更新实际上下文，标准答案只能用于判分。按请求计时。读表和构成保留已中断的批次，关系、小时和时段在服务中断时直接停止。 |
+| [check-agent.mjs](../../scripts/check-agent.mjs)                 | 逐项运行默认离线入口。[报告检查](../../scripts/quality/agent.mjs)核对完成情况、分组与布局。对话的流式评测、读者记录和几何实验各自保留独立口径。                |
+
+改执行器时运行 `pnpm test playground/shared/tests/agent-*-eval.test.ts playground/shared/tests/agent-*suite.test.ts` 和 `pnpm agent:check`。改检查脚本时另跑 `pnpm quality:test`。先对照调用计划和报告，再决定是否[更新离线基线](../../docs/agent/eval.md#核对离线回归基线)。历史模型实测的指纹、用量、失败记录和结论保持原样。
+
 ## 自由绘图和会话
 
 [main.ts](./src/main.ts) 组装对话历史。[resolve-chart.ts](./src/resolve-chart.ts) 和 [diagram-spec.ts](./src/diagram-spec.ts) 校验绘图动作。[session.ts](./src/session.ts) 校验存档，[replay.ts](./src/replay.ts) 映射会话事件。恢复和回放按实时对话的顺序与规则重建状态。

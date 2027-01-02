@@ -35,7 +35,7 @@ pnpm exec playwright install chromium --only-shell
 
 单元测试在 happy-dom 执行，渲染器可替换为 mock。像素用例在 `pixel/`，读取实际渲染颜色，可覆盖透明度、裁剪、残影等视觉行为。根 Vitest、像素测试和根类型检查把包引用解析到源码。Playground 的独立类型检查读取包的 `dist` 声明。
 
-运行 `pnpm agent:check` 可构建 Runtime、chart-plugin 及其依赖，逐项验证[离线评测](/agent/eval#第一次运行)。CI 在 Chromium 任务内执行这一步，再用同一份构建产物检查 CAPiX 实时页与离线报告。
+运行 `pnpm agent:check` 可构建 Runtime、chart-plugin 及其依赖，逐项执行评测并[核对离线回归基线](/agent/eval#核对离线回归基线)。CI 在 Chromium 任务内执行这一步，再用同一份构建产物检查 CAPiX 实时页与离线报告。
 
 覆盖率通过 `pnpm test:coverage` 收集，再用 `pnpm coverage:packages` 按包查看。性能用例及运行方法见[性能基准](/benchmarks)。
 
