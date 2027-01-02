@@ -21,7 +21,9 @@
 
 ## 自由绘图和会话
 
-[main.ts](./src/main.ts) 组装对话历史。[resolve-chart.ts](./src/resolve-chart.ts) 和 [diagram-spec.ts](./src/diagram-spec.ts) 校验绘图动作。[session.ts](./src/session.ts) 校验存档，[replay.ts](./src/replay.ts) 映射会话事件。恢复和回放按实时对话的顺序与规则重建状态。
+[main.ts](./src/main.ts) 组装对话历史。开发站通过 [model.ts](./src/model.ts) 探测模型。静态站仅运行预设示例和本地会话。专项页直接引用模型探测，避免带入自由绘图的会话依赖。修改入口后用 `pnpm site:check` 检查自由绘图与读表分析的首屏体积。
+
+[resolve-chart.ts](./src/resolve-chart.ts) 和 [diagram-spec.ts](./src/diagram-spec.ts) 校验绘图动作。[session.ts](./src/session.ts) 校验存档，[replay.ts](./src/replay.ts) 映射会话事件。恢复和回放按实时对话的顺序与规则重建状态。
 
 - 普通对话保留近期消息。门店查询只用本轮问题，问答留在本地会话，不能改写普通对话的模型历史。选中查询结果图后通过 `view` 传递图和选区。模拟数据在 `dataset.ts` 按版本生成。
 - 自定义图裁剪、只读计算和数据变换共用 [scopedSeries](./src/protocol.ts)。先核对分类，再按原表下标同步裁剪每个系列。检查乱序、重复、越界和空选区。排序、筛选等后续操作由具体工具处理。
@@ -54,7 +56,7 @@
 ### 字段绑定、解读与回答
 
 - `binding.ts` 校验图形与数据绑定，`binding-samples.ts` 保存示例，`visual.ts` 定位重点，`chart-focus.ts` 为页面和静态 SVG 生成标注。`server/binding.ts` 只接收字段说明和本轮问题。保持绑定与门店查询、读图计算、数据变换相互独立。运行 `pnpm eval:binding`、`pnpm eval:visual` 和 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-binding.pixel.test.ts pixel/agent-chart-focus.pixel.test.ts`。
-- `/insight` 只接收字段说明和问题。`insight.ts` 按 `reading` 计算比较结果，`insight-timeline.ts` 从原表选取转折和连续区间，`insight-figure.ts` 按实际读法生成标注、对照图和 SVG。目标值只在页面设置，模型不能指定数值、位置或结论。用 `pnpm eval:narrative` 检查区间、转折和澄清，`pnpm eval:insight` 检查比较方式、两端位置和差值。用 `pnpm eval:insight --live --repeat 2 --plan` 预览实测上限。另跑 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-insight.pixel.test.ts pixel/agent-chart*.pixel.test.ts`，核对并列、重合点、负值、窄屏和 SVG。
+- `/insight` 只接收字段说明和问题。`insight.ts` 校验计划，`insight-reading.ts` 按 `reading` 计算比较结果，`insight-timeline.ts` 从原表选取转折和连续区间，`insight-figure.ts` 按实际读法生成标注、对照图和 SVG。目标值只在页面设置，模型不能指定数值、位置或结论。用 `pnpm eval:narrative` 检查区间、转折和澄清，`pnpm eval:insight` 检查比较方式、两端位置和差值。用 `pnpm eval:insight --live --repeat 2 --plan` 预览实测上限。另跑 `RENDX_BROWSER=all pnpm test:pixel pixel/agent-insight.pixel.test.ts pixel/agent-chart*.pixel.test.ts`，核对并列、重合点、负值、窄屏和 SVG。
 - [按需回答](../../docs/playground.md#按需回答)与多图回答共用 `brief.html`。`presentation-transport.ts` 校验计划，`presentation.ts` 按字段计算，`presentation-view.ts` 与 `presentation-figure.ts` 分别显示和导出。用 `pnpm eval:presentation` 检查读数依据、字段顺序、多画或少画、标注范围和澄清。浏览器覆盖从数字展开和收起图表、移除旧选区与迟到的回复。
 - [多图回答](../../docs/playground.md#多图回答)由 `brief.ts` 从同一份绑定计划生成。保留主图行序，按主图实际横坐标绘制副图。用 `pnpm eval:brief` 核对原值、差值方向、首期留空、重点和关键数字，用 `pnpm test:pixel pixel/agent-brief*.pixel.test.ts` 检查联动与导出。实测前查看[多图回答实测](../../docs/agent/eval.md#多图回答实测)。
 - [按需标注](../../docs/agent/runtime.md#按需标注)由 `brief-page.ts` 在 `mode=density` 时加载。`density.ts` 按宿主解读和图宽选择标签、逐期方向与局部图，`density-page.ts` 处理交互。屏幕和 SVG 使用同一份决定。用 `pnpm eval:density`、`pnpm eval:presentation` 和 `pixel/agent-brief.pixel.test.ts` 核对。保留普通按需回答和第 2 版读图实验的默认行为。

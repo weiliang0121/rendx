@@ -114,6 +114,9 @@ jobs:
       - name: Build Agent dependencies and run offline evaluations
         if: matrix.browser == 'chromium'
         run: pnpm agent:check
+      - name: Check initial page assets in production builds
+        if: matrix.browser == 'chromium'
+        run: pnpm site:check
       - name: Check Agent reports and live streams with CAPiX
         if: matrix.browser == 'chromium'
         run: |

@@ -1,6 +1,8 @@
 # Playground
 
-想用一句话生成图表，打开 [Agent 对话](#agent-对话)。想了解图形怎么画，打开基础示例或图表示例。修改代码后点击 Run 或按 Ctrl/Cmd + Enter 重新绘制，点击 Reset 恢复示例。
+想用一句话生成图表，打开 [Agent 对话](#agent-对话)。想看图形怎么画，从基础示例或图表示例中选一个，打开后就能看到绘制结果。
+
+在桌面端点击源码区即可编辑，窄屏上先点「编辑源码」。第一次编辑时才加载语法高亮和代码补全，等待期间可以直接输入。点击 Run 或按 Ctrl/Cmd + Enter 重新绘制，点击 Reset 恢复原始示例。即使补全组件加载失败，仍可在文本框中修改和运行代码。
 
 | 入口                                                                                      | 内容                                               |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -459,7 +461,7 @@ node examples/capix/report.mjs --session ./rendx-session.json --out .local/capix
 | [变换分组](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=transform) | 在局部坐标系中沿圆周排列六个小圆，再用 `Group.translate()` 平移整组图形。 |
 | [层叠顺序](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=z-index)   | 将 `setZ(i)` 改成 `setZ(-i)`，观察六个半透明矩形的遮挡顺序如何变化。      |
 | [符号图元](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=symbol)    | 用相同的尺寸绘制十种预设符号，按名称对照每种符号的形状。                  |
-| [图片节点](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=image)     | 为两张远程图片指定位置和显示尺寸，观察图片加载后画布如何更新。            |
+| [图片节点](https://weiliang0121.github.io/rendx/playground/basic/example.html?id=image)     | 为两张图片指定位置和显示尺寸，观察图片加载后画布如何更新。                |
 
 ### 场景图
 
@@ -652,9 +654,9 @@ node examples/capix/report.mjs --session ./rendx-session.json --out .local/capix
 
 ## 维护示例
 
-- 基础示例源文件在 `playground/basic/src/demos/`，图表示例在 `playground/chart/src/charts/`。在对应的 `src/registry.ts` 登记新增示例的稳定 id、分类与说明。
-- `playground/shared/src/example/` 提供目录、示例页和运行时。示例使用完整的 `@weiliang0121/rendx-*` 包名，运行时只注入登记的模块。示例的 `container`、`chartTheme()`、`chartDemo()` 与 `./data/<name>.js` 由 Playground 提供。
+- 基础示例源文件在 `playground/basic/src/demos/`，图表示例在 `playground/chart/src/charts/`。每个示例使用一个 `<id>.js` 文件。在对应的 `src/registry.ts` 登记同名 ID、分类与说明。目录页只读取这些信息，打开示例后由 `src/source.ts` 加载对应的源码。
+- `playground/shared/src/example/` 提供目录、示例页和运行时。示例使用完整的 `@weiliang0121/rendx-*` 包名，运行时根据当前源码中的导入按需加载包和数据。新增可导入的包时，在 `runtime.ts` 的 `LOADERS` 登记。示例的 `container`、`chartTheme()`、`chartDemo()` 与 `./data/<name>.js` 由 Playground 提供。
 - 数据变换和报表图形示例用 `chartDemo()` 提供参数切换、容器测量、表格和导出。复制到独立应用时，用[准备请求与重新排版](/chart/agent-harness#在容器尺寸变化时重新排版)接入自己的容器。
 - 「Canvas 局部重绘」「更新已有图表」和「Agent 流式绘图」用 `ResizeObserver` 观察预览区，调用 `reportSize()` 更新 Playground 工具栏的尺寸。复制到独立应用时可删除这行调用，并在卸载时断开观察器、调用 `app.dispose()`。
 - 数据位于 `playground/shared/src/data/`，各文件头注明来源及整理方式。示例代码决定筛选与聚合。
-- 在本地通过 `pnpm --filter rendx-playground dev` 运行并检查示例。发布前用 `pnpm --filter rendx-playground build` 验证产物。
+- 在本地通过 `pnpm --filter rendx-playground dev` 运行并检查示例。用 `pnpm site:check` 检查[首屏体积和按需加载](./guide/quality#站点首屏体积)。

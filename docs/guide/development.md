@@ -47,6 +47,8 @@ pnpm exec playwright install chromium --only-shell
 
 连续教程将各段代码放在同一模块里检查，独立示例分别编译。新增可运行的页面时，在 `scripts/check-docs.mjs` 中登记相应模式。只展示签名、需要外部变量的 API 片段和浏览器交互仍需对照包测试或像素用例验证。
 
+修改站点入口、示例加载或文档主题时，另跑 `pnpm site:check`。首次使用先[安装浏览器](./quality#浏览器差异)，测量范围见[站点首屏体积](./quality#站点首屏体积)。
+
 ## 预览文档与示例
 
 ```bash

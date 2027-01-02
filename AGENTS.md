@@ -46,6 +46,7 @@ Rendx 以场景图组织 2D 绘制、动画和交互，支持 Canvas 2D 和 SVG�
 | 后端、包围盒、命中或可见性  | 再运行 `pnpm test:pixel`。跨浏览器用 `RENDX_BROWSER=all pnpm test:pixel`，安装命令见[合并前检查](./docs/guide/quality.md) |
 | 文档、可运行示例或包 README | `pnpm build`、`pnpm docs:check`、`pnpm format:check`。只改站点时可用 `pnpm --filter rendx-docs build`                     |
 | Playground 消费方           | 构建后运行 `pnpm --filter rendx-playground typecheck`                                                                     |
+| 文档主题或 Playground 加载  | `pnpm site:check` 检查[首屏体积、示例编辑、配图和搜索](./docs/guide/quality.md#站点首屏体积)                              |
 | 公开 API、包体积或性能      | `pnpm quality:check --ref origin/main`。修改检查脚本后运行 `pnpm quality:test`                                            |
 | 发布包与流程                | `pnpm release:check` 验证打包、隔离安装和两种模块入口。发布脚本用 `node --test scripts/release/*.test.mjs`                |
 

@@ -21,6 +21,7 @@
     "test:coverage": "vitest run --coverage",
     "test:pixel": "vitest run --config vitest.browser.config.ts",
     "quality:check": "turbo run build --filter='./packages/*' --output-logs=errors-only && node scripts/quality/check.mjs",
+    "site:check": "turbo run build --filter=rendx-playground --filter=rendx-docs --output-logs=errors-only && node scripts/quality/site.mjs",
     "quality:test": "node --test scripts/quality/*.test.mjs",
     "coverage:packages": "node scripts/coverage-by-package.mjs",
     "bench": "vitest bench --config vitest.bench.config.ts",
