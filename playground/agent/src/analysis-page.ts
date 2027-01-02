@@ -6,7 +6,7 @@ import { createAnalysisSession } from './analysis-session';
 import { ANALYSIS_READINGS, isCompositionReading, isRankingReading, isRelationReading, requestAnalysis } from './analysis-transport';
 import { MIX_READINGS } from './composition';
 import { COMPOSITION_SAMPLES } from './composition-samples';
-import { READINGS } from './insight';
+import { READINGS } from './insight-reading';
 import { mountPlanPrompt } from './plan-prompt';
 import { saveSvg } from './save-svg';
 import './analysis-page.css';

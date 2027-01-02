@@ -1,7 +1,7 @@
 import { resolveDistribution } from './analysis-distribution.ts';
 import { readAnalysisPlan } from './analysis-transport.ts';
 import { resolveComposition } from './composition.ts';
-import { describeInsight } from './insight.ts';
+import { describeInsight } from './insight-reading.ts';
 import { resolveRelation } from './relation.ts';
 import { readPeriods } from './table-text.ts';
 

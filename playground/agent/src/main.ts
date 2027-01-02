@@ -442,7 +442,6 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
     retry: retry ? true : undefined,
     retryFocus: retry && !querying && current ? { figure: current.target.figure, mode: append ? 'new' : 'update' } : undefined,
   };
-  const request = requestFor(question);
   if (!retry) prompt.value = '';
   const ctl = new AbortController();
   const started = performance.now();
@@ -454,41 +453,43 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
   choices();
   bottom();
   try {
-    const result = example
-      ? 'kind' in example
-        ? resolveDiagram(example)
-        : (await import('./resolve-chart')).resolveChart(example, question.view?.source === 'diagram' ? undefined : question.view)
-      : await chat(
-          request,
-          ctl.signal,
-          (delta) => {
-            // 纠错中仅显示进度，直到整轮校验通过再显示最终图表和说明。
-            if (ctl !== generating?.ctl || !pending || answer.trace.repair) return;
-            answer.firstTextMs ??= Math.round(performance.now() - started);
-            answer.modelText += delta;
-            answer.text = answer.modelText;
-            pending.answer.classList.remove('loading');
-            pending.answer.textContent = answer.text;
+    // 静态站点仅运行本地示例，保留完整的会话恢复和回放校验。
+    let result;
+    if (example) {
+      result = 'kind' in example ? resolveDiagram(example) : (await import('./resolve-chart')).resolveChart(example, question.view?.source === 'diagram' ? undefined : question.view);
+    } else if (import.meta.env.DEV) {
+      result = await chat(
+        requestFor(question),
+        ctl.signal,
+        (delta) => {
+          // 纠错中仅显示进度，直到整轮校验通过再显示最终图表和说明。
+          if (ctl !== generating?.ctl || !pending || answer.trace.repair) return;
+          answer.firstTextMs ??= Math.round(performance.now() - started);
+          answer.modelText += delta;
+          answer.text = answer.modelText;
+          pending.answer.classList.remove('loading');
+          pending.answer.textContent = answer.text;
+          bottom();
+        },
+        (trace) => {
+          if (ctl !== generating?.ctl || !pending) return;
+          const tool = trace.tool?.name;
+          let progress: string | undefined;
+          if (tool === 'query_dataset') progress = '正在汇总门店数据…';
+          else if (tool === 'transform_chart') progress = '正在变换数据并生成新图…';
+          else if (tool === 'calculate_chart') progress = '正在计算图表数据…';
+          else if (tool === 'ask_clarification') progress = '正在确认问题…';
+          else if (trace.repair && !answer.trace.repair) progress = '绘图参数校验失败，正在自动纠错…';
+          if (progress) {
+            answer.text = answer.modelText = '';
+            pending.answer.classList.add('loading');
+            pending.answer.textContent = progress;
             bottom();
-          },
-          (trace) => {
-            if (ctl !== generating?.ctl || !pending) return;
-            const tool = trace.tool?.name;
-            let progress: string | undefined;
-            if (tool === 'query_dataset') progress = '正在汇总门店数据…';
-            else if (tool === 'transform_chart') progress = '正在变换数据并生成新图…';
-            else if (tool === 'calculate_chart') progress = '正在计算图表数据…';
-            else if (tool === 'ask_clarification') progress = '正在确认问题…';
-            else if (trace.repair && !answer.trace.repair) progress = '绘图参数校验失败，正在自动纠错…';
-            if (progress) {
-              answer.text = answer.modelText = '';
-              pending.answer.classList.add('loading');
-              pending.answer.textContent = progress;
-              bottom();
-            }
-            answer.trace = trace;
-          },
-        );
+          }
+          answer.trace = trace;
+        },
+      );
+    }
     if (ctl !== generating?.ctl) return;
     if (result) {
       answer.text = result.caption;
@@ -560,8 +561,10 @@ newChat.onclick = () => {
 async function start() {
   newChat.disabled = historyButton.disabled = skill.disabled = calculate.disabled = transform.disabled = repair.disabled = true;
   references.checked = calculate.checked = transform.checked = repair.checked = false;
-  model = await getModel();
-  if (model) describeDataset();
+  if (import.meta.env.DEV) {
+    model = await getModel();
+    if (model) describeDataset();
+  }
   const answer = model ? '框选几天追问订单，或描述一段业务流程，让我画出各个环节。' : '框选几天查看订单，或从下方示例切换到流程图、架构图和时序图。';
   const view: View = { source: 'daily', chart: orderChart('daily', week, 'area'), selection: [] };
   replaceSession(panel.restore() ?? createSession({ answer, view }, true));

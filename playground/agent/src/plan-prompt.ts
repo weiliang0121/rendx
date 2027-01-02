@@ -1,5 +1,5 @@
+import { getModel } from './model';
 import { MAX_PROMPT } from './protocol';
-import { getModel } from './transport';
 
 interface PlanPrompt<T> {
   request(text: string, signal: AbortSignal): Promise<{ plan: T } | { question: string }>;

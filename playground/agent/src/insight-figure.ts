@@ -3,7 +3,7 @@ import { estimateTextWidth, linearScale } from '@weiliang0121/rendx-chart-plugin
 import { chartColors, renderAgentChartSVG } from './chart';
 import { goalColor } from './chart-focus';
 import { embedFigure, inks, namespace, svgElement, text } from './figure-svg';
-import { READINGS } from './insight';
+import { READINGS } from './insight-reading';
 import { difference } from './insight-timeline';
 
 import type { InsightFigure as Figure } from './insight';

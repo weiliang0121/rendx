@@ -4,6 +4,8 @@ import { matchesQuery, matchesRepair, matchesTransform, validTrace, validView } 
 
 import type { ChatEvent, ChatMessage, ChatRequest, FigureView, ModelTrace } from './protocol';
 
+export { getModel } from './model';
+
 // 旧对话按问答成对移除，始终保留当前图表、选区和最新问题。
 export function nextRequest(history: ChatMessage[], text: string, view?: FigureView, options?: Pick<ChatRequest, 'skill' | 'feedback' | 'repair' | 'calculate' | 'transform' | 'references' | 'dataset'>): ChatRequest {
   const messages: ChatMessage[] = [...(options?.dataset ? [] : history), { role: 'user', content: text }];
@@ -13,17 +15,6 @@ export function nextRequest(history: ChatMessage[], text: string, view?: FigureV
     messages.splice(0, 2);
   }
   return request;
-}
-
-export async function getModel() {
-  if (!import.meta.env.DEV) return null;
-  try {
-    const response = await fetch(API_PATH);
-    const data = await response.json();
-    return response.ok && typeof data.model === 'string' ? (data.model as string) : null;
-  } catch {
-    return null;
-  }
 }
 
 export class ChatError extends Error {
