@@ -14,7 +14,7 @@ function label(value: unknown, limit = 32): value is string {
   return typeof value === 'string' && value.length <= limit && !!value.trim() && !value.includes('%%') && /^[\p{L}\p{M}\p{N} ._+/:,!?@%&()，、。？！：（）·—–-]+$/u.test(value);
 }
 
-function readDiagram(value: unknown): DiagramSpec {
+function readDiagram(value: unknown, source: 'tool' | 'view'): DiagramSpec {
   if (!fields(value, ['kind', 'direction', 'nodes', 'edges', 'title'])) throw new ChartActionError('配图仅接受 kind、title、nodes、edges 和可选的 direction。');
   const { kind, direction, nodes, edges, title } = value;
   if (kind !== 'flowchart' && kind !== 'architecture' && kind !== 'sequence') throw new ChartActionError('配图类型无效。请选择 flowchart、architecture 或 sequence。');
@@ -33,7 +33,8 @@ function readDiagram(value: unknown): DiagramSpec {
   const connections = Array.from(edges, (edge) => {
     if (!fields(edge, ['from', 'to', 'label']) || typeof edge.from !== 'string' || typeof edge.to !== 'string' || !ids.has(edge.from) || !ids.has(edge.to)) throw new ChartActionError('每条连线的 from 和 to 都必须引用已定义的节点 id。');
     const { from, to } = edge;
-    if (edge.label === undefined && kind !== 'sequence') return { from, to };
+    // 模型有时用空字符串表示无说明。仅在工具入口归一化，存档和时序消息仍按原契约校验。
+    if (kind !== 'sequence' && (edge.label === undefined || (source === 'tool' && edge.label === ''))) return { from, to };
     if (!label(edge.label)) throw new ChartActionError('连线说明须为 1 到 32 字单行纯文本。时序图的每条消息都需要 label。');
     return { from, to, label: edge.label };
   });
@@ -42,11 +43,11 @@ function readDiagram(value: unknown): DiagramSpec {
 
 export function readDiagramView(value: unknown): DiagramView {
   if (!fields(value, ['source', 'diagram']) || value.source !== 'diagram') throw new ChartActionError('配图上下文无效。');
-  return { source: 'diagram', diagram: readDiagram(value.diagram) };
+  return { source: 'diagram', diagram: readDiagram(value.diagram, 'view') };
 }
 
 export function resolveDiagram(args: unknown): { view: DiagramView; caption: string } {
-  const diagram = readDiagram(args);
+  const diagram = readDiagram(args, 'tool');
   const { kind, edges } = diagram;
   const [, from, to, action] = diagramTable(diagram).rows[0];
   const first = from + ' → ' + to + (action ? '（' + action + '）' : '');

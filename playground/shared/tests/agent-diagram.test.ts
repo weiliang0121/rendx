@@ -32,6 +32,22 @@ const answer: Answer = { type: 'answer', at: 2, text: '已修改', modelText: ''
 const session: Session = { version: 1, id: '配图', createdAt: 0, updatedAt: 2, initial: { answer: '', view }, skill: true, events: [ask, answer] };
 
 describe('配图的受限声明', () => {
+  it.each(['architecture', 'flowchart'])('%s 工具调用的空串等同于省略连线说明，归档只接受规范形式', (kind) => {
+    const edge = { from: 'end', to: 'constructor' };
+    const input = { ...spec, kind, edges: [{ ...edge, label: '' }, spec.edges[1]] };
+    const result = resolveDiagram(input);
+    expect(result).toEqual(resolveDiagram({ ...input, edges: [edge, spec.edges[1]] }));
+    expect(result.view.diagram.edges[0]).not.toHaveProperty('label');
+    expect(readDiagramView(result.view)).toEqual(result.view);
+    expect(() => readDiagramView({ source: 'diagram', diagram: input })).toThrow(ChartActionError);
+    for (const label of [null, ' ', '\n', 0]) expect(() => resolveDiagram({ ...input, edges: [{ ...edge, label }] })).toThrow(ChartActionError);
+  });
+
+  it('时序消息和节点名始终拒绝空字符串', () => {
+    expect(() => resolveDiagram({ ...spec, edges: [{ ...spec.edges[0], label: '' }] })).toThrow(ChartActionError);
+    expect(() => resolveDiagram({ ...spec, kind: 'flowchart', nodes: [{ ...spec.nodes[0], label: '' }, spec.nodes[1]] })).toThrow(ChartActionError);
+  });
+
   it('本地示例和转换结果使用与模型相同的校验，均能在 Node 完成布局', () => {
     const kinds = new Set<string>();
     for (const { action } of examples()) {

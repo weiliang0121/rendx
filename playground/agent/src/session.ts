@@ -1,10 +1,13 @@
 import { createFigureRuntime } from '@weiliang0121/rendx-runtime';
 
+import { calculationAnswer } from './calculation';
+import { resolveQuery } from './dataset';
 import { readDiagramView } from './diagram-spec';
-import { figureTitle, orderChart, orders, readClarification } from './protocol';
+import { SKILL_MODULES, calculationMode, figureTitle, isDatasetMode, isSkillVariant, orderChart, orders, readClarification } from './protocol';
+import { resolveTransform } from './transform';
 
 import type { FigureSnapshot, FigureTarget } from '@weiliang0121/rendx-runtime';
-import type { ChartData, Detail, FigureView, ModelTrace, View } from './protocol';
+import type { ChartData, DatasetMode, Detail, FigureView, ModelTrace, View } from './protocol';
 
 export type { FigureTarget };
 
@@ -13,10 +16,18 @@ export interface Question {
   at: number;
   text: string;
   skill: boolean;
+  dataset?: DatasetMode;
   repair?: boolean;
+  calculate?: boolean;
+  transform?: boolean;
+  /** 本地复算使用十进制占比舍入和精确排序。旧存档缺省时沿用旧规则。 */
+  decimalMath?: true;
+  references?: boolean;
   view?: FigureView;
   target?: FigureTarget;
   retry?: boolean;
+  /** 重试时的页面焦点和后续绘图方式。原问题的 target 与 view 继续作为提交基线。 */
+  retryFocus?: { figure: number; mode: 'new' | 'update' };
 }
 
 export interface Answer {
@@ -64,6 +75,9 @@ export function describeStep(event?: SessionEvent) {
     case 'ask':
       return (event.retry ? '重试 · ' : '提问 · ') + event.text;
     case 'answer':
+      if (event.status === 'ok' && event.trace.tool?.name === 'query_dataset') return event.view ? '数据集查询 · ' + figureTitle(event.view) : '数据集合计';
+      if (event.status === 'ok' && event.trace.tool?.name === 'transform_chart' && event.view) return '数据变换 · ' + figureTitle(event.view);
+      if (event.status === 'ok' && event.trace.tool?.name === 'calculate_chart') return '图表计算';
       if (event.status === 'ok' && event.trace.tool?.name === 'ask_clarification') return '澄清问题';
       if (event.replace && event.view) return '更新图 ' + (event.replace.figure + 1) + ' · ' + figureTitle(event.view);
       return event.status === 'ok' ? (event.view && figureTitle(event.view)) || '文字回复' : event.error;
@@ -180,11 +194,26 @@ function optionalUsage(value: unknown) {
 
 export function validTrace(value: unknown): value is ModelTrace {
   if (!record(value) || typeof value.model !== 'string' || typeof value.skill !== 'boolean') return false;
-  const { tool, usage, repair } = value;
+  const { tool, usage, repair, skillVariant, skillModules } = value;
+  if (value.dataset !== undefined && (!isDatasetMode(value.dataset) || value.calculate !== undefined || value.transform !== undefined || value.references !== undefined || repair !== undefined)) return false;
+  if (value.references !== undefined && (value.references !== true || (!value.calculate && !value.transform))) return false;
+  if (value.transform !== undefined && (value.transform !== true || value.calculate !== undefined || repair !== undefined)) return false;
+  if (value.calculate !== undefined && value.calculate !== true) return false;
+  if (skillVariant !== undefined && (!value.skill || !isSkillVariant(skillVariant))) return false;
+  if (skillVariant === 'routed' || skillVariant === 'examples') {
+    if (!Array.isArray(skillModules) || skillModules.length > SKILL_MODULES.length || new Set(skillModules).size !== skillModules.length || !skillModules.every((m) => SKILL_MODULES.includes(m))) return false;
+  } else if (skillModules !== undefined) return false;
   if (!optionalUsage(usage)) return false;
+  // 先接收调用以清除文字草稿，参数错误也能存档。成功答案由 calculationAnswer 复算。
+  if (record(tool) && tool.name === 'calculate_chart') {
+    return value.calculate === true && repair === undefined && typeof tool.arguments === 'string';
+  }
   if (record(tool) && tool.name === 'ask_clarification') {
     return repair === undefined && typeof tool.arguments === 'string' && !!readClarification({ name: tool.name, arguments: tool.arguments });
   }
+  // 参数错误也要能存档。只有成功回合才要求能用该计划复算新图。
+  if (value.dataset) return tool === undefined || (record(tool) && tool.name === 'query_dataset' && typeof tool.arguments === 'string');
+  if (value.transform) return tool === undefined || (record(tool) && tool.name === 'transform_chart' && typeof tool.arguments === 'string');
   if (tool !== undefined && !validDrawingTool(tool)) return false;
   if (repair === undefined) return true;
   return record(repair) && validDrawingTool(repair.tool) && typeof repair.reason === 'string' && !!repair.reason.trim() && repair.reason.length <= 300 && optionalUsage(repair.usage);
@@ -198,6 +227,29 @@ export function matchesRepair(trace: ModelTrace, view: unknown) {
   return trace.repair.tool.name === tool && trace.tool?.name === tool;
 }
 
+// 网络回复和本地回放都从提问快照独立复算，不能只相信一张形状合法的图。
+export function matchesTransform(trace: ModelTrace, source: FigureView | undefined, view: unknown, caption: string, legacyRounding = false) {
+  if (!trace.transform || trace.tool?.name !== 'transform_chart' || !validView(view)) return false;
+  try {
+    const expected = resolveTransform(JSON.parse(trace.tool.arguments), source, trace.references, legacyRounding);
+    return caption === expected.caption && sameView(view, expected.view);
+  } catch {
+    return false;
+  }
+}
+
+// 存档只保留查询和结果。恢复时用同一版本的模拟明细复算，不信任工具参数之外的数值。
+export function matchesQuery(trace: ModelTrace, view: unknown, text: string) {
+  if (!trace.dataset || trace.tool?.name !== 'query_dataset') return false;
+  try {
+    const result = resolveQuery(JSON.parse(trace.tool.arguments));
+    if ('text' in result) return view === undefined && text === result.text;
+    return text === result.caption && validView(view) && sameView(view, result.view);
+  } catch {
+    return false;
+  }
+}
+
 export function isSession(value: unknown): value is Session {
   if (!record(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id || !Number.isFinite(value.createdAt) || !Number.isFinite(value.updatedAt) || typeof value.skill !== 'boolean' || !record(value.initial) || typeof value.initial.answer !== 'string' || !Array.isArray(value.events)) return false;
   // v1 初始图和追加图只核对结构，指定版本的提问和更新才要求符合现行数据规则。
@@ -208,14 +260,43 @@ export function isSession(value: unknown): value is Session {
   let waiting = false;
   let failed = false;
   let repair = false;
+  let calculationView: View | undefined;
+  let transformView: View | undefined;
+  let legacyRounding = false;
+  let references = false;
+  let dataset: DatasetMode | undefined;
   let baseline: FigureSnapshot<FigureView> | undefined;
   for (const step of value.events) {
     if (!record(step) || !Number.isFinite(step.at)) return false;
-    if ((step.target !== undefined && step.type !== 'ask') || (step.replace !== undefined && step.type !== 'answer')) return false;
+    if (((step.target !== undefined || step.retryFocus !== undefined || step.decimalMath !== undefined) && step.type !== 'ask') || (step.replace !== undefined && step.type !== 'answer')) return false;
     switch (step.type) {
       case 'ask':
         if (waiting || typeof step.text !== 'string' || !step.text.trim() || typeof step.skill !== 'boolean' || (step.retry !== undefined && (step.retry !== true || !failed))) return false;
         if (step.repair !== undefined && typeof step.repair !== 'boolean') return false;
+        if (step.calculate !== undefined && typeof step.calculate !== 'boolean') return false;
+        if (step.transform !== undefined && typeof step.transform !== 'boolean') return false;
+        if (step.dataset !== undefined && (!isDatasetMode(step.dataset) || step.view !== undefined || step.target !== undefined || step.calculate || step.transform || step.references || step.repair)) return false;
+        if (step.retry && step.dataset !== dataset) return false;
+        dataset = step.dataset;
+        if (step.retryFocus !== undefined) {
+          const focus = step.retryFocus;
+          if (!step.retry || dataset || !record(focus) || (focus.mode !== 'new' && focus.mode !== 'update') || typeof focus.figure !== 'number' || !figures.apply({ type: 'focus', figure: focus.figure }).ok) return false;
+        }
+        transformView = undefined;
+        if (step.transform) {
+          if (step.calculate || step.repair || !validView(step.view) || step.view.source === 'diagram') return false;
+          transformView = step.view;
+        }
+        calculationView = undefined;
+        if (step.calculate) {
+          if (!validView(step.view) || step.view.source === 'diagram') return false;
+          calculationView = step.view;
+        }
+        if (step.decimalMath !== undefined && (step.decimalMath !== true || (!transformView && !calculationView))) return false;
+        legacyRounding = step.decimalMath === undefined;
+        if (step.references !== undefined && typeof step.references !== 'boolean') return false;
+        if (step.references && !transformView && !calculationView) return false;
+        references = step.references === true && (!!transformView || calculationMode({ messages: [{ role: 'user', content: step.text }], calculate: true, view: calculationView }) !== 'off');
         repair = step.repair === true;
         if (step.target !== undefined) {
           if (!validTarget(step.target) || !validView(step.view)) return false;
@@ -236,6 +317,35 @@ export function isSession(value: unknown): value is Session {
         if (!waiting || (step.status !== 'ok' && step.status !== 'stopped' && step.status !== 'error') || typeof step.text !== 'string' || typeof step.modelText !== 'string' || !validTrace(step.trace) || !Number.isFinite(step.elapsedMs)) return false;
         if ((step.error !== undefined && typeof step.error !== 'string') || (step.feedback !== undefined && typeof step.feedback !== 'string') || (step.firstTextMs !== undefined && !Number.isFinite(step.firstTextMs))) return false;
         if (step.trace.repair && (!repair || (step.status === 'ok' && !matchesRepair(step.trace, step.view)))) return false;
+        if ((step.status === 'ok' || step.trace.tool || step.trace.dataset) && step.trace.dataset !== dataset) return false;
+        if (dataset) {
+          if (step.replace !== undefined || (step.view === undefined && step.activate !== undefined)) return false;
+          if (step.status === 'ok') {
+            if (!step.trace.tool) return false;
+            if (step.trace.tool.name === 'query_dataset' && (step.modelText !== (step.view ? '' : step.text) || !matchesQuery(step.trace, step.view, step.text))) return false;
+          }
+        }
+        // 网络中断可能只留下初始空记录。收到调用或完成回复后必须核对 ID 模式。
+        if ((step.status === 'ok' || step.trace.tool || step.trace.references) && !!step.trace.references !== references) return false;
+        if (step.trace.transform && !transformView) return false;
+        if (transformView) {
+          if (step.replace !== undefined) return false;
+          if (step.status === 'ok') {
+            if (!step.trace.transform || !step.trace.tool) return false;
+            if (step.trace.tool.name === 'transform_chart' && (step.modelText !== '' || !matchesTransform(step.trace, transformView, step.view, step.text, legacyRounding))) return false;
+          }
+        }
+        if (step.trace.calculate && !calculationView) return false;
+        if (step.trace.tool?.name === 'calculate_chart') {
+          if (step.view !== undefined || step.activate !== undefined) return false;
+          if (step.status === 'ok') {
+            try {
+              if (step.text !== calculationAnswer(step.trace.tool, calculationView, step.trace.references, legacyRounding) || step.modelText !== step.text) return false;
+            } catch {
+              return false;
+            }
+          }
+        }
         if (step.trace.tool?.name === 'ask_clarification' && (step.view !== undefined || (step.status === 'ok' && (step.text !== readClarification(step.trace.tool) || step.modelText !== step.text)))) return false;
         waiting = false;
         failed = step.status !== 'ok';

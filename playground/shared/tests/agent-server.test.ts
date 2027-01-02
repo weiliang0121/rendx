@@ -225,9 +225,10 @@ describe('同一轮按宿主反馈纠错', () => {
   const usage = { input: 11, output: 33, total: 44 };
   const secondUsage = { input: 99, output: 31, total: 130 };
 
-  it('空值需要用户确认，禁止借纠错补零或省略分类', async () => {
+  it.each([{}, { source: undefined }, { unit: undefined }, { mark: 'invalid' }, { scope: undefined }, { labels: ['周一', '周一'] }])('空值优先要求用户确认，即使同时存在可纠错字段 %#', async (change) => {
     const { post } = await serve();
-    upstream.mockResolvedValueOnce(action('draw_chart', { source: 'custom', scope: 'all', mark: 'bar', title: '客流', unit: '人', labels: ['周一', '周二'], series: [{ name: '客流', values: [18, null] }] }));
+    const chart = { source: 'custom', scope: 'all', mark: 'bar', title: '客流', unit: '人', labels: ['周一', '周二'] };
+    upstream.mockResolvedValueOnce(action('draw_chart', { ...chart, ...change, series: [{ name: '客流', values: [18, null] }] })).mockResolvedValueOnce(action('draw_chart', { ...chart, series: [{ name: '客流', values: [18, 0] }] }));
     const result = await events(await post(request));
     expect(result.map((event) => event.type)).toEqual(['trace', 'error']);
     expect(result[1].message).toContain('请补充');

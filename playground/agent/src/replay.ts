@@ -113,8 +113,9 @@ export function projectSession(input: unknown): ReplayFrame[] {
     const step = index + 1;
     switch (event.type) {
       case 'ask':
-        // 发问时记住所选图，不单独生成帧。重试沿用旧问题，不改变当前焦点。
-        if (event.target && !event.retry) figures.focus(event.target.figure);
+        // 重试的 target 是旧问题的图。只恢复另行记录的菜单焦点，旧档沿用上一步。
+        if (event.retryFocus) figures.focus(event.retryFocus.figure);
+        else if (event.target && !event.retry) figures.focus(event.target.figure);
         break;
       case 'answer':
         if (event.status === 'ok' && event.view) capture(step, figures.draw(copyView(event.view), event.activate, event.replace), describeStep(event));

@@ -4,7 +4,9 @@ import type { ChartData, DiagramSpec, FigureView } from './protocol';
 const week = orders.map((row) => row.day);
 
 const diagramPrompt = '画下单流程图，从提交订单到扣减库存再到支付';
-export function promptsFor(view?: FigureView) {
+export const DATASET_PROMPTS = ['画实收前五名城市的柱状图', '杭州线上订单量按月画折线图', '上海一季度退款合计多少元？'];
+
+export function promptsFor(view?: FigureView, transform = false) {
   if (view?.source === 'diagram') {
     const spec = view.diagram;
     if (spec.kind === 'sequence') return ['把这段交互画成流程图', '画出这些参与者的系统架构', '第一条消息发给了谁？'];
@@ -12,6 +14,14 @@ export function promptsFor(view?: FigureView) {
   }
   if (!view) return ['画出本周订单趋势', '对比 App 和 Web 订单', '用柱图比较春季 32、夏季 45、秋季 38、冬季 22', diagramPrompt];
   const selected = view.selection.length > 0;
+  if (transform) {
+    const scope = selected ? '选区' : view.detail ? '主图' : '全图';
+    const name = view.chart.series[0].name;
+    const count = selected ? view.selection.length : view.chart.labels.length;
+    if (count === 1) return [`只画${scope}中的「${name}」，用柱状图`];
+    const order = count > 3 ? '从高到低取前三项' : '从高到低排序';
+    return [`${scope}按「${name}」${order}，画柱状图`, `把${scope}归为一组，用柱状图展示各系列均值`];
+  }
   const change = view.chart.mark === 'bar' ? '改成折线图' : '改成柱状图';
   if (view.source === 'custom') return [selected ? '只画选中的数据' : '分析这组数据', change, '回到本周订单'];
   if (view.detail?.type === 'dispatch') return ['两个仓各分到多少单？', view.detail.percent === 70 ? '把一号仓调整到 50%' : '把一号仓调整到 70%', '恢复双图联动'];

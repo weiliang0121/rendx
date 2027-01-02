@@ -124,6 +124,22 @@ describe('同图多轮更新', () => {
     ]);
   });
 
+  it('重试恢复菜单焦点但不能用它替换原问题的提交基线', () => {
+    const before = [{ ...ask, target: undefined }, { ...answer, view: channel, activate: true }, ask, { ...answer, status: 'error' }];
+    const retryFocus = { figure: 1, mode: 'update' };
+    const retry = { ...ask, retry: true, retryFocus };
+    const appended = { ...answer, view: daily, activate: false };
+    for (const mode of ['new', 'update']) {
+      const events = [...before, { ...retry, retryFocus: { ...retryFocus, mode } }, appended];
+      expect(projectSession({ ...session, events }).at(-1)).toMatchObject({ figure: 2, active: 1 });
+    }
+    expect(accepts(...before, { ...retry, view: channel, target: { figure: 1, revision: 0 } })).toBe(false);
+    expect(accepts(...before, { ...ask, retryFocus })).toBe(false);
+    for (const invalid of [null, { figure: 2, mode: 'new' }, { figure: 0, mode: 'dataset' }, { figure: '1', mode: 'update' }]) {
+      expect(accepts(...before, { ...retry, retryFocus: invalid })).toBe(false);
+    }
+  });
+
   it('提问核对图号、版本、选区、联动焦点和图表快照，旧会话不要求指定目标', () => {
     expect(accepts({ ...ask, target: undefined }, { ...update, replace: undefined })).toBe(true);
     expect(accepts(ask)).toBe(true);

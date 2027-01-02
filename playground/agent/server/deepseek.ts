@@ -1,12 +1,12 @@
 import type { ModelTrace } from '../src/protocol.ts';
 
-type Tool = NonNullable<ModelTrace['tool']>;
+type ToolName = NonNullable<ModelTrace['tool']>['name'] | 'bind_chart' | 'read_hourly' | 'read_relation' | 'read_composition' | 'read_analysis';
 
-interface DeepSeekOptions {
+interface DeepSeekOptions<Name extends ToolName> {
   apiKey: string;
   model: string;
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[];
-  tools: { function: { name: Tool['name'] } }[];
+  tools: { function: { name: Name } }[];
   signal: AbortSignal;
   onText: (text: string) => void;
   onUsage?: (usage: NonNullable<ModelTrace['usage']>) => void;
@@ -59,7 +59,7 @@ async function* readEvents(body: NonNullable<Response['body']>, signal: AbortSig
   }
 }
 
-async function readCompletion(body: NonNullable<Response['body']>, { tools, onText, onUsage, signal }: DeepSeekOptions): Promise<{ tool: Tool; args: unknown } | undefined> {
+async function readCompletion<Name extends ToolName>(body: NonNullable<Response['body']>, { tools, onText, onUsage, signal }: DeepSeekOptions<Name>): Promise<{ tool: { name: Name; arguments: string }; args: unknown } | undefined> {
   let hasText = false;
   let finish: string | undefined;
   let toolId: string | undefined;
@@ -134,7 +134,7 @@ async function readCompletion(body: NonNullable<Response['body']>, { tools, onTe
   throw new DeepSeekError('DeepSeek 回复中断，请重试。');
 }
 
-export async function streamDeepSeek(options: DeepSeekOptions) {
+export async function streamDeepSeek<Name extends ToolName>(options: DeepSeekOptions<Name>) {
   const { apiKey, model, messages, tools, signal } = options;
   try {
     signal.throwIfAborted();

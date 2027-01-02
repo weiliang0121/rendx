@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { renderAgentChartSVG } from '../../agent/src/chart';
-import { orderChart } from '../../agent/src/protocol';
+import { orderChart, orderTotal } from '../../agent/src/protocol';
+import { projectSession } from '../../agent/src/replay';
 
 describe('Agent 无 DOM 的静态图表', () => {
   it.each(['bar', 'line', 'area'] as const)('%s 使用对话图的多系列配色、标记和选区', (mark) => {
@@ -27,6 +28,27 @@ describe('Agent 无 DOM 的静态图表', () => {
     expect(centers.map((x) => x > left && x < right)).toEqual([false, true, true]);
     expect(renderAgentChartSVG(chart, [])).not.toMatch(/已选|fill-opacity="0.1"/);
     expect(typeof window).toBe('undefined');
+  });
+
+  it('回放非连续订单选区时，SVG 只框住参与合计的日期', () => {
+    const chart = orderChart('daily', ['周一', '周二', '周三', '周四'], 'line');
+    const [, frame] = projectSession({
+      version: 1,
+      id: 'test',
+      createdAt: 0,
+      updatedAt: 1,
+      skill: false,
+      initial: { answer: '', view: { source: 'daily', chart, selection: [] } },
+      events: [{ type: 'select', at: 1, figure: 0, labels: ['周三', '周一', '周四'] }],
+    });
+    if (frame.view.source === 'diagram') throw new Error('应恢复订单图');
+    expect(orderTotal(frame.view)).toBe(78 + 96 + 135);
+    const svg = renderAgentChartSVG(frame.view.chart, frame.view.selection);
+    expect(svg).toContain('已选 周一、周三、周四');
+    const centers = [...svg.matchAll(/<text x="([^"]+)"[^>]*>周.<\/text>/g)].map((match) => Number(match[1]));
+    const boxes = [...svg.matchAll(/<rect x="([^"]+)" y="[^"]+" width="([^"]+)"[^>]*fill-opacity="0.1"/g)];
+    expect(boxes).toHaveLength(2);
+    expect(centers.map((x) => boxes.some(([, left, width]) => x > Number(left) && x < Number(left) + Number(width)))).toEqual([true, false, true, true]);
   });
 
   it('窄屏按原始类别定位选框，轴上缩写，描述保留全称', () => {

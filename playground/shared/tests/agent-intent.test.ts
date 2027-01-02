@@ -45,7 +45,7 @@ describe('读取对话和当前图表', () => {
   });
 
   it('默认仅加载 Skill 正文，关闭时保留相同对话、工具约束和数据', () => {
-    const skill = readFileSync(new URL('../../../skills/rendx-visualize/SKILL.md', import.meta.url), 'utf8')
+    const skill = readFileSync(new URL('../../../skills/rendx-visualize/variants/full.md', import.meta.url), 'utf8')
       .split(/^---\s*$/m)[2]
       .trim();
     const request = { messages, view: daily };

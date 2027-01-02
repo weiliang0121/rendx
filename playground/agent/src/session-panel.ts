@@ -1,7 +1,8 @@
 import { createArchive } from './archive';
 import { totalUsage } from './protocol';
+import { decodeReferences } from './references';
 import { describeStep, sessionTitle } from './session';
-import type { ModelUsage } from './protocol';
+import type { FigureView, ModelUsage } from './protocol';
 import type { Answer, Session } from './session';
 
 function node<T extends HTMLElement>(id: string) {
@@ -23,10 +24,11 @@ function download(session: Session) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function turnDetails(event: Answer) {
+export function turnDetails(event: Answer, source?: FigureView) {
   const details = document.createElement('details');
   details.className = 'turn-details';
   const { trace, elapsedMs, firstTextMs } = event;
+  const calculated = trace.tool?.name === 'calculate_chart';
   const usage = totalUsage(trace);
   const { repair } = trace;
   const summary = document.createElement('summary');
@@ -40,12 +42,19 @@ export function turnDetails(event: Answer) {
   }
   if (repair) labels.push('自动纠错');
   // 只有宿主实际接收到图，文字里的“已修改”才有对应操作。
-  if (trace.tool?.name === 'ask_clarification') labels.push('澄清详情');
+  if (calculated) labels.push('图表计算，未改图');
+  else if (trace.tool?.name === 'query_dataset') labels.push(event.status !== 'ok' ? '数据集查询，未完成' : event.view ? '数据集查询，已新增图表' : '数据集合计');
+  else if (trace.tool?.name === 'transform_chart') labels.push(event.view ? '数据变换，已新增图表' : '数据变换，未改图');
+  else if (trace.tool?.name === 'ask_clarification') labels.push('澄清详情');
   else if (event.status === 'ok' && !event.view) labels.push('仅文字，未改图', '回复详情');
   else labels.push(event.view || trace.tool || repair ? '绘图详情' : '回复详情');
+  if (trace.references) labels.push('ID 引用');
   summary.textContent = labels.join(' · ');
   const body = document.createElement('pre');
-  const lines = [trace.model + ' · Skill ' + (trace.skill ? '开启' : '关闭')];
+  const lines = [trace.model + ' · Skill ' + (trace.skill ? '开启' : '关闭') + (trace.calculate ? ' · 读图计算开启' : '')];
+  if (trace.transform) lines.push('数据变换开启');
+  if (trace.dataset) lines.push('门店经营 · ' + (trace.dataset === 'schema' ? '模型仅接收本轮问题与数据说明' : '全量明细对照'));
+  if (trace.references) lines.push('按 ID 引用数据');
   if (event.replace) lines.push('更新图 ' + (event.replace.figure + 1) + ' · 版本 ' + event.replace.revision + ' → ' + (event.replace.revision + 1));
   if (firstTextMs !== undefined) lines.push('首段文字 ' + time(firstTextMs));
   if (usage) lines.push((repair ? '合计 ' : '') + tokens(usage));
@@ -54,8 +63,19 @@ export function turnDetails(event: Answer) {
     if (repair.usage) lines.push('首次调用 ' + tokens(repair.usage));
     if (trace.usage) lines.push('纠错调用 ' + tokens(trace.usage));
   }
-  if (event.modelText) lines.push('模型原文\n' + event.modelText);
-  if (trace.tool) lines.push((repair ? '纠错调用 ' : '') + trace.tool.name + '\n' + trace.tool.arguments);
+  if (event.modelText) lines.push((calculated || trace.tool?.name === 'query_dataset' ? '宿主计算结果\n' : '模型原文\n') + event.modelText);
+  if (trace.tool) {
+    const call = (repair ? '纠错调用 ' : '') + trace.tool.name + '\n' + trace.tool.arguments;
+    if (trace.references && source && (trace.tool.name === 'transform_chart' || trace.tool.name === 'calculate_chart')) {
+      // 将原名和原始参数放在详情开头，避免长调用把核对信息挤出可见区。
+      try {
+        const resolved = decodeReferences(trace.tool.name, JSON.parse(trace.tool.arguments), source);
+        lines.unshift('对应的原名与操作\n' + JSON.stringify(resolved), call);
+      } catch {
+        lines.unshift('未能在提问时的图中解析这些引用。', call);
+      }
+    } else lines.push(call);
+  }
   if (event.feedback) lines.push('校验反馈\n' + event.feedback);
   if (event.view?.source === 'diagram') lines.push('配图数据\n' + JSON.stringify(event.view.diagram, null, 2));
   else if (event.view) {

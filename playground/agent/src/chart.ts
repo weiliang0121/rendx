@@ -2,18 +2,35 @@ import { createChartSession, estimateTextWidth, renderChartSVG } from '@weiliang
 import { App, bindPointerEnd, isSecondaryTouch } from '@weiliang0121/rendx-engine';
 import { mountView } from '@weiliang0121/rendx-runtime';
 
+import { comparisonAnnotation, comparisonDescription } from './chart-comparison.ts';
+import { chartColors, checkedFocus, columnCenter, escapeText, focusDescription, pointAnnotation } from './chart-focus.ts';
+
 import type { ChartLayerSpec, ChartRequest, ChartSession } from '@weiliang0121/rendx-chart-plugin';
 import type { ViewAdapter } from '@weiliang0121/rendx-runtime';
+import type { ChartFocus } from './chart-focus.ts';
 import type { ChartData } from './protocol';
 
-export const chartColors = (dark: boolean): string[] => (dark ? ['#49d2bd', '#ffbc5c', '#91aaff', '#f791b2'] : ['#099b87', '#e59a30', '#5b78d5', '#ce5780']);
+export { chartColors };
+export type { ChartFocus };
 
-function view({ labels, series, mark }: ChartData, dark: boolean, width: number): ChartRequest {
-  const palette = chartColors(dark);
+// 实验页可以单独替换标注层。默认页面仍使用原来的标签和零基线。
+export interface ChartDrawing {
+  annotate?(session: ChartSession, data: ChartData, dark: boolean, focus?: ChartFocus): { markup: string; extraTop: number };
+  localScale?: boolean;
+}
+
+function view({ labels, series, mark }: ChartData, dark: boolean, width: number, focus?: ChartFocus, drawing?: ChartDrawing): ChartRequest {
+  const palette = chartColors(dark, focus);
   const background = dark ? '#171717' : '#ffffff';
   const values = series.flatMap((s) => s.values);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
+  // 目标超出原始范围时扩展纵轴，不向系列插入额外的数据点。
+  if (focus?.goal !== undefined) values.push(focus.goal);
+  // 只允许折线局部视图缩放值轴。柱形、面积、常量序列保留零基线。
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const zoom = drawing?.localScale && mark === 'line' && lo !== hi;
+  const min = zoom ? lo : Math.min(0, lo);
+  const max = zoom ? hi : Math.max(0, hi);
   const domain: [number, number] = min === max ? [0, 1] : [min, max];
   const y = (field: string) => ({ field, scale: { type: 'linear' as const, domain, nice: 4 } });
   const bar = mark === 'bar';
@@ -31,14 +48,17 @@ function view({ labels, series, mark }: ChartData, dark: boolean, width: number)
   if (bar) {
     children.push({ type: 'bar', options: { grouped: series.length > 1 } });
   } else {
-    const layers = series.map((_, i) => ({ channels: { y: y('v' + i) }, color: palette[i] }));
+    const layers = series.map((_, i) => ({ channels: { y: y('v' + i) }, color: palette[i], target: focus?.series === i }));
+    // 目标系列最后绘制，重合点仍可见。保持输入顺序和图例颜色不变。
+    if (focus) layers.push(...layers.splice(focus.series, 1));
     if (mark === 'area') for (const { channels, color } of layers) children.push({ type: 'area', channels, options: { fill: color + '26' } });
-    for (const { channels, color } of layers) children.push({ type: 'line', channels, options: { stroke: color, strokeWidth: 2.5 } });
-    for (const { channels, color } of layers) children.push({ type: 'point', channels, options: { r: column < 16 ? 2.4 : 4.2, fill: color, stroke: background, strokeWidth: 1.6 } });
+    for (const { channels, color, target } of layers) children.push({ type: 'line', channels, options: { stroke: color, strokeWidth: target ? 3 : focus ? 1.75 : 2.5 } });
+    for (const { channels, color, target } of layers) children.push({ type: 'point', channels, options: { r: column < 16 ? 2.4 : focus && !target ? 3.2 : 4.2, fill: color, stroke: background, strokeWidth: 1.6 } });
   }
   return {
     data: bar ? ticks.flatMap((label, i) => series.map((s, j) => ({ label, i, group: j, value: s.values[i] }))) : ticks.map((label, i) => ({ label, i, ...Object.fromEntries(series.map((s, j) => ['v' + j, s.values[i]])) })),
-    channels: bar ? { x: { field: 'label', scale: { type: 'band', paddingInner: gap, paddingOuter: gap / 2 } }, y: y('value'), color: 'group' } : { x: { field: 'label', scale: { type: 'point', padding: 0.5 } } },
+    // 未挂载时没有子层节点，标注所用的 y 标度也在图级提供。
+    channels: bar ? { x: { field: 'label', scale: { type: 'band', paddingInner: gap, paddingOuter: gap / 2 } }, y: y('value'), color: 'group' } : { x: { field: 'label', scale: { type: 'point', padding: 0.5 } }, ...(focus && { y: y('v' + focus.series) }) },
     children,
     clip: false,
     theme: { base: dark ? 'dark' : 'light', background, palette, grid: dark ? '#343434' : '#e8ebeb', muted: dark ? '#adadad' : '#6b7376', fontFamily: 'system-ui, sans-serif' },
@@ -56,56 +76,92 @@ function selectedLabels(chart: ChartData, selected: string[]) {
   return chart.labels.filter((label) => selected.includes(label));
 }
 
-function columnCenter(session: ChartSession, index: number) {
-  const scale = session.chart.scales.x;
-  return (session.current.spec.plot.x ?? 0) + scale.map(scale.domain[index]);
-}
-
 function selectionBounds(session: ChartSession, labels: string[], selected: string[]) {
+  const ranges: { left: number; right: number; y: number; height: number }[] = [];
+  if (!selected.length) return ranges;
   const { y = 0, height } = session.current.spec.plot;
-  // 轴标签可能已被缩写。用原始标签找到列号，再从同一次排版的标度取列中心。
+  // 选区已按原轴顺序规范化。仅合并相邻列，避免回放时把中间未选的日期也框进去。
   const pad = session.chart.scales.x.step!() * 0.46;
-  const left = columnCenter(session, labels.indexOf(selected[0])) - pad;
-  const right = columnCenter(session, labels.indexOf(selected[selected.length - 1])) + pad;
-  return { left, right, y, height };
+  let i = 0;
+  while (i < selected.length) {
+    const start = labels.indexOf(selected[i++]);
+    let end = start;
+    while (i < selected.length && labels[end + 1] === selected[i]) {
+      end++;
+      i++;
+    }
+    ranges.push({ left: columnCenter(session, start) - pad, right: columnCenter(session, end) + pad, y, height });
+  }
+  return ranges;
 }
 
-function exportSVG(session: ChartSession, data: ChartData, selected: string[], dark: boolean) {
+function selectionMarkup(ranges: ReturnType<typeof selectionBounds>, dark: boolean) {
+  const stroke = chartColors(dark)[0];
+  return ranges.map(({ left, right, y, height }) => `<rect x="${left}" y="${y}" width="${right - left}" height="${height}" fill="#11a68f" fill-opacity="0.1" stroke="${stroke}"/>`).join('');
+}
+
+function annotationLayer(session: ChartSession, data: ChartData, dark: boolean, focus?: ChartFocus, drawing?: ChartDrawing) {
+  const layer = drawing?.annotate?.(session, data, dark, focus) ?? { markup: pointAnnotation(session, data, dark, focus), extraTop: 0 };
+  return { markup: comparisonAnnotation(session, data, dark, focus) + layer.markup, extraTop: layer.extraTop };
+}
+
+function exportSVG(session: ChartSession, data: ChartData, selected: string[], dark: boolean, focus?: ChartFocus, drawing?: ChartDrawing) {
   const names = data.series.map((s) => s.name).join('、');
-  const description = names + (data.unit ? '（' + data.unit + '）' : '') + (selected.length ? ' · 已选 ' + selected.join('、') : '');
+  const description = names + (data.unit ? '（' + data.unit + '）' : '') + focusDescription(data, focus) + comparisonDescription(data, focus) + (selected.length ? ' · 已选 ' + selected.join('、') : '');
   const svg = renderChartSVG(session.current.spec, { ...session.current.size, title: data.title, description });
-  if (!selected.length) return svg;
-  const { left, right, y, height } = selectionBounds(session, data.labels, selected);
-  const overlay = `<rect x="${left}" y="${y}" width="${right - left}" height="${height}" fill="#11a68f" fill-opacity="0.1" stroke="${chartColors(dark)[0]}"/>`;
-  return svg.replace('</svg>', overlay + '</svg>');
+  const { markup, extraTop } = annotationLayer(session, data, dark, focus, drawing);
+  const overlay = selectionMarkup(selectionBounds(session, data.labels, selected), dark) + markup;
+  if (extraTop > 0) {
+    const { width, height } = session.current.size;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height + extraTop}" viewBox="0 ${-extraTop} ${width} ${height + extraTop}" role="img"><title>${escapeText(data.title)}</title><desc>${escapeText(description)}</desc><rect x="0" y="${-extraTop}" width="${width}" height="${extraTop}" fill="${dark ? '#171717' : '#fff'}"/>${svg}${overlay}</svg>`;
+  }
+  return overlay ? svg.replace('</svg>', () => overlay + '</svg>') : svg;
+}
+
+export interface ChartColumns {
+  width: number;
+  centers: number[];
+}
+
+// 把主图实际使用的列中心交给辅助图，避免窄屏、长标签或换图形时两图错位。
+function columns(session: ChartSession): ChartColumns {
+  return { width: session.current.size.width, centers: session.chart.scales.x.domain.map((_, index) => columnCenter(session, index)) };
 }
 
 /** 报告使用与对话卡片相同的声明和导出流程，无须挂载页面或启动交互。 */
-export function renderAgentChartSVG(chart: ChartData, selected: string[], dark = false, size = DEFAULT_SIZE): string {
-  const session = createChartSession(view(chart, dark, size.width), { size });
-  return exportSVG(session, chart, selectedLabels(chart, selected), dark);
+export function renderAgentChartSVG(chart: ChartData, selected: string[], dark = false, size = DEFAULT_SIZE, focus?: ChartFocus, onLayout?: (columns: ChartColumns) => void, drawing?: ChartDrawing): string {
+  focus = checkedFocus(chart, focus);
+  const session = createChartSession(view(chart, dark, size.width, focus, drawing), { size });
+  onLayout?.(columns(session));
+  return exportSVG(session, chart, selectedLabels(chart, selected), dark, focus, drawing);
 }
 
 interface PlotState {
   chart: ChartData;
   selected: string[];
+  focus?: ChartFocus;
 }
 
 interface PlotHost {
   element: HTMLElement;
   commit(labels: string[]): void;
   resize(): void;
+  onLayout?(columns: ChartColumns): void;
+  drawing?: ChartDrawing;
 }
 
 let chartId = 0;
-const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commit, resize }, initial, onDispose) => {
+const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commit, resize, onLayout, drawing }, initial, onDispose) => {
   const { size } = initial;
-  let { chart: data, selected } = initial.data;
+  let { chart: data, selected, focus } = initial.data;
   let dark = initial.theme;
-  const session = createChartSession({ ...view(data, dark, size.width), brush: { axes: 'x', fill: 'rgba(17,166,143,.10)' } }, { size });
+  const session = createChartSession({ ...view(data, dark, size.width, focus, drawing), brush: { axes: 'x', fill: 'rgba(17,166,143,.10)' } }, { size });
   const { chart } = session;
   const app = new App({ ...size, lazyLayers: true, touchAction: 'pan-y' });
-  onDispose(() => app.dispose());
+  onDispose(() => {
+    app.dispose();
+    if (drawing?.annotate) element.style.removeProperty('--annotation-top');
+  });
   app.mount(element).use(chart).render();
   const root = app.container!;
   root.style.isolation = 'isolate';
@@ -144,7 +200,7 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
     tip.setAttribute('aria-posinset', String(index + 1));
     const title = document.createElement('strong');
     title.textContent = label;
-    const palette = chartColors(dark);
+    const palette = chartColors(dark, focus);
     tip.replaceChildren(
       title,
       ...data.series.map((s, i) => {
@@ -160,8 +216,20 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
     root.setAttribute('aria-activedescendant', tip.id);
   }
 
+  function overlay(markup: string, before?: SVGSVGElement) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:99999;pointer-events:none';
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = markup;
+    root.insertBefore(svg, before ?? null);
+    return svg;
+  }
+
+  let annotation: SVGSVGElement | undefined;
+  let segments: SVGSVGElement | undefined;
   function release() {
     if (!press) return;
+    if (segments) segments.style.visibility = '';
     const { id } = press;
     press = undefined;
     const el = app.observer.renderer.el;
@@ -171,8 +239,14 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
   function restoreSelection() {
     release();
     chart.clearBrush();
-    if (selected.length) {
-      const { left, right, y, height } = selectionBounds(session, data.labels, selected);
+    segments?.remove();
+    segments = undefined;
+    const ranges = selectionBounds(session, data.labels, selected);
+    if (ranges.length > 1) {
+      // 引擎刷选只支持一个矩形。非连续选区与导出共用分段标记，下一次手势仍由引擎处理。
+      segments = overlay(selectionMarkup(ranges, dark), annotation);
+    } else if (ranges.length) {
+      const { left, right, y, height } = ranges[0];
       const mid = y + height / 2;
       if (chart.startBrush(left, mid)) {
         chart.brushTo(right, mid);
@@ -240,6 +314,7 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
     const index = hit(event);
     if (index === -1) return;
     press = { id: event.pointerId, previous: chart.brushSelection };
+    if (segments) segments.style.visibility = 'hidden';
     // 让离开图框后的拖动继续走引擎事件层，由插件将选区裁到绘图区。
     if (event.isTrusted) app.observer.renderer.el.setPointerCapture(event.pointerId);
     read(index, false);
@@ -260,7 +335,21 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
   });
   onDispose(unbind);
 
-  root.setAttribute('aria-label', data.title);
+  function describe() {
+    onLayout?.(columns(session));
+    root.setAttribute('aria-label', data.title + focusDescription(data, focus) + comparisonDescription(data, focus));
+    annotation?.remove();
+    annotation = undefined;
+    const { markup, extraTop } = annotationLayer(session, data, dark, focus, drawing);
+    if (drawing?.annotate) {
+      root.style.overflow = extraTop ? 'visible' : 'hidden';
+      element.style.setProperty('--annotation-top', extraTop + 'px');
+    }
+    if (!markup) return;
+    annotation = overlay(markup);
+    if (extraTop) annotation.style.overflow = 'visible';
+  }
+  describe();
   read(0, false);
   const observer = new ResizeObserver(resize);
   onDispose(() => observer.disconnect());
@@ -274,23 +363,24 @@ const plotAdapter: ViewAdapter<PlotHost, PlotState, boolean> = ({ element, commi
       const reflow = resized || theme !== previous.theme || nextChart !== previous.data.chart;
       if (reflow) {
         // 补丁整体替换 data、channels 和 children，切换柱图与多系列折线时不会混用字段。
-        session.update(view(nextChart, theme, size.width), { size });
+        session.update(view(nextChart, theme, size.width, next.data.focus, drawing), { size });
         if (resized) app.resize(size.width, size.height);
         active = Math.max(0, nextChart.labels.indexOf(data.labels[active]));
         anchor = active;
         data = nextChart;
         dark = theme;
-        root.setAttribute('aria-label', data.title);
+        focus = next.data.focus;
+        describe();
       }
       selected = next.data.selected;
       restoreSelection();
       if (reflow) read(active, document.activeElement === root);
     },
-    exportSVG: () => exportSVG(session, data, selected, dark),
+    exportSVG: () => exportSVG(session, data, selected, dark, focus, drawing),
   };
 };
 
-export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void) {
+export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolean, onSelect: (labels: string[]) => void, onLayout?: PlotHost['onLayout'], drawing?: ChartDrawing) {
   // 查看表格时图层被隐藏，导出和主题切换仍沿用最后一次可见尺寸。
   const measure = (fallback = DEFAULT_SIZE) => {
     const { clientWidth, clientHeight } = host;
@@ -298,8 +388,8 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
   };
 
   function select(labels: string[]) {
-    const { chart } = mounted.current.data;
-    mounted.update({ data: { chart, selected: selectedLabels(chart, labels) } });
+    const current = mounted.current.data;
+    mounted.update({ data: { ...current, selected: selectedLabels(current.chart, labels) } });
   }
 
   function commit(labels: string[]) {
@@ -311,11 +401,11 @@ export function mountAgentChart(host: HTMLElement, data: ChartData, dark: boolea
     if (!mounted.disposed) mounted.update({ size: measure(mounted.current.size) });
   }
   const state: PlotState = { chart: data, selected: [] };
-  const mounted = mountView({ element: host, commit, resize }, plotAdapter, { data: state, size: measure(), theme: dark });
+  const mounted = mountView({ element: host, commit, resize, onLayout, drawing }, plotAdapter, { data: state, size: measure(), theme: dark });
   return {
-    update(next: ChartData, theme: boolean, selection = mounted.current.data.selected) {
+    update(next: ChartData, theme: boolean, selection = mounted.current.data.selected, focus?: ChartFocus) {
       // 显式更新总是重新排版，支持调用方在原对象上修改数据。
-      mounted.update({ data: { chart: { ...next }, selected: selectedLabels(next, selection) }, size: measure(mounted.current.size), theme });
+      mounted.update({ data: { chart: { ...next }, selected: selectedLabels(next, selection), focus: checkedFocus(next, focus) }, size: measure(mounted.current.size), theme });
     },
     select,
     svg: mounted.exportSVG,

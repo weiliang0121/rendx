@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 
 import page from '../playground/agent/index.html?raw';
 import { createArchive } from '../playground/agent/src/archive';
+import { DATASET_ID, resolveQuery } from '../playground/agent/src/dataset';
 import { API_PATH, orderChart, orders } from '../playground/agent/src/protocol';
 
 import type { ChatRequest } from '../playground/agent/src/protocol';
@@ -303,7 +304,7 @@ function controls(frame: HTMLIFrameElement) {
   return {
     get,
     target,
-    choose(figure: number) {
+    choose(figure: number | 'dataset') {
       target.value = String(figure);
       target.dispatchEvent(new Event('change'));
     },
@@ -327,6 +328,193 @@ const repairTrace = {
 function streamEvents(...events: unknown[]) {
   return events.map((event) => JSON.stringify(event) + '\n').join('');
 }
+
+it('门店查询只发送本次问题和字段模式，汇总追问独立提交。重试和刷新都保留数据源', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const trace = { model: 'deepseek-test', skill: true };
+  const totals = { datasetId: DATASET_ID, metric: '退款', filters: { 城市: ['上海'], 月份: ['01月', '02月', '03月'] } };
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json(trace);
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length === 1) return new Response(streamEvents({ type: 'text', text: '本周订单' }, { type: 'trace', trace }, { type: 'done' }));
+    if (requests.length === 2) return new Response(streamEvents({ type: 'error', message: '没有明细', feedback: '请补全记录' }));
+    if (requests.length === 3) return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true }));
+    const args = requests.length === 4 ? { datasetId: DATASET_ID, metric: '实收', groupBy: '城市', order: 'desc', limit: 5 } : totals;
+    const tool = { name: 'query_dataset', arguments: JSON.stringify(args) };
+    const result = resolveQuery(args);
+    return new Response(streamEvents({ type: 'trace', trace: { ...trace, dataset: 'schema', tool } }, { type: 'view' in result ? 'chart' : 'text', ...result }, { type: 'done' }));
+  };
+
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.choose(0);
+  ui.ask('查看本周');
+  await ui.finished();
+  ui.ask('未提供数据');
+  await ui.finished();
+  ui.get('#calculate').click();
+  ui.get('#references').click();
+  ui.get('#repair').click();
+  ui.choose('dataset');
+  expect(ui.get('#dataset-hint').hidden).toBe(false);
+  expect(ui.get('#dataset-hint').textContent).toContain('线上');
+  expect(ui.get('#prompt').getAttribute('placeholder')).toContain('写全条件');
+  for (const id of ['calculate', 'transform', 'references', 'repair']) {
+    const field = ui.get<HTMLInputElement>('#' + id);
+    expect(field.disabled).toBe(true);
+    expect(field.checked).toBe(false);
+  }
+  const first = ui.get('#suggestions button');
+  first.click();
+  expect(ui.target.disabled).toBe(true);
+  expect(requests[2]).toEqual({ dataset: 'schema', skill: true, messages: [{ role: 'user', content: first.textContent }] });
+  ui.get('#stop').click();
+  await ui.finished();
+  ui.choose(0);
+  ui.get('.notice button').click();
+  await ui.finished();
+  expect(requests[3]).toEqual(requests[2]);
+  expect(ui.target.value).toBe('dataset');
+  expect(ui.count()).toBe(2);
+  expect(ui.get('[data-figure="0"] h2').textContent).toBe('每日订单');
+  expect(ui.get('[data-figure="1"] h2').textContent).toContain('实收');
+  ui.get('#suggestions button:last-child').click();
+  await ui.finished();
+  expect(requests[4].messages).toHaveLength(1);
+  expect(ui.count()).toBe(2);
+  const answer = ui.get('.assistant:last-child .answer').textContent;
+  expect(resolveQuery(totals)).toEqual({ text: answer });
+  expect(ui.get('#archive-notice').hidden).toBe(true);
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(requests).toHaveLength(5);
+  expect(restored.target.value).toBe('dataset');
+  expect(restored.get('.assistant:last-child .answer').textContent).toBe(answer);
+  restored.choose(1);
+  expect(restored.get('#dataset-hint').hidden).toBe(true);
+  expect(restored.get<HTMLInputElement>('#transform').disabled).toBe(false);
+  restored.get('.new-chat').click();
+  expect(restored.target.value).toBe('new');
+  expect(Array.from(restored.target.options, (option) => option.value)).toEqual(['new', 'dataset']);
+});
+
+it('经门店菜单重试旧图，下一次追问和回放仍指向用户最后选择的图', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const view = { source: 'channel', chart: orderChart('channel', ['周一', '周二'], 'bar'), selection: [] };
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: 'demo' });
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length === 2) return new Response(streamEvents({ type: 'error', message: '回复中断' }));
+    if (requests.length === 3) return new Response(streamEvents({ type: 'text', text: '每日订单' }, { type: 'done' }));
+    const chart = requests.length === 1 ? view.chart : { ...view.chart, mark: 'line' };
+    return new Response(streamEvents({ type: 'chart', view: { ...view, chart }, caption: chart.title }, { type: 'done' }));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.ask('新增渠道图');
+  await ui.finished();
+  ui.choose(0);
+  ui.ask('图中有哪些订单？');
+  await ui.finished();
+  ui.choose(1);
+  ui.choose('dataset');
+  ui.get('.notice button').click();
+  await ui.finished();
+  expect(requests[2]).toEqual(requests[1]);
+  expect(requests[2].view?.source).toBe('daily');
+  expect(requests[2]).not.toHaveProperty('retryFocus');
+  expect(ui.target.value).toBe('1');
+  expect(ui.get('#dataset-hint').hidden).toBe(true);
+  expect(ui.get('#request-drawing')).toBeNull();
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  expect(restored.target.value).toBe('1');
+  restored.get('#history').click();
+  Array.from(frame.contentDocument!.querySelectorAll('button'))
+    .find((button) => button.textContent === '回放')!
+    .click();
+  const step = restored.get<HTMLInputElement>('#step');
+  step.value = step.max;
+  step.dispatchEvent(new Event('input'));
+  expect(restored.target.value).toBe('1');
+  restored.get('#exit-replay').click();
+  expect(requests).toHaveLength(3);
+  restored.ask('改折线');
+  await restored.finished();
+  expect(requests[3].view).toEqual(view);
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 1, revision: 0 } });
+  expect(restored.get('[data-figure="0"] h2').textContent).toBe('每日订单');
+});
+
+it('计算参数缺失时清除数字草稿，重开仍显示失败原因、工具和用量', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const trace = { model: 'demo', skill: true, calculate: true, tool: { name: 'calculate_chart', arguments: JSON.stringify({ operation: 'sum', series: '订单量' }) }, usage: { input: 24, output: 9, total: 33 } };
+  const draft = '本周合计为 12345 单。';
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json({ model: trace.model });
+    requests.push(JSON.parse(String(init.body)));
+    return new Response(streamEvents({ type: 'text', text: draft }, { type: 'trace', trace }, { type: 'error', message: '计算参数无效' }));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.choose(0);
+  ui.get('#calculate').click();
+  ui.ask('本周合计多少？');
+  await ui.finished();
+  const check = (page: ReturnType<typeof controls>) => {
+    expect(page.get('.assistant:last-child').textContent).not.toContain(draft);
+    expect(page.get('.notice').textContent).toContain('计算参数无效');
+    expect(page.get('.turn-details').textContent).toContain('calculate_chart');
+    expect(page.get('.turn-details').dataset.total).toBe('33');
+    expect(page.count()).toBe(1);
+  };
+  check(ui);
+  expect(requests[0]).not.toHaveProperty('decimalMath');
+  expect(createArchive().current()?.events.at(-2)).toMatchObject({ calculate: true, decimalMath: true });
+  expect(createArchive().current()?.events.at(-1)).toMatchObject({ status: 'error', text: '', modelText: '', trace, feedback: expect.stringContaining('计算参数无效') });
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  check(restored);
+  expect(requests).toHaveLength(1);
+});
+
+it('选区和提问标签列出不连续的日期，连续多日才显示首尾范围', async ({ onTestFinished }) => {
+  const dates = ['周一', '周三', '周五', '周日'];
+  const days = orders.map(({ day }) => day);
+  const replies = [
+    { labels: dates, selection: dates },
+    { labels: days, selection: days.slice(1, 5) },
+  ];
+  const frame = await mountPage(async (_url, init) => {
+    if (!init) return Response.json({ model: 'demo' });
+    const { labels, selection } = replies.shift()!;
+    const view = { source: 'daily', chart: orderChart('daily', labels, 'bar'), selection };
+    return new Response(streamEvents({ type: 'chart', view, caption: view.chart.title }, { type: 'done' }));
+  });
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  ui.choose(0);
+  ui.ask('只看周一、周三、周五和周日，全部选中');
+  await ui.finished();
+  expect(ui.get('#context').textContent).toContain(dates.join('、'));
+  ui.ask('恢复整周并选中周二至周五');
+  await ui.finished();
+  expect(ui.get('.question:last-of-type small').textContent).toContain(dates.join('、'));
+  expect(ui.get('#context').textContent).toContain('周二 至 周五');
+});
 
 it('模型声称完成修改却只发了文字，摘要标明实际未改图', async ({ onTestFinished }) => {
   const trace = { model: 'demo', skill: true };
@@ -605,7 +793,7 @@ it('跨轮更新指定的旧图，复用画布并保留另一张图，重开与�
   expect(requests[2].view).toEqual(replies[1]);
   expect(ui.get('.assistant:last-child canvas')).toBe(canvas);
   expect(ui.get('[data-figure="1"] canvas')).toBe(other);
-  expect(ui.target.options).toHaveLength(3);
+  expect(Array.from(ui.target.options, (option) => option.value)).toEqual(['new', 'dataset', '0', '1']);
   expect(ui.get('#archive-notice').hidden).toBe(true);
   expect(createArchive().current()?.events.at(-1)).toMatchObject({ replace: { figure: 0, revision: 1 } });
 

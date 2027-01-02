@@ -1,5 +1,5 @@
 import { readDiagramView } from './diagram-spec.ts';
-import { ChartActionError, DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, orderChart, orders } from './protocol.ts';
+import { ChartActionError, DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, isDatasetMode, isSkillVariant, orderChart, orders } from './protocol.ts';
 
 import type { ChartData, ChatRequest, Detail, View } from './protocol.ts';
 
@@ -26,7 +26,6 @@ function readChart(value: unknown): ChartData {
   if (!isLabels(value.labels) || !value.labels.length) throw new ChartActionError('分类无效。请提供 1 到 48 个不重复的非空标签，每个最多 32 字。');
   const count = value.labels.length;
   if (!Array.isArray(value.series) || !value.series.length || value.series.length > 4) throw new ChartActionError('系列数量无效。请提供 1 到 4 条系列。');
-  checkMissingValues(value.series);
   const series = value.series.map((row) => {
     if (!isObject(row) || !isText(row.name, 32)) throw new ChartActionError('系列名称无效。请提供非空名称，每个最多 32 字。');
     if (!Array.isArray(row.values) || row.values.length !== count || !row.values.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e15)) throw new ChartActionError('数据与分类不匹配。请为每个分类提供一个绝对值不超过 10¹⁵ 的数值。');
@@ -69,10 +68,30 @@ export function readRequest(body: unknown): ChatRequest {
   });
   if (messages[messages.length - 1].role !== 'user') throw new Error('缺少用户输入');
   const request: ChatRequest = { messages };
-  const { skill, repair, feedback, view } = body;
+  const { skill, skillVariant, calculate, transform, references, repair, feedback, view, dataset } = body;
+  if (dataset !== undefined) {
+    if (!isDatasetMode(dataset) || view !== undefined || calculate || transform || references || repair) throw new Error('数据集查询须单独使用，不能同时指定图表或其他工具。');
+    if (messages.length !== 1 || feedback !== undefined) throw new Error('数据集查询只接收本轮完整问题。');
+    request.dataset = dataset;
+  }
+  if (calculate !== undefined && typeof calculate !== 'boolean') throw new Error('读图计算开关无效');
+  if (references !== undefined && typeof references !== 'boolean') throw new Error('数据引用开关无效');
+  if (references) {
+    if ((!calculate && !transform) || !isObject(view) || view.source === 'diagram') throw new Error('数据引用需要在数值图上开启计算或变换');
+    request.references = true;
+  }
+  if (transform !== undefined && typeof transform !== 'boolean') throw new Error('数据变换开关无效');
+  if (transform) {
+    if (calculate || repair || !isObject(view) || view.source === 'diagram') throw new Error('数据变换需要当前数值图，请关闭读图计算与自动纠错');
+    request.transform = true;
+  }
   if (skill !== undefined) {
     if (typeof skill !== 'boolean') throw new Error('Skill 开关无效');
     request.skill = skill;
+  }
+  if (skillVariant !== undefined) {
+    if (!isSkillVariant(skillVariant) || skill === false) throw new Error('Skill 版本无效');
+    request.skillVariant = skillVariant;
   }
   if (repair !== undefined) {
     if (typeof repair !== 'boolean') throw new Error('自动纠错开关无效');
@@ -92,6 +111,7 @@ export function readRequest(body: unknown): ChatRequest {
   const chart = view.source === 'custom' ? parsed : orderChart(view.source, parsed.labels, parsed.mark);
   if (!view.selection.every((label) => chart.labels.includes(label))) throw new Error('选区超出当前图');
   request.view = { chart, source: view.source, selection: view.selection };
+  if (calculate === true) request.calculate = true;
   if (view.detail !== undefined) {
     if (view.source === 'custom') throw new Error('自定义图不支持订单联动或分流');
     request.view.detail = readDetail(view.detail);
@@ -100,7 +120,8 @@ export function readRequest(body: unknown): ChatRequest {
 }
 
 export function resolveChart(args: unknown, view?: View): { view: View; caption: string } {
-  if (isObject(args) && args.source === 'current' && view?.source === 'custom') checkMissingValues(args.series);
+  // 先拦截明确缺测，不能因为同时漏了单位、图形等字段就让模型自动补值。
+  if (isObject(args)) checkMissingValues(args.series);
   if (!isObject(args) || !isMark(args.mark) || typeof args.scope !== 'string' || !['all', 'selection', 'current'].includes(args.scope)) throw new ChartActionError('绘图动作无效。请指定 mark（line、bar、area）和 scope（all、selection、current）。');
   const { source, mark, scope, days } = args;
   let result: View;

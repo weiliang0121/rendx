@@ -48,16 +48,25 @@
         </div>
       </section>
       <div id="input-area">
+        <details id="dataset-hint" hidden>
+          <summary></summary>
+          <dl></dl>
+        </details>
         <div id="suggestions" aria-label="试着问"></div>
         <form id="composer">
           <button id="context" type="button" hidden title="清除选区"></button>
           <textarea autofocus rows="1" id="prompt" aria-label="发送消息" placeholder="粘贴数据、描述流程，或追问当前图…"></textarea>
           <div class="composer-bottom">
             <span id="model" role="status">正在连接</span>
-            <select id="target" aria-label="绘图方式" hidden>
+            <select id="target" aria-label="绘图方式或数据源" hidden>
               <option value="new">新增图表</option>
+              <option value="dataset">门店经营 · 1,200 行</option>
             </select>
-            <label class="model-toggle" title="为模型提供 Rendx 绘图和理解选区的指引"><input type="checkbox" id="skill" checked />Visualize Skill</label>
+            <label class="model-toggle" title="为模型提供 Rendx 绘图和理解选区的指引"
+              ><input type="checkbox" id="skill" checked /><span><span class="skill-prefix">Visualize </span>Skill</span></label
+            >
+            <label class="model-toggle" hidden title="允许模型调用只读工具，按当前数值图或选区计算"><input type="checkbox" id="calculate" autocomplete="off" />读图计算</label>
+            <label class="model-toggle" hidden title="按当前图或选区筛选、排序或汇总，结果另存为新图"><input type="checkbox" id="transform" autocomplete="off" aria-describedby="transform-hint" />数据变换</label>
             <label class="model-toggle" hidden><input type="checkbox" id="repair" autocomplete="off" aria-describedby="repair-hint" />自动纠错</label>
             <span class="key-hint">Shift + Enter 换行</span>
             <button type="submit" id="send" aria-label="发送" title="发送" disabled>
@@ -68,7 +77,12 @@
             </button>
           </div>
         </form>
+        <div id="reference-option" hidden>
+          <label class="model-toggle"><input type="checkbox" id="references" autocomplete="off" aria-describedby="reference-hint" />按 ID 引用数据</label>
+          <span id="reference-hint">实验选项。模型用编号指定分类和系列，可在回复详情中核对原名。</span>
+        </div>
         <p id="disclosure"></p>
+        <p id="transform-hint" hidden>按主图数据生成新图，保留原图。副图选区只决定范围。变换时无法使用自动纠错。</p>
         <p id="repair-hint" hidden>自动纠错默认关闭。开启后，绘图参数校验失败时最多额外调用一次模型，可能增加费用。</p>
       </div>
     </footer>

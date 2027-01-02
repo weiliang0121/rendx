@@ -1,13 +1,15 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
 import { addChart } from './card';
+import { datasetContext } from './dataset';
 import { addDiagram } from './diagram-card';
 import { diagramNames, resolveDiagram } from './diagram-spec';
 import { MAX_PROMPT, figureTitle, orderChart, orders, relatedChart } from './protocol';
 import { createAgentFigures } from './replay';
 import { createSession } from './session';
 import { createSessionPanel, turnDetails } from './session-panel';
-import { examples, promptsFor } from './suggestions';
+import { DATASET_PROMPTS, examples, promptsFor } from './suggestions';
 import { ChatError, chat, getModel, nextRequest } from './transport';
+import './style.css';
 
 import type { ExampleAction } from './suggestions';
 import type { Answer, ChartAction, Question, Session, SessionEvent } from './session';
@@ -24,10 +26,19 @@ const suggestions = document.querySelector<HTMLElement>('#suggestions')!;
 const status = document.querySelector<HTMLElement>('#model')!;
 const disclosure = document.querySelector<HTMLElement>('#disclosure')!;
 const skill = document.querySelector<HTMLInputElement>('#skill')!;
+const calculate = document.querySelector<HTMLInputElement>('#calculate')!;
+const transform = document.querySelector<HTMLInputElement>('#transform')!;
 const repair = document.querySelector<HTMLInputElement>('#repair')!;
+const references = document.querySelector<HTMLInputElement>('#references')!;
+const referenceOption = document.querySelector<HTMLElement>('#reference-option')!;
+const transformHint = document.querySelector<HTMLElement>('#transform-hint')!;
+const repairHint = document.querySelector<HTMLElement>('#repair-hint')!;
 const target = document.querySelector<HTMLSelectElement>('#target')!;
+const datasetHint = document.querySelector<HTMLDetailsElement>('#dataset-hint')!;
+const defaultPlaceholder = prompt.placeholder;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
 const week = orders.map((row) => row.day);
+const dataset = datasetContext(false);
 
 interface Card {
   card: ReturnType<typeof addChart | typeof addDiagram>;
@@ -67,29 +78,43 @@ function assistant() {
   return article;
 }
 
-function viewLabel(view: FigureView) {
+function describeDataset() {
+  datasetHint.querySelector('summary')!.textContent = dataset.title + ' · 查看可选字段';
+  const metrics = Object.entries(dataset.metrics).map(([name, unit]) => name + '（' + unit + '）');
+  const fields = datasetHint.querySelector('dl')!;
+  for (const [name, values] of Object.entries({ 指标: metrics, ...dataset.dimensions })) {
+    const term = document.createElement('dt');
+    const options = document.createElement('dd');
+    term.textContent = name;
+    for (const value of values) {
+      const item = document.createElement('span');
+      item.textContent = value;
+      options.append(item);
+    }
+    fields.append(term, options);
+  }
+}
+
+function viewLabel(view: FigureView, transforming = false) {
   if (view.source === 'diagram') return diagramNames[view.diagram.kind] + ' · ' + view.diagram.title;
   const { selection, detail } = view;
-  const range = selection.length > 3 ? selection[0] + ' 至 ' + selection[selection.length - 1] : selection.join('、');
+  // 订单图本身也可能只显示一周中的几天，不能把中间缺少的日期算进选区。
+  const domain = view.source === 'custom' ? view.chart.labels : week;
+  const start = domain.indexOf(selection[0]);
+  const contiguous = selection.length > 3 && selection.every((label, i) => domain[start + i] === label);
+  const range = contiguous ? selection[0] + ' 至 ' + selection[selection.length - 1] : selection.join('、');
+  if (transforming) return [detail ? '主图' : '', view.chart.title, range].filter(Boolean).join(' · ');
   const title = detail?.type === 'dispatch' ? '一号仓 ' + detail.percent + '%' : detail?.focus === 'related' ? relatedChart(view).title : view.chart.title;
   return [detail?.type === 'linked' ? '双图联动' : detail ? '分流模拟' : '', title, range].filter(Boolean).join(' · ');
 }
 
 function reflectActive() {
-  const {
-    target: { figure },
-    state: { view },
-  } = figures.active!;
-  if (target.value !== 'new') target.value = String(figure);
-  context.hidden = view.source === 'diagram' || (!view.selection.length && !view.detail);
-  context.textContent = viewLabel(view);
-  context.title = view.source !== 'diagram' && view.selection.length ? '清除选区' : '返回单图';
-  context.setAttribute('aria-label', context.title + ' ' + context.textContent);
+  if (target.value !== 'new' && target.value !== 'dataset') target.value = String(figures.active!.target.figure);
   choices();
 }
 
 function showChart(article: HTMLElement, view: FigureView, result?: Answer, question?: Question) {
-  if (question?.target && !result?.replace) {
+  if (question?.target && !result?.replace && result?.trace.tool?.name !== 'transform_chart') {
     const outcome = figures.preview(question.target, view);
     const incompatible = !outcome.ok && outcome.reason === 'incompatible';
     const note = document.createElement('div');
@@ -129,7 +154,9 @@ function showChart(article: HTMLElement, view: FigureView, result?: Answer, ques
     target.add(option);
     target.hidden = false;
   }
-  cards[figure].option.textContent = '更新' + name + ' · ' + figureTitle(state.view);
+  const option = cards[figure].option;
+  option.dataset.name = name + ' · ' + figureTitle(state.view);
+  option.textContent = (transform.checked ? '基于' : '更新') + option.dataset.name;
   if (result?.activate !== false) reflectActive();
 }
 
@@ -146,11 +173,44 @@ function canRequestDrawing() {
   return current.figure === ask.target.figure && current.revision === ask.target.revision;
 }
 
+function syncSource(querying: boolean, view?: FigureView) {
+  datasetHint.hidden = !querying;
+  if (!querying) datasetHint.open = false;
+  if (model) {
+    prompt.placeholder = querying ? '请写全条件，如杭州线上实收合计' : defaultPlaceholder;
+    disclosure.textContent = querying ? '每次独立查询。DeepSeek 只接收本次问题、字段和可选值。明细在本地汇总。' : '对话保存在本浏览器。发送时，问题、近期对话、当前图表及选区会交给 DeepSeek。';
+  }
+  for (const toggle of [calculate, transform, repair]) toggle.closest('label')!.hidden = !model || querying;
+  const numeric = !!model && !!view && view.source !== 'diagram';
+  if (querying) calculate.checked = repair.checked = false;
+  if (!numeric) transform.checked = false;
+  calculate.disabled = transform.disabled = !!generating || !numeric;
+  repair.disabled = !!generating || !model || transform.checked || querying;
+  context.hidden = !view || view.source === 'diagram' || (!view.selection.length && !view.detail);
+  if (view && view.source !== 'diagram') {
+    context.textContent = viewLabel(view, transform.checked);
+    context.title = view.selection.length ? '清除选区' : '返回单图';
+    context.setAttribute('aria-label', context.title + ' ' + context.textContent);
+  }
+  for (const { option } of cards) {
+    const label = (transform.checked ? '基于' : '更新') + option.dataset.name;
+    if (option.textContent !== label) option.textContent = label;
+  }
+  referenceOption.hidden = !numeric || (!calculate.checked && !transform.checked);
+  if (referenceOption.hidden) references.checked = false;
+  references.disabled = !!generating || previewing || referenceOption.hidden;
+  transformHint.hidden = !transform.checked;
+  repairHint.hidden = !model || transform.checked || querying;
+}
+
 function choices() {
   suggestions.replaceChildren();
   messages.querySelector('#request-drawing')?.remove();
+  const querying = target.value === 'dataset';
+  const view = querying ? undefined : figures.active?.state.view;
+  syncSource(querying, view);
   if (generating || previewing) return;
-  if (model && canRequestDrawing()) {
+  if (model && !querying && !transform.checked && canRequestDrawing()) {
     const text = '请调用绘图工具，按上一条要求改图';
     const draw = document.createElement('button');
     draw.type = 'button';
@@ -161,8 +221,7 @@ function choices() {
     };
     messages.querySelector('.assistant:last-child .turn-details summary')?.after(draw);
   }
-  const view = figures.active?.state.view;
-  const prompts = model ? promptsFor(view).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : view);
+  const prompts = model ? (querying ? DATASET_PROMPTS : promptsFor(view, transform.checked)).map((text) => ({ text, action: undefined })) : examples(target.value === 'new' ? undefined : view);
   for (const { text, action } of prompts) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -179,16 +238,21 @@ function syncInput() {
   send.hidden = !!generating;
   stop.hidden = !generating;
   historyButton.disabled = !!generating || previewing;
-  skill.disabled = repair.disabled = !!generating || !model;
+  skill.disabled = !!generating || !model;
   target.disabled = !!generating || previewing;
 }
 
-function addQuestion({ text, view, target: requested }: Question) {
+function addQuestion({ text, view, target: requested, transform, dataset: query }: Question) {
   const bubble = document.createElement('div');
   bubble.className = 'question';
-  if (view && (requested || view.source === 'diagram' || view.selection.length || view.detail)) {
+  if (query) {
     const badge = document.createElement('small');
-    badge.textContent = (requested ? '更新图 ' + (requested.figure + 1) + ' · ' : '') + viewLabel(view);
+    badge.textContent = dataset.title;
+    bubble.append(badge);
+  } else if (view && (transform || requested || view.source === 'diagram' || view.selection.length || view.detail)) {
+    const badge = document.createElement('small');
+    const source = requested ? (transform ? '基于图 ' : '更新图 ') + (requested.figure + 1) + ' · ' : '';
+    badge.textContent = source + viewLabel(view, transform);
     bubble.append(badge);
   }
   bubble.append(text);
@@ -196,10 +260,15 @@ function addQuestion({ text, view, target: requested }: Question) {
 }
 
 function startQuestion(question: Question) {
+  if (question.dataset && model) target.value = 'dataset';
+  else if (question.retryFocus) {
+    const { figure, mode } = question.retryFocus;
+    figures.focus(figure);
+    target.value = mode === 'update' ? String(figure) : 'new';
+  } else if (!question.retry || target.value === 'dataset') target.value = question.target ? String(question.target.figure) : 'new';
   if (question.retry) messages.lastElementChild?.remove();
   else {
     messages.querySelector('.notice button')?.remove();
-    target.value = question.target ? String(question.target.figure) : 'new';
     if (question.target) {
       figures.focus(question.target.figure);
       reflectActive();
@@ -215,7 +284,9 @@ function startQuestion(question: Question) {
 
 // 回放与实时回复共用相同的历史截断规则。
 function requestFor(question: Question) {
-  return nextRequest(history, question.text, question.view, { skill: question.skill, repair: question.repair, feedback });
+  // 门店数据单轮查询，不带此前的对话、校验反馈、图表或选区。
+  if (question.dataset) return nextRequest([], question.text, undefined, { dataset: question.dataset, skill: question.skill });
+  return nextRequest(history, question.text, question.view, { skill: question.skill, calculate: question.calculate, transform: question.transform, references: question.references, repair: question.repair, feedback });
 }
 
 function finishAnswer(result: Answer) {
@@ -229,11 +300,12 @@ function finishAnswer(result: Answer) {
     history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
     feedback = undefined;
   } else {
-    feedback = result.feedback ? { question: question.text, reason: result.feedback } : undefined;
+    feedback = !question.dataset && result.feedback ? { question: question.text, reason: result.feedback } : undefined;
     const notice = document.createElement('div');
     notice.className = 'notice';
     notice.textContent = result.error ?? '回复中断。';
-    if (!previewing && model) {
+    // 全量对照只用于离线存档和评测，不允许从对话页重发整表。
+    if (!previewing && model && question.dataset !== 'full') {
       const retryButton = document.createElement('button');
       retryButton.type = 'button';
       retryButton.textContent = '重试';
@@ -242,7 +314,7 @@ function finishAnswer(result: Answer) {
     }
     article.append(notice);
   }
-  article.append(turnDetails(result));
+  article.append(turnDetails(result, question.view));
 }
 
 // 回复、选区和表格切换按实际发生顺序应用。回放只更新界面，不发请求或执行下载。
@@ -289,9 +361,9 @@ function renderUntil(count?: number) {
   previewing = count !== undefined;
   if (!advance) {
     for (const { card } of cards.splice(0)) card.dispose();
-    target.length = 1;
+    target.length = model ? 2 : 1;
     target.value = 'new';
-    target.hidden = true;
+    target.hidden = !model;
     messages.replaceChildren();
     history = [];
     figures = createAgentFigures();
@@ -342,17 +414,30 @@ function cancel() {
 async function submit(text: string, retry?: Question, example?: ExampleAction) {
   if (!text.trim() || (!model && !example) || generating || previewing) return;
   const current = figures.active;
-  const requested = retry ? retry.target : target.value !== 'new' ? current?.target : undefined;
+  const querying = retry ? retry.dataset : target.value === 'dataset' ? 'schema' : undefined;
+  const requested = retry ? retry.target : !querying && target.value !== 'new' ? current?.target : undefined;
+  const view = retry ? retry.view : querying ? undefined : current?.state.view;
+  // 重试沿用问题与视图，工具开关以当前页面为准。变换独占本轮请求。
+  const numeric = !example && view && view.source !== 'diagram';
+  const transforming = numeric && transform.checked;
+  const dataTool = transforming || (numeric && calculate.checked);
+  // 重试请求沿用原快照。单独保留用户后来选中的图，切出门店查询或回放时也用它继续追问。
+  const append = target.value === 'new' || (target.value === 'dataset' && !requested);
   const question: Question = {
     type: 'ask',
     text,
     at: Date.now(),
-    view: retry ? retry.view : current?.state.view,
+    view,
+    dataset: querying,
     target: requested,
     skill: !example && skill.checked,
-    // 重试沿用问题与视图，额外调用始终以当前页面的勾选为准。
-    repair: !example && repair.checked ? true : undefined,
+    transform: transforming ? true : undefined,
+    decimalMath: dataTool ? true : undefined,
+    references: dataTool && references.checked ? true : undefined,
+    calculate: !transforming && numeric && calculate.checked ? true : undefined,
+    repair: !querying && !transforming && !example && repair.checked ? true : undefined,
     retry: retry ? true : undefined,
+    retryFocus: retry && !querying && current ? { figure: current.target.figure, mode: append ? 'new' : 'update' } : undefined,
   };
   const request = requestFor(question);
   if (!retry) prompt.value = '';
@@ -385,10 +470,17 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
           },
           (trace) => {
             if (ctl !== generating?.ctl || !pending) return;
-            if (trace.tool?.name === 'ask_clarification' || (trace.repair && !answer.trace.repair)) {
+            const tool = trace.tool?.name;
+            let progress: string | undefined;
+            if (tool === 'query_dataset') progress = '正在汇总门店数据…';
+            else if (tool === 'transform_chart') progress = '正在变换数据并生成新图…';
+            else if (tool === 'calculate_chart') progress = '正在计算图表数据…';
+            else if (tool === 'ask_clarification') progress = '正在确认问题…';
+            else if (trace.repair && !answer.trace.repair) progress = '绘图参数校验失败，正在自动纠错…';
+            if (progress) {
               answer.text = answer.modelText = '';
               pending.answer.classList.add('loading');
-              pending.answer.textContent = trace.repair ? '绘图参数校验失败，正在自动纠错…' : '正在确认问题…';
+              pending.answer.textContent = progress;
               bottom();
             }
             answer.trace = trace;
@@ -398,9 +490,13 @@ async function submit(text: string, retry?: Question, example?: ExampleAction) {
     if (result) {
       answer.text = result.caption;
       answer.view = result.view;
-      // 即使选区先变更再还原，也不能让旧回复覆盖等待期间的操作。
-      if (requested && figures.preview(requested, result.view).ok) answer.replace = requested;
-      answer.activate = requested ? !!answer.replace : figures.active === current;
+      // 变换总是追加新图。只用提问时的原图检查版本和焦点，避免等待期间的操作被打断。
+      if (answer.trace.tool?.name === 'transform_chart') {
+        answer.activate = requested && view ? figures.preview(requested, view).ok : figures.active === current;
+      } else {
+        if (requested && figures.preview(requested, result.view).ok) answer.replace = requested;
+        answer.activate = requested ? !!answer.replace : figures.active === current;
+      }
     }
     complete(answer);
   } catch (error) {
@@ -426,7 +522,7 @@ prompt.onkeydown = (event) => {
 stop.onclick = cancel;
 window.addEventListener('pagehide', cancel);
 target.onchange = () => {
-  if (target.value === 'new') choices();
+  if (target.value === 'new' || target.value === 'dataset') choices();
   else {
     figures.focus(Number(target.value));
     reflectActive();
@@ -442,6 +538,14 @@ context.onclick = () => {
   prompt.focus();
 };
 skill.onchange = () => record({ type: 'skill', enabled: skill.checked, at: Date.now() });
+calculate.onchange = () => {
+  if (calculate.checked) transform.checked = false;
+  choices();
+};
+transform.onchange = () => {
+  if (transform.checked) calculate.checked = repair.checked = false;
+  choices();
+};
 const newChat = document.querySelector<HTMLButtonElement>('.new-chat')!;
 newChat.onclick = () => {
   cancel();
@@ -451,9 +555,10 @@ newChat.onclick = () => {
 };
 
 async function start() {
-  newChat.disabled = historyButton.disabled = skill.disabled = repair.disabled = true;
-  repair.checked = false;
+  newChat.disabled = historyButton.disabled = skill.disabled = calculate.disabled = transform.disabled = repair.disabled = true;
+  references.checked = calculate.checked = transform.checked = repair.checked = false;
   model = await getModel();
+  if (model) describeDataset();
   const answer = model ? '框选几天追问订单，或描述一段业务流程，让我画出各个环节。' : '框选几天查看订单，或从下方示例切换到流程图、架构图和时序图。';
   const view: View = { source: 'daily', chart: orderChart('daily', week, 'area'), selection: [] };
   replaceSession(panel.restore() ?? createSession({ answer, view }, true));
@@ -463,9 +568,7 @@ async function start() {
   prompt.disabled = !model;
   if (!model) prompt.placeholder = '对话需要本地 DeepSeek 服务';
   skill.closest('label')!.hidden = !model;
-  repair.closest('label')!.hidden = !model;
-  document.querySelector<HTMLElement>('#repair-hint')!.hidden = !model;
-  disclosure.textContent = model ? '对话保存在本浏览器。发送时，问题、近期对话、当前图表及选区会交给 DeepSeek。' : '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。';
+  if (!model) disclosure.textContent = '示例保存在本浏览器。启动本地 Playground 并配置 DEEPSEEK_API_KEY 后可对话。';
   bottom();
 }
 void start();
