@@ -1,0 +1,73 @@
+#hourly-link {
+  font-size: 13px;
+  text-underline-offset: 4px;
+}
+.density #density:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+#density [role='group'] {
+  display: flex;
+  gap: 2px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  padding: 3px;
+  border-radius: 10px;
+}
+#density button {
+  font-size: 13px;
+  padding: 5px 13px;
+  line-height: 1.5;
+  border-radius: 7px;
+  color: var(--fg-muted);
+}
+#density button:hover {
+  color: var(--fg);
+}
+#density [aria-pressed='true'],
+#density [aria-pressed='true']:hover {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.density #plot,
+#local-plot {
+  overflow: visible;
+  margin-top: calc(var(--annotation-top, 0px) + 6px);
+}
+.density article:has(#local:not([hidden])) #plot {
+  height: 200px;
+}
+#local {
+  border-top: 1px solid var(--border);
+  padding: 12px 0 0;
+  margin: 10px 0 0;
+}
+#local-range {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+#local-plot {
+  height: 185px;
+}
+.density .summary {
+  margin-bottom: 14px;
+}
+.density .controls {
+  gap: 10px 20px;
+}
+@media (max-width: 570px) {
+  #density button {
+    font-size: 12px;
+    padding: 5px 11px;
+  }
+  #density-reason {
+    font-size: 12px;
+  }
+  #local-range {
+    font-size: 12px;
+  }
+}
