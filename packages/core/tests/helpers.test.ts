@@ -246,6 +246,26 @@ describe('ticks', () => {
     expect(ticks(Number.MIN_VALUE, 2.5e-323, 2)).toEqual([1e-323, 2e-323]);
   });
 
+  it('倒数仍可表示时，刻度不越界，取整后的区间仍覆盖原值', () => {
+    const start = 5e-293;
+    const end = 5.0000000000000014e-293;
+    for (const [lo, hi] of [
+      [start, end],
+      [-end, -start],
+    ]) {
+      expect(tickIncrement(lo, hi, 1)).toBe(-1e308);
+      const values = ticks(lo, hi, 1);
+      expect(values.length).toBeGreaterThan(0);
+      expect(values.every((v) => lo <= v && v <= hi)).toBe(true);
+      expect(ticks(hi, lo, 1)).toEqual([...values].reverse());
+      for (const round of [nice, niceForce]) {
+        const [low, high] = round(lo, hi, 1);
+        expect(low).toBeLessThanOrEqual(lo);
+        expect(high).toBeGreaterThanOrEqual(hi);
+      }
+    }
+  });
+
   it('start 与 end 相同时只给一个刻度', () => {
     expect(ticks(5, 5, 3)).toEqual([5]);
   });

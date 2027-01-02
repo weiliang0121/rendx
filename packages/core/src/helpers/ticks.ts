@@ -41,51 +41,34 @@ export const tickStep = (start: number, end: number, count: number): number => {
   return (reverse ? -1 : 1) * (inc < 0 ? 1 / -inc : inc);
 };
 
-export const nice = (start: number, stop: number, count: number): [number, number] => {
-  let preInc;
+function roundDomain(start: number, stop: number, count: number, force: boolean): [number, number] {
+  let previous;
   while (true) {
     const inc = tickIncrement(start, stop, count);
-    if (inc === preInc || inc === 0 || !isFinite(inc)) {
-      return [start, stop];
-    } else if (needsScale(inc)) {
-      return scaledDomain(nice, start, stop, count);
-    } else if (inc > 0) {
-      start = Math.floor(start / inc) * inc;
-      stop = Math.ceil(stop / inc) * inc;
-    } else if (inc < 0) {
-      start = Math.ceil(start * inc) / inc;
-      stop = Math.floor(stop * inc) / inc;
+    if (inc === previous || inc === 0 || !Number.isFinite(inc)) return [start, stop];
+    if (needsScale(inc)) {
+      if (adjacent(start, stop)) return [start, stop];
+      const [low, high] = roundDomain(shift(start, SCALE), shift(stop, SCALE), count, force);
+      return [Math.min(start, shift(low, -SCALE)), Math.max(stop, shift(high, -SCALE))];
     }
-    preInc = inc;
+    // 乘除的往返舍入可能跨过端点。取整只能向外扩展。
+    start = Math.min(start, inc > 0 ? Math.floor(start / inc) * inc : Math.ceil(start * inc) / inc);
+    stop = Math.max(stop, inc > 0 ? Math.ceil(stop / inc) * inc : Math.floor(stop * inc) / inc);
+    if (force) {
+      const step = inc < 0 ? -1 / inc : inc;
+      if (isNumEq(count, (stop - start) / step, 1e-6) || stop + step === stop) return [start, stop];
+      stop += step;
+    } else {
+      previous = inc;
+    }
   }
-};
-
-function scaledDomain(round: typeof nice, start: number, stop: number, count: number): [number, number] {
-  if (adjacent(start, stop)) return [start, stop];
-  const [low, high] = round(shift(start, SCALE), shift(stop, SCALE), count);
-  return [Math.min(start, shift(low, -SCALE)), Math.max(stop, shift(high, -SCALE))];
 }
+
+export const nice = (start: number, stop: number, count: number): [number, number] => roundDomain(start, stop, count, false);
 
 export const niceForce = (start: number, stop: number, count: number): [number, number] => {
   if (!Number.isSafeInteger(count) || count < 1) return [start, stop];
-  while (true) {
-    let inc = tickIncrement(start, stop, count);
-    if (!Number.isFinite(inc) || inc === 0) return [start, stop];
-    if (needsScale(inc)) return scaledDomain(niceForce, start, stop, count);
-    if (inc > 0) {
-      start = Math.floor(start / inc) * inc;
-      stop = Math.ceil(stop / inc) * inc;
-    } else {
-      start = Math.ceil(start * inc) / inc;
-      stop = Math.floor(stop * inc) / inc;
-      inc = 1 / -inc;
-    }
-    if (isNumEq(count, (stop - start) / inc, 1e-6) || stop + inc === stop) {
-      return [start, stop];
-    } else {
-      stop += inc;
-    }
-  }
+  return roundDomain(start, stop, count, true);
 };
 
 export const tickSpec = (start: number, stop: number, count: number): [number, number, number] => {
@@ -117,8 +100,8 @@ export const ticks = (start: number, end: number, count: number): number[] => {
     for (let i = 0; i < n; i += 1) values[i] = shift((a + i) * step, -SCALE);
   } else for (let i = 0; i < n; i += 1) values[i] = (a + i) * inc;
   // 倍数超过安全整数范围时，多个刻度会舍入到同一读数。保留原始端点。
-  if (tiny && !Number.isSafeInteger(a)) values[0] = start;
-  if (tiny && !Number.isSafeInteger(b)) values[n - 1] = end;
+  if (values[0] < start || (tiny && !Number.isSafeInteger(a))) values[0] = start;
+  if (values[n - 1] > end || (tiny && !Number.isSafeInteger(b))) values[n - 1] = end;
   if (reverse) values.reverse();
   if (tiny) return [...new Set(values.filter((v) => v >= start && v <= end))];
   return values;
