@@ -296,8 +296,11 @@ function finishAnswer(result: Answer) {
   answer.textContent = result.text;
   if (result.status === 'ok') {
     if (result.view) showChart(article, result.view, result, question);
-    const request = requestFor(question);
-    history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
+    // 门店问答只留在本地会话。切回普通对话时沿用原历史，选中结果图仍可通过 view 追问。
+    if (!question.dataset) {
+      const request = requestFor(question);
+      history = [...request.messages, { role: 'assistant', content: result.text.trim().slice(0, 6000) }];
+    }
     feedback = undefined;
   } else {
     feedback = !question.dataset && result.feedback ? { question: question.text, reason: result.feedback } : undefined;

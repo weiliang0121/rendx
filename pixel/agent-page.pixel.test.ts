@@ -402,6 +402,52 @@ it('门店查询只发送本次问题和字段模式，汇总追问独立提交�
   expect(Array.from(restored.target.options, (option) => option.value)).toEqual(['new', 'dataset']);
 });
 
+it('门店查询不改写普通对话历史，刷新后仍可按图号追问查询结果', async ({ onTestFinished }) => {
+  const requests: ChatRequest[] = [];
+  const trace = { model: 'demo', skill: true };
+  const grouped = { datasetId: DATASET_ID, metric: '实收', groupBy: '城市' };
+  const respond = async (_url: string, init?: RequestInit) => {
+    if (!init) return Response.json(trace);
+    const request: ChatRequest = JSON.parse(String(init.body));
+    requests.push(request);
+    const text = request.messages.at(-1)!.content;
+    if (text === '未提供数据') return new Response(streamEvents({ type: 'error', message: '没有明细', feedback: '请补全记录' }));
+    if (!request.dataset) return new Response(streamEvents({ type: 'text', text: '回复' + text }, { type: 'done' }));
+    const args = text === '城市实收' ? grouped : { datasetId: DATASET_ID, metric: '退款' };
+    const result = resolveQuery(args);
+    const tool = { name: 'query_dataset', arguments: JSON.stringify(args) };
+    return new Response(streamEvents({ type: 'trace', trace: { ...trace, dataset: 'schema', tool } }, { type: 'view' in result ? 'chart' : 'text', ...result }, { type: 'done' }));
+  };
+  let frame = await mountPage(respond);
+  onTestFinished(() => frame.remove());
+  const ui = controls(frame);
+  await ui.finished();
+  for (const [target, text] of [
+    [0, '订单'],
+    [0, '未提供数据'],
+    ['dataset', '全年退款'],
+    [0, '继续看订单'],
+    ['dataset', '城市实收'],
+  ] as const) {
+    ui.choose(target);
+    ui.ask(text);
+    await ui.finished();
+  }
+  expect(requests[3].messages.map((m) => m.content)).toEqual(['订单', '回复订单', '继续看订单']);
+  expect(requests[3].view?.source).toBe('daily');
+  expect(requests[3]).not.toHaveProperty('feedback');
+  frame.remove();
+  frame = await mountPage(respond);
+  const restored = controls(frame);
+  await restored.finished();
+  restored.choose(1);
+  restored.ask('查看这些城市');
+  await restored.finished();
+  expect(requests[5].messages.map((m) => m.content)).toEqual(['订单', '回复订单', '继续看订单', '回复继续看订单', '查看这些城市']);
+  expect(resolveQuery(grouped)).toMatchObject({ view: requests[5].view });
+  expect(requests[5]).not.toHaveProperty('dataset');
+});
+
 it('经门店菜单重试旧图，下一次追问和回放仍指向用户最后选择的图', async ({ onTestFinished }) => {
   const requests: ChatRequest[] = [];
   const view = { source: 'channel', chart: orderChart('channel', ['周一', '周二'], 'bar'), selection: [] };

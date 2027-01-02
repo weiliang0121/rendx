@@ -1,5 +1,5 @@
 import { readDiagramView } from './diagram-spec.ts';
-import { ChartActionError, DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, isDatasetMode, isSkillVariant, orderChart, orders } from './protocol.ts';
+import { ChartActionError, DEFAULT_PERCENT, MAX_HISTORY, MAX_PROMPT, dispatchData, isDatasetMode, isSkillVariant, orderChart, orders, scopedSeries } from './protocol.ts';
 
 import type { ChartData, ChatRequest, Detail, View } from './protocol.ts';
 
@@ -136,9 +136,7 @@ export function resolveChart(args: unknown, view?: View): { view: View; caption:
     let chart: ChartData;
     if (kind === 'custom' && view) {
       if (dates) throw new ChartActionError('自定义数据不使用订单日期。请省略 days。');
-      const data = view.chart;
-      const indexes = data.labels.map((_, i) => i).filter((i) => scope !== 'selection' || selected.includes(data.labels[i]));
-      chart = { ...data, mark, labels: indexes.map((i) => data.labels[i]), series: data.series.map((row) => ({ name: row.name, values: indexes.map((i) => row.values[i]) })) };
+      chart = { ...view.chart, mark, ...scopedSeries(view.chart, selected, scope === 'selection') };
       checkCurrentData(args, chart);
     } else if (kind === 'daily' || kind === 'channel') {
       if (scope === 'selection' && (view?.source === 'custom' || !selected.every((label) => week.includes(label)))) throw new ChartActionError('选区标签与订单日期不匹配。请指定订单日期，或先切换到订单图。');

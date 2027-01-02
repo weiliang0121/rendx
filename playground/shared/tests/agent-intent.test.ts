@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { ChartActionError, chartTool, diagramTool, modelMessages, readRequest, repairMessage, resolveChart } from '../../agent/server/intent';
+import { calculationAnswer } from '../../agent/src/calculation';
 import { MAX_HISTORY, MAX_PROMPT, orderChart, orders } from '../../agent/src/protocol';
+import { resolveTransform } from '../../agent/src/transform';
 
 import type { View } from '../../agent/src/protocol';
 
@@ -313,6 +315,19 @@ describe('从绘图动作生成图表', () => {
         ],
       },
     });
+  });
+
+  it('自定义图裁剪、计算和变换均拒绝重复或越界的选区，不能只取有效部分', () => {
+    const tool = { name: 'calculate_chart' as const, arguments: JSON.stringify({ operation: 'sum', series: '早', scope: 'selection' }) };
+    for (const selection of [
+      ['乙', '乙'],
+      ['丙', '丁'],
+    ]) {
+      const view = { ...custom, selection };
+      expect(() => resolveChart({ source: 'current', mark: 'line', scope: 'selection' }, view)).toThrow(ChartActionError);
+      expect(() => calculationAnswer(tool, view)).toThrow(ChartActionError);
+      expect(() => resolveTransform({ scope: 'selection', limit: 1 }, view)).toThrow(ChartActionError);
+    }
   });
 
   it('复用自定义图时允许重复提供相同的字段，按原图顺序核对选区结果', () => {

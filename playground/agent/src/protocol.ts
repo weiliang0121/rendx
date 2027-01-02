@@ -176,11 +176,13 @@ export function orderChart(source: 'daily' | 'channel', labels: string[], mark: 
   };
 }
 
-// 选区仅决定成员，输出仍按图中原顺序排列。
+// 裁剪、计算和变换共用原图行号。选区仅决定成员，不能改变行序或丢弃无效项。
 export function scopedSeries(chart: ChartData, selection: string[], selected: boolean) {
-  const labels = selected ? chart.labels.filter((label) => selection.includes(label)) : chart.labels;
-  if (!labels.length || (selected && labels.length !== selection.length)) throw new ChartActionError('请先在图上选中要计算的分类。');
-  const indices = labels.map((label) => chart.labels.indexOf(label));
+  const members = selected ? new Set(selection) : undefined;
+  const indices: number[] = [];
+  for (const [i, label] of chart.labels.entries()) if (!members || members.has(label)) indices.push(i);
+  if (!indices.length || (selected && indices.length !== selection.length)) throw new ChartActionError('请先在图上选中有效的分类。');
+  const labels = indices.map((i) => chart.labels[i]);
   const series = chart.series.map(({ name, values }) => ({ name, values: indices.map((i) => values[i]) }));
   return { labels, series };
 }
