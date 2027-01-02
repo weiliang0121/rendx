@@ -2,7 +2,7 @@ import { distributionFigure } from './analysis-distribution';
 import { renderAgentChartSVG } from './chart';
 import { compositionColors, compositionHeatmap, compositionRings } from './composition-figure';
 import { COMPARISON_HEADERS, comparisonRows, compositionSvg } from './composition-svg';
-import { inks, namespace, svgElement, text } from './figure-svg';
+import { embedFigure, inks, namespace, parseFigure, svgElement, text } from './figure-svg';
 import { insightChartFocus, insightSvg } from './insight-figure';
 import { relationFigure } from './relation-figure';
 import { relationSvg } from './relation-svg';
@@ -19,11 +19,9 @@ export function analysisSvg(answer: AnalysisAnswer, scope: string, dark: boolean
       return insightSvg(answer.result, dark, [], scope);
     case 'distribution': {
       const { ink, muted, paper } = inks(dark);
-      const chart = new DOMParser().parseFromString(distributionFigure(answer.result, 1020, dark), 'image/svg+xml').documentElement;
+      const chart = embedFigure(distributionFigure(answer.result, 1020, dark), 30, 118);
       const height = Number(chart.getAttribute('height')) + 144;
       const root = svgElement('svg', { xmlns: namespace, width: 1080, height, viewBox: '0 0 1080 ' + height, 'font-family': 'system-ui,sans-serif' });
-      chart.setAttribute('x', '30');
-      chart.setAttribute('y', '118');
       root.append(svgElement('rect', { width: 1080, height, fill: paper }), text(scope, 30, 30, muted, 14, 1020), text(answer.headline, 30, 66, ink, 23, 1020, 650), text(answer.detail, 30, 96, muted, 14, 1020), chart);
       return root.outerHTML;
     }
@@ -51,14 +49,15 @@ export function drawAnalysis(answer: AnalysisAnswer, width: number, dark: boolea
   switch (answer.kind) {
     case 'trend': {
       const { view } = answer.result;
-      container.innerHTML = renderAgentChartSVG(view.chart, [], dark, { width, height: Math.min(330, Math.max(248, Math.round(width * 0.43))) }, insightChartFocus(answer.result));
+      const source = renderAgentChartSVG(view.chart, [], dark, { width, height: Math.min(330, Math.max(248, Math.round(width * 0.43))) }, insightChartFocus(answer.result));
+      container.append(parseFigure(source));
       break;
     }
     case 'relation':
-      container.innerHTML = relationFigure(answer.result.plot, width, dark);
+      container.append(parseFigure(relationFigure(answer.result.plot, width, dark)));
       break;
     case 'distribution':
-      container.innerHTML = distributionFigure(answer.result, width, dark);
+      container.append(parseFigure(distributionFigure(answer.result, width, dark)));
       break;
     case 'composition': {
       const { plot } = answer.result;
@@ -66,7 +65,7 @@ export function drawAnalysis(answer: AnalysisAnswer, width: number, dark: boolea
       const rings = document.createElement('div');
       rings.className = 'rings';
       const ringWidth = width >= 690 ? Math.min(430, Math.floor(width * 0.48)) : Math.min(440, width);
-      rings.innerHTML = compositionRings(plot, ringWidth, dark);
+      rings.append(parseFigure(compositionRings(plot, ringWidth, dark)));
       const table = document.createElement('table');
       const head = table.createTHead().insertRow();
       for (const header of COMPARISON_HEADERS) {
@@ -84,7 +83,7 @@ export function drawAnalysis(answer: AnalysisAnswer, width: number, dark: boolea
       }
       const heat = document.createElement('div');
       heat.className = 'heat';
-      heat.innerHTML = compositionHeatmap(plot, width, dark);
+      heat.append(parseFigure(compositionHeatmap(plot, width, dark)));
       const labels = heat.querySelector('[data-gutter]');
       heat.onscroll = () => labels?.setAttribute('transform', 'translate(' + Math.max(0, heat.scrollLeft) + ' 0)');
       const pair = document.createElement('div');

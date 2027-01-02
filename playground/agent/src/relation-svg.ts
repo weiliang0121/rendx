@@ -1,17 +1,14 @@
-import { inks, svgElement, text, namespace } from './figure-svg';
-import { coefficient, inspectRelation } from './relation';
+import { embedFigure, inks, svgElement, text, namespace } from './figure-svg';
+import { coefficient, relationView } from './relation';
 import { relationColors, relationFigure } from './relation-figure';
 import type { RelationAnswer } from './relation';
 
 export function relationSvg(answer: RelationAnswer, scope: string, dark: boolean, inspected?: number) {
   const { ink, muted, paper, rule } = inks(dark);
-  const { plot, stats } = answer;
-  const id = inspected ?? plot.focus?.id;
-  const check = id === undefined ? undefined : inspectRelation(answer, id);
-  const source = relationFigure({ ...plot, focus: check?.focus ?? plot.focus }, 1040, dark);
-  const chart = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-  chart.setAttribute('x', '20');
-  chart.setAttribute('y', '112');
+  const { stats } = answer;
+  const { plot, check } = relationView(answer, inspected);
+  const source = relationFigure(plot, 1040, dark);
+  const chart = embedFigure(source, 20, 112);
   for (const hit of chart.querySelectorAll('[data-row]')) hit.remove();
   const legends = [{ name: '整体', stats: stats.overall }, ...stats.groups];
   const bottom = 112 + Number(chart.getAttribute('height')) + 16;

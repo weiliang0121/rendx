@@ -1,7 +1,7 @@
 import { estimateTextWidth } from '@weiliang0121/rendx-chart-plugin';
 
 import { renderAgentChartSVG } from './chart';
-import { svgElement, text } from './figure-svg';
+import { embedFigure, svgElement, text } from './figure-svg';
 
 import type { ChartColumns, ChartDrawing, ChartFocus } from './chart';
 import type { ChartData } from './protocol';
@@ -19,10 +19,7 @@ export function figurePlot(chart: ChartData, selection: string[], dark: boolean,
     },
     drawing,
   );
-  const plot = new DOMParser().parseFromString(rendered, 'image/svg+xml').documentElement;
-  if (plot.localName !== 'svg') throw new Error('图表导出失败。');
-  plot.setAttribute('x', '32');
-  plot.setAttribute('y', String(y));
+  const plot = embedFigure(rendered, 32, y);
   // 外置标签已经包含在负起点的 viewBox 中，后续内容按实际导出高度顺延。
   return { plot, columns, bottom: y + Number(plot.getAttribute('height')) };
 }

@@ -1,5 +1,7 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
+import { parseFigure } from './figure-svg';
 import { mountPlanPrompt } from './plan-prompt';
+import { mountTableSource } from './table-source';
 import { initialComposition, MIX_READINGS, percentValue, quantity, resolveComposition } from './composition';
 import controls from './composition-controls.html?raw';
 import { compositionColors, compositionHeatmap, compositionRings } from './composition-figure';
@@ -9,6 +11,7 @@ import { requestComposition } from './composition-transport';
 import { saveSvg } from './save-svg';
 import './composition-page.css';
 
+import type { CompositionAnswer } from './composition';
 import type { CompositionPlan } from './composition-transport';
 
 const get = (id: string) => document.getElementById(id)!;
@@ -33,7 +36,6 @@ document.querySelector('.charts')!.insertAdjacentHTML(
  <div id="hits"></div>
 </section>`,
 );
-const dataset = field('dataset');
 const from = field('from');
 const to = field('to');
 const reading = field('reading');
@@ -41,11 +43,8 @@ const part = field('part');
 const plot = get('plot');
 const heat = get('heatmap');
 const rows = get('rows') as HTMLTableElement;
-const editor = get('import-table') as HTMLFormElement;
-const input = get('source') as HTMLTextAreaElement;
-const samples = [...COMPOSITION_SAMPLES];
-let sample = samples.find((s) => s.id === new URL(document.baseURI).searchParams.get('dataset')) ?? samples[0];
-let answer = resolveComposition(sample.table, initialComposition(sample.table));
+let sample: (typeof COMPOSITION_SAMPLES)[number];
+let answer: CompositionAnswer;
 let dark = themeState().dark;
 mountThemeToggle(document.querySelector('.topbar-end'));
 const schema = () => ({ fields: sample.table.fields, count: sample.table.periods.length });
@@ -67,16 +66,26 @@ function pinLabels() {
 }
 heat.onscroll = pinLabels;
 
+// 两个图先一起生成。热图出错时不能单独换掉圆环或读数。
+function prepare({ plot: view }: CompositionAnswer, period: 'from' | 'to') {
+  const rings = parseFigure(compositionRings(view, Math.min(560, plot.clientWidth), dark));
+  const map = parseFigure(compositionHeatmap(view, heat.clientWidth, dark));
+  const gutter = map.querySelector('[data-gutter]')?.getAttribute('data-gutter');
+  const cell = map.querySelector('rect[data-period="' + view[period] + '"]');
+  if (!gutter || !cell) throw new Error('热力图 SVG 缺少分项标签或选中期间。');
+  const labelWidth = Number(gutter);
+  return () => {
+    plot.replaceChildren(rings);
+    heat.replaceChildren(map);
+    const box = cell.getBoundingClientRect();
+    const clip = heat.getBoundingClientRect();
+    if (box.right > clip.right || box.left < clip.left + labelWidth) heat.scrollLeft += box.left - clip.left - (clip.width + labelWidth) / 2;
+    pinLabels();
+  };
+}
+
 function draw() {
-  const { plot: view } = answer;
-  plot.innerHTML = compositionRings(view, Math.min(560, plot.clientWidth), dark);
-  heat.innerHTML = compositionHeatmap(view, heat.clientWidth, dark);
-  const gutter = Number(heat.querySelector('[data-gutter]')!.getAttribute('data-gutter'));
-  const cell = heat.querySelector('rect[data-period="' + view[activePeriod] + '"]')!;
-  const box = cell.getBoundingClientRect();
-  const clip = heat.getBoundingClientRect();
-  if (box.right > clip.right || box.left < clip.left + gutter) heat.scrollLeft += box.left - clip.left - (clip.width + gutter) / 2;
-  pinLabels();
+  prepare(answer, activePeriod)();
 }
 
 function evidence() {
@@ -144,15 +153,18 @@ function rawTable() {
   get('dimensions').textContent = frames.length + ' 期 · ' + fields.length + ' 个分项';
 }
 
-function render() {
+function sync() {
+  from.value = String(answer.plan.from);
+  to.value = String(answer.plan.to);
+  part.value = String(answer.plot.focus);
+  reading.value = answer.plan.reading;
+}
+
+function render(show: () => void) {
   const { plot: view, plan } = answer;
   const { fields, frames, focus, hits } = view;
   const current = frames[plan.to];
-  dataset.value = sample.id;
-  from.value = String(plan.from);
-  to.value = String(plan.to);
-  part.value = String(focus);
-  reading.value = plan.reading;
+  sync();
   get('plan').textContent = JSON.stringify(plan, null, 2);
   get('headline').textContent = answer.headline;
   get('detail').textContent = answer.detail;
@@ -169,21 +181,28 @@ function render() {
   );
   evidence();
   rawTable();
-  draw();
+  show();
   prompt.suggestions(['哪一项原值变化最大？', '这一项是自身增长，还是其他项减少了？', '交换两期再看', '这一项每周哪天占比最高？']);
 }
 
 function apply(plan: CompositionPlan) {
   const next = resolveComposition(sample.table, plan, answer.plot.focus);
-  activePeriod = plan.from !== answer.plan.from && plan.to === answer.plan.to ? 'from' : 'to';
+  const period = plan.from !== answer.plan.from && plan.to === answer.plan.to ? 'from' : 'to';
+  const show = prepare(next, period);
+  activePeriod = period;
   answer = next;
-  render();
+  render(show);
 }
 
 function choose(a: number, b: number, mode: CompositionPlan['reading'], index: number) {
   prompt.cancel();
   if (a === b) [a, b] = [answer.plan.to, answer.plan.from];
-  apply({ from: a, to: b, reading: mode, ...((mode === 'part' || mode === 'repeat') && { part: index }) });
+  try {
+    apply({ from: a, to: b, reading: mode, ...((mode === 'part' || mode === 'repeat') && { part: index }) });
+  } catch (error) {
+    sync();
+    get('feedback').textContent = (error as Error).message;
+  }
 }
 function selectPart(i: number) {
   choose(answer.plan.from, answer.plan.to, answer.plan.reading === 'repeat' ? 'repeat' : 'part', i);
@@ -193,50 +212,17 @@ function changePeriod(i: number, reference: boolean, index: number) {
 }
 function load(next: typeof sample) {
   const result = resolveComposition(next.table, initialComposition(next.table));
-  prompt.cancel();
-  prompt.question.value = '';
+  const show = prepare(result, 'to');
   activePeriod = 'to';
   sample = next;
   answer = result;
   get('schema').textContent = JSON.stringify(schema(), null, 2);
   for (const control of [from, to]) control.replaceChildren(...sample.table.periods.map(({ label }, i) => new Option(label, String(i))));
   part.replaceChildren(...sample.table.fields.map((name, i) => new Option(name, String(i))));
-  render();
+  render(show);
 }
 
-function edit(open: boolean) {
-  editor.hidden = !open;
-  get('paste').setAttribute('aria-expanded', String(open));
-  get('error').textContent = '';
-  if (open) {
-    prompt.cancel();
-    input.focus();
-  } else input.value = '';
-}
-get('paste').onclick = () => edit(Boolean(editor.hidden));
-get('discard').onclick = () => edit(false);
-editor.onsubmit = (event) => {
-  event.preventDefault();
-  try {
-    const local = { id: 'local', title: '粘贴的表格', unit: '', table: parseCompositionTable(input.value) };
-    load(local);
-    const i = samples.findIndex((s) => s.id === local.id);
-    if (i === -1) {
-      samples.push(local);
-      dataset.add(new Option(local.title, local.id));
-    } else samples[i] = local;
-    dataset.value = local.id;
-    edit(false);
-  } catch (error) {
-    get('error').textContent = (error as Error).message;
-  }
-};
-for (const item of samples) dataset.add(new Option(item.title, item.id));
 for (const [key, name] of Object.entries(MIX_READINGS)) reading.add(new Option(name, key));
-dataset.onchange = () => {
-  edit(false);
-  load(samples[dataset.selectedIndex]);
-};
 for (const select of [from, to, reading]) select.onchange = () => choose(Number(from.value), Number(to.value), reading.value as CompositionPlan['reading'], Number(part.value));
 part.onchange = () => selectPart(Number(part.value));
 get('swap').onclick = () => choose(answer.plan.to, answer.plan.from, answer.plan.reading, answer.plot.focus);
@@ -262,7 +248,12 @@ get('verify').onclick = () => {
   rows.querySelector('tr[data-period="' + answer.plan.to + '"] td[data-part="' + answer.plot.focus + '"]')!.scrollIntoView({ block: 'center' });
 };
 get('save-chart').onclick = () => saveSvg(compositionSvg(answer, scope(), dark), '分项构成');
-load(sample);
+mountTableSource({
+  samples: COMPOSITION_SAMPLES,
+  local: (text) => ({ id: 'local', title: '粘贴的表格', unit: '', table: parseCompositionTable(text) }),
+  load,
+  prompt,
+});
 const observer = new ResizeObserver(draw);
 observer.observe(plot);
 observer.observe(heat);

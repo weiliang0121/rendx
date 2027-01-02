@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import page from '../playground/agent/insight.html?raw';
 import { API_PATH } from '../playground/agent/src/protocol';
@@ -140,6 +140,41 @@ it('缺测只影响当前字段。粘贴错误保留原图，导出和表格只�
   expect(get('error').textContent).not.toBe('');
   expect(get('headline').textContent).toBe(headline);
   expect(get('plot').querySelectorAll('[data-row]')).toHaveLength(4);
+});
+
+it('换表和重新粘贴时绘制失败，保留最后成功的本地表和问题草稿，修正后能继续替换', async ({ onTestFinished }) => {
+  const { frame, get, field, set, paste } = await mount();
+  onTestFinished(() => frame.remove());
+  paste('名称,甲,乙\n一,1,3\n二,2,5\n三,3,6');
+  const dataset = field('dataset');
+  expect(dataset.value).toBe('local');
+  const original = get('plot').firstElementChild;
+  const originalRows = get('rows').textContent;
+  const question = get('question') as HTMLInputElement;
+  question.value = '再看看偏差';
+  const parser = vi.spyOn((frame.contentWindow as Window & typeof globalThis).DOMParser.prototype, 'parseFromString');
+  onTestFinished(() => parser.mockRestore());
+  const invalid = new DOMParser().parseFromString('<invalid/>', 'image/svg+xml');
+  parser.mockReturnValueOnce(invalid);
+  set('dataset', 'energy');
+  expect(dataset.value).toBe('local');
+  expect(get('feedback').textContent).toContain('SVG');
+  expect(question.value).toBe('再看看偏差');
+  const replacement = '名称,工时,件数\nA,1,13\nB,2,9\nC,3,4';
+  parser.mockReturnValueOnce(invalid);
+  paste(replacement);
+  expect(get('error').textContent).toContain('SVG');
+  expect((get('source') as HTMLTextAreaElement).value).toBe(replacement);
+  expect(get('plot').firstElementChild).toBe(original);
+  expect(get('rows').textContent).toBe(originalRows);
+  get('discard').click();
+  set('dataset', 'energy');
+  expect(question.value).toBe('');
+  set('dataset', 'local');
+  expect(get('rows').textContent).toBe(originalRows);
+  paste(replacement);
+  expect(get('rows').textContent).toContain('工时');
+  expect(dataset.querySelectorAll('option[value="local"]')).toHaveLength(1);
 });
 
 it('本地表只发送列说明、选择和本轮问题。非法计划、澄清、迟到回复均不能覆盖视图', async ({ onTestFinished }) => {

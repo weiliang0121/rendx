@@ -1,6 +1,8 @@
 import { mountThemeToggle, onThemeChange, themeState } from '../../shared/src/theme';
+import { parseFigure } from './figure-svg';
 import { mountPlanPrompt } from './plan-prompt';
-import { coefficient, inspectRelation, resolveRelation } from './relation';
+import { mountTableSource } from './table-source';
+import { coefficient, relationView, resolveRelation } from './relation';
 import controls from './relation-controls.html?raw';
 import { relationColors, relationFigure } from './relation-figure';
 import { RELATION_SAMPLES } from './relation-samples';
@@ -11,6 +13,7 @@ import { requestRelation } from './relation-transport';
 import { saveSvg } from './save-svg';
 import './relation-page.css';
 
+import type { RelationAnswer } from './relation';
 import type { RelationPlan } from './relation-transport';
 
 const get = (id: string) => document.getElementById(id)!;
@@ -26,19 +29,14 @@ get('evidence').setAttribute('aria-label', '线性相关系数');
 get('question-label').textContent = '想比较哪两个指标？';
 get('model-form').querySelector('p')!.textContent = '只发送可选列名和类型、当前字段选择、解读角度和本轮问题。记录留在本地。';
 get('plan-detail').querySelector('span')!.textContent = '坐标、分组与读法';
-const dataset = field('dataset');
 const horizontal = field('axis-x');
 const vertical = field('axis-y');
 const group = field('group');
 const reading = field('reading');
 const plot = get('plot');
 const rows = get('rows') as HTMLTableElement;
-const editor = get('import-table') as HTMLFormElement;
-const input = get('source') as HTMLTextAreaElement;
-const samples = [...RELATION_SAMPLES];
-const params = new URL(document.baseURI).searchParams;
-let sample = samples.find((s) => s.id === params.get('dataset')) ?? samples[0];
-let answer = resolveRelation(sample.table, initialRelation(sample.table));
+let sample: (typeof RELATION_SAMPLES)[number];
+let answer: RelationAnswer;
 let inspected: number | undefined;
 let dark = themeState().dark;
 mountThemeToggle(document.querySelector('.topbar-end'));
@@ -53,20 +51,24 @@ function scope() {
   return sample.title + (sample.id === 'local' ? ' · 本地' : ' · 模拟') + '　' + answer.scope;
 }
 
+function prepare(next: RelationAnswer, selected?: number) {
+  const { plot: view, check } = relationView(next, selected);
+  const figure = parseFigure(relationFigure(view, Math.max(plot.clientWidth, 256), dark));
+  return () => {
+    inspected = selected;
+    plot.replaceChildren(figure);
+    get('caption').textContent = check ? '核对 ' + check.point.label + '　' + check.caption : '点击散点可核对原始读数，并比较暂不计该点时的相关系数。';
+    get('reset-point').hidden = selected === undefined;
+    for (const tr of rows.querySelectorAll('tr[data-row]')) tr.setAttribute('aria-selected', String(Number((tr as HTMLElement).dataset.row) === view.focus?.id));
+    if (view.focus && plot.scrollWidth > plot.clientWidth) {
+      const anchor = plot.querySelector('[data-row="' + view.focus.id + '"]');
+      plot.scrollLeft = Number(anchor?.getAttribute('cx')) - plot.clientWidth / 2;
+    }
+  };
+}
+
 function draw() {
-  const view = answer.plot;
-  const id = inspected ?? view.focus?.id;
-  const check = id === undefined ? undefined : inspectRelation(answer, id);
-  const focus = inspected === undefined ? view.focus : check?.focus;
-  const width = Math.max(plot.clientWidth, 256);
-  plot.innerHTML = relationFigure({ ...view, focus }, width, dark);
-  get('caption').textContent = check ? '核对 ' + check.point.label + '　' + check.caption : '点击散点可核对原始读数，并比较暂不计该点时的相关系数。';
-  get('reset-point').hidden = inspected === undefined;
-  for (const tr of rows.querySelectorAll('tr[data-row]')) tr.setAttribute('aria-selected', String(Number((tr as HTMLElement).dataset.row) === id));
-  if (focus && plot.scrollWidth > plot.clientWidth) {
-    const anchor = plot.querySelector('[data-row="' + focus.id + '"]');
-    plot.scrollLeft = Number(anchor?.getAttribute('cx')) - plot.clientWidth / 2;
-  }
+  prepare(answer, inspected)();
 }
 
 function renderStats() {
@@ -93,8 +95,11 @@ function renderStats() {
 
 function inspect(id: number | undefined) {
   prompt.cancel();
-  inspected = inspected === id ? undefined : id;
-  draw();
+  try {
+    prepare(answer, inspected === id ? undefined : id)();
+  } catch (error) {
+    get('feedback').textContent = (error as Error).message;
+  }
 }
 
 function rawTable() {
@@ -131,7 +136,6 @@ function rawTable() {
 
 function sync() {
   const plan = answer.plan;
-  dataset.value = sample.id;
   horizontal.value = plan.x;
   vertical.value = plan.y;
   group.value = plan.group ?? '';
@@ -139,28 +143,28 @@ function sync() {
   get('plan').textContent = JSON.stringify(plan, null, 2);
 }
 
-function render() {
-  inspected = undefined;
+function render(show: () => void) {
   sync();
   get('headline').textContent = answer.headline;
   get('detail').textContent = answer.detail;
   get('scope').textContent = scope();
   renderStats();
   rawTable();
-  draw();
+  show();
   const category = sample.table.schema.fields.find((f) => f.type === 'category');
   prompt.suggestions([...(category ? ['按' + category.name + '分组，和整体方向一致吗？'] : []), '哪个点偏离拟合线最远？', '横纵轴交换一下', '只看整体相关性']);
 }
 
 function apply(plan: RelationPlan) {
-  answer = resolveRelation(sample.table, plan);
-  render();
+  const next = resolveRelation(sample.table, plan);
+  const show = prepare(next);
+  answer = next;
+  render(show);
 }
 
 function load(next: typeof sample) {
   const result = resolveRelation(next.table, initialRelation(next.table));
-  prompt.cancel();
-  prompt.question.value = '';
+  const show = prepare(result);
   sample = next;
   answer = result;
   const schema = sample.table.schema;
@@ -172,43 +176,9 @@ function load(next: typeof sample) {
   group.disabled = !categories.length;
   reading.querySelector<HTMLOptionElement>('[value="groups"]')!.disabled = !categories.length;
   (tabs[0] as HTMLAnchorElement).href = './insight.html' + (RELATION_SAMPLES.slice(1).includes(next) ? '?dataset=' + sample.id : '');
-  render();
+  render(show);
 }
 
-function edit(open: boolean) {
-  editor.hidden = !open;
-  get('paste').setAttribute('aria-expanded', String(open));
-  get('error').textContent = '';
-  if (open) {
-    prompt.cancel();
-    input.focus();
-  } else input.value = '';
-}
-
-get('paste').onclick = () => edit(Boolean(editor.hidden));
-get('discard').onclick = () => edit(false);
-editor.onsubmit = (event) => {
-  event.preventDefault();
-  try {
-    const local = { id: 'local', title: '粘贴的表格', table: parseRelationTable(input.value) };
-    load(local);
-    const i = samples.findIndex((s) => s.id === 'local');
-    if (i === -1) {
-      samples.push(local);
-      dataset.add(new Option(local.title, local.id));
-    } else samples[i] = local;
-    dataset.value = local.id;
-    edit(false);
-  } catch (error) {
-    get('error').textContent = (error as Error).message;
-  }
-};
-
-for (const item of samples) dataset.add(new Option(item.title, item.id));
-dataset.onchange = () => {
-  edit(false);
-  load(samples[dataset.selectedIndex]);
-};
 function change(control: HTMLElement) {
   prompt.cancel();
   let x = horizontal.value,
@@ -256,7 +226,12 @@ get('verify').onclick = () => {
   (rows.querySelector('[aria-selected="true"]') ?? rows).scrollIntoView({ block: 'center' });
 };
 get('save-chart').onclick = () => saveSvg(relationSvg(answer, scope(), dark, inspected), '指标关系');
-load(sample);
+mountTableSource({
+  samples: RELATION_SAMPLES,
+  local: (text) => ({ id: 'local', title: '粘贴的表格', table: parseRelationTable(text) }),
+  load,
+  prompt,
+});
 const observer = new ResizeObserver(draw);
 observer.observe(plot);
 const off = onThemeChange((theme) => {

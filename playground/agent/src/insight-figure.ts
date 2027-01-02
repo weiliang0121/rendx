@@ -2,7 +2,7 @@ import { estimateTextWidth, linearScale } from '@weiliang0121/rendx-chart-plugin
 
 import { chartColors, renderAgentChartSVG } from './chart';
 import { goalColor } from './chart-focus';
-import { inks, namespace, svgElement, text } from './figure-svg';
+import { embedFigure, inks, namespace, svgElement, text } from './figure-svg';
 import { READINGS } from './insight';
 import { difference } from './insight-timeline';
 
@@ -93,10 +93,7 @@ export function insightSvg(figure: Figure, dark: boolean, selection: string[], s
     left += Math.min(333, estimateTextWidth(label, 14)) + 46;
   }
   const rendered = renderAgentChartSVG(chart, selection, dark, { width: 731, height: 313 }, insightChartFocus(figure));
-  const plot = new DOMParser().parseFromString(rendered, 'image/svg+xml').documentElement;
-  if (plot.localName !== 'svg') throw new Error('主图导出失败。');
-  plot.setAttribute('x', '32');
-  plot.setAttribute('y', '172');
+  const plot = embedFigure(rendered, 32, 172);
   const evidence = evidenceFigure(figure, dark);
   evidence.setAttribute('x', '824');
   evidence.setAttribute('y', '211');

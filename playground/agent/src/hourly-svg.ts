@@ -1,4 +1,4 @@
-import { inks, svgElement, text } from './figure-svg';
+import { embedFigure, inks, svgElement, text } from './figure-svg';
 import { hourlyFigure } from './hourly-figure';
 import { patternFigure } from './pattern-figure';
 
@@ -6,9 +6,7 @@ import type { HourBox } from './hourly-data';
 import type { HourlyTurn } from './hourly-review';
 
 function embed(content: string, top: number) {
-  const figure = new DOMParser().parseFromString(content, 'image/svg+xml').documentElement;
-  figure.setAttribute('x', '20');
-  figure.setAttribute('y', String(top));
+  const figure = embedFigure(content, 20, top);
   for (const hit of figure.querySelectorAll('[data-hour]')) hit.remove();
   return figure;
 }

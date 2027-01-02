@@ -95,3 +95,11 @@ export function inspectRelation({ plot, stats }: RelationAnswer, id: number) {
   const expected = fit ? fit.y0 + (fit.y1 - fit.y0) * ((point.x - fit.x0) / (fit.x1 - fit.x0)) : undefined;
   return { focus: { id, expected }, point, reduced, caption: context + '，暂不计这条时' + (reduced.r === null ? '，' : ' ') + delta + '。' };
 }
+
+// 默认使用统计时选中的拟合点。仅在读者手动核对其他记录时，才移动标注。
+export function relationView(answer: RelationAnswer, inspected?: number) {
+  const id = inspected ?? answer.plot.focus?.id;
+  const check = id === undefined ? undefined : inspectRelation(answer, id);
+  const plot = inspected === undefined ? answer.plot : { ...answer.plot, focus: check?.focus };
+  return { plot, check };
+}

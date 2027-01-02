@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import page from '../playground/agent/insight.html?raw';
 import { API_PATH } from '../playground/agent/src/protocol';
@@ -52,6 +52,30 @@ async function mount(respond: (url: string, init?: RequestInit) => Promise<Respo
   await expect.poll(() => get('model').dataset.ready).toBeDefined();
   return { frame, doc, get, field, set, paste, send, state, cell, save };
 }
+
+it('热力图生成失败时双环、读数与选项保持一致，重试可更新两张图', async ({ onTestFinished }) => {
+  const { frame, get, state, set } = await mount();
+  onTestFinished(() => frame.remove());
+  const before = state();
+  const rings = get('plot').firstElementChild;
+  const heat = get('heatmap').firstElementChild;
+  const headline = get('headline').textContent;
+  const plan = get('plan').textContent;
+  const parser = vi.spyOn((frame.contentWindow as Window & typeof globalThis).DOMParser.prototype, 'parseFromString');
+  onTestFinished(() => parser.mockRestore());
+  parser.mockImplementationOnce((source, type) => new DOMParser().parseFromString(source, type)).mockReturnValueOnce(new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml'));
+  set('reading', 'volume');
+  expect(get('feedback').textContent).toContain('SVG');
+  expect(state()).toEqual(before);
+  expect(get('headline').textContent).toBe(headline);
+  expect(get('plan').textContent).toBe(plan);
+  expect(get('plot').firstElementChild).toBe(rings);
+  expect(get('heatmap').firstElementChild).toBe(heat);
+  set('reading', 'volume');
+  expect(get('headline').textContent).toMatch(/除霜.*减少 100/);
+  expect(get('plot').firstElementChild).not.toBe(rings);
+  expect(get('heatmap').firstElementChild).not.toBe(heat);
+});
 
 it('原值下降时仍可见占比上升的分母依据，切换读法、交换两期、点选双环和热图同步更新', async ({ onTestFinished }) => {
   const { frame, get, field, state, set, cell } = await mount();
