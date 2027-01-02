@@ -14,6 +14,8 @@ import ChartHarness from '../.vitepress/theme/ChartHarness.vue';
   <ChartHarness />
 </ClientOnly>
 
+如果只允许模型从已有结果表中选择横轴和指标，可使用 [Runtime 字段绑定](/packages/runtime#绑定结果表字段)。宿主保留原表、校验版本和单位，再用返回的系列构造图表。需要突出一个系列或一个已有数据点时，可参考 Playground 的[标注规则](/agent/runtime#突出系列和标注数据点)。需要说明两个值之间的差异时，可参考[基准与比较值](/agent/runtime#从两处标注解释变化)。标出时间区间或绘制本地目标线的做法见[分步读图](/agent/runtime#如何选择标注区间)。让读者对照原值和差额时，见[多图回答](/agent/runtime#从一份结果表生成两张图)。需要根据问题决定画几张图时，见[按需回答](/agent/runtime#按问题选择回答方式)。若要直接描述通道、图层、标度或分面，继续使用本页的 `ChartRequest`。其中 `data.dataset` 引用宿主提供的行集合，读取范围取决于宿主的 `datasets` 映射。
+
 ## 约定工具输入
 
 `chartRequestSchema` 使用 JSON Schema 2020-12，含 `$defs`、`$ref` 和 `anyOf`。工具支持完整约束时可以直接使用它。若使用 OpenAI 严格工具模式，建议先定义[较小的工具参数](/agent/runtime#模型看到什么)，由宿主构造请求，再用 Rendx 解析器校验。

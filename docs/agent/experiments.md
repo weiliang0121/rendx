@@ -112,7 +112,7 @@ node bench/agent-visualization/cost.mjs --tokens
 
 ## Skill 对照实验
 
-第二阶段在 [Agent 对话页](/playground#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。以下为第二阶段版本 `cff4324` 的测量记录。第三阶段增加了联动与分流参数，重新运行时输入 token 数可能不同。
+第二阶段在 [Agent 对话页](/playground#agent-对话)调用 `deepseek-flash`，两组都提供相同的订单数据、基础指令和 `draw_chart` 工具。当时开启 Visualize Skill 时，开发服务额外加载 `skills/rendx-visualize/SKILL.md` 的正文。当前版本的文件组织与对照命令见[按需加载实验](./eval#按需加载参考资料和正反例)。以下为第二阶段版本 `cff4324` 的测量记录。第三阶段增加了联动与分流参数，重新运行时输入 token 数可能不同。
 
 每次用独立浏览器环境打开示例，框选周三至周五，先问「这几天按渠道拆开看」，再问「把范围恢复到整周，保持渠道对比」。每轮只检查本轮新图。脚本按固定明细核对日期顺序、渠道列和每个数值，还检查视口内的画布是否画出彩色图形。整组通过要求连续两轮都通过。
 
@@ -365,3 +365,35 @@ pnpm test playground/shared/tests/agent-diagram.test.ts playground/shared/tests/
 RENDX_BROWSER=all pnpm test:pixel pixel/agent-page.pixel.test.ts pixel/agent-diagram-card.pixel.test.ts
 node --test examples/capix/report.test.mjs
 ```
+
+## 数据变换的包体积
+
+第十六阶段把[系列变换](/packages/runtime#从现有系列生成新数据)放进 Runtime，与只读计算共用输入检查和十进制运算。完整 ESM 文件 gzip 后从 2,678 B 增至 4,203 B，CJS 从 2,571 B 增至 3,973 B。没有新增运行时依赖。
+
+按需打包时，以各阶段构建的 `dist/main.js` 为入口，只导出表中的函数。使用 esbuild 0.28.2，启用 bundle 和 minify，目标为 ES2020，格式为 ESM。下表只统计产物的第 9 级 gzip 字节数，不包括 Playground、图表插件和浏览器适配器。
+
+| 入口                                                | 加入变换前 | 加入变换后 |
+| --------------------------------------------------- | ---------: | ---------: |
+| `createFigureRuntime`、`replayFigures`、`mountView` |    1,622 B |    1,624 B |
+| 上述三个入口加 `calculateSeries`                    |    2,356 B |    2,416 B |
+| 只用 `transformSeries`                              |          — |    2,022 B |
+| 同时用 `calculateSeries` 和 `transformSeries`       |          — |    2,394 B |
+
+这些数字反映特定构建设置下的结果。模型选择工具的准确性和输入用量另见[数据变换实测](./eval#数据变换实测)。
+
+## 数据引用的包体积
+
+第十七阶段增加 [`createSeriesReferences()`](/packages/runtime#引用数据集、分类和系列)。沿用上一节的构建设置，完整 ESM 文件 gzip 后从 4,203 B 增至 4,580 B，CJS 从 3,973 B 增至 4,307 B。没有新增运行时依赖。
+
+| 按需打包的入口                                                                              | 加入引用前 | 加入引用后 |
+| ------------------------------------------------------------------------------------------- | ---------: | ---------: |
+| `createFigureRuntime`、`replayFigures`、`mountView`、`calculateSeries` 和 `transformSeries` |    3,746 B |    3,747 B |
+| 只用 `createSeriesReferences`                                                               |          — |      811 B |
+
+Playground 的引用字典和工具参数转换由宿主实现。模型输入用量随数据规模和工具变化，见[名称与 ID 对照](./eval#名称与-id-对照)。
+
+## 字段绑定的包体积
+
+第十九阶段新增 [`createSeriesDataset()` 和 `readDatasetSchema()`](/packages/runtime#绑定结果表字段)。同一构建环境下，完整 Runtime 的 ESM 文件 gzip 后从 4,580 B 增至 5,312 B，CJS 从 4,307 B 增至 4,978 B。没有新增运行时依赖。
+
+用本页相同的 esbuild 和 gzip 设置按需打包，原有六个入口（图号管理、回放、视图、计算、变换和数据引用）在改动前后均为 4,086 B。单独导出 `createSeriesDataset` 为 990 B，单独导出 `readDatasetSchema` 为 588 B。两者共享校验逻辑，单独导出的体积不能直接相加。

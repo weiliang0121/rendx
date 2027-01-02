@@ -41,6 +41,7 @@ const agentGroup = {
   text: 'Agent 可视化研究',
   items: [
     { text: '技术选型与评估', link: '/agent/overview' },
+    { text: '读表分析报告', link: '/agent/analysis' },
     { text: '宿主与多轮更新', link: '/agent/runtime' },
     { text: '图表状态与视图管理 API', link: '/packages/runtime' },
     { text: '追问实验与成本', link: '/agent/experiments' },

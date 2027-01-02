@@ -35,6 +35,8 @@ pnpm exec playwright install chromium --only-shell
 
 单元测试在 happy-dom 执行，渲染器可替换为 mock。像素用例在 `pixel/`，读取实际渲染颜色，可覆盖透明度、裁剪、残影等视觉行为。根 Vitest、像素测试和根类型检查把包引用解析到源码。Playground 的独立类型检查读取包的 `dist` 声明。
 
+运行 `pnpm agent:check` 可构建 Runtime、chart-plugin 及其依赖，逐项验证[离线评测](/agent/eval#第一次运行)。CI 在 Chromium 任务内执行这一步，再用同一份构建产物检查 CAPiX 实时页与离线报告。
+
 覆盖率通过 `pnpm test:coverage` 收集，再用 `pnpm coverage:packages` 按包查看。性能用例及运行方法见[性能基准](/benchmarks)。
 
 ## 验证文档与示例
@@ -49,10 +51,11 @@ pnpm exec playwright install chromium --only-shell
 
 ```bash
 pnpm --filter rendx-docs dev
+pnpm build:agent
 pnpm --filter rendx-playground dev
 ```
 
-文档站默认路径为 `/rendx/`，也可设置 `RENDX_DOCS_BASE=/` 在根路径预览。Playground 开发端口为 5174，`/basic/` 和 `/chart/` 是示例目录，独立图编辑器位于 `/basic/editor.html`。打开 `/agent/` 可体验[图上追问](/playground#agent-对话)，连接 DeepSeek 需要本机开发服务。
+文档站默认路径为 `/rendx/`，也可设置 `RENDX_DOCS_BASE=/` 在根路径预览。Playground 开发端口为 5174，`/basic/` 和 `/chart/` 是示例目录，独立图编辑器位于 `/basic/editor.html`。打开 `/agent/` 可体验[图上追问](/playground#agent-对话)。连接 DeepSeek 后可以[查询门店数据](/playground#查询门店数据)，需要本机开发服务。
 
 - 文档内容位于 `docs/`，导航在 `docs/.vitepress/config.ts`，构建产物在 `docs/.vitepress/dist`。
 - 正文配图使用 `mermaid` 围栏，架构图可用 `mermaid architecture`。VitePress 用 `rendx-diagram` 绘制并跟随站点主题。见 [Mermaid 配图指南](./mermaid)。
