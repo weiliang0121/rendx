@@ -1,5 +1,6 @@
 import { TEMPERATURE_DAYS } from './hourly-calendar.ts';
-import { API_PATH, ChartActionError, MAX_PROMPT } from './protocol.ts';
+import { API_PATH, ChartActionError } from './protocol.ts';
+import { REPLY_KEYS, isClarification, isIndex, isPrompt, onlyKeys, postSpecialist } from './specialist-transport.ts';
 
 export const HOURLY_PATH = API_PATH + '/hourly';
 const PATTERN_INTENTS = ['patterns', 'isolated', 'sustained', 'recurring'] as const;
@@ -27,13 +28,9 @@ export interface HourlyContext extends HourlyPlan {
 
 type HourlyReply = { plan: HourlyPlan } | { question: string };
 
-function only(input: unknown, keys: string[]): input is Record<string, unknown> {
-  return !!input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).every((key) => keys.includes(key));
-}
-
 function readHour(value: unknown) {
   if (value === undefined) return;
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 23) return value;
+  if (isIndex(value, 24)) return value;
   throw new ChartActionError('请用 0 到 23 的整数指定小时。');
 }
 
@@ -60,9 +57,9 @@ function patternOptions(intent: HourlyIntent, input: Record<string, unknown>) {
 
 // 只复制页面可公开的选区，禁止连同原始记录、计算结果或历史问题一起发送。
 export function hourlyRequest(input: unknown): { question: string; context: HourlyContext } {
-  if (!only(input, ['question', 'context']) || typeof input.question !== 'string' || !input.question.trim() || input.question.length > MAX_PROMPT) throw new ChartActionError('请提供一个完整的冷库温度问题。');
+  if (!onlyKeys(input, ['question', 'context']) || !isPrompt(input.question)) throw new ChartActionError('请提供一个完整的冷库温度问题。');
   const { context } = input;
-  if (!only(context, ['day', 'intent', 'hour', 'other', 'mark', 'side']) || typeof context.day !== 'string' || (context.day !== 'all' && !TEMPERATURE_DAYS.includes(context.day))) throw new ChartActionError('请使用页面提供的日期范围。');
+  if (!onlyKeys(context, ['day', 'intent', 'hour', 'other', 'mark', 'side']) || typeof context.day !== 'string' || (context.day !== 'all' && !TEMPERATURE_DAYS.includes(context.day))) throw new ChartActionError('请使用页面提供的日期范围。');
   const selected: HourlyContext = { day: context.day, intent: readIntent(context.intent) };
   const hour = readHour(context.hour);
   const other = readHour(context.other);
@@ -94,9 +91,9 @@ function comparisonHours(question: string, context: HourlyContext, hour?: number
 }
 
 export function hourlyReply(input: unknown, context: HourlyContext, question = ''): HourlyReply {
-  if (!only(input, ['plan', 'question', 'model', 'usage'])) throw new ChartActionError('请返回一份读图计划或澄清问题。');
-  if (!('plan' in input) && typeof input.question === 'string' && input.question.trim() && input.question.length <= 300 && !/[\r\n]/.test(input.question)) return { question: input.question.trim() };
-  if ('question' in input || !only(input.plan, ['intent', 'hour', 'other', 'mark', 'side'])) throw new ChartActionError('请只指定读图方式、所需小时、图形和偏离方向。');
+  if (!onlyKeys(input, REPLY_KEYS)) throw new ChartActionError('请返回一份读图计划或澄清问题。');
+  if (!('plan' in input) && isClarification(input.question)) return { question: input.question.trim() };
+  if ('question' in input || !onlyKeys(input.plan, ['intent', 'hour', 'other', 'mark', 'side'])) throw new ChartActionError('请只指定读图方式、所需小时、图形和偏离方向。');
   const intent = readIntent(input.plan.intent);
   const hour = readHour(input.plan.hour);
   const other = readHour(input.plan.other);
@@ -125,9 +122,6 @@ export function hourlyReply(input: unknown, context: HourlyContext, question = '
 
 export async function requestHourly(question: string, context: HourlyContext, signal: AbortSignal): Promise<HourlyReply> {
   const request = hourlyRequest({ question, context });
-  const response = await fetch(HOURLY_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal });
-  const result: unknown = await response.json();
-  signal.throwIfAborted();
-  if (!response.ok) throw new Error(result && typeof result === 'object' && 'message' in result && typeof result.message === 'string' ? result.message : '无法读取冷库温度问题，请重试。');
+  const result = await postSpecialist(HOURLY_PATH, request, signal, '无法读取冷库温度问题，请重试。');
   return hourlyReply(result, request.context, request.question);
 }

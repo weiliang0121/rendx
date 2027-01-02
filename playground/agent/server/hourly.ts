@@ -1,12 +1,10 @@
-import { readFileSync } from 'node:fs';
-
 import { HOURLY_VERSION, TEMPERATURE_DAYS } from '../src/hourly-calendar.ts';
 import { HOURLY_INTENTS, HOURLY_MARKS, HOURLY_SIDES, hourlyReply, isPatternIntent } from '../src/hourly-transport.ts';
 import { ChartActionError } from '../src/protocol.ts';
-import { DeepSeekError, ModelOutputError, streamDeepSeek } from './deepseek.ts';
+import { readReference, runSpecialist } from './specialist.ts';
 
 import type { HourlyContext, hourlyRequest } from '../src/hourly-transport.ts';
-import type { ModelUsage } from '../src/protocol.ts';
+import type { SpecialistConfig } from './specialist.ts';
 
 // 澄清也只允许选择已有文案，模型没有传入自由文本结论的通道。
 const QUESTIONS = {
@@ -54,31 +52,14 @@ function readTool(args: unknown, context: HourlyContext) {
   return { plan: args };
 }
 
-export async function suggestHourly({ question, context }: ReturnType<typeof hourlyRequest>, config: { model: string; apiKey: string }, signal: AbortSignal) {
-  const { model } = config;
-  let usage: ModelUsage | undefined;
-  try {
-    const skill = readFileSync(new URL('../../../skills/rendx-visualize/references/hourly.md', import.meta.url), 'utf8');
+export function suggestHourly({ question, context }: ReturnType<typeof hourlyRequest>, config: SpecialistConfig, signal: AbortSignal) {
+  return runSpecialist(config, signal, { fallback: '无法理解这个冷库温度问题，请换个问法。' }, () => {
     const metadata = { version: HOURLY_VERSION, start: TEMPERATURE_DAYS[0], end: TEMPERATURE_DAYS.at(-1), context };
-    const call = await streamDeepSeek({
-      ...config,
-      signal,
-      messages: [
-        { role: 'system', content: skill + '\n' + JSON.stringify(metadata) },
-        { role: 'user', content: question },
-      ],
+    return {
+      system: readReference('hourly') + '\n' + JSON.stringify(metadata),
+      user: question,
       tools: [TOOL],
-      onText: () => {},
-      onUsage: (value) => {
-        usage = value;
-      },
-    });
-    signal.throwIfAborted();
-    if (!call || call.tool.name !== TOOL.function.name) throw new ModelOutputError('invalid-tool');
-    return { ...hourlyReply(readTool(call.args, context), context, question), model, usage };
-  } catch (error) {
-    const message = signal.aborted ? '读图请求超时，请重试。' : error instanceof DeepSeekError || error instanceof ChartActionError ? error.message : '无法理解这个冷库温度问题，请换个问法。';
-    const status = signal.aborted ? 504 : error instanceof DeepSeekError && !(error instanceof ModelOutputError) ? 502 : 422;
-    return { status, message, model, usage };
-  }
+      reply: ({ args }) => hourlyReply(readTool(args, context), context, question),
+    };
+  });
 }

@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-
-import { ChartActionError } from '../src/protocol.ts';
 import { relationReply } from '../src/relation-transport.ts';
-import { DeepSeekError, ModelOutputError, streamDeepSeek } from './deepseek.ts';
+import { readReference, runSpecialist } from './specialist.ts';
 
-import type { ModelUsage } from '../src/protocol.ts';
+import type { SpecialistConfig } from './specialist.ts';
 import type { RelationSchema, relationRequest } from '../src/relation-transport.ts';
 
 // 澄清文案由宿主提供，模型无法用自由文本返回猜测的读数或结论。
@@ -47,30 +44,13 @@ function readTool(args: unknown) {
   return { plan: args };
 }
 
-export async function suggestRelation(request: ReturnType<typeof relationRequest>, config: { model: string; apiKey: string }, signal: AbortSignal) {
-  const { model } = config;
-  let usage: ModelUsage | undefined;
-  try {
-    const skill = readFileSync(new URL('../../../skills/rendx-visualize/references/relation.md', import.meta.url), 'utf8');
-    const call = await streamDeepSeek({
-      ...config,
-      signal,
-      messages: [
-        { role: 'system', content: skill },
-        { role: 'user', content: JSON.stringify(request) },
-      ],
+export function suggestRelation(request: ReturnType<typeof relationRequest>, config: SpecialistConfig, signal: AbortSignal) {
+  return runSpecialist(config, signal, { fallback: '无法理解这个关系问题，请换个问法。' }, () => {
+    return {
+      system: readReference('relation'),
+      user: JSON.stringify(request),
       tools: [relationTool(request.schema)],
-      onText: () => {},
-      onUsage: (value) => {
-        usage = value;
-      },
-    });
-    signal.throwIfAborted();
-    if (!call || call.tool.name !== 'read_relation') throw new ModelOutputError('invalid-tool');
-    return { ...relationReply(readTool(call.args), request.schema), model, usage };
-  } catch (error) {
-    const message = signal.aborted ? '读图请求超时，请重试。' : error instanceof DeepSeekError || error instanceof ChartActionError ? error.message : '无法理解这个关系问题，请换个问法。';
-    const status = signal.aborted ? 504 : error instanceof DeepSeekError && !(error instanceof ModelOutputError) ? 502 : 422;
-    return { status, message, model, usage };
-  }
+      reply: ({ args }) => relationReply(readTool(args), request.schema),
+    };
+  });
 }

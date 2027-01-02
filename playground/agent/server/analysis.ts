@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-
 import { ANALYSIS_READINGS, analysisReply, isCompositionReading, isRankingReading, isRelationReading } from '../src/analysis-transport.ts';
 import { ChartActionError } from '../src/protocol.ts';
-import { DeepSeekError, ModelOutputError, streamDeepSeek } from './deepseek.ts';
+import { readReference, runSpecialist } from './specialist.ts';
 
 import type { analysisRequest } from '../src/analysis-transport.ts';
-import type { ModelUsage } from '../src/protocol.ts';
+import type { SpecialistConfig } from './specialist.ts';
 
 type Request = ReturnType<typeof analysisRequest>;
 
@@ -74,35 +72,18 @@ function readTool(input: unknown, { context, schema }: Request, ids: string[]) {
   return { plan: { reading, field, other } };
 }
 
-export async function suggestAnalysis(request: Request, config: { model: string; apiKey: string }, signal: AbortSignal) {
-  const { model } = config;
-  let usage: ModelUsage | undefined;
-  try {
+export function suggestAnalysis(request: Request, config: SpecialistConfig, signal: AbortSignal) {
+  return runSpecialist(config, signal, { fallback: '无法理解这个读图问题，请换个问法。' }, () => {
     const { schema, context, question } = request;
     const ids = schema.fields.map((_, i) => 'f' + (i + 1));
     const fields = schema.fields.map((name, i) => ({ id: ids[i], name }));
     const axes = context.other === undefined ? undefined : { x: ids[context.focus], y: ids[context.other] };
     const current = { reading: context.reading, focus: ids[context.focus], ...axes, start: context.start + 1, end: context.end + 1 };
-    const skill = readFileSync(new URL('../../../skills/rendx-visualize/references/analysis.md', import.meta.url), 'utf8');
-    const call = await streamDeepSeek({
-      ...config,
-      signal,
-      messages: [
-        { role: 'system', content: skill },
-        { role: 'user', content: JSON.stringify({ question, fields, count: schema.count, composition: schema.composition, context: current }) },
-      ],
+    return {
+      system: readReference('analysis'),
+      user: JSON.stringify({ question, fields, count: schema.count, composition: schema.composition, context: current }),
       tools: [analysisTool(ids, !!axes)],
-      onText: () => {},
-      onUsage: (value) => {
-        usage = value;
-      },
-    });
-    signal.throwIfAborted();
-    if (!call || call.tool.name !== 'read_analysis') throw new ModelOutputError('invalid-tool');
-    return { ...analysisReply(readTool(call.args, request, ids), schema), model, usage };
-  } catch (error) {
-    const message = signal.aborted ? '读图请求超时，请重试。' : error instanceof DeepSeekError || error instanceof ChartActionError ? error.message : '无法理解这个读图问题，请换个问法。';
-    const status = signal.aborted ? 504 : error instanceof DeepSeekError && !(error instanceof ModelOutputError) ? 502 : 422;
-    return { status, message, model, usage };
-  }
+      reply: ({ args }) => analysisReply(readTool(args, request, ids), schema),
+    };
+  });
 }

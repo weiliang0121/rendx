@@ -1,5 +1,6 @@
 import { bindingReply, postBinding } from './binding-transport.ts';
 import { API_PATH, ChartActionError } from './protocol.ts';
+import { REPLY_KEYS, onlyKeys } from './specialist-transport.ts';
 
 import type { DatasetSchema, SeriesBinding } from './binding.ts';
 import type { ChartData } from './protocol.ts';
@@ -40,7 +41,7 @@ function readPlan(input: unknown, schema: DatasetSchema): PresentationPlan {
 }
 
 export function presentationReply(input: unknown, schema: DatasetSchema): Reply {
-  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some((key) => !['plan', 'question', 'model', 'usage'].includes(key))) throw new ChartActionError('请返回一份回答计划或澄清问题。');
+  if (!onlyKeys(input, REPLY_KEYS)) throw new ChartActionError('请返回一份回答计划或澄清问题。');
   if ('plan' in input && !('question' in input)) return { plan: readPlan(input.plan, schema) };
   const reply = bindingReply(input, schema);
   if ('question' in reply && !/[\r\n]/.test(reply.question)) return reply;

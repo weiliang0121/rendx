@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-
 import { COMPOSITION_READINGS, compositionReply } from '../src/composition-transport.ts';
 import { ChartActionError } from '../src/protocol.ts';
-import { DeepSeekError, ModelOutputError, streamDeepSeek } from './deepseek.ts';
+import { readReference, runSpecialist } from './specialist.ts';
 
 import type { compositionRequest } from '../src/composition-transport.ts';
-import type { ModelUsage } from '../src/protocol.ts';
+import type { SpecialistConfig } from './specialist.ts';
 
 type Request = ReturnType<typeof compositionRequest>;
 
@@ -89,34 +87,17 @@ function readTool(input: unknown, { context, schema }: Request, ids: string[]) {
   return { plan: { from, to, reading, ...(part === undefined ? {} : { part }) } };
 }
 
-export async function suggestComposition(request: Request, config: { model: string; apiKey: string }, signal: AbortSignal) {
-  const { model } = config;
-  let usage: ModelUsage | undefined;
-  try {
+export function suggestComposition(request: Request, config: SpecialistConfig, signal: AbortSignal) {
+  return runSpecialist(config, signal, { fallback: '无法理解这个构成问题，请换个问法。' }, () => {
     const { schema, context, question } = request;
     const ids = schema.fields.map((_, i) => 'f' + (i + 1));
     const fields = schema.fields.map((name, i) => ({ id: ids[i], name }));
     const current = { from: context.from + 1, to: context.to + 1, reading: context.reading, focus: ids[context.focus] };
-    const skill = readFileSync(new URL('../../../skills/rendx-visualize/references/composition.md', import.meta.url), 'utf8');
-    const call = await streamDeepSeek({
-      ...config,
-      signal,
-      messages: [
-        { role: 'system', content: skill },
-        { role: 'user', content: JSON.stringify({ question, fields, count: schema.count, context: current }) },
-      ],
+    return {
+      system: readReference('composition'),
+      user: JSON.stringify({ question, fields, count: schema.count, context: current }),
       tools: [compositionTool(ids, schema.count)],
-      onText: () => {},
-      onUsage: (value) => {
-        usage = value;
-      },
-    });
-    signal.throwIfAborted();
-    if (!call || call.tool.name !== 'read_composition') throw new ModelOutputError('invalid-tool');
-    return { ...compositionReply(readTool(call.args, request, ids), schema), model, usage };
-  } catch (error) {
-    const message = signal.aborted ? '读图请求超时，请重试。' : error instanceof DeepSeekError || error instanceof ChartActionError ? error.message : '无法理解这个构成问题，请换个问法。';
-    const status = signal.aborted ? 504 : error instanceof DeepSeekError && !(error instanceof ModelOutputError) ? 502 : 422;
-    return { status, message, model, usage };
-  }
+      reply: ({ args }) => compositionReply(readTool(args, request, ids), schema),
+    };
+  });
 }
