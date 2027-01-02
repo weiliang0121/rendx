@@ -1,5 +1,6 @@
 import { h } from 'vue';
-import DefaultTheme from 'vitepress/theme';
+// style.css 指定了系统字体，省去默认主题的 Inter 字体文件和首屏预载。
+import DefaultTheme from 'vitepress/theme-without-fonts';
 import HomeScene from './HomeScene.vue';
 import RendxDiagram from './RendxDiagram.vue';
 

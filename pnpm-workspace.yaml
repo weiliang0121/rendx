@@ -6,3 +6,7 @@ packages:
 # pnpm 10 默认不执行依赖的安装脚本；esbuild（tsup/vite 的底层）需要
 onlyBuiltDependencies:
   - esbuild
+
+# 快速返回首页后，忽略已卸载的目录滚动回调。升级 VitePress 时复测并移除。
+patchedDependencies:
+  vitepress@1.6.4: patches/vitepress@1.6.4.patch

@@ -1,0 +1,13 @@
+diff --git a/dist/client/theme-default/composables/outline.js b/dist/client/theme-default/composables/outline.js
+index 6746cc170c65ffa4f0439d2e8f8cdaa85e36e156..e10d78911f00cf96b503ab34f31a5aa21105f7f0 100644
+--- a/dist/client/theme-default/composables/outline.js
++++ b/dist/client/theme-default/composables/outline.js
+@@ -72,7 +72,7 @@ export function useActiveAnchor(container, marker) {
+         window.removeEventListener('scroll', onScroll);
+     });
+     function setActiveLink() {
+-        if (!isAsideEnabled.value) {
++        if (!container.value || !marker.value || !isAsideEnabled.value) {
+             return;
+         }
+         const scrollY = window.scrollY;

@@ -127,6 +127,8 @@ export default defineConfig({
   appearance: 'dark',
   base,
 
+  // 侧栏常同时可见二十多个链接，等读者跳转时再下载目标页。
+  router: { prefetchLinks: false },
   ignoreDeadLinks: false,
 
   themeConfig: {

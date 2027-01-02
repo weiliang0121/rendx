@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  vitepress@1.6.4:
+    hash: 72abd6eed342e57f02851131f60ab9075f24339cc03b1022a4c51c44075f39b2
+    path: patches/vitepress@1.6.4.patch
+
 importers:
 
   .:
@@ -98,7 +103,7 @@ importers:
     devDependencies:
       vitepress:
         specifier: ^1.6.4
-        version: 1.6.4(@algolia/client-search@5.48.1)(@types/node@25.2.3)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@6.0.3)
+        version: 1.6.4(patch_hash=72abd6eed342e57f02851131f60ab9075f24339cc03b1022a4c51c44075f39b2)(@algolia/client-search@5.48.1)(@types/node@25.2.3)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@6.0.3)
       vue:
         specifier: ^3.5.47
         version: 3.5.47(typescript@6.0.3)
@@ -5210,7 +5215,7 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitepress@1.6.4(@algolia/client-search@5.48.1)(@types/node@25.2.3)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@6.0.3):
+  vitepress@1.6.4(patch_hash=72abd6eed342e57f02851131f60ab9075f24339cc03b1022a4c51c44075f39b2)(@algolia/client-search@5.48.1)(@types/node@25.2.3)(lightningcss@1.33.0)(postcss@8.5.34)(search-insights@2.17.3)(typescript@6.0.3):
     dependencies:
       '@docsearch/css': 3.8.2
       '@docsearch/js': 3.8.2(@algolia/client-search@5.48.1)(search-insights@2.17.3)
