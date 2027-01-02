@@ -1,18 +1,17 @@
 // 每条链从当日概览开始，后续请求携带实际回答的焦点。期望的小时、读数和离群记录单独核定。
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual as same, parseArgs } from 'node:util';
+import { isDeepStrictEqual as same } from 'node:util';
 
 import { answerHourly } from '../../playground/agent/src/hourly-answer.ts';
 import { HOURLY_VERSION, hourlyBoxes, TEMPERATURE_READINGS } from '../../playground/agent/src/hourly-data.ts';
 import { hourlyFigure } from '../../playground/agent/src/hourly-figure.ts';
 import { HOURLY_PATH, hourlyReply, hourlyRequest } from '../../playground/agent/src/hourly-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { evaluateChainSuite } from './chain-suite.ts';
+import { runSuite } from './suite.ts';
 
 import type { HourlyAnswer } from '../../playground/agent/src/hourly-answer.ts';
 import type { HourBox } from '../../playground/agent/src/hourly-data.ts';
-import type { HourlyContext, HourlyPlan } from '../../playground/agent/src/hourly-transport.ts';
-import type { ModelUsage } from '../../playground/agent/src/protocol.ts';
+import type { HourlyPlan } from '../../playground/agent/src/hourly-transport.ts';
+import type { ChainTurn } from './chain-suite.ts';
 
 interface Task {
   id: string;
@@ -154,89 +153,35 @@ function mock(task: Task | Clarification) {
   return { plan: task.follows ? { intent: task.plan.intent } : task.plan };
 }
 
-export async function evaluateHourly(args: string[]) {
-  const { values } = parseArgs({ args, options: { plan: { type: 'boolean' }, live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  const endpoint = new URL(HOURLY_PATH, localAgentURL(values.url));
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const repeat = Number(values.repeat);
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./hourly.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .digest('hex');
-  const cases = chains.flatMap((chain) => chain.tasks.map(({ id }) => id));
-  const attempted = cases.length * repeat;
-  const plan = { suite: 'hourly', version: 1, dataVersion: HOURLY_VERSION, hash, live: values.live, repeat, cases, chains: chains.length, maxRequests: values.live ? attempted : 0 };
-  if (values.plan) return plan;
-
-  const misses: { round: number; id: string; failure: string }[] = [];
-  const usage: ModelUsage[] = [];
-  const times: number[] = [];
-  let model: string | undefined;
-  async function request(question: string, context: HourlyContext) {
-    const start = performance.now();
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { origin: endpoint.origin, 'content-type': 'application/json' },
-      body: JSON.stringify(hourlyRequest({ question, context })),
-      signal: AbortSignal.timeout(75000),
-      redirect: 'error',
-    });
-    if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-    const reply = await response.json();
-    times.push(Math.round(performance.now() - start));
-    if (typeof reply?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(reply.model) || (model && model !== reply.model)) throw new Error('模型缺失或中途变更。');
-    model = reply.model;
-    const u = reply.usage;
-    if (u && [u.input, u.output, u.total].every((n) => Number.isSafeInteger(n) && n >= 0) && u.input + u.output === u.total) usage.push({ input: u.input, output: u.output, total: u.total });
-    return response.ok ? reply : null;
-  }
-
-  for (let round = 1; round <= repeat; round++) {
-    for (const { day, tasks } of chains) {
-      const boxes = hourlyBoxes(TEMPERATURE_READINGS.filter((row) => day === 'all' || row.date === day));
-      let current = answerHourly(boxes, { intent: 'overview' });
-      let expected: HourlyPlan = day === 'all' ? overview : { intent: 'overview', hour: 15, other: 10 };
-      for (const task of tasks) {
-        const before = current;
-        const context = { day, ...before.plan };
-        const body = values.live ? await request(task.question, context) : mock(task);
-        // 即使前一轮判错也沿用实际显示的状态。区分上游选区错误与本轮意图错误。
-        let failure = (task.follows || task === tasks[0]) && !same(before.plan, expected) ? 'context' : undefined;
-        if (!('reason' in task)) expected = task.focus;
-        try {
-          const reply = hourlyReply(body, context);
-          if ('question' in reply) {
-            if (!('reason' in task)) failure ??= 'clarification';
-            else if (!task.reason.test(reply.question)) failure ??= 'reason';
-          } else {
-            if ('reason' in task || reply.plan.intent !== task.plan.intent) failure ??= 'intent';
-            else if (!same(reply.plan, task.plan)) failure ??= 'target';
-            try {
-              current = answerHourly(boxes, reply.plan, before);
-              if (!('reason' in task)) failure ??= checkHost(task, day, boxes, current, before);
-            } catch {
-              failure ??= 'host';
-            }
-          }
-        } catch {
-          failure ??= 'invalid-plan';
-        }
-        if (failure) misses.push({ round, id: task.id, failure });
-      }
-    }
-  }
-  times.sort((a, b) => a - b);
-  const quantile = (p: number) => times[Math.ceil(times.length * p) - 1] ?? null;
-  const tokens = usage.length === attempted ? usage.reduce((sum, u) => ({ input: sum.input + u.input, output: sum.output + u.output, total: sum.total + u.total }), { input: 0, output: 0, total: 0 }) : null;
-  return { ...plan, model: model ?? null, attempted, passed: attempted - misses.length, misses, usageReports: usage.length, tokens, p50Ms: quantile(0.5), p95Ms: quantile(0.95) };
+function startChain({ day, tasks }: Chain) {
+  const boxes = hourlyBoxes(TEMPERATURE_READINGS.filter((row) => day === 'all' || row.date === day));
+  let current = answerHourly(boxes, { intent: 'overview' });
+  let expected: HourlyPlan = day === 'all' ? overview : { intent: 'overview', hour: 15, other: 10 };
+  return (task: Task | Clarification): ChainTurn<HourlyPlan, HourlyAnswer> => {
+    const before = current;
+    const context = { day, ...before.plan };
+    const failure = (task.follows || task === tasks[0]) && !same(before.plan, expected) ? 'context' : undefined;
+    if (!('reason' in task)) expected = task.focus;
+    return {
+      failure,
+      request: () => hourlyRequest({ question: task.question, context }),
+      mock: mock(task),
+      read: (body) => hourlyReply(body, context),
+      checkPlan(plan) {
+        if ('reason' in task || plan.intent !== task.plan.intent) return 'intent';
+        if (!same(plan, task.plan)) return 'target';
+      },
+      apply(plan) {
+        current = answerHourly(boxes, plan, before);
+        return current;
+      },
+      check: (answer) => ('plan' in task ? checkHost(task, day, boxes, answer, before) : undefined),
+    };
+  };
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateHourly(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请检查本机开发服务、模型和参数，用 --plan 确认请求上限。');
-    process.exitCode = 2;
-  }
+export function evaluateHourly(args: string[]) {
+  return evaluateChainSuite(args, { suite: 'hourly', version: 1, path: HOURLY_PATH, source: import.meta.url, dataVersion: HOURLY_VERSION, chains, start: startChain });
 }
+
+if (import.meta.main) await runSuite(evaluateHourly);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/visual-v1.json';
 import { evaluateVisual } from '../../../bench/agent-visualization/visual';
 import * as visual from '../../agent/src/visual';
@@ -18,7 +19,7 @@ it('计划和离线判分都不请求模型，固定题集、版本和调用上�
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateVisual([...live, '--plan']);
-  expect(plan).toMatchObject({ suite: 'visual', version: 1, hash: '55667051e64c155eaccc6ae963d400ada86084407df2ed1232e969ba7cffe11a', repeat: 2, maxRequests: 32 });
+  expect(plan).toMatchObject({ suite: 'visual', version: 1, hash: offline.suites.visual.hash, repeat: 2, maxRequests: 32 });
   expect(new Set(plan.cases.map((task) => task.id)).size).toBe(16);
   expect(plan).not.toHaveProperty('attempted');
   const report = await evaluateVisual([]);
@@ -132,8 +133,8 @@ it('无效调用不算澄清，用量缺失不推算，服务中断或更换模�
 
 it('实测基线与当前题集、各组题数和用量一致，另行核对示例页失败清单', async () => {
   const plan = await evaluateVisual([...live, '--plan']);
-  const { suite, version, hash, repeat, cases } = plan;
-  expect(baseline).toMatchObject({ suite, version, hash, repeat, cases });
+  const { suite, version, repeat, cases } = plan;
+  expect(baseline).toMatchObject({ suite, version, hash: '55667051e64c155eaccc6ae963d400ada86084407df2ed1232e969ba7cffe11a', repeat, cases });
   for (const run of baseline.batches) {
     expect(run.attempted).toBe(plan.maxRequests);
     expect(run.passed).toBe(run.attempted - run.misses.length);

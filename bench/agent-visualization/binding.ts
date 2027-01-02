@@ -1,14 +1,13 @@
 // 单轮字段绑定实验独立于对话和查询工具。只有 --live 向本机服务发送字段说明与问题。
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
 
 import { createSeriesDataset, resolveBinding } from '../../playground/agent/src/binding.ts';
-import { BINDING_PATH, bindingReply, bindingRequest } from '../../playground/agent/src/binding-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { BINDING_PATH, bindingReply } from '../../playground/agent/src/binding-transport.ts';
+import { runLevelRound, summarizeLevels } from './level-suite.ts';
+import { createSuiteClient, runSuite, suiteHash, suiteOptions } from './suite.ts';
 
 import type { BindingPlan, DatasetSchema } from '../../playground/agent/src/binding.ts';
-import type { ModelUsage } from '../../playground/agent/src/protocol.ts';
+import type { LevelSample } from './level-suite.ts';
 
 // 只改 ID，字段名、含义、顺序、版本和行一一对应。非时间顺序能检出擅自排序。
 const fields: DatasetSchema['fields'] = [
@@ -81,87 +80,33 @@ function grade(dataset: ReturnType<typeof fixture>, { expected }: Task, body: un
   }
 }
 
-interface Sample {
-  round: number;
-  id: string;
-  level: Task['level'];
-  failure: string | null;
-  ms: number;
-  usage?: ModelUsage;
-}
-
-function summarize(variant: Variant, samples: Sample[], live: boolean) {
-  const times = samples.map((s) => s.ms).sort((a, b) => a - b);
-  const quantile = (p: number) => (live ? times[Math.ceil(times.length * p) - 1] : null);
-  const usage = samples.flatMap((s) => (s.usage ? [s.usage] : []));
-  const tokens = usage.length === samples.length ? usage.reduce((sum, u) => ({ input: sum.input + u.input, output: sum.output + u.output, total: sum.total + u.total }), { input: 0, output: 0, total: 0 }) : null;
-  const failures: Record<string, number> = {};
-  const misses = samples.flatMap(({ round, id, failure }) => {
-    if (!failure) return [];
-    failures[failure] = (failures[failure] ?? 0) + 1;
-    return [{ round, id, failure }];
-  });
-  const levels = (['basic', 'ordered', 'boundary'] as const).map((level) => {
-    const selected = samples.filter((s) => s.level === level);
-    return { level, attempted: selected.length, passed: selected.filter((s) => !s.failure).length };
-  });
-  return { variant, attempted: samples.length, passed: samples.length - misses.length, levels, failures, misses, usageReports: usage.length, tokens, p50Ms: quantile(0.5), p95Ms: quantile(0.95) };
-}
-
 export async function evaluateBindings(args: string[]) {
-  const { values } = parseArgs({ args, options: { plan: { type: 'boolean' }, live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  const endpoint = new URL(BINDING_PATH, localAgentURL(values.url));
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const repeat = Number(values.repeat);
+  const { endpoint, live, repeat, plan: planOnly } = suiteOptions(args, BINDING_PATH);
+  const hash = suiteHash(import.meta.url, undefined, ['./level-suite.ts']);
   const order = Array.from({ length: repeat }, (_, i): Variant[] => (i % 2 ? ['renamed', 'original'] : ['original', 'renamed']));
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./binding.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .digest('hex');
-  const plan = { suite: 'binding', version: 1, hash, live: values.live, repeat, order, cases: tasks.map(({ id, level }) => ({ id, level })), maxRequests: values.live ? tasks.length * 2 * repeat : 0 };
-  if (values.plan) return plan;
-  const results: Record<Variant, Sample[]> = { original: [], renamed: [] };
-  let model: string | undefined;
+  const plan = { suite: 'binding', version: 1, hash, live, repeat, order, cases: tasks.map(({ id, level }) => ({ id, level })), maxRequests: live ? tasks.length * 2 * repeat : 0 };
+  if (planOnly) return plan;
+
+  // 两组交替执行，同一批次共享模型校验，分别统计用量和耗时。
+  const client = live ? createSuiteClient(endpoint) : null;
+  const results: Record<Variant, LevelSample<Task['level']>[]> = { original: [], renamed: [] };
   for (const [i, pair] of order.entries()) {
     for (const variant of pair) {
       const dataset = fixture(variant);
-      for (const task of tasks) {
-        let body: unknown;
-        let usage: ModelUsage | undefined;
-        const start = performance.now();
-        if (values.live) {
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { origin: endpoint.origin, 'content-type': 'application/json' },
-            body: JSON.stringify(bindingRequest({ question: task.question, schema: dataset.schema })),
-            signal: AbortSignal.timeout(75000),
-            redirect: 'error',
-          });
-          if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-          const reply = await response.json();
-          if (typeof reply?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(reply.model) || (model && model !== reply.model)) throw new Error('模型缺失或中途变更。');
-          model = reply.model;
-          const u = reply?.usage;
-          if (u && [u.input, u.output, u.total].every((n) => Number.isSafeInteger(n) && n >= 0) && u.input + u.output === u.total) usage = { input: u.input, output: u.output, total: u.total };
-          body = response.ok ? reply : null;
-        } else body = mock(task, dataset.schema);
-        const failure = grade(dataset, task, body);
-        results[variant].push({ round: i + 1, id: task.id, level: task.level, failure, usage, ms: Math.round(performance.now() - start) });
-      }
+      const samples = await runLevelRound(client, i + 1, {
+        tasks,
+        schema: dataset.schema,
+        level: (task) => task.level,
+        offline: (task) => mock(task, dataset.schema),
+        grade: (task, body) => grade(dataset, task, body),
+      });
+      results[variant].push(...samples);
     }
   }
-  const groups = [summarize('original', results.original, values.live), summarize('renamed', results.renamed, values.live)];
+  const groups = (['original', 'renamed'] as const).map((variant) => ({ variant, ...summarizeLevels(results[variant], live) }));
   const [a, b] = groups;
   const meanInputDelta = a.tokens && b.tokens ? (b.tokens.input - a.tokens.input) / a.attempted : null;
-  return { ...plan, model: model ?? null, groups, meanInputDelta };
+  return { ...plan, model: client?.model ?? null, groups, meanInputDelta };
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateBindings(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('groups' in report && report.groups.some((g) => g.passed !== g.attempted)) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请检查本机开发服务、模型和参数，用 --plan 确认请求上限。');
-    process.exitCode = 2;
-  }
-}
+if (import.meta.main) await runSuite(evaluateBindings);

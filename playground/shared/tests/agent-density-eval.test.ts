@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluateDensity } from '../../../bench/agent-visualization/density';
 import * as chart from '../../agent/src/chart';
 import * as density from '../../agent/src/density';
@@ -15,7 +16,7 @@ it('一份计划复用三种详略和两种宽度，离线核对 12 题的实际
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateDensity(['--live', '--repeat', '2', '--plan']);
-  expect(plan).toMatchObject({ suite: 'density', version: 1, hash: '44a2f0db359fd06ec2860c6f803d7e9cb72dda9c23d5b4fc704e4a3ca9e80dde', maxRequests: 24 });
+  expect(plan).toMatchObject({ suite: 'density', version: 1, hash: offline.suites.density.hash, maxRequests: 24 });
   expect(new Set(plan.cases).size).toBe(12);
   expect(plan).not.toHaveProperty('attempted');
   const compact = { mode: 'compact', checked: 12, labels: 0, steps: 0, lenses: 0, tooFew: 8, tooMany: 0 };

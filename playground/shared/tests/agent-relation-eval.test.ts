@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluateRelation } from '../../../bench/agent-visualization/relation';
 import * as host from '../../agent/src/relation';
 import * as figure from '../../agent/src/relation-figure';
@@ -16,7 +17,7 @@ it('固定三张表、四组对话和判分指纹，计划和离线复算都不�
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateRelation(['--plan', '--live', '--repeat', '3']);
-  expect(plan).toMatchObject({ suite: 'relation', version: 1, hash: 'fa57e275acfcc2ab5fe67ab9eb36a94b22cd989182513ecb21ec69dfca3dd2f4', chains: 4, maxRequests: 45 });
+  expect(plan).toMatchObject({ suite: 'relation', version: 1, hash: offline.suites.relation.hash, chains: 4, maxRequests: 45 });
   expect(new Set(plan.cases).size).toBe(15);
   expect(plan).not.toHaveProperty('attempted');
   expect(await evaluateRelation(['--repeat', '2'])).toMatchObject({

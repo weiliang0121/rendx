@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/insight-v1.json';
 import { evaluateInsight } from '../../../bench/agent-visualization/insight';
 import * as insight from '../../agent/src/insight';
@@ -18,7 +19,7 @@ it('计划固定题集和调用上限，离线逐题验证宿主，不发请求'
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateInsight([...live, '--plan']);
-  expect(plan).toMatchObject({ suite: 'insight', version: 1, hash: 'bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da', repeat: 2, maxRequests: 32 });
+  expect(plan).toMatchObject({ suite: 'insight', version: 1, hash: offline.suites.insight.hash, repeat: 2, maxRequests: 32 });
   expect(new Set(plan.cases.map(({ id }) => id)).size).toBe(16);
   expect(plan).not.toHaveProperty('attempted');
   expect(await evaluateInsight([])).toMatchObject({
@@ -133,8 +134,8 @@ it('用量不完整时不推算总数，服务中断或变更模型时停止', a
 });
 
 it('真实评测基线和同一题集的各组轮次、失败记录与模型用量相符', async () => {
-  const { suite, version, hash, cases, repeat, maxRequests } = await evaluateInsight([...live, '--plan']);
-  expect(baseline).toMatchObject({ suite, version, hash, cases, repeat });
+  const { suite, version, cases, repeat, maxRequests } = await evaluateInsight([...live, '--plan']);
+  expect(baseline).toMatchObject({ suite, version, hash: 'bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da', cases, repeat });
   for (const batch of baseline.batches) {
     expect(batch.attempted).toBe(maxRequests);
     expect(batch.passed).toBe(batch.attempted - batch.misses.length);

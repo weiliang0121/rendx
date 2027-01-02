@@ -1,17 +1,17 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual as same, parseArgs } from 'node:util';
+import { isDeepStrictEqual as same } from 'node:util';
 
 import { resolveRelation } from '../../playground/agent/src/relation.ts';
 import { relationFigure } from '../../playground/agent/src/relation-figure.ts';
 import { RELATION_SAMPLES } from '../../playground/agent/src/relation-samples.ts';
 import { initialRelation, parseRelationTable } from '../../playground/agent/src/relation-table.ts';
 import { RELATION_PATH, relationReply, relationRequest } from '../../playground/agent/src/relation-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { evaluateChainSuite } from './chain-suite.ts';
+import { runSuite } from './suite.ts';
 
 import type { RelationAnswer } from '../../playground/agent/src/relation.ts';
 import type { RelationTable } from '../../playground/agent/src/relation-table.ts';
 import type { RelationPlan } from '../../playground/agent/src/relation-transport.ts';
+import type { ChainTurn } from './chain-suite.ts';
 
 interface Expected {
   plan: RelationPlan;
@@ -124,93 +124,34 @@ function checkAnswer(task: Expected, table: RelationTable, answer: RelationAnswe
   if (!near(Number(deviation[5]), top + ((bottom - top) * (Number(anchor[2]) - left)) / (right - left))) return 'figure-deviation';
 }
 
-export async function evaluateRelation(args: string[]) {
-  const { values } = parseArgs({ args, options: { live: { type: 'boolean', default: false }, plan: { type: 'boolean' }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const endpoint = new URL(RELATION_PATH, localAgentURL(values.url));
-  const repeat = Number(values.repeat);
-  const cases = chains.flatMap((c) => c.tasks.map((t) => t.id));
-  const attempted = repeat * cases.length;
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./relation.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .update(JSON.stringify([energy, orders, lens]))
-    .digest('hex');
-  const plan = { suite: 'relation', version: 1, hash, live: values.live, repeat, cases, chains: chains.length, maxRequests: values.live ? attempted : 0 };
-  if (values.plan) return plan;
-
-  const times: number[] = [];
-  const totals = { input: 0, output: 0, total: 0 };
-  let usageReports = 0;
-  let model: string | null = null;
-  async function request(schema: RelationTable['schema'], question: string, context: RelationPlan) {
-    const start = performance.now();
-    const response = await fetch(endpoint, { method: 'POST', headers: { origin: endpoint.origin, 'content-type': 'application/json' }, body: JSON.stringify(relationRequest({ schema, question, context })), redirect: 'error', signal: AbortSignal.timeout(75000) });
-    if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-    const body = await response.json();
-    times.push(Math.round(performance.now() - start));
-    if (typeof body?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(body.model) || (model && model !== body.model)) throw new Error('模型缺失或中途变更。');
-    model = body.model;
-    const { input, output, total } = body.usage ?? {};
-    if ([input, output, total].every((n) => Number.isSafeInteger(n) && n >= 0) && input + output === total) {
-      usageReports++;
-      totals.input += input;
-      totals.output += output;
-      totals.total += total;
-    }
-    return response.ok ? body : null;
-  }
-
-  const misses: { round: number; id: string; failure: string }[] = [];
-  const batches: { round: number; attempted: number; passed: number }[] = [];
-  for (let round = 1; round <= repeat; round++) {
-    const offset = misses.length;
-    for (const { table, start, tasks } of chains) {
-      const { schema } = table;
-      let actual = initialRelation(table);
-      let expected = start;
-      for (const task of tasks) {
-        let failure = same(actual, expected) ? undefined : 'context';
-        const body = values.live ? await request(schema, task.question, actual) : 'reason' in task ? { question: task.reason } : { plan: task.plan };
-        if ('plan' in task) expected = task.plan;
-        try {
-          const reply = relationReply(body, schema);
-          if ('question' in reply) {
-            if (!('reason' in task)) failure ??= 'clarification';
-            else if (!reply.question.includes(task.reason)) failure ??= 'reason';
-          } else {
-            const { plan } = reply;
-            if ('reason' in task || task.plan.reading !== plan.reading) failure ??= 'reading';
-            else if (plan.x !== task.plan.x || plan.y !== task.plan.y) failure ??= 'axes';
-            else if (plan.group !== task.plan.group) failure ??= 'group';
-            try {
-              const answer = resolveRelation(table, plan);
-              // 与页面一致，合法计划即使选错字段也会进入下一轮上下文。
-              actual = answer.plan;
-              if ('plan' in task) failure ??= checkAnswer(task, table, answer);
-            } catch {
-              failure ??= 'host';
-            }
-          }
-        } catch {
-          failure ??= 'invalid-plan';
-        }
-        if (failure) misses.push({ round, id: task.id, failure });
-      }
-    }
-    batches.push({ round, attempted: cases.length, passed: cases.length - (misses.length - offset) });
-  }
-  times.sort((a, b) => a - b);
-  const percentile = (p: number) => times[Math.ceil(times.length * p) - 1] ?? null;
-  return { ...plan, model, attempted, passed: attempted - misses.length, misses, batches, usageReports, tokens: usageReports === attempted ? totals : null, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
+function startChain({ table, start }: (typeof chains)[number]) {
+  const { schema } = table;
+  let actual = initialRelation(table);
+  let expected = start;
+  return (task: Task): ChainTurn<RelationPlan, RelationAnswer> => {
+    const failure = same(actual, expected) ? undefined : 'context';
+    if ('plan' in task) expected = task.plan;
+    return {
+      failure,
+      request: () => relationRequest({ schema, question: task.question, context: actual }),
+      read: (body) => relationReply(body, schema),
+      checkPlan(plan) {
+        if ('reason' in task || task.plan.reading !== plan.reading) return 'reading';
+        if (plan.x !== task.plan.x || plan.y !== task.plan.y) return 'axes';
+        if (plan.group !== task.plan.group) return 'group';
+      },
+      apply(plan) {
+        const answer = resolveRelation(table, plan);
+        actual = answer.plan;
+        return answer;
+      },
+      check: (answer) => ('plan' in task ? checkAnswer(task, table, answer) : undefined),
+    };
+  };
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateRelation(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请核对本机服务和参数，使用 --plan 预览调用上限。');
-    process.exitCode = 2;
-  }
+export function evaluateRelation(args: string[]) {
+  return evaluateChainSuite(args, { suite: 'relation', version: 1, path: RELATION_PATH, source: import.meta.url, data: [energy, orders, lens], chains, start: startChain });
 }
+
+if (import.meta.main) await runSuite(evaluateRelation);

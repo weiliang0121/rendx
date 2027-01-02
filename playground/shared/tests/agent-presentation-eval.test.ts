@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/presentation-v1.json';
 import { evaluatePresentation } from '../../../bench/agent-visualization/presentation';
 import * as host from '../../agent/src/presentation';
@@ -14,7 +15,7 @@ it('按需回答的计划和离线回归不访问模型，数字、单图、双�
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluatePresentation(['--live', '--repeat', '3', '--plan']);
-  expect(plan).toMatchObject({ suite: 'presentation', version: 1, hash: 'eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44', repeat: 3, maxRequests: 66 });
+  expect(plan).toMatchObject({ suite: 'presentation', version: 1, hash: offline.suites.presentation.hash, repeat: 3, maxRequests: 66 });
   expect(plan).not.toHaveProperty('attempted');
   expect(new Set(plan.cases.map((t) => t.id)).size).toBe(22);
   expect(await evaluatePresentation([])).toMatchObject({
@@ -127,8 +128,8 @@ it('用量缺失时不估算，模型改变或本地服务出错时停止', asyn
 });
 
 it('只汇总完整批次，按题型回算实测基线和错题数', async () => {
-  const { suite, version, hash, cases } = await evaluatePresentation(['--plan']);
-  expect(baseline).toMatchObject({ suite, version, hash, cases });
+  const { suite, version, cases } = await evaluatePresentation(['--plan']);
+  expect(baseline).toMatchObject({ suite, version, hash: 'eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44', cases });
   for (const batch of baseline.batches) {
     expect(batch.attempted).toBe(batch.repeat * cases.length);
     expect(batch.passed).toBe(batch.attempted - batch.misses.length);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluatePatterns } from '../../../bench/agent-visualization/patterns';
 import * as host from '../../agent/src/hourly-answer';
 import * as figure from '../../agent/src/pattern-figure';
@@ -16,7 +17,7 @@ it('五组十四轮有独立指纹，计划和离线重复均不发送请求', a
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluatePatterns(['--plan', '--live', '--repeat', '3']);
-  expect(plan).toMatchObject({ suite: 'patterns', version: 1, dataVersion: '1', hash: '8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea', chains: 5, maxRequests: 42 });
+  expect(plan).toMatchObject({ suite: 'patterns', version: 1, dataVersion: '1', hash: offline.suites.patterns.hash, chains: 5, maxRequests: 42 });
   expect(plan).not.toHaveProperty('attempted');
   expect(new Set(plan.cases).size).toBe(14);
   expect(await evaluatePatterns(['--repeat', '2'])).toMatchObject({ attempted: 28, passed: 28, maxRequests: 0, misses: [], tokens: null, p50Ms: null, p95Ms: null });

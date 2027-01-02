@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluateAnalysis } from '../../../bench/agent-visualization/analysis';
 import * as host from '../../agent/src/analysis';
 import * as protocol from '../../agent/src/analysis-transport';
@@ -14,7 +15,7 @@ it('锁定四张表和跨图判分，预览和离线复算不请求模型', asyn
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateAnalysis(['--live', '--plan', '--repeat', '3']);
-  expect(plan).toMatchObject({ suite: 'analysis', version: 1, hash: '80c0f8b8b8e3a0b651677005381fd5212f98081e8c411ae2369d67953506d254', chains: 4, maxRequests: 60 });
+  expect(plan).toMatchObject({ suite: 'analysis', version: 1, hash: offline.suites.analysis.hash, chains: 4, maxRequests: 60 });
   expect(new Set(plan.cases).size).toBe(20);
   expect(plan).not.toHaveProperty('attempted');
   const requests = vi.spyOn(protocol, 'analysisRequest');

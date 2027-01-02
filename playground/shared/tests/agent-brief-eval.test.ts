@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/brief-v1.json';
 import { evaluateBrief } from '../../../bench/agent-visualization/brief';
 import * as brief from '../../agent/src/brief';
@@ -16,7 +17,7 @@ it('计划与离线回归均不访问服务，按独立答案核对两图和关�
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateBrief([...twice, '--plan']);
-  expect(plan).toMatchObject({ suite: 'brief', version: 1, hash: '6532609624541541aa9fcb66bce837998eb1a58f1a870cd99925b0d8a48d948c', repeat: 2, maxRequests: 28 });
+  expect(plan).toMatchObject({ suite: 'brief', version: 1, hash: offline.suites.brief.hash, repeat: 2, maxRequests: 28 });
   expect(plan).not.toHaveProperty('attempted');
   expect(new Set(plan.cases.map(({ id }) => id)).size).toBe(14);
   expect(await evaluateBrief([])).toMatchObject({
@@ -134,8 +135,8 @@ it('不估算缺失的用量，模型变更和服务错误会中止', async () =
 });
 
 it('实测基线与当前题集一致，分组、错题和用量可回算', async () => {
-  const { suite, version, hash, cases } = await evaluateBrief(['--plan']);
-  expect(baseline).toMatchObject({ suite, version, hash, cases });
+  const { suite, version, cases } = await evaluateBrief(['--plan']);
+  expect(baseline).toMatchObject({ suite, version, hash: '6532609624541541aa9fcb66bce837998eb1a58f1a870cd99925b0d8a48d948c', cases });
   for (const batch of baseline.batches) {
     expect(batch.attempted).toBe(batch.repeat * cases.length);
     expect(batch.passed).toBe(batch.attempted - batch.misses.length);

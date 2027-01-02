@@ -1,7 +1,5 @@
 // 一次回答在本机按两种宽度、三种详略复用。题目、行号和方向预先核定，不从待测结果推算。
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual as same, parseArgs } from 'node:util';
+import { isDeepStrictEqual as same } from 'node:util';
 
 import { createSeriesDataset } from '../../playground/agent/src/binding.ts';
 import { bindingRequest } from '../../playground/agent/src/binding-transport.ts';
@@ -9,7 +7,7 @@ import { renderAgentChartSVG } from '../../playground/agent/src/chart.ts';
 import { densityScene } from '../../playground/agent/src/density.ts';
 import { resolvePresentation } from '../../playground/agent/src/presentation.ts';
 import { PRESENTATION_PATH, presentationReply } from '../../playground/agent/src/presentation-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { createSuiteClient, runSuite, suiteHash, suiteMetrics, suiteOptions } from './suite.ts';
 
 import type { ChartFocus } from '../../playground/agent/src/chart.ts';
 import type { LabelRole } from '../../playground/agent/src/density.ts';
@@ -132,41 +130,25 @@ function checkScene(task: Task, result: Presentation, row: ReturnType<typeof cou
 }
 
 export async function evaluateDensity(args: string[]) {
-  const { values } = parseArgs({ args, options: { plan: { type: 'boolean' }, live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  const endpoint = new URL(PRESENTATION_PATH, localAgentURL(values.url));
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const repeat = Number(values.repeat);
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./density.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .digest('hex');
+  const { endpoint, live, repeat, plan: planOnly } = suiteOptions(args, PRESENTATION_PATH);
+  const hash = suiteHash(import.meta.url);
   const cases = tasks.map(({ id }) => id);
   const attempted = cases.length * repeat;
-  const plan = { suite: 'density', version: 1, hash, live: values.live, repeat, cases, widths, modes, maxRequests: values.live ? attempted : 0 };
-  if (values.plan) return plan;
+  const plan = { suite: 'density', version: 1, hash, live, repeat, cases, widths, modes, maxRequests: live ? attempted : 0 };
+  if (planOnly) return plan;
 
   const byMode = counters();
   const misses: { round: number; id: string; failure: string }[] = [];
   const usage: ModelUsage[] = [];
   const times: number[] = [];
-  let model: string | undefined;
+  const client = createSuiteClient(endpoint, { onElapsed: (ms) => times.push(ms) });
+
   async function request(question: string) {
-    const start = performance.now();
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { origin: endpoint.origin, 'content-type': 'application/json' },
-      body: JSON.stringify(bindingRequest({ schema, question })),
-      signal: AbortSignal.timeout(75000),
-      redirect: 'error',
-    });
-    if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-    const reply = await response.json();
-    times.push(Math.round(performance.now() - start));
-    if (typeof reply?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(reply.model) || (model && model !== reply.model)) throw new Error('模型缺失或中途变更。');
-    model = reply.model;
-    const u = reply.usage;
-    if (u && [u.input, u.output, u.total].every((n) => Number.isSafeInteger(n) && n >= 0) && u.input + u.output === u.total) usage.push({ input: u.input, output: u.output, total: u.total });
-    return response.ok ? reply : null;
+    const { body, usage: measured } = await client.request(bindingRequest({ schema, question }));
+    if (measured) usage.push(measured);
+    return body;
   }
+
   function grade(task: Task, body: unknown) {
     let reply;
     try {
@@ -188,23 +170,11 @@ export async function evaluateDensity(args: string[]) {
   }
   for (let round = 1; round <= repeat; round++) {
     for (const task of tasks) {
-      const failure = grade(task, values.live ? await request(task.question) : { plan: expectedPlan(task) });
+      const failure = grade(task, live ? await request(task.question) : { plan: expectedPlan(task) });
       if (failure) misses.push({ round, id: task.id, failure });
     }
   }
-  times.sort((a, b) => a - b);
-  const quantile = (p: number) => times[Math.ceil(times.length * p) - 1] ?? null;
-  const tokens = usage.length === attempted ? usage.reduce((sum, u) => ({ input: sum.input + u.input, output: sum.output + u.output, total: sum.total + u.total }), { input: 0, output: 0, total: 0 }) : null;
-  return { ...plan, model: model ?? null, attempted, passed: attempted - misses.length, byMode, misses, usageReports: usage.length, tokens, p50Ms: quantile(0.5), p95Ms: quantile(0.95) };
+  return { ...plan, model: client.model, attempted, passed: attempted - misses.length, byMode, misses, ...suiteMetrics(attempted, times, usage) };
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateDensity(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请检查本机开发服务、模型和参数，用 --plan 确认请求上限。');
-    process.exitCode = 2;
-  }
-}
+if (import.meta.main) await runSuite(evaluateDensity);

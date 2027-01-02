@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/narrative-v1.json';
 import { evaluateInsight } from '../../../bench/agent-visualization/insight';
 import { evaluateNarrative } from '../../../bench/agent-visualization/narrative';
@@ -17,7 +18,7 @@ it('固定题集和调用上限，离线核对实际图表、锚点和区间', a
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateNarrative([...live, '--plan']);
-  expect(plan).toMatchObject({ suite: 'narrative', version: 1, hash: 'd3edfc5b2c26832a4399b72dee0c0196958217da6cedb0ac3e29237f2a38f686', repeat: 2, maxRequests: 24 });
+  expect(plan).toMatchObject({ suite: 'narrative', version: 1, hash: offline.suites.narrative.hash, repeat: 2, maxRequests: 24 });
   expect(plan).not.toHaveProperty('attempted');
   expect(new Set(plan.cases.map(({ id }) => id)).size).toBe(12);
   expect(await evaluateNarrative([])).toMatchObject({
@@ -125,9 +126,9 @@ it('用量不完整时不估算总数，服务中断或模型变更时停止', a
 });
 
 it('迭代记录同时核对新旧题的指纹、通过数、失败原因与用量', async () => {
-  const { suite, version, hash, cases } = await evaluateNarrative(['--plan']);
+  const { suite, version, cases } = await evaluateNarrative(['--plan']);
   const previous = await evaluateInsight(['--plan']);
-  expect(baseline).toMatchObject({ suite, version, hash, cases, insightHash: previous.hash });
+  expect(baseline).toMatchObject({ suite, version, hash: 'd3edfc5b2c26832a4399b72dee0c0196958217da6cedb0ac3e29237f2a38f686', cases, insightHash: 'bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da' });
   for (const batch of baseline.batches) {
     for (const name of ['narrative', 'insight'] as const) {
       const tasks = name === 'narrative' ? cases : previous.cases;

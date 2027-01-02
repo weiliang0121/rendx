@@ -1,14 +1,14 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual as same, parseArgs } from 'node:util';
+import { isDeepStrictEqual as same } from 'node:util';
 
 import { initialComposition, resolveComposition } from '../../playground/agent/src/composition.ts';
 import { COMPOSITION_SAMPLES, parseCompositionTable } from '../../playground/agent/src/composition-samples.ts';
 import { COMPOSITION_PATH, compositionReply, compositionRequest } from '../../playground/agent/src/composition-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { evaluateChainSuite } from './chain-suite.ts';
+import { runSuite } from './suite.ts';
 
 import type { CompositionTable } from '../../playground/agent/src/composition-stats.ts';
 import type { CompositionPlan, CompositionContext } from '../../playground/agent/src/composition-transport.ts';
+import type { ChainTurn } from './chain-suite.ts';
 
 interface Expected {
   plan: CompositionPlan;
@@ -94,101 +94,35 @@ function check(task: Expected, table: CompositionTable, answer: ReturnType<typeo
   }
 }
 
-export async function evaluateComposition(args: string[]) {
-  const { values } = parseArgs({ args, options: { live: { type: 'boolean', default: false }, plan: { type: 'boolean' }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const endpoint = new URL(COMPOSITION_PATH, localAgentURL(values.url));
-  const repeat = Number(values.repeat);
-  const cases = chains.flatMap((c) => c.tasks.map((t) => t.id));
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./composition.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .update(JSON.stringify([power, weekly, bookstore]))
-    .digest('hex');
-  const plan = { suite: 'composition', version: 1, hash, live: values.live, repeat, cases, chains: chains.length, maxRequests: values.live ? cases.length * repeat : 0 };
-  if (values.plan) return plan;
-  let model: string | null = null;
-  let attempted = 0,
-    usageReports = 0;
-  const totals = { input: 0, output: 0, total: 0 };
-  const times: number[] = [];
-  const misses: { round: number; id: string; failure: string }[] = [];
-  const batches: { round: number; attempted: number; passed: number }[] = [];
-  let interrupted = false;
-  for (let round = 1; round <= repeat && !interrupted; round++) {
-    const offset = misses.length,
-      start = attempted;
-    scenario: for (const chain of chains) {
-      const { table } = chain;
-      const schema = { fields: table.fields, count: table.periods.length };
-      let actual = resolveComposition(table, initialComposition(table)).context;
-      let expected = chain.start;
-      for (const task of chain.tasks) {
-        const request = compositionRequest({ schema, context: actual, question: task.question });
-        let failure = same(actual, expected) ? undefined : 'context';
-        let body: unknown = 'reason' in task ? { question: task.reason } : { plan: task.plan };
-        attempted++;
-        if (values.live) {
-          const time = performance.now();
-          try {
-            const response = await fetch(endpoint, { method: 'POST', headers: { origin: endpoint.origin, 'content-type': 'application/json' }, body: JSON.stringify(request), redirect: 'error', signal: AbortSignal.timeout(75000) });
-            if (!response.ok && response.status !== 422) throw new Error('service');
-            const result = await response.json();
-            times.push(Math.round(performance.now() - time));
-            if (typeof result?.model !== 'string' || !/^deepseek-[a-z0-9.-]+$/i.test(result.model) || (model && model !== result.model)) throw new Error('model');
-            model = result.model;
-            const { input, output, total } = result.usage ?? {};
-            if ([input, output, total].every((n) => Number.isSafeInteger(n) && n >= 0) && input + output === total) {
-              usageReports++;
-              totals.input += input;
-              totals.output += output;
-              totals.total += total;
-            }
-            body = response.ok ? result : null;
-          } catch {
-            misses.push({ round, id: task.id, failure: 'service' });
-            interrupted = true;
-            break scenario;
-          }
-        }
-        if ('plan' in task) expected = { from: task.plan.from, to: task.plan.to, reading: task.plan.reading, focus: task.focus };
-        try {
-          const reply = compositionReply(body, schema);
-          if ('question' in reply) {
-            if (!('reason' in task)) failure ??= 'clarification';
-            else if (!reply.question.includes(task.reason)) failure ??= 'reason';
-          } else {
-            const { plan } = reply;
-            if ('reason' in task || task.plan.reading !== plan.reading) failure ??= 'reading';
-            else if (task.plan.from !== plan.from || task.plan.to !== plan.to) failure ??= 'periods';
-            else if (task.plan.part !== plan.part) failure ??= 'part';
-            try {
-              const result = resolveComposition(table, plan, actual.focus);
-              actual = result.context;
-              if ('plan' in task) failure ??= check(task, table, result);
-            } catch {
-              failure ??= 'host';
-            }
-          }
-        } catch {
-          failure ??= 'invalid-plan';
-        }
-        if (failure) misses.push({ round, id: task.id, failure });
-      }
-    }
-    batches.push({ round, attempted: attempted - start, passed: attempted - start - (misses.length - offset) });
-  }
-  times.sort((a, b) => a - b);
-  const percentile = (p: number) => times[Math.ceil(times.length * p) - 1] ?? null;
-  return { ...plan, model, attempted, passed: attempted - misses.length, misses, batches, interrupted, usageReports, tokens: usageReports === attempted ? totals : null, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
+function startChain({ table, start }: Chain) {
+  const schema = { fields: table.fields, count: table.periods.length };
+  let actual = resolveComposition(table, initialComposition(table)).context;
+  let expected = start;
+  return (task: Task): ChainTurn<CompositionPlan, ReturnType<typeof resolveComposition>> => {
+    const request = compositionRequest({ schema, context: actual, question: task.question });
+    const failure = same(actual, expected) ? undefined : 'context';
+    if ('plan' in task) expected = { from: task.plan.from, to: task.plan.to, reading: task.plan.reading, focus: task.focus };
+    return {
+      failure,
+      request: () => request,
+      read: (body) => compositionReply(body, schema),
+      checkPlan(plan) {
+        if ('reason' in task || task.plan.reading !== plan.reading) return 'reading';
+        if (task.plan.from !== plan.from || task.plan.to !== plan.to) return 'periods';
+        if (task.plan.part !== plan.part) return 'part';
+      },
+      apply(plan) {
+        const result = resolveComposition(table, plan, actual.focus);
+        actual = result.context;
+        return result;
+      },
+      check: (answer) => ('plan' in task ? check(task, table, answer) : undefined),
+    };
+  };
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateComposition(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = report.interrupted ? 2 : 1;
-  } catch {
-    console.error('请核对本机服务与评测参数，使用 --plan 预览调用上限。');
-    process.exitCode = 2;
-  }
+export function evaluateComposition(args: string[]) {
+  return evaluateChainSuite(args, { suite: 'composition', version: 1, deepseekOnly: true, path: COMPOSITION_PATH, source: import.meta.url, data: [power, weekly, bookstore], chains, start: startChain });
 }
+
+if (import.meta.main) await runSuite(evaluateComposition);

@@ -1,14 +1,11 @@
 // 固定一份结果表，只改变问题。服务只接收字段说明，宿主绑定数据并解析标注位置。
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
 
 import { createSeriesDataset } from '../../playground/agent/src/binding.ts';
-import { bindingRequest } from '../../playground/agent/src/binding-transport.ts';
 import { resolveVisual, VISUAL_PATH, visualReply } from '../../playground/agent/src/visual.ts';
-import { localAgentURL } from './evaluate.ts';
+import { evaluateLevelSuite } from './level-suite.ts';
+import { runSuite } from './suite.ts';
 
-import type { ModelUsage } from '../../playground/agent/src/protocol.ts';
 import type { VisualPlan } from '../../playground/agent/src/visual.ts';
 
 const rows = [
@@ -66,7 +63,7 @@ const tasks: Task[] = [
   { id: 'missing', level: 'boundary', question: '按日期展示退票人数的变化趋势，并标出最低点。' },
 ];
 
-function mock({ expected }: Task) {
+function offline({ expected }: Task) {
   if (!expected) return { question: '请另选现有同单位指标或提供已准备好的结果表。' };
   const { label, series, mark, focus } = expected;
   const plan: VisualPlan = { datasetId: schema.datasetId, version: schema.version, label, series, mark };
@@ -100,67 +97,18 @@ function grade({ expected }: Task, body: unknown) {
   }
 }
 
-export async function evaluateVisual(args: string[]) {
-  const { values } = parseArgs({ args, options: { plan: { type: 'boolean' }, live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  const endpoint = new URL(VISUAL_PATH, localAgentURL(values.url));
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const repeat = Number(values.repeat);
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./visual.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .digest('hex');
-  const plan = { suite: 'visual', version: 1, hash, live: values.live, repeat, cases: tasks.map(({ id, level }) => ({ id, level })), maxRequests: values.live ? tasks.length * repeat : 0 };
-  if (values.plan) return plan;
-
-  const levels = (['mark', 'focus', 'point', 'boundary'] as const).map((level) => ({ level, attempted: 0, passed: 0 }));
-  const misses: { round: number; id: string; failure: string }[] = [];
-  const failures: Record<string, number> = {};
-  const times: number[] = [];
-  const usage: ModelUsage[] = [];
-  let model: string | undefined;
-  for (let round = 1; round <= repeat; round++) {
-    for (const task of tasks) {
-      const start = performance.now();
-      let body: unknown;
-      if (values.live) {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { origin: endpoint.origin, 'content-type': 'application/json' },
-          body: JSON.stringify(bindingRequest({ schema, question: task.question })),
-          signal: AbortSignal.timeout(75000),
-          redirect: 'error',
-        });
-        if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-        const reply = await response.json();
-        if (typeof reply?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(reply.model) || (model && model !== reply.model)) throw new Error('模型缺失或中途变更。');
-        model = reply.model;
-        const u = reply.usage;
-        if (u && [u.input, u.output, u.total].every((n) => Number.isSafeInteger(n) && n >= 0) && u.input + u.output === u.total) usage.push({ input: u.input, output: u.output, total: u.total });
-        body = response.ok ? reply : null;
-      } else body = mock(task);
-      const failure = grade(task, body);
-      times.push(Math.round(performance.now() - start));
-      const level = levels.find((l) => l.level === task.level)!;
-      level.attempted++;
-      if (failure) {
-        failures[failure] = (failures[failure] ?? 0) + 1;
-        misses.push({ round, id: task.id, failure });
-      } else level.passed++;
-    }
-  }
-  const attempted = times.length;
-  times.sort((a, b) => a - b);
-  const quantile = (p: number) => (values.live ? times[Math.ceil(attempted * p) - 1] : null);
-  const tokens = usage.length === attempted ? usage.reduce((sum, u) => ({ input: sum.input + u.input, output: sum.output + u.output, total: sum.total + u.total }), { input: 0, output: 0, total: 0 }) : null;
-  return { ...plan, model: model ?? null, attempted, passed: attempted - misses.length, levels, failures, misses, usageReports: usage.length, tokens, p50Ms: quantile(0.5), p95Ms: quantile(0.95) };
+export function evaluateVisual(args: string[]) {
+  return evaluateLevelSuite(args, {
+    suite: 'visual',
+    version: 1,
+    source: import.meta.url,
+    path: VISUAL_PATH,
+    tasks,
+    schema,
+    level: (task) => task.level,
+    offline,
+    grade,
+  });
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateVisual(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请检查本机开发服务、模型和参数，用 --plan 确认请求上限。');
-    process.exitCode = 2;
-  }
-}
+if (import.meta.main) await runSuite(evaluateVisual);

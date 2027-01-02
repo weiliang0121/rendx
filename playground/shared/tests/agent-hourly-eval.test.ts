@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluateHourly } from '../../../bench/agent-visualization/hourly';
 import * as host from '../../agent/src/hourly-answer';
 import * as data from '../../agent/src/hourly-data';
@@ -17,7 +18,7 @@ it('计划和离线评测不发请求，五条链每轮各重置一次', async (
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateHourly(['--plan', '--live', '--repeat', '2']);
-  expect(plan).toMatchObject({ suite: 'hourly', version: 1, dataVersion: '1', hash: '2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765', chains: 5, maxRequests: 30 });
+  expect(plan).toMatchObject({ suite: 'hourly', version: 1, dataVersion: '1', hash: offline.suites.hourly.hash, chains: 5, maxRequests: 30 });
   expect(new Set(plan.cases).size).toBe(15);
   expect(plan).not.toHaveProperty('attempted');
   expect(await evaluateHourly(['--repeat', '2'])).toMatchObject({ attempted: 30, passed: 30, maxRequests: 0, misses: [], tokens: null, p50Ms: null, p95Ms: null });

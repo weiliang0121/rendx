@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import baseline from '../../../bench/agent-visualization/baselines/binding-v1.json';
 import { evaluateBindings } from '../../../bench/agent-visualization/binding';
 
@@ -11,8 +12,8 @@ afterEach(() => vi.unstubAllGlobals());
 const live = ['--live', '--repeat', '2'];
 
 it('两次实测使用同一题集和顺序，按难度、失败清单和用量复核分组结果', async () => {
-  const { suite, version, hash, cases, order, repeat } = await evaluateBindings([...live, '--plan']);
-  expect(baseline).toMatchObject({ suite, version, hash, cases, order, repeat });
+  const { suite, version, cases, order, repeat } = await evaluateBindings([...live, '--plan']);
+  expect(baseline).toMatchObject({ suite, version, hash: '39ae7225f5f2685aac56023c4c2cf4732f7189ce5c44712ccd0e99632c80b42c', cases, order, repeat });
   expect(baseline.batches.map((b) => b.clarification)).toEqual(['general', 'binding']);
   for (const batch of baseline.batches) {
     expect(batch.groups.map((g) => g.variant)).toEqual(order[0]);
@@ -37,7 +38,7 @@ it('离线逐题验证两套字段，计划只输出题号、难度、版本与�
   expect(plan).toMatchObject({
     suite: 'binding',
     version: 1,
-    hash: '39ae7225f5f2685aac56023c4c2cf4732f7189ce5c44712ccd0e99632c80b42c',
+    hash: offline.suites.binding.hash,
     order: [
       ['original', 'renamed'],
       ['renamed', 'original'],

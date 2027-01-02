@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 
+import offline from '../../../bench/agent-visualization/baselines/offline-v1.json';
 import { evaluateComposition } from '../../../bench/agent-visualization/composition';
 import * as host from '../../agent/src/composition';
 
@@ -13,7 +14,7 @@ it('锁定三张表、四段对话及判分逻辑，预览和离线复算不调�
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   const plan = await evaluateComposition(['--plan', '--live', '--repeat', '3']);
-  expect(plan).toMatchObject({ suite: 'composition', version: 1, hash: '44cb7f71388d1cdb738b49178a4d8682c2f47212adb27fb374f959e2fdcf54e2', chains: 4, maxRequests: 45 });
+  expect(plan).toMatchObject({ suite: 'composition', version: 1, hash: offline.suites.composition.hash, chains: 4, maxRequests: 45 });
   expect(new Set(plan.cases).size).toBe(15);
   expect(plan).not.toHaveProperty('attempted');
   expect(await evaluateComposition(['--repeat', '2'])).toMatchObject({

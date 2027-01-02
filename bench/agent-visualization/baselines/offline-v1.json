@@ -9,25 +9,25 @@
     },
     "binding": {
       "version": 1,
-      "hash": "39ae7225f5f2685aac56023c4c2cf4732f7189ce5c44712ccd0e99632c80b42c",
+      "hash": "6ca609d75acdc7593e578412d62a6114e79006bd0684f1188eb63e5890cd8b91",
       "cases": 12,
       "passed": 24
     },
     "visual": {
       "version": 1,
-      "hash": "55667051e64c155eaccc6ae963d400ada86084407df2ed1232e969ba7cffe11a",
+      "hash": "92ed4f2565f4a2513d792a7ea33ab29d120f6eab51533c269f218e090a5eaf0c",
       "cases": 16,
       "passed": 16
     },
     "insight": {
       "version": 1,
-      "hash": "bc19d5e7168e7d9038ae322760d9b8b3de6eb606a43802d8c946c301d17983da",
+      "hash": "9ff50b223bdd866c65ec55cf5f45e3bffa9cfd4c73bb92b5f6ce85d616cd583b",
       "cases": 16,
       "passed": 16
     },
     "presentation": {
       "version": 1,
-      "hash": "eba26813e1ed4611519120505ace244d1160a79c1e7aa425b896260ed1045d44",
+      "hash": "11643fdbc6e7099d084dfd0846c6c5cd5b1fff14a4f5a785acba24265a4a48cc",
       "cases": 22,
       "passed": 22
     },
@@ -51,7 +51,7 @@
     },
     "density": {
       "version": 1,
-      "hash": "44a2f0db359fd06ec2860c6f803d7e9cb72dda9c23d5b4fc704e4a3ca9e80dde",
+      "hash": "a98980424de320c5262c3f3d346d911a7ed737703049df23ca82d90b51c3e7c4",
       "cases": 12,
       "passed": 12,
       "layouts": {
@@ -101,48 +101,48 @@
     },
     "hourly": {
       "version": 1,
-      "hash": "2b48d455dd5cc531c088a4e8f6c22b9d5bed4abd04d30271a08cd11b4374b765",
+      "hash": "d34f4cf82e584e54dfe87553eb10635bbd176f66165b0b6f272788cf5f5bc780",
       "cases": 15,
       "passed": 15,
       "chains": 5
     },
     "patterns": {
       "version": 1,
-      "hash": "8224764cf0064ef2a301ec24f75343fc3aaa13d7cdc6ff3c7c752b7775522fea",
+      "hash": "b1e28678590dbdfefd5e85524220b83803770d6bd854966f74acd27225198cc9",
       "cases": 14,
       "passed": 14,
       "chains": 5
     },
     "relation": {
       "version": 1,
-      "hash": "fa57e275acfcc2ab5fe67ab9eb36a94b22cd989182513ecb21ec69dfca3dd2f4",
+      "hash": "8fde1e89523db72ed482bbb4b10bdf4001246d13f9f73d264d44b959842a5e78",
       "cases": 15,
       "passed": 15,
       "chains": 4
     },
     "composition": {
       "version": 1,
-      "hash": "44cb7f71388d1cdb738b49178a4d8682c2f47212adb27fb374f959e2fdcf54e2",
+      "hash": "a43cd650a5e97cf9a42c448957f962c668be179d905e1317ba77ec074f4b2d50",
       "cases": 15,
       "passed": 15,
       "chains": 4
     },
     "analysis": {
       "version": 1,
-      "hash": "80c0f8b8b8e3a0b651677005381fd5212f98081e8c411ae2369d67953506d254",
+      "hash": "15e599b1c5da22e8049210ed6f6a99f92539a4ec56387e657f08c5f8df1a0db3",
       "cases": 20,
       "passed": 20,
       "chains": 4
     },
     "brief": {
       "version": 1,
-      "hash": "6532609624541541aa9fcb66bce837998eb1a58f1a870cd99925b0d8a48d948c",
+      "hash": "1dbab57ba63ff751d29a878d536cf6e154d2c8123f72d5d06a544fe6d0aabf37",
       "cases": 14,
       "passed": 14
     },
     "narrative": {
       "version": 1,
-      "hash": "d3edfc5b2c26832a4399b72dee0c0196958217da6cedb0ac3e29237f2a38f686",
+      "hash": "18ef8297ac7464578cc0dfcbb4cac11499563c7ef5ebfeda82dde11648704fd7",
       "cases": 12,
       "passed": 12
     }

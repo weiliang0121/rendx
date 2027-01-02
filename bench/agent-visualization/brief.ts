@@ -1,16 +1,13 @@
 // 每周一站的流动图书车。原始行只交给宿主，副图与关键数字用独立列出的答案核对。
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
 
 import { createSeriesDataset } from '../../playground/agent/src/binding.ts';
-import { bindingRequest } from '../../playground/agent/src/binding-transport.ts';
 import { resolveBrief } from '../../playground/agent/src/brief.ts';
 import { BRIEF_PATH, briefReply } from '../../playground/agent/src/brief-transport.ts';
-import { localAgentURL } from './evaluate.ts';
+import { evaluateLevelSuite } from './level-suite.ts';
+import { runSuite } from './suite.ts';
 
 import type { BriefPlan } from '../../playground/agent/src/brief-transport.ts';
-import type { ModelUsage } from '../../playground/agent/src/protocol.ts';
 
 const labels = {
   week: ['第8周', '第9周', '第10周', '第11周', '第12周', '第13周', '第14周', '第15周'],
@@ -117,67 +114,18 @@ function grade({ expected }: Task, body: unknown) {
   return null;
 }
 
-export async function evaluateBrief(args: string[]) {
-  const { values } = parseArgs({ args, options: { plan: { type: 'boolean' }, live: { type: 'boolean', default: false }, repeat: { type: 'string', default: '1' }, url: { type: 'string', default: 'http://127.0.0.1:5174/agent/' } } });
-  const endpoint = new URL(BRIEF_PATH, localAgentURL(values.url));
-  if (!/^[1-5]$/.test(values.repeat)) throw new Error('--repeat 取值为 1 到 5。');
-  const repeat = Number(values.repeat);
-  const hash = createHash('sha256')
-    .update(readFileSync(new URL('./brief.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n'))
-    .digest('hex');
-  const cases = tasks.map(({ id, expected }) => ({ id, level: expected ? (expected.reading === 'gap' ? 'gap' : 'trend') : 'boundary' }));
-  const plan = { suite: 'brief', version: 1, hash, live: values.live, repeat, cases, maxRequests: values.live ? cases.length * repeat : 0 };
-  if (values.plan) return plan;
-
-  const levels = ['trend', 'gap', 'boundary'].map((level) => ({ level, attempted: 0, passed: 0 }));
-  const misses: { round: number; id: string; failure: string }[] = [];
-  const failures: Record<string, number> = {};
-  const times: number[] = [];
-  const usage: ModelUsage[] = [];
-  let model: string | undefined;
-  async function request(question: string) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { origin: endpoint.origin, 'content-type': 'application/json' },
-      body: JSON.stringify(bindingRequest({ schema, question })),
-      signal: AbortSignal.timeout(75000),
-      redirect: 'error',
-    });
-    if (!response.ok && response.status !== 422) throw new Error('本机服务不可用。');
-    const reply = await response.json();
-    if (typeof reply?.model !== 'string' || !/^[a-z0-9.-]+$/i.test(reply.model) || (model && model !== reply.model)) throw new Error('模型缺失或中途变更。');
-    model = reply.model;
-    const u = reply.usage;
-    if (u && [u.input, u.output, u.total].every((n) => Number.isSafeInteger(n) && n >= 0) && u.input + u.output === u.total) usage.push({ input: u.input, output: u.output, total: u.total });
-    return response.ok ? reply : null;
-  }
-  for (let round = 1; round <= repeat; round++) {
-    for (const [i, task] of tasks.entries()) {
-      const start = performance.now();
-      const failure = grade(task, values.live ? await request(task.question) : offline(task));
-      times.push(Math.round(performance.now() - start));
-      const level = levels.find((l) => l.level === cases[i].level)!;
-      level.attempted++;
-      if (failure) {
-        failures[failure] = (failures[failure] ?? 0) + 1;
-        misses.push({ round, id: task.id, failure });
-      } else level.passed++;
-    }
-  }
-  const attempted = times.length;
-  times.sort((a, b) => a - b);
-  const quantile = (p: number) => (values.live ? times[Math.ceil(attempted * p) - 1] : null);
-  const tokens = usage.length === attempted ? usage.reduce((sum, u) => ({ input: sum.input + u.input, output: sum.output + u.output, total: sum.total + u.total }), { input: 0, output: 0, total: 0 }) : null;
-  return { ...plan, model: model ?? null, attempted, passed: attempted - misses.length, levels, failures, misses, usageReports: usage.length, tokens, p50Ms: quantile(0.5), p95Ms: quantile(0.95) };
+export function evaluateBrief(args: string[]) {
+  return evaluateLevelSuite(args, {
+    suite: 'brief',
+    version: 1,
+    source: import.meta.url,
+    path: BRIEF_PATH,
+    tasks,
+    schema,
+    level: ({ expected }) => (expected ? (expected.reading === 'gap' ? 'gap' : 'trend') : 'boundary'),
+    offline,
+    grade,
+  });
 }
 
-if (import.meta.main) {
-  try {
-    const report = await evaluateBrief(process.argv.slice(2));
-    console.log(JSON.stringify(report, null, 2));
-    if ('misses' in report && report.misses.length) process.exitCode = 1;
-  } catch {
-    console.error('评测中断。请检查本机开发服务、模型和参数，用 --plan 确认请求上限。');
-    process.exitCode = 2;
-  }
-}
+if (import.meta.main) await runSuite(evaluateBrief);
